@@ -6,6 +6,11 @@ import { mark_a_function_that_came_out } from "./function_came_out/mark_this_kin
 import { mark_an_outside_call_that_went_in } from "./outside_call_went_in/mark_this_kind_in_source";
 import { mark_an_outside_call_that_came_out } from "./outside_call_came_out/mark_this_kind_in_source";
 import { mark_a_run_that_ended } from "./run_ended/mark_this_kind_in_source";
+import { mark_a_constructor_that_was_born } from "./constructor_born/mark_this_kind_in_source";
+import { mark_a_getter_that_was_read } from "./getter_read/mark_this_kind_in_source";
+import { mark_a_setter_that_was_written } from "./setter_write/mark_this_kind_in_source";
+import { mark_a_field_that_changed } from "./field_changed/mark_this_kind_in_source";
+import { mark_a_local_that_changed } from "./local_changed/mark_this_kind_in_source";
 
 /**
  * The only list of moment kinds (DL41). Each entry says how deep a view must be to draw it, the
@@ -59,6 +64,41 @@ export const LIST_OF_MOMENT_KINDS: readonly MomentKindEntry[] = [
     words_for_the_screen: "run ended",
     what_it_does_to_a_call: "neither",
     mark_this_kind_in_source: mark_a_run_that_ended,
+  },
+  {
+    moment_kind: "constructor_born",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "object made",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_constructor_that_was_born,
+  },
+  {
+    moment_kind: "getter_read",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "getter read",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_getter_that_was_read,
+  },
+  {
+    moment_kind: "setter_write",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "setter wrote",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_setter_that_was_written,
+  },
+  {
+    moment_kind: "field_changed",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "field changed",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_field_that_changed,
+  },
+  {
+    moment_kind: "local_changed",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "local changed",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_local_that_changed,
   },
 ];
 
