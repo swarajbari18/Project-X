@@ -14,3 +14,6 @@ class_name = "Tier1RunStoreDurableObject"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
+
+[dev]
+port = 8788
