@@ -3,6 +3,11 @@
 component_name = "Situation Registrar"
 whether_instrumentation_runs = true
 
+# The private story door the workbench calls to run one registrar story live. The entry copy
+# gets an adapter export that extends its RegistrarStoryEntrypoint; the door itself is never
+# passed through the product-export wrap.
+story_door_file = "registrar_story_entrypoint_for_workbench.ts"
+
 # Spec DL26: tests/ holds the gate and story harnesses; they are copied as written, not instrumented.
 ignore_folders = ["tests"]
 
