@@ -24,6 +24,19 @@ export type WhereTheWorkStands =
 /** How strong a recorded number is; a better source raises an existing row. */
 export type NumberSource = "business_system" | "person_confirmed" | "typed_only";
 
+/**
+ * The opened-for record a situation was opened with. It is fixed at version 1:
+ * a later write cannot change it (R46). The reason is one of “opened for”,
+ * “handed on from” or “central”.
+ */
+export type StoredOpenedFor = {
+  opened_for_reason: string;
+  opened_for_situation_id: string;
+  opened_for_request_id: string;
+  opened_for_question: string;
+  opened_for_deadline: string;
+};
+
 export type NumberFirstRecorded = {
   number_kind: "order" | "incident";
   number: string;
@@ -102,12 +115,6 @@ const CAUSED_BY_KINDS = new Set<string>([
   "time",
   "rule",
   "claim_from_another_situation",
-]);
-
-const NUMBER_SOURCES = new Set<string>([
-  "business_system",
-  "person_confirmed",
-  "typed_only",
 ]);
 
 export type CreateSituationWriteRequestResult =
@@ -290,6 +297,21 @@ export function create_situation_write_request(
       "team must be a non-empty string when present.",
     );
   }
+  if (record.built_on_version === 0) {
+    if (team.value === undefined && person.value === undefined) {
+      return create_refused_write_result_with_rule_id(
+        "shape_wrong",
+        "R5",
+        "A first version must carry the person it belongs to or the team that owns it while unassigned.",
+      );
+    }
+  } else if (team.value !== undefined) {
+    return create_refused_write_result_with_rule_id(
+      "shape_wrong",
+      "R5",
+      `A later version (built on ${record.built_on_version}) must not carry a team; the team is set by the first version and never changes.`,
+    );
+  }
 
   if (!Array.isArray(record.numbers_first_recorded)) {
     return create_refused_write_result_with_rule_id(
@@ -326,19 +348,29 @@ export function create_situation_write_request(
       );
     }
     if (
-      typeof number_entry.source !== "string" ||
-      !NUMBER_SOURCES.has(number_entry.source)
+      "source" in number_entry &&
+      number_entry.source !== "business_system" &&
+      number_entry.source !== "person_confirmed" &&
+      number_entry.source !== "typed_only"
     ) {
-      return create_refused_write_result_with_rule_id(
-        "shape_wrong",
-        "R81",
-        "numbers_first_recorded.source must be business_system, person_confirmed, or typed_only.",
-      );
+      // A present source of any other value, including a non-string, is the
+      // shape check’s refuse; a missing or empty one is the parts check’s.
+      if (
+        number_entry.source !== undefined &&
+        number_entry.source !== ""
+      ) {
+        return create_refused_write_result_with_rule_id(
+          "shape_wrong",
+          "R81",
+          "numbers_first_recorded.source must be business_system, person_confirmed, or typed_only.",
+        );
+      }
     }
     numbers_first_recorded.push({
       number_kind: number_entry.number_kind,
       number: number_entry.number,
-      source: number_entry.source as NumberFirstRecorded["source"],
+      // A missing or empty source is left to the parts check (R12).
+      source: (number_entry.source ?? "") as NumberFirstRecorded["source"],
     });
   }
   if (typeof record.why !== "string" || record.why.length === 0) {

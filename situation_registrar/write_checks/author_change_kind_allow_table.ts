@@ -21,15 +21,18 @@ const SITUATION_WORKER_KINDS = new Set([
   "waits",
   "outcomes",
   "work_item",
-  "split_merge_reroute",
+  "split_reroute",
   "reopened",
-  "outreach_person_situation_version",
   "handoff",
   "reply_with_wait_cancel",
   "step_started_unknown",
 ]);
 
-const MEMORY_LINK_KEEPER_KINDS = new Set(["link", "unlink"]);
+/**
+ * Link and unlink are not situation writes: the register door takes them (R8,
+ * R45), so the memory link keeper has no change kind on this save path.
+ */
+const MEMORY_LINK_KEEPER_KINDS_ON_THIS_SAVE_PATH = new Set<string>();
 
 /**
  * Erasure carry-out is off this situation_save path.
@@ -50,10 +53,20 @@ export function author_is_allowed_for_change_kind(
     case "situation_worker":
       return SITUATION_WORKER_KINDS.has(change_kind);
     case "memory_link_keeper":
-      return MEMORY_LINK_KEEPER_KINDS.has(change_kind);
+      return MEMORY_LINK_KEEPER_KINDS_ON_THIS_SAVE_PATH.has(change_kind);
     case "memory_cleaner":
       return MEMORY_CLEANER_KINDS_ON_THIS_SAVE_PATH.has(change_kind);
     default:
       return false;
   }
+}
+
+/** Every change kind the table allows for some author, for the names check. */
+export function change_kinds_the_author_table_allows(): string[] {
+  return [
+    ...CONVERSATION_MANAGER_KINDS,
+    ...SITUATION_WORKER_KINDS,
+    ...MEMORY_LINK_KEEPER_KINDS_ON_THIS_SAVE_PATH,
+    ...MEMORY_CLEANER_KINDS_ON_THIS_SAVE_PATH,
+  ];
 }

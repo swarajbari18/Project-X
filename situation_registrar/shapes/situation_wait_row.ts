@@ -1,5 +1,7 @@
 /**
  * A wait that may outlast a run, stored on this situation with the version.
+ * `written_in_version` is the version that last wrote this row; `ended_in_version`
+ * is the version that ended it, kept when it is ended.
  */
 export type SituationWaitRow = {
   wait_id: string;
@@ -9,6 +11,7 @@ export type SituationWaitRow = {
   what_ends_it: string;
   due_time?: string;
   written_in_version: number;
+  ended_in_version?: number;
 };
 
 export type WaitAddNamedOnWrite = {
@@ -46,6 +49,9 @@ export function create_situation_wait_row(
   };
   if (fields.due_time !== undefined) {
     row.due_time = fields.due_time;
+  }
+  if (fields.ended_in_version !== undefined) {
+    row.ended_in_version = fields.ended_in_version;
   }
   return row;
 }

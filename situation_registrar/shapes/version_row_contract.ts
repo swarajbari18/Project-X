@@ -97,3 +97,47 @@ export function version_row_has_minimum_spec_fields(
 ): boolean {
   return REQUIRED_VERSION_ROW_KEYS.every((key) => key in row);
 }
+
+/**
+ * The content a retry must match (R44): what the write decided, not when it
+ * landed or which version it built on. Two writes with the same key but a
+ * different content are not one intent.
+ */
+export function the_content_of_a_write(write: {
+  shape_version: number;
+  written_by: string;
+  change_kind: string;
+  belongs_to_person_id: string;
+  caused_by: unknown;
+  numbers_first_recorded: unknown;
+  why: string;
+  partners: unknown;
+  payload: unknown;
+}): string {
+  return JSON.stringify([
+    write.shape_version,
+    write.written_by,
+    write.change_kind,
+    write.belongs_to_person_id,
+    write.caused_by,
+    write.numbers_first_recorded,
+    write.why,
+    write.partners,
+    write.payload,
+  ]);
+}
+
+/** The same content, read from a stored version row. */
+export function the_content_of_a_version_row(row: SituationVersionRow): string {
+  return the_content_of_a_write({
+    shape_version: row.shape_version,
+    written_by: row.written_by,
+    change_kind: row.change_kind,
+    belongs_to_person_id: row.belongs_to_person_id,
+    caused_by: row.caused_by,
+    numbers_first_recorded: row.numbers_first_recorded,
+    why: row.why,
+    partners: row.partners,
+    payload: row.payload,
+  });
+}

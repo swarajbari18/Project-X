@@ -23,6 +23,7 @@ export const LOCKED_WRITE_REASON_KINDS = [
   "private_door_settings_missing",
   "opened_for_situation_unknown",
   "opened_for_itself",
+  "opened_for_mismatch",
   "send_budget_spent",
   "number_source_missing",
   "link_reason_unknown",
@@ -54,10 +55,18 @@ export type CheckedWriteReadyForSave = {
   write: SituationWriteRequest;
 };
 
+/** A key saved but unfinished: the outer door finishes its owed writes first. */
+export type FinishOwedWritesFirst = {
+  ok: true;
+  outcome: "finish_owed_writes_first";
+  version_number: number;
+};
+
 export type WriteChecksResult =
   | RefusedOrFaultWriteResult
   | AlreadySavedWriteResult
-  | CheckedWriteReadyForSave;
+  | CheckedWriteReadyForSave
+  | FinishOwedWritesFirst;
 
 export function create_refused_write_result(
   reason_kind: WriteReasonKind,
