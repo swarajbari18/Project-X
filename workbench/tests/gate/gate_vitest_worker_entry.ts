@@ -11,6 +11,7 @@ import { locked_http_body_when_logging_probe_runs } from "./logging_must_not_cha
 import { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
 
 export { Tier1RunStoreDurableObject };
+export { CodeOfOneBuildDurableObject } from "../../run_store/code_of_one_build_durable_object";
 export { WorkbenchHomeCatalogDurableObject } from "../../workbench_program/workbench_home_catalog_durable_object";
 export { ReceiveDevLogLines } from "../../dev_log_service/serve_dev_log_service_worker";
 export { NamedClockAlarmProbeDurableObject } from "./gate_vitest_named_clock_alarm_probe_durable_object";

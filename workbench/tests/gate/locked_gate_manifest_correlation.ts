@@ -51,6 +51,8 @@ export const gate_vitest_specs_bound_to_locked_manifest_rows = [
   { plan_test_id: "10.3-ending-not-known", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
   { plan_test_id: "T16", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
   { plan_test_id: "10.3-files-filter", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
+  { plan_test_id: "10.4-card", vitest_spec_relative_path: "tests/gate/card_of_one_call.spec.ts" },
+  { plan_test_id: "10.4-card-no-record", vitest_spec_relative_path: "tests/gate/card_of_one_call.spec.ts" },
 ] as const;
 
 /**
@@ -81,6 +83,7 @@ export const gate_node_scripts_bound_to_locked_manifest_rows = [
   { plan_test_id: "10.2-flip-inside", gate_script_relative_path: "scripts/run_gate_structure_rows_for_piece_10_2.ts" },
   { plan_test_id: "10.2-toml-watched", gate_script_relative_path: "scripts/run_gate_structure_rows_for_piece_10_2.ts" },
   { plan_test_id: "10.2-scratch-key-not-saved", gate_script_relative_path: "scripts/laptop_live_check/run_the_live_row_for_a_scratch_key_in_no_saved_state.ts" },
+  { plan_test_id: "MK28", gate_script_relative_path: "scripts/run_gate_row_for_the_code_record_of_a_build.ts" },
 ] as const;
 
 /** RS3-a and DL8-a are enforced by gate scripts, not Vitest behavioral rows. */

@@ -19,6 +19,13 @@ class_name = "OldRunStoreInTheWorkbenchProgramDurableObject"
 name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
+# The code record of one build each, owned by the dev log service (DL38, :553; the card's
+# poll field reads it at :1129). The gate worker exports the class and the dev log service
+# entry keeps the record; the workbench program only reads it.
+[[durable_objects.bindings]]
+name = "CODE_RECORD_OF_ONE_BUILD"
+class_name = "CodeOfOneBuildDurableObject"
+
 [[durable_objects.bindings]]
 name = "NAMED_CLOCK_ALARM_PROBE"
 class_name = "NamedClockAlarmProbeDurableObject"
@@ -42,6 +49,10 @@ new_sqlite_classes = ["NamedClockAlarmScheduleLedgerDurableObject"]
 [[migrations]]
 tag = "v3-old-run-store-in-the-workbench-program"
 new_sqlite_classes = ["OldRunStoreInTheWorkbenchProgramDurableObject"]
+
+[[migrations]]
+tag = "v4-code-record-of-one-build"
+new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
 
 
 [[services]]
