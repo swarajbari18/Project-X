@@ -22,9 +22,15 @@ import {
   get_whiteboard_client_session,
   remember_scratch_discovery_numbers_of_the_applied_answer,
   remember_scratch_keys_whose_lines_are_gone,
+  remember_stored_value_marks_the_page_does_not_hold,
+  remember_that_the_answer_for_the_asks_held_no_whole_text,
+  remember_the_inside_lines_the_page_received,
+  remember_value_pieces_the_page_now_holds,
   replace_run_tab_with_new_attempt_on_whiteboard_session,
+  set_the_call_whose_inside_is_open_in_tab,
   set_walk_step,
   set_walk_totals,
+  stored_value_text_held_by_the_page,
   update_poll_cursor_after_draw,
 } from "./hold_open_tabs_and_poll_cursor_state";
 import { show_or_hide_whiteboard_screen_regions } from "./show_or_hide_whiteboard_screen_regions";
@@ -42,10 +48,11 @@ export type PollTickJsonForScreen = {
   per_tab_new_watch_lines?: Record<
     string,
     {
-      new_dev_log_lines?: Array<{ logical_line_id: string; fragment_index: number }>;
+      new_dev_log_lines?: Array<Record<string, unknown> & { program?: string; number?: number }>;
       highest_display_line_number_in_batch?: number;
     }
   >;
+  value_pieces_for_page?: Array<{ program: string; value_number: number; piece: number; pieces: number; text: string }>;
   bar_screen_slice?: BarScreenSlice;
   home_screen_slice?: HomeScreenSlice;
   run_strip_screen_slice?: RunStripScreenSlice;
@@ -61,6 +68,114 @@ let last_run_strip: RunStripScreenSlice | null = null;
 let last_run_map: RunMapLayoutSlice | null = null;
 let last_reachability = "";
 let last_close_did_not_finish_words = "";
+
+const STORED_VALUE_MARK_IN_TEXT = /\{"\$stored_value":(\d+)\}/g;
+
+type AskMark = { program: string; value_number: number };
+
+/**
+ * Walks one drawn value under its program and remembers every mark it finds. A value number
+ * counts within one program, so the program travels with each mark (DL36). A mark inside a text
+ * the page holds is asked for the same way, so a held text is walked too, once per value.
+ */
+function marks_inside_a_drawn_value(
+  value: unknown,
+  program: string,
+  found: AskMark[],
+  followed: Set<string>,
+): void {
+  const remember = (value_number: number) => {
+    if (value_number > 0 && !found.some((mark) => mark.program === program && mark.value_number === value_number)) {
+      found.push({ program, value_number });
+    }
+  };
+  const look = (one: unknown): void => {
+    if (typeof one === "string") {
+      for (const match of one.matchAll(STORED_VALUE_MARK_IN_TEXT)) {
+        const value_number = Number(match[1]);
+        remember(value_number);
+        const key = `${program}\u0000${value_number}`;
+        if (!followed.has(key)) {
+          followed.add(key);
+          const held = stored_value_text_held_by_the_page(program, value_number);
+          if (held !== undefined) {
+            look(held);
+          }
+        }
+      }
+      return;
+    }
+    if (!one || typeof one !== "object") {
+      return;
+    }
+    if (Array.isArray(one)) {
+      for (const item of one) {
+        look(item);
+      }
+      return;
+    }
+    const record = one as Record<string, unknown>;
+    const keys = Object.keys(record);
+    if (keys.length === 1 && keys[0] === "$stored_value" && typeof record.$stored_value === "number") {
+      remember(record.$stored_value);
+      return;
+    }
+    for (const item of Object.values(record)) {
+      look(item);
+    }
+  };
+  look(value);
+}
+
+/**
+ * Every mark the page draws: in the map it paints and in the new lines. The map is built from
+ * the whole record, so a mark whose line stands at or below the poll cursor N is asked for too
+ * (RS4): the poll's N limits only the new lines, never what is drawn.
+ */
+export function stored_value_marks_the_page_draws(tick: PollTickJsonForScreen): AskMark[] {
+  const found: AskMark[] = [];
+  const followed = new Set<string>();
+  const map = tick.run_map_layout_slice;
+  if (map) {
+    for (const box of map.layout.boxes) {
+      for (const line of box.moments) {
+        marks_inside_a_drawn_value(line.text, box.program, found, followed);
+      }
+      if (box.ending) {
+        marks_inside_a_drawn_value(
+          box.ending.kind === "never_came_out" ? "" : box.ending.text,
+          box.ending.program,
+          found,
+          followed,
+        );
+      }
+      for (const block of box.card_blocks) {
+        marks_inside_a_drawn_value(block.text, box.program, found, followed);
+      }
+    }
+    const io = map.layout.input_and_output;
+    if (io) {
+      marks_inside_a_drawn_value(io.input_whole_text, io.program, found, followed);
+      marks_inside_a_drawn_value(io.output_whole_text, io.program, found, followed);
+    }
+    for (const line of map.lines_inside_the_call_whose_inside_is_open ?? []) {
+      marks_inside_a_drawn_value(line.data ?? line.payload ?? {}, String(line.program ?? ""), found, followed);
+    }
+  }
+  return found;
+}
+
+/** The marks under the new lines of this tick, each with its line's program. */
+function stored_value_marks_found_in_lines(
+  lines: ReadonlyArray<Record<string, unknown>>,
+): AskMark[] {
+  const found: AskMark[] = [];
+  const followed = new Set<string>();
+  for (const line of lines) {
+    marks_inside_a_drawn_value(line.data ?? line.payload ?? {}, String(line.program ?? ""), found, followed);
+  }
+  return found;
+}
 
 export function remember_that_scratch_close_did_not_finish(): void {
   last_close_did_not_finish_words = "The close did not finish.";
@@ -113,6 +228,9 @@ function paint_run_page(doc: MinimalDocument): void {
     go_to_step(index) {
       set_walk_step(index);
       paint_run_page(doc);
+    },
+    open_or_close_the_inside_of_a_call(box_id) {
+      set_the_call_whose_inside_is_open_in_tab(s.current_tab_key, box_id);
     },
     run_with_edited_input(edited_input) {
       const fetch_impl = read_run_strip_action_fetch();
@@ -177,6 +295,14 @@ export function apply_poll_tick_json_to_screen(doc: MinimalDocument, tick: PollT
   if (tick.run_strip_screen_slice && tick.run_map_layout_slice) {
     last_run_strip = tick.run_strip_screen_slice;
     last_run_map = tick.run_map_layout_slice;
+    if (tick.run_map_layout_slice.lines_inside_the_call_whose_inside_is_open) {
+      remember_the_inside_lines_the_page_received(
+        tick.run_map_layout_slice.recording_key,
+        tick.run_map_layout_slice.lines_inside_the_call_whose_inside_is_open.map((line) =>
+          Number(line.display_line_number ?? 0),
+        ),
+      );
+    }
     const gone = new Set(get_whiteboard_client_session().ephemeral_watch_keys_whose_lines_are_gone);
     if (tick.run_strip_screen_slice.whether_temporary_run_lines_are_gone) {
       gone.add(tick.run_strip_screen_slice.recording_key);
@@ -188,17 +314,30 @@ export function apply_poll_tick_json_to_screen(doc: MinimalDocument, tick: PollT
   if (tick.compare_flip_screen_slice) {
     render_compare_flip_from_tick_payload(doc, tick.compare_flip_screen_slice);
   }
+  /* The text pieces come before the paint: the box and the card show the text on the very tick
+     that carries it. */
+  if (Array.isArray(tick.value_pieces_for_page) && tick.value_pieces_for_page.length > 0) {
+    remember_value_pieces_the_page_now_holds(tick.value_pieces_for_page);
+  }
+  /* Every ask this answer left without a whole text was answered with none: the box and the
+     card say the text was not saved (Stored values). */
+  remember_that_the_answer_for_the_asks_held_no_whole_text();
   repaint_whiteboard_from_last_tick(doc);
 
   for (const [watch_key, batch] of Object.entries(tick.per_tab_new_watch_lines ?? {})) {
-    const pairs = (batch.new_dev_log_lines ?? []).map((row) => ({
-      logical_line_id: row.logical_line_id,
-      fragment_index: row.fragment_index,
+    const identities = (batch.new_dev_log_lines ?? []).map((row) => ({
+      program: String(row.program ?? ""),
+      number: Number(row.number ?? 0),
     }));
     if (batch.highest_display_line_number_in_batch != null) {
-      update_poll_cursor_after_draw(watch_key, batch.highest_display_line_number_in_batch, pairs);
+      update_poll_cursor_after_draw(watch_key, batch.highest_display_line_number_in_batch, identities);
     }
+    remember_stored_value_marks_the_page_does_not_hold(
+      stored_value_marks_found_in_lines(batch.new_dev_log_lines ?? []),
+    );
   }
+  /* Every mark the page draws is asked for next poll, wherever its line stands. */
+  remember_stored_value_marks_the_page_does_not_hold(stored_value_marks_the_page_draws(tick));
   /* The numbers move forward only now that this answer has been applied. */
   if (typeof tick.poll_generation_for_scratch_discovery === "number" && typeof tick.dev_log_service_start_id === "string") {
     remember_scratch_discovery_numbers_of_the_applied_answer(tick.poll_generation_for_scratch_discovery, tick.dev_log_service_start_id);

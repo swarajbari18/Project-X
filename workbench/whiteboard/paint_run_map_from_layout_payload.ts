@@ -9,6 +9,10 @@ import type {
 } from "../workbench_program/build_call_tree_layout_from_dev_log_lines";
 import type { MinimalElement } from "./minimal_dom_for_whiteboard_tests";
 import { escape_html, patch_whiteboard_region_in_place_from_html } from "./patch_whiteboard_region_in_place_from_html";
+import {
+  stored_value_text_held_by_the_page,
+  whether_the_page_asked_and_the_answer_held_no_whole_text,
+} from "./hold_open_tabs_and_poll_cursor_state";
 
 /**
  * Paint the call map with HTML and SVG from the program's precomputed layout only (WB20,
@@ -56,6 +60,8 @@ export type MapCallbacks = {
   run_with_edited_input?: (edited_input: unknown) => void;
   /** Compare: the card with every attempt side by side, for one box (§5.6). */
   compare_card_html_for_box?: (box_id: string) => string;
+  /** The person opened a call's box (or closed it): its inside is read from now on (RS4). */
+  open_or_close_the_inside_of_a_call?: (box_id: string | null) => void;
 };
 
 const PINNED_WIDTH = 470;
@@ -115,6 +121,30 @@ function is_real_page_element(element: Dom): boolean {
   return Boolean(element && element.ownerDocument && typeof element.getBoundingClientRect === "function");
 }
 
+/* ======================= marks drawn as what the page knows ======================= */
+
+const STORED_VALUE_MARK_IN_TEXT = /\{"\$stored_value":(\d+)\}/g;
+
+/**
+ * A box's or a card's text, with each stored value mark drawn as what the page knows: the text
+ * of the value when the page holds every piece of it, the words that it was not saved when the
+ * answer held no whole text, and "…" until an answer has come (Stored values). The mark itself is
+ * never drawn. A held text is drawn as it is: a product text that reads like a mark stays as it is.
+ */
+function text_with_its_marks_drawn(text: string, program: string): string {
+  return text.replace(STORED_VALUE_MARK_IN_TEXT, (_whole, value_number_text: string) => {
+    const value_number = Number(value_number_text);
+    const held = stored_value_text_held_by_the_page(program, value_number);
+    if (held !== undefined) {
+      return held;
+    }
+    if (whether_the_page_asked_and_the_answer_held_no_whole_text(program, value_number)) {
+      return "This text was not saved.";
+    }
+    return "…";
+  });
+}
+
 /* ======================= what each box shows at a step ======================= */
 
 type BoxState = "not-yet" | "alive" | "done";
@@ -150,9 +180,9 @@ function ending_html(ending: EndingLineOnBox | null): string {
     return `<div class="moment"><dt>came out</dt><dd class="state-text">never came out</dd></div>`;
   }
   if (ending.kind === "error") {
-    return `<div class="moment is-error"><dt>error</dt><dd class="cut">${escape_html(ending.text)}</dd></div>`;
+    return `<div class="moment is-error"><dt>error</dt><dd class="cut">${escape_html(text_with_its_marks_drawn(ending.text, ending.program))}</dd></div>`;
   }
-  return `<div class="moment"><dt>came out</dt><dd class="cut">${escape_html(ending.text)}</dd></div>`;
+  return `<div class="moment"><dt>came out</dt><dd class="cut">${escape_html(text_with_its_marks_drawn(ending.text, ending.program))}</dd></div>`;
 }
 
 function state_line_html(words: string, lighter: boolean): string {
@@ -188,8 +218,8 @@ function box_face_html(box: RunMapBox, c: MapPaintContents, state: BoxState, is_
   if (flipped) {
     for (const line of flipped.moments) {
       moments += line.whether_differs
-        ? `<div class="moment differs"><dt>${line.label}</dt><dd>${escape_html(line.differing_part_text)}</dd></div>`
-        : `<div class="moment${line.whether_refused ? " is-refused" : ""}"><dt>${line.label}</dt><dd class="cut">${escape_html(line.text)}</dd></div>`;
+        ? `<div class="moment differs"><dt>${line.label}</dt><dd>${escape_html(text_with_its_marks_drawn(line.differing_part_text, flipped.program))}</dd></div>`
+        : `<div class="moment${line.whether_refused ? " is-refused" : ""}"><dt>${line.label}</dt><dd class="cut">${escape_html(text_with_its_marks_drawn(line.text, flipped.program))}</dd></div>`;
     }
     moments += ending_html(flipped.ending);
   } else {
@@ -198,7 +228,7 @@ function box_face_html(box: RunMapBox, c: MapPaintContents, state: BoxState, is_
       const hidden =
         !c.whether_live && !c.whether_at_rest && shown_from !== null && shown_from > c.step_index;
       if (!hidden && state !== "not-yet") {
-        moments += `<div class="moment${line.whether_refused ? " is-refused" : ""}"><dt>${line.label}</dt><dd class="cut">${escape_html(line.text)}</dd></div>`;
+        moments += `<div class="moment${line.whether_refused ? " is-refused" : ""}"><dt>${line.label}</dt><dd class="cut">${escape_html(text_with_its_marks_drawn(line.text, box.program))}</dd></div>`;
       }
     }
     if (c.whether_live && box.live_state === "working") {
@@ -217,6 +247,19 @@ function box_face_html(box: RunMapBox, c: MapPaintContents, state: BoxState, is_
     html += `<dl class="moments">${moments}</dl>`;
   }
   return html;
+}
+
+/**
+ * One box's drawn HTML, for a machine check of the page without a browser (§7.4): it is the same
+ * function the map calls when it draws a box, with the state the check asks for.
+ */
+export function box_face_html_for_a_machine_check(
+  box: RunMapBox,
+  contents: MapPaintContents,
+  state: "not-yet" | "alive" | "done" = "done",
+  is_focus = false,
+): string {
+  return box_face_html(box, contents, state, is_focus);
 }
 
 /* ======================= the world: areas, arrows, boxes, nodes ======================= */
@@ -287,8 +330,14 @@ function world_html(inst: MapInstance, c: MapPaintContents): string {
       : c.whether_live
         ? "nothing yet: call 1 has not come out"
         : "not yet, at this step";
-    const input_peek = c.compare_io ? c.compare_io.input.peek_text : io.input_peek_text;
-    const shown_output_peek = c.compare_io ? c.compare_io.output.peek_text : output_peek;
+    const input_peek = text_with_its_marks_drawn(
+      c.compare_io ? c.compare_io.input.peek_text : io.input_peek_text,
+      c.compare_io ? c.compare_io.input.program : io.program,
+    );
+    const shown_output_peek = text_with_its_marks_drawn(
+      c.compare_io ? c.compare_io.output.peek_text : output_peek,
+      c.compare_io ? c.compare_io.output.program : io.program,
+    );
     const differs = (which: "input" | "output") => (c.compare_io?.[which].whether_differs ? " io-differs" : "");
     io_html += `<div class="io-node is-input${differs("input")}" data-key="io-input" data-io-node="input" style="left:${io.node_left}px;top:${io.input_top}px">
       <span class="io-node-dot">input</span><span class="io-node-peek">${escape_html(input_peek)}</span></div>`;
@@ -345,16 +394,19 @@ function world_html(inst: MapInstance, c: MapPaintContents): string {
 /* ======================= the cards (screen §11, §12) ======================= */
 
 /** A card's blocks. In compare each line carries the program's mark (§5.6). */
-function card_blocks_html(blocks: ReadonlyArray<CardBlockOnRunMap | CompareCardBlock>): string {
+function card_blocks_html(
+  blocks: ReadonlyArray<CardBlockOnRunMap | CompareCardBlock>,
+  program: string,
+): string {
   if (blocks.length === 0) {
     return "";
   }
   const body = (block: CardBlockOnRunMap | CompareCardBlock) =>
     "lines" in block
       ? block.lines
-          .map((line) => `<pre class="card-line${line.whether_differs ? " line-differs" : ""}">${escape_html(line.text)}</pre>`)
+          .map((line) => `<pre class="card-line${line.whether_differs ? " line-differs" : ""}">${escape_html(text_with_its_marks_drawn(line.text, program))}</pre>`)
           .join("")
-      : `<pre>${escape_html(block.text)}</pre>`;
+      : `<pre>${escape_html(text_with_its_marks_drawn(block.text, program))}</pre>`;
   return `<div class="card-blocks">${blocks
     .map(
       (block) =>
@@ -366,7 +418,7 @@ function card_blocks_html(blocks: ReadonlyArray<CardBlockOnRunMap | CompareCardB
 function card_of_box_html(box: RunMapBox, c: MapPaintContents): string {
   const flipped = c.compare_boxes?.[box.box_id] ?? null;
   return `<p class="card-name">${escape_html(box.card_full_name)}</p>
-    <p class="card-where">${escape_html(box.card_where_words)}</p>${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks)}`;
+    <p class="card-where">${escape_html(box.card_where_words)}</p>${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}`;
 }
 
 function output_done_at(c: MapPaintContents): boolean {
@@ -379,16 +431,17 @@ function output_done_at(c: MapPaintContents): boolean {
 
 function io_block_html(which: "input" | "output", c: MapPaintContents): string {
   const io = c.layout.input_and_output;
+  const program = io?.program ?? "";
   if (which === "input") {
     return `<div class="io-block" data-io="input"><p class="io-heading">Input at start <span class="io-sub">what call 1 was given</span></p>
-      <pre class="io-data">${escape_html(io?.input_whole_text ?? "")}</pre></div>`;
+      <pre class="io-data">${escape_html(text_with_its_marks_drawn(io?.input_whole_text ?? "", program))}</pre></div>`;
   }
   const done = output_done_at(c);
   const says = c.whether_live
     ? "nothing yet: call 1 has not come out"
     : `Not yet, at this step.${io?.output_comes_at_words ? ` ${io.output_comes_at_words}` : ""}`;
   return `<div class="io-block" data-io="output"><p class="io-heading">Output at end <span class="io-sub">what call 1 gave back</span></p>
-    ${done ? `<pre class="io-data">${escape_html(io?.output_whole_text ?? "")}</pre>` : `<p class="not-yet-says">${escape_html(says)}</p>`}</div>`;
+    ${done ? `<pre class="io-data">${escape_html(text_with_its_marks_drawn(io?.output_whole_text ?? "", program))}</pre>` : `<p class="not-yet-says">${escape_html(says)}</p>`}</div>`;
 }
 
 function editable_input_html(c: MapPaintContents): string {
@@ -578,6 +631,19 @@ function glide_zoom(inst: MapInstance, factor: number): void {
 
 /* ======================= the whole run, small (screen §6.15) ======================= */
 
+/** The small whole-run picture fits at most 420 pixels wide and 150 high (screen §6.16, MAP4). */
+export function scale_of_the_small_whole_run_picture(
+  world_width: number,
+  world_height: number,
+  options: { whether_to_keep_the_10_1_width?: boolean } = {},
+): number {
+  if (!(world_width > 0) || !(world_height > 0)) {
+    return 1;
+  }
+  const widest = options.whether_to_keep_the_10_1_width ? 210 : 420;
+  return Math.min(widest / world_width, 150 / world_height);
+}
+
 function draw_minimap(inst: MapInstance): void {
   const c = inst.contents;
   if (!c) {
@@ -585,7 +651,7 @@ function draw_minimap(inst: MapInstance): void {
     return;
   }
   const { w, h } = world_size(inst);
-  const k = Math.min(210 / w, 150 / h);
+  const k = scale_of_the_small_whole_run_picture(w, h);
   inst.minimap.setAttribute("width", String(Math.round(w * k)));
   inst.minimap.setAttribute("height", String(Math.round(h * k)));
   const focus = focus_box_id(c);
@@ -606,7 +672,7 @@ function draw_minimap(inst: MapInstance): void {
 
 function jump_from_minimap(inst: MapInstance, event: Dom): void {
   const { w, h } = world_size(inst);
-  const k = Math.min(210 / w, 150 / h);
+  const k = scale_of_the_small_whole_run_picture(w, h);
   const rect = inst.minimap.getBoundingClientRect();
   hands_moved_the_map(inst);
   inst.shift_x = inst.viewport.clientWidth / 2 - ((event.clientX - rect.left) / k) * inst.scale;
@@ -700,6 +766,7 @@ function repaint_pinned_card(inst: MapInstance): void {
 
 function pin(inst: MapInstance, pinned: MapInstance["pinned"]): void {
   inst.pinned = pinned;
+  inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned?.kind === "box" ? pinned.box_id : null);
   inst.compare_card.hidden = true;
   hide_hover_now(inst);
   inst.pinned_card.innerHTML = "";
@@ -1030,10 +1097,86 @@ function wire_instance(inst: MapInstance): void {
   window_like.addEventListener?.("resize", () => apply_view(inst));
 }
 
+/**
+ * MAP1: a finished run opens at 100 percent (scale 1) with step 1's box at the top left of the
+ * visible map. It is not shrunk to fit the whole run; the small whole-run picture shows the shape.
+ * `whether_to_shrink_the_whole_run_instead` is the fault a gate row switches on: the old opening
+ * that fits the whole run into the window.
+ */
+export function opening_view_of_a_finished_run(
+  layout: CallTreeLayoutModel,
+  options: { whether_to_shrink_the_whole_run_instead?: boolean } = {},
+): {
+  scale: number;
+  shift_x: number;
+  shift_y: number;
+} {
+  const first_box_id = layout.steps[0]?.box_id;
+  const first_box = first_box_id ? layout.boxes.find((box) => box.box_id === first_box_id) : undefined;
+  if (options.whether_to_shrink_the_whole_run_instead) {
+    const scale = Math.min(
+      800 / Math.max(1, layout.world_width),
+      600 / Math.max(1, layout.world_height),
+      1,
+    );
+    return {
+      scale,
+      shift_x: first_box ? 20 - first_box.x * scale : 20,
+      shift_y: first_box ? 20 - first_box.y * scale : 20,
+    };
+  }
+  return {
+    scale: 1,
+    shift_x: first_box ? 20 - first_box.x : 20,
+    shift_y: first_box ? 20 - first_box.y : 20,
+  };
+}
+
+function open_a_finished_run_at_step_one(inst: MapInstance): void {
+  if (!inst.contents) {
+    return;
+  }
+  const view = opening_view_of_a_finished_run(inst.contents.layout);
+  inst.scale = view.scale;
+  inst.shift_x = view.shift_x;
+  inst.shift_y = view.shift_y;
+  apply_view(inst);
+}
+
+/**
+ * MAP2: follow goes to step 1 at 100 percent zoom. `whether_to_keep_the_opening_zoom` is the fault
+ * a gate row switches on: follow keeps the whole-run fit and the last step.
+ */
+export function follow_view_of_a_finished_run(
+  layout: CallTreeLayoutModel,
+  options: { whether_to_keep_the_opening_zoom?: boolean } = {},
+): {
+  scale: number;
+  box_id: string | undefined;
+} {
+  if (options.whether_to_keep_the_opening_zoom) {
+    const fit = Math.min(
+      800 / Math.max(1, layout.world_width),
+      600 / Math.max(1, layout.world_height),
+      1,
+    );
+    return { scale: fit, box_id: layout.steps[Math.min(1, layout.steps.length - 1)]?.box_id };
+  }
+  return { scale: 1, box_id: layout.steps[0]?.box_id };
+}
+
 function start_following(inst: MapInstance): void {
   inst.following = true;
   inst.follow_button.hidden = true;
   inst.last_follow_box_id = null;
+  if (inst.contents && !inst.contents.whether_live) {
+    const view = follow_view_of_a_finished_run(inst.contents.layout);
+    if (view.box_id) {
+      inst.last_follow_box_id = view.box_id;
+      bring_into_view(inst, view.box_id, view.scale);
+      return;
+    }
+  }
   follow_now(inst);
 }
 
@@ -1086,6 +1229,7 @@ export function paint_map_into_host(
     inst.contents = null;
     inst.world.innerHTML = "";
     inst.pinned = null;
+    inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
     inst.pinned_card.hidden = true;
     inst.compare_card.hidden = true;
     hide_hover_now(inst);
@@ -1097,6 +1241,7 @@ export function paint_map_into_host(
   inst.contents = contents;
   if (is_new) {
     inst.pinned = null;
+    inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
     inst.pinned_card.hidden = true;
     inst.compare_card.hidden = true;
     hide_hover_now(inst);
@@ -1127,8 +1272,8 @@ export function paint_map_into_host(
       inst.shift_y = 20;
       apply_view(inst);
     } else {
-      show_whole_run(inst, true);
-      /* After the whole-run fit, follow must not move the map until the person walks or moves it. */
+      // MAP1: a finished run opens at 100 percent, step 1's box at the top left, not shrunk to fit.
+      open_a_finished_run_at_step_one(inst);
       inst.following = false;
       inst.follow_button.hidden = false;
     }

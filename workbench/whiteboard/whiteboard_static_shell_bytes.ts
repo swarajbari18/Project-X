@@ -29,7 +29,8 @@ export const WHITEBOARD_INDEX_HTML = `<!DOCTYPE html>
 </html>
 `;
 
-export const WHITEBOARD_LAYOUT_CSS = `/* The whiteboard's one stylesheet (WB18, screen §1.6–7). Greys only: every state is a word plus a
+export function make_the_whiteboard_layout_css(options: { whether_a_long_name_is_cut?: boolean } = {}): string {
+  return `/* The whiteboard's one stylesheet (WB18, screen §1.6–7). Greys only: every state is a word plus a
    border or a pattern, never a hue. Every block below is copied from the part-14 picture that shows
    its rule (screen part 14), value for value; each block names its picture and its screen rule.
    Where two pictures draw the same element differently, the picture part 14 names for that rule wins;
@@ -1196,7 +1197,7 @@ button.day:hover {
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  ${options.whether_a_long_name_is_cut ? "white-space: nowrap; text-overflow: ellipsis; overflow: hidden;" : "overflow-wrap: anywhere;"}
 }
 
 .tag {
@@ -2012,3 +2013,7 @@ button.day:hover {
   white-space: nowrap;
 }
 `;
+}
+
+/** The page's stylesheet as it ships: no options on. */
+export const WHITEBOARD_LAYOUT_CSS = make_the_whiteboard_layout_css();
