@@ -40,6 +40,10 @@ export type StoreCannotRead = {
   ok: false;
   reason: "cannot_read";
   detail: string;
+  /** R86/R39: a down address lookup is also a typed fault with its rule id. */
+  outcome?: "fault";
+  reason_kind?: "store_unavailable";
+  rule_id?: string;
 };
 
 export type StoreReadOutcome<Value> =

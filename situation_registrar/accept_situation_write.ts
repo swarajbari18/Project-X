@@ -242,7 +242,7 @@ export async function accept_situation_write(
     options.review?.record_level_a({
       kind: "A-refuse",
       reason_kind: checks.reason_kind,
-      rule_id: checks.rule_id ?? "",
+      rule_id: checks.rule_id,
     });
     options.review?.record_builder_refusal(checks.reason_kind, checks.rule_id);
     options.review?.record_builder_door("accept_situation_write", "came_out");
@@ -305,7 +305,7 @@ export async function accept_situation_write(
       options.review?.record_level_a({
         kind: "A-refuse",
         reason_kind: save.reason_kind,
-        rule_id: save.rule_id ?? "",
+        rule_id: save.rule_id,
       });
       options.review?.record_builder_refusal(save.reason_kind, save.rule_id);
       options.review?.record_builder_door("accept_situation_write", "came_out");

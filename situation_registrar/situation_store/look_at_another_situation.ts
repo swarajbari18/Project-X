@@ -45,7 +45,13 @@ export type LookOutcome =
         waits: string[];
       };
     }
-  | { ok: false; reason_kind: "look_not_allowed"; rule_id: "R13"; detail: string };
+  | {
+      ok: false;
+      outcome: "refused";
+      reason_kind: "look_not_allowed";
+      rule_id: "R13";
+      detail: string;
+    };
 
 function holds_a_number(situation: { numbers: NumberHeld[] }, number: NumberHeld): boolean {
   return situation.numbers.some(
@@ -102,6 +108,7 @@ export function look_at_another_situation(
   if (!is_allowed(look_conditions_for(input))) {
     return {
       ok: false,
+      outcome: "refused",
       reason_kind: "look_not_allowed",
       rule_id: "R13",
       detail: `The worker on ${asking.situation_id} may not look at ${other.situation_id}: they share no person, no tied number and no opened-for link.`,
@@ -130,10 +137,17 @@ export function make_the_opened_for_situation_id(
     (named) => `of:${named.asking_situation_id}:${named.request_id}`,
 ):
   | { ok: true; value: string }
-  | { ok: false; reason_kind: "id_shape_wrong"; rule_id: "R19"; detail: string } {
+  | {
+      ok: false;
+      outcome: "refused";
+      reason_kind: "id_shape_wrong";
+      rule_id: "R19";
+      detail: string;
+    } {
   if (!/^[A-Za-z0-9_.-]{1,64}$/.test(input.request_id)) {
     return {
       ok: false,
+      outcome: "refused",
       reason_kind: "id_shape_wrong",
       rule_id: "R19",
       detail: `The request id ${input.request_id} does not match its locked shape.`,

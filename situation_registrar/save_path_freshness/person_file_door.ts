@@ -9,7 +9,15 @@
 
 export type PersonFileWriteResult =
   | { ok: true; already_held: boolean }
-  | { ok: false; reason: "person_file_write_failed" };
+  | {
+      ok: false;
+      reason: "person_file_write_failed";
+      /** R86/R67: the told-before-send person-file door fault carries its rule id. */
+      outcome?: "fault";
+      reason_kind?: "store_unavailable";
+      rule_id?: string;
+      detail?: string;
+    };
 
 /** A read that could not answer: typed, never undefined standing in for it. */
 export type PersonFileCannotRead = {
@@ -46,63 +54,6 @@ export type PersonFileDoor = {
     situation_id: string,
   ) => Promise<number | undefined | PersonFileCannotRead>;
 };
-
-export type InMemoryPersonFileDoor = PersonFileDoor & {
-  situation_ids_written_for_person: (person_id: string) => Promise<string[]>;
-  write_attempt_count: () => number;
-  fail_next_write: () => void;
-  clear_fail_next_write: () => void;
-};
-
-/**
- * Local double that obeys Spec no-op / fail shapes for person-file freshness.
- */
-export function create_in_memory_person_file_door(): InMemoryPersonFileDoor {
-  const held = new Map<string, Map<string, number>>();
-  let attempts = 0;
-  let fail_once = false;
-
-  function person_map(person_id: string): Map<string, number> {
-    let map = held.get(person_id);
-    if (map === undefined) {
-      map = new Map();
-      held.set(person_id, map);
-    }
-    return map;
-  }
-
-  return {
-    async write_taken_in_situation_version(input) {
-      attempts += 1;
-      if (fail_once) {
-        fail_once = false;
-        return { ok: false, reason: "person_file_write_failed" };
-      }
-      const map = person_map(input.person_id);
-      const existing = map.get(input.situation_id);
-      if (existing !== undefined && existing >= input.version_number) {
-        return { ok: true, already_held: existing === input.version_number };
-      }
-      map.set(input.situation_id, input.version_number);
-      return { ok: true, already_held: false };
-    },
-    async version_held_for_situation(person_id, situation_id) {
-      return held.get(person_id)?.get(situation_id);
-    },
-    async situation_ids_written_for_person(person_id) {
-      return [...(held.get(person_id)?.keys() ?? [])];
-    },
-    write_attempt_count() {
-      return attempts;
-    },
-    fail_next_write() {
-      fail_once = true;
-    },
-    clear_fail_next_write() {
-      fail_once = false;
-    },
-  };
-}
 
 /** The part of a Durable Object stub this door needs. */
 export type PersonFileObjectStub = {

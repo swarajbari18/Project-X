@@ -25,6 +25,7 @@ import {
 import {
   create_business_register_store_object,
   create_person_file_store_object,
+  create_refused_write_result,
   split_a_store_object_name,
   the_registrar_clock_reading_the_platform,
   type RefusedOrFaultWriteResult,
@@ -411,7 +412,26 @@ export class SituationStoreDurableObject {
 
     let situation_id = url.searchParams.get("situation_id") ?? "";
     let body: Record<string, unknown> = {};
-    if (request.method === "POST") {
+    let accept_write_body_is_bad = false;
+    if (request.method === "POST" && url.pathname === "/accept_write") {
+      try {
+        const parsed: unknown = await request.json();
+        if (
+          parsed !== null &&
+          typeof parsed === "object" &&
+          !Array.isArray(parsed)
+        ) {
+          body = parsed as Record<string, unknown>;
+        } else {
+          accept_write_body_is_bad = true;
+        }
+      } catch {
+        accept_write_body_is_bad = true;
+      }
+      if (typeof body.situation_id === "string" && situation_id.length === 0) {
+        situation_id = body.situation_id;
+      }
+    } else if (request.method === "POST") {
       try {
         const parsed: unknown = await request.json();
         body =
@@ -440,6 +460,24 @@ export class SituationStoreDurableObject {
     });
     if (!checked.ok) {
       return refused_response(checked);
+    }
+
+    if (accept_write_body_is_bad) {
+      // R36: a broken JSON, null or non-object body is a normal refusal
+      // envelope with its rule id, never an HTTP 500, and nothing is read or
+      // saved.
+      return Response.json({
+        result: create_refused_write_result(
+          "shape_wrong",
+          "R36",
+          "The request body is not JSON or is null.",
+        ),
+        outer_chain_steps: [],
+        pending_acting_hearers_after_write: [],
+        pending_freshness_hearers_after_write: [],
+        delivery_retry_alarm_armed: false,
+        tip_newest_version: null,
+      });
     }
 
     const belongs = ensure_the_situation_store_belongs_to(executor, {
@@ -570,6 +608,8 @@ export class SituationStoreDurableObject {
                 checked.situation_id,
                 version_number,
               ),
+        delivery_retry_alarm_armed:
+          neighbour_doors.delivery_retry_alarm.delivery_retry_wake_is_armed(),
         tip_newest_version: (() => {
           const tip = door.read_tip_snapshot_for_situation(checked.situation_id);
           return tip.ok ? tip.tip.newest_version : null;
@@ -1539,6 +1579,7 @@ export class SituationDurableObject {
         HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN:
           this.env.HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN,
       },
+      delivery_retry_alarm: the_objects_own_alarm_door_from(this.state.storage),
     });
   }
 
@@ -1577,7 +1618,31 @@ export class SituationDurableObject {
   }
 
   private async handle_accept_write(request: Request): Promise<Response> {
-    const raw_body: unknown = await request.json();
+    let raw_body: unknown;
+    try {
+      raw_body = await request.json();
+    } catch {
+      raw_body = null;
+    }
+    if (
+      raw_body === null ||
+      typeof raw_body !== "object" ||
+      Array.isArray(raw_body)
+    ) {
+      // R36: a broken or null body is a normal refusal envelope, never HTTP 500.
+      return Response.json({
+        result: create_refused_write_result(
+          "shape_wrong",
+          "R36",
+          "The request body is not JSON or is null.",
+        ),
+        outer_chain_steps: [],
+        pending_acting_hearers_after_write: [],
+        pending_freshness_hearers_after_write: [],
+        delivery_retry_alarm_armed: false,
+        tip_newest_version: null,
+      });
+    }
     const body = raw_body as SituationWriteHttpBody;
     const outer_chain_steps: OuterChainStepName[] = [];
     const result = await accept_situation_write(body.raw_write, {

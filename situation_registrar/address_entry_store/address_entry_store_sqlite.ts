@@ -118,6 +118,9 @@ export function look_up_the_person_for_an_address(
     return {
       ok: false,
       reason: "cannot_read",
+      outcome: "fault",
+      reason_kind: "store_unavailable",
+      rule_id: "R39",
       detail: `The Address entry store could not answer which person owns this address: ${
         error instanceof Error ? error.message : String(error)
       }`,

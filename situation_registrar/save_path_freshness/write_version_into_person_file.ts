@@ -31,7 +31,7 @@ export type WriteVersionIntoPersonFileInput = {
 export async function write_version_into_person_file(
   input: WriteVersionIntoPersonFileInput,
 ): Promise<PersonFileWriteResult> {
-  return input.person_file.write_taken_in_situation_version({
+  const written = await input.person_file.write_taken_in_situation_version({
     person_id: input.person_id,
     situation_id: input.situation_id,
     version_number: input.version_number,
@@ -44,4 +44,18 @@ export async function write_version_into_person_file(
     current_understanding: input.current_understanding,
     closed_or_open: input.closed_or_open,
   });
+  if (written.ok) return written;
+  // R67 / R86: a told-before-send person-file door that is down is a typed
+  // fault with the rule id this answer follows.
+  return {
+    ...written,
+    outcome: "fault",
+    reason_kind: "store_unavailable",
+    rule_id: "R67",
+    ...(written.detail === undefined
+      ? {
+          detail: `The person-file door for ${input.person_id} could not write version ${input.version_number} of ${input.situation_id}.`,
+        }
+      : {}),
+  };
 }
