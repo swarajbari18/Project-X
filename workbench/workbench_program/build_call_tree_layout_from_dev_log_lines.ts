@@ -18,6 +18,7 @@
 
 import { number_after_the_last_dash_in_a_call_id } from "../dev_log_machinery/dev_log_runtime/assign_display_line_number_for_incoming_dev_log_rows";
 import type { DevLogPlaceRow } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
+import { moment_kind_entry } from "../dev_log_machinery/moment_kinds/list_of_moment_kinds";
 
 export type DevLogLineForLayout = {
   call?: string;
@@ -119,6 +120,22 @@ export type ChangeSavedByCall = {
   step_index: number;
 };
 
+/**
+ * One stored moment of a call that is neither its going in, its coming out, a saved change nor a
+ * refusal: the kinds of table 1.4 drawn as one line each in the box (screen §7.5-6).
+ */
+export type RecordedMomentOfAKind = {
+  moment: string;
+  data: Record<string, unknown>;
+  /**
+   * The name of the line's place row: the field a field_changed line is about, the variable of a
+   * local_changed line (:351-352).
+   */
+  name: string;
+  /** The line of the moment's place row: its band in the card sits there (:1839). */
+  place_line: number;
+};
+
 export type RecordedCall = {
   call_id: string;
   call_number: number;
@@ -136,6 +153,8 @@ export type RecordedCall = {
   place_line: number;
   changes: ChangeSavedByCall[];
   refusal: { rule: string; words: string } | null;
+  /** The other kinds' moments of this call, in display order, one line each in the box. */
+  moments_of_other_kinds: RecordedMomentOfAKind[];
   /** The data of the line that opened the call (table 1.4: given, on, level). */
   went_in_data: Record<string, unknown> | null;
   /** The data of the line that closed the call (answer, left_by_error, on, saved). */
@@ -206,6 +225,17 @@ function whether_a_moment_closes_a_call(moment: string): boolean {
 /** The data of a line, on the new shape, or its old payload. */
 function data_or_payload(line: DevLogLineForLayout): Record<string, unknown> {
   return (line.data ?? line.payload ?? {}) as Record<string, unknown>;
+}
+
+/**
+ * The words the owner reads for a refused mark's reason kind (DL12, screen §9.2): the law's own
+ * words where it gives them (an empty change entry, :381), else the reason kind itself.
+ */
+function words_for_the_owner_of_a_refusal_reason(reason_kind: string): string {
+  if (reason_kind === "change_entry_has_neither_old_nor_new") {
+    return "a saved change had no old or new value";
+  }
+  return reason_kind;
 }
 
 function display_order(a: DevLogLineForLayout, b: DevLogLineForLayout): number {
@@ -291,6 +321,7 @@ export function read_recorded_run_from_dev_log_lines(
         place_line: Number(line.place_row?.line ?? 0),
         changes: [],
         refusal: null,
+        moments_of_other_kinds: [],
         went_in_data: data_or_payload(line),
         came_out_data: null,
         went_in_step_index: steps.length,
@@ -321,7 +352,10 @@ export function read_recorded_run_from_dev_log_lines(
       // stored the reason kind as data.refused.
       const refused_reason = (data_or_payload(line) as Record<string, unknown>).refused;
       if (typeof refused_reason === "string" && refused_reason !== "") {
-        call.refusal = { rule: refused_reason, words: refused_reason };
+        call.refusal = {
+          rule: refused_reason,
+          words: words_for_the_owner_of_a_refusal_reason(refused_reason),
+        };
       }
       steps.push({
         call_id,
@@ -349,6 +383,19 @@ export function read_recorded_run_from_dev_log_lines(
         rule: String(data.rule_id_or_plan_rule_name ?? ""),
         words: String(data.refusal_message_in_product_words ?? ""),
       };
+      continue;
+    }
+    // Every other kind of table 1.4 that lands in this call is kept in display order for its
+    // one line in the box (screen §7.5-6). The list of kinds is the one list (DL41): a moment
+    // it does not hold (an old name) is not drawn as a new kind.
+    const kind_entry = moment_kind_entry(moment);
+    if (kind_entry && kind_entry.what_it_does_to_a_call === "neither") {
+      call.moments_of_other_kinds.push({
+        moment,
+        place_line: Number(line.place_row?.line ?? 0),
+        data: data_or_payload(line),
+        name: String(line.place_row?.name ?? ""),
+      });
     }
   }
 
@@ -512,7 +559,8 @@ function boxes_in_tree_order(roots: DrawnBoxNode[]): DrawnBoxNode[] {
 /* ---------- the run page's map ---------- */
 
 export type MomentLineOnBox = {
-  label: "went in" | "changed" | "refused";
+  /** The kind's words for the screen (list_of_moment_kinds.ts): the small lighter label of the line. */
+  label: string;
   text: string;
   whether_refused: boolean;
   /** Steps before this one do not show this line (changed appears when it was saved). */
@@ -718,6 +766,14 @@ function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
       shown_from_step_index: null,
     });
   }
+  for (const moment of call.moments_of_other_kinds) {
+    out.push({
+      label: words_for_the_screen_of_a_moment(moment.moment),
+      text: text_of_a_moment_of_another_kind(moment),
+      whether_refused: moment.data.refused !== undefined,
+      shown_from_step_index: null,
+    });
+  }
   for (const change of call.changes) {
     out.push({
       label: "changed",
@@ -726,15 +782,96 @@ function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
       shown_from_step_index: change.step_index,
     });
   }
+  for (const entry of saved_entries_in(call.came_out_data)) {
+    out.push({
+      label: "changed",
+      text: changed_line_words_of_a_saved_entry(entry),
+      whether_refused: false,
+      shown_from_step_index: null,
+    });
+  }
   if (call.refusal) {
     out.push({
       label: "refused",
-      text: `${call.refusal.rule} · ${call.refusal.words}`,
+      text: refusal_line_words(call.refusal),
       whether_refused: true,
       shown_from_step_index: null,
     });
   }
   return out;
+}
+
+/** The small lighter label of a box line: the kind's own words from the one list of kinds (DL41). */
+function words_for_the_screen_of_a_moment(moment: string): string {
+  return moment_kind_entry(moment)?.words_for_the_screen ?? moment;
+}
+
+/** A data value as its line reads it: a copy is already text, anything else is written as JSON. */
+function text_of_a_data_value(value: unknown): string {
+  return typeof value === "string" ? value : one_line_json(value);
+}
+
+/**
+ * One moment's data, written for its one box line (screen §7.5-6). A field_changed line reads
+ * the field its place row names, the old value, an arrow and the new value, then the object's
+ * copy text, so the object's number (`Order #2`) is part of the line. Every other kind reads
+ * its data in the order table 1.4 lists it.
+ */
+function text_of_a_moment_of_another_kind(moment: RecordedMomentOfAKind): string {
+  const data = moment.data;
+  if (moment.moment === "field_changed") {
+    const field = moment.name || "field";
+    const before = data.old === undefined ? "" : text_of_a_data_value(data.old);
+    const after =
+      data.deleted === true ? "deleted" : data.new === undefined ? "" : text_of_a_data_value(data.new);
+    const change =
+      data.old === undefined && data.new === undefined && data.deleted !== true
+        ? field
+        : `${field}: ${before} → ${after}`;
+    return data.on === undefined ? change : `${change} · ${text_of_a_data_value(data.on)}`;
+  }
+  if (moment.moment === "local_changed") {
+    const name = moment.name || "local";
+    const before = data.old === undefined ? "" : `${text_of_a_data_value(data.old)} → `;
+    const line = `${name}: ${before}${text_of_a_data_value(data.new)}`;
+    return data.belongs_to === undefined
+      ? line
+      : `${line} · belongs to ${text_of_a_data_value(data.belongs_to)}`;
+  }
+  if (moment.moment === "getter_read") {
+    return [
+      `on ${text_of_a_data_value(data.on)}`,
+      data.left_by_error !== undefined
+        ? `left by error ${text_of_a_data_value(data.left_by_error)}`
+        : `answer ${text_of_a_data_value(data.answer)}`,
+    ].join(" · ");
+  }
+  if (moment.moment === "setter_write") {
+    const parts = [
+      `on ${text_of_a_data_value(data.on)}`,
+      `given ${text_of_a_data_value(data.given)}`,
+    ];
+    if (data.left_by_error !== undefined) {
+      parts.push(`left by error ${text_of_a_data_value(data.left_by_error)}`);
+    }
+    return parts.join(" · ");
+  }
+  if (moment.moment === "constructor_born") {
+    const parts = [`object ${text_of_a_data_value(data.object)}`];
+    if (data.given !== undefined && String(data.given) !== "") {
+      parts.push(`given ${text_of_a_data_value(data.given)}`);
+    }
+    if (data.made_through !== undefined) {
+      parts.push(`made through ${text_of_a_data_value(data.made_through)}`);
+    }
+    if (data.checked_by !== undefined) {
+      parts.push(`checked by ${text_of_a_data_value(data.checked_by)}`);
+    }
+    return parts.join(" · ");
+  }
+  return Object.entries(data)
+    .map(([key, value]) => `${key} ${text_of_a_data_value(value)}`)
+    .join(" · ");
 }
 
 /** The error's message is the one on the `run ended` line (DL18), when the run ended with an error. */
@@ -806,13 +943,24 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
       whether_error: false,
     });
   }
-  if (call.refusal) {
+  for (const entry of saved_entries_in(call.came_out_data)) {
     blocks.push({
-      heading: "refused",
-      text: `${call.refusal.rule}\n${call.refusal.words}`,
+      heading: "changed",
+      text: changed_block_words_of_a_saved_entry(entry),
       whether_error: false,
     });
   }
+  if (call.refusal) {
+    blocks.push({
+      heading: "refused",
+      text:
+        call.refusal.rule === call.refusal.words
+          ? call.refusal.rule
+          : `${call.refusal.rule}\n${call.refusal.words}`,
+      whether_error: false,
+    });
+  }
+  blocks.push(...card_blocks_of_the_new_kinds(call));
   if (call.came_out_data && !call.whether_threw) {
     blocks.push({
       heading: "came out",
@@ -826,6 +974,23 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
     blocks.push({ heading: "came out", text: "never came out", whether_error: false });
   }
   return blocks;
+}
+
+/**
+ * One block for each new kind the call recorded, headed by the kind's `words_for_the_screen`
+ * and holding every moment of that kind, one line each with its data (:1839, screen 11.9): the
+ * two writes of one local are lines of ONE local changed block, never one block for each.
+ */
+function card_blocks_of_the_new_kinds(call: RecordedCall): CardBlockOnRunMap[] {
+  const moments_by_kind = new Map<string, RecordedMomentOfAKind[]>();
+  for (const moment of call.moments_of_other_kinds) {
+    moments_by_kind.set(moment.moment, [...(moments_by_kind.get(moment.moment) ?? []), moment]);
+  }
+  return [...moments_by_kind.entries()].map(([moment, moments]) => ({
+    heading: words_for_the_screen_of_a_moment(moment),
+    text: moments.map((one) => lines_of_data_for_a_card(one.data)).join("\n"),
+    whether_error: false,
+  }));
 }
 
 /* ---------- the code of one call's card (screen §11.10–12, WB21) ---------- */
@@ -910,6 +1075,47 @@ function field_names_saved_in(data: Record<string, unknown> | null | undefined):
   return names;
 }
 
+/** The saved change entries of a came-out line, as the saved mark holds them (:381). */
+function saved_entries_in(
+  data: Record<string, unknown> | null | undefined,
+): Array<Record<string, unknown>> {
+  const saved = data?.saved;
+  if (saved === undefined || saved === null) {
+    return [];
+  }
+  const entries: unknown[] = Array.isArray(saved) ? saved : [saved];
+  return entries.filter(
+    (entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object",
+  );
+}
+
+/**
+ * "field: old → new", the field, what it was, an arrow, and what it became (screen §7.5). A new
+ * row has no old and a deleted row no new (:381), so that side of the arrow is empty.
+ */
+function changed_line_words_of_a_saved_entry(entry: Record<string, unknown>): string {
+  const before = entry.old === undefined ? "" : `${String(entry.old)} `;
+  const after = entry.new === undefined ? "" : ` ${String(entry.new)}`;
+  return `${String(entry.field ?? "")}: ${before}→${after}`;
+}
+
+/** The card's CHANGED block for one entry (screen §11.9): the field, then from and to what is there. */
+function changed_block_words_of_a_saved_entry(entry: Record<string, unknown>): string {
+  const lines = [String(entry.field ?? "")];
+  if (entry.old !== undefined) {
+    lines.push(`  from  ${String(entry.old)}`);
+  }
+  if (entry.new !== undefined) {
+    lines.push(`  to    ${String(entry.new)}`);
+  }
+  return lines.join("\n");
+}
+
+/** The box line of a refused mark: the reason kind, and the owner's words when they differ from it. */
+function refusal_line_words(refusal: { rule: string; words: string }): string {
+  return refusal.rule === refusal.words ? refusal.rule : `${refusal.rule} · ${refusal.words}`;
+}
+
 /**
  * The bands of one call's card (screen 11.11, :1839): "◂ calls N" on the called call's
  * `called_at_line`, "◂ came out" on this call's `left_from_line`, and "◂ changed <field>" on the
@@ -952,6 +1158,16 @@ function bands_of_the_card(
     for (const field of saved_by_this_call) {
       add(where_the_save_ran, `◂ changed ${field}`);
     }
+  }
+  /* From piece 10.5 each new kind's moment has a band on its place row's line: "◂ changed
+     <field>" for a field change, "◂ <words_for_the_screen> <name>" for the others, such as
+     "◂ getter read total" (:1839). */
+  for (const moment of call.moments_of_other_kinds) {
+    const words =
+      moment.moment === "field_changed"
+        ? `◂ changed ${moment.name}`
+        : `◂ ${words_for_the_screen_of_a_moment(moment.moment)} ${moment.name}`;
+    add(moment.place_line, words);
   }
   return [...by_line.entries()]
     .sort((left, right) => left[0] - right[0])
