@@ -28,3 +28,4 @@ deleted_classes = ["Tier1RunStoreDurableObject"]
 [[services]]
 binding = "DEV_LOG_SERVICE"
 service = "workbench-dev-log-service-simulation"
+entrypoint = "ReceiveDevLogLines"

@@ -16,12 +16,13 @@ export const REQUIRED_WORKBENCH_PROFILE_CONFIG_KEYS = [
   "whether_stories_auto_start_when_bench_starts",
   "whether_whiteboard_polls_run_store_during_live_run",
   "how_many_milliseconds_between_whiteboard_polls",
-  "which_stage_rules_apply_to_dev_log_depth",
   "whether_all_moment_kinds_are_recorded",
   "which_view_depth_on_whiteboard",
-  "whether_detail_lines_are_stored_in_run_store",
   "maximum_moment_lines_per_watched_call",
   "maximum_loop_iterations_logged_per_loop",
+  "maximum_unsent_bytes_held_by_one_program",
+  "maximum_temporary_line_bytes_kept_by_the_log_service",
+  "known_secret_field_names_for_redaction",
   "whether_scratch_watches_are_allowed",
   "path_to_story_registry_markdown_file",
   "which_story_id_to_run_when_i_trigger_manual_run",
@@ -31,9 +32,23 @@ export const REQUIRED_WORKBENCH_PROFILE_CONFIG_KEYS = [
   "whether_tests_use_movable_clocks_instead_of_wall_clock",
 ] as const;
 
-/** CFG5 — config keys for logging must match DL10 stage and view rules. */
+/**
+ * DL30: field names whose values are hidden while a copy is made. The same list in both profiles.
+ * A field name is a secret name when its lowercased text, with `-` read as `_`, equals a listed
+ * name or ends with `_` followed by one.
+ */
+export const KNOWN_SECRET_FIELD_NAMES_FOR_REDACTION = [
+  "password", "passwd", "passphrase", "secret", "client_secret", "token",
+  "access_token", "refresh_token", "id_token", "auth_token", "bearer_token",
+  "api_key", "apikey", "api_token", "x_api_key", "access_key", "access_key_id",
+  "secret_key", "private_key", "signing_key", "encryption_key", "master_key",
+  "session_key", "payment_key", "authorization", "proxy_authorization",
+  "cookie", "set_cookie", "session", "session_id", "credential", "credentials",
+  "card_number", "cvc", "cvv", "pin", "otp", "mfa_code", "webhook_secret",
+] as const;
+
+/** CFG5 - the keys DL10 reads: one recording switch and the view depth. */
 export const DL10_LOGGING_CONFIG_KEYS = [
-  "which_stage_rules_apply_to_dev_log_depth",
   "whether_all_moment_kinds_are_recorded",
   "which_view_depth_on_whiteboard",
 ] as const;

@@ -6,7 +6,6 @@ import {
 } from "./list_workbench_profile_config_keys";
 
 const ON_OFF = new Set(["on", "off"]);
-const STAGE_RULES = new Set(["development", "simulation", "beta", "production"]);
 const VIEW_DEPTHS = new Set(["surface", "detail_1", "detail_2"]);
 const OUTSIDE_SYSTEMS = new Set(["minimal", "full"]);
 const WB19_VISIBILITY = new Set(["hidden", "shown"]);
@@ -64,14 +63,6 @@ export function validateWorkbenchProfileObject(
     });
   }
 
-  const stage = record.which_stage_rules_apply_to_dev_log_depth;
-  if (typeof stage !== "string" || !STAGE_RULES.has(stage)) {
-    errors.push({
-      code: "CFG5_stage",
-      message: `which_stage_rules_apply_to_dev_log_depth must be one of ${[...STAGE_RULES].join(", ")}.`,
-    });
-  }
-
   const recordAll = record.whether_all_moment_kinds_are_recorded;
   if (typeof recordAll !== "string" || !ON_OFF.has(recordAll)) {
     errors.push({
@@ -112,6 +103,27 @@ export function validateWorkbenchProfileObject(
       code: "CFG3_wb19",
       message:
         "whether_whiteboard_shows_simulation_start_and_scale_controls must be hidden or shown.",
+    });
+  }
+
+  for (const key of [
+    "maximum_unsent_bytes_held_by_one_program",
+    "maximum_temporary_line_bytes_kept_by_the_log_service",
+  ]) {
+    const value = record[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 1) {
+      errors.push({
+        code: "CFG3_byte_cap",
+        message: `${key} must be a positive number of bytes.`,
+      });
+    }
+  }
+
+  const secretNames = record.known_secret_field_names_for_redaction;
+  if (!Array.isArray(secretNames) || secretNames.some((name) => typeof name !== "string")) {
+    errors.push({
+      code: "DL30_secret_names",
+      message: "known_secret_field_names_for_redaction must be a list of field names.",
     });
   }
 

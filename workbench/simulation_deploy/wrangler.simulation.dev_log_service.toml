@@ -5,13 +5,14 @@ compatibility_date = "2024-11-01"
 compatibility_flags = [ "nodejs_compat" ]
 
 [[durable_objects.bindings]]
-name = "DEV_LOG_COORDINATOR"
-class_name = "DevLogServiceCoordinator"
-
-[[durable_objects.bindings]]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
 
 [[migrations]]
 tag = "v1-simulation"
-new_sqlite_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
+new_sqlite_classes = ["Tier1RunStoreDurableObject"]
+
+# The simulation deployed the coordinator before piece 10.2. It is deleted with its ledger.
+[[migrations]]
+tag = "v2-simulation-coordinator-removed"
+deleted_classes = ["DevLogServiceCoordinator"]

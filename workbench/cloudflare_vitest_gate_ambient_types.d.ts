@@ -3,7 +3,6 @@
 interface Env {
   RUN_STORE: DurableObjectNamespace;
   WORKBENCH_HOME_CATALOG: DurableObjectNamespace;
-  DEV_LOG_COORDINATOR: DurableObjectNamespace;
   NAMED_CLOCK_ALARM_PROBE: DurableObjectNamespace;
   NAMED_CLOCK_ALARM_SCHEDULE_LEDGER: DurableObjectNamespace;
   WORKBENCH_PROGRAM: { fetch: typeof fetch };
@@ -14,4 +13,10 @@ interface Env {
 
 declare module "cloudflare:test" {
   interface ProvidedEnv extends Env {}
+}
+
+/** Text files imported as text by the gate (Vite's `?raw`). */
+declare module "*?raw" {
+  const text: string;
+  export default text;
 }

@@ -1,4 +1,4 @@
-import type { WorkbenchProfileConfig } from "./list_workbench_profile_config_keys";
+import { KNOWN_SECRET_FIELD_NAMES_FOR_REDACTION, type WorkbenchProfileConfig } from "./list_workbench_profile_config_keys";
 
 /**
  * Same keys as the .jsonc profile files, bundled for the Worker (no disk at edge).
@@ -12,12 +12,13 @@ export const BUNDLED_LAPTOP_QUIET_PROFILE_CONFIG = {
   whether_stories_auto_start_when_bench_starts: "off",
   whether_whiteboard_polls_run_store_during_live_run: "on",
   how_many_milliseconds_between_whiteboard_polls: 500,
-  which_stage_rules_apply_to_dev_log_depth: "development",
   whether_all_moment_kinds_are_recorded: "on",
   which_view_depth_on_whiteboard: "detail_2",
-  whether_detail_lines_are_stored_in_run_store: "on",
   maximum_moment_lines_per_watched_call: 10000,
   maximum_loop_iterations_logged_per_loop: 500,
+  maximum_unsent_bytes_held_by_one_program: 33554432,
+  maximum_temporary_line_bytes_kept_by_the_log_service: 67108864,
+  known_secret_field_names_for_redaction: [...KNOWN_SECRET_FIELD_NAMES_FOR_REDACTION],
   whether_scratch_watches_are_allowed: "on",
   path_to_story_registry_markdown_file: "story_registry.md",
   which_story_id_to_run_when_i_trigger_manual_run: "",
@@ -35,12 +36,13 @@ export const BUNDLED_FULL_SIMULATION_PROFILE_CONFIG = {
   whether_stories_auto_start_when_bench_starts: "off",
   whether_whiteboard_polls_run_store_during_live_run: "on",
   how_many_milliseconds_between_whiteboard_polls: 500,
-  which_stage_rules_apply_to_dev_log_depth: "simulation",
   whether_all_moment_kinds_are_recorded: "on",
   which_view_depth_on_whiteboard: "surface",
-  whether_detail_lines_are_stored_in_run_store: "on",
   maximum_moment_lines_per_watched_call: 10000,
   maximum_loop_iterations_logged_per_loop: 500,
+  maximum_unsent_bytes_held_by_one_program: 33554432,
+  maximum_temporary_line_bytes_kept_by_the_log_service: 67108864,
+  known_secret_field_names_for_redaction: [...KNOWN_SECRET_FIELD_NAMES_FOR_REDACTION],
   whether_scratch_watches_are_allowed: "off",
   path_to_story_registry_markdown_file: "story_registry.md",
   which_story_id_to_run_when_i_trigger_manual_run: "",

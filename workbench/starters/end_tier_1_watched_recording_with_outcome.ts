@@ -2,8 +2,9 @@ import {
   send_the_held_lines_once_and_close_the_recording,
   wait_until_no_call_of_this_recording_is_open,
 } from "../dev_log_machinery/dev_log_runtime/hold_dev_log_lines_until_send";
+import { make_one_line } from "../dev_log_machinery/dev_log_runtime/make_one_line";
 import type { DevLogServiceBindingEnv } from "../dev_log_machinery/dev_log_runtime/push_dev_log_batch_to_dev_log_service";
-import { record_semantic_dev_log_line } from "../dev_log_machinery/dev_log_runtime/record_semantic_dev_log_line";
+import { make_the_data_of_a_run_that_ended } from "../dev_log_machinery/moment_kinds/run_ended/make_this_line";
 
 export type EndTier1Env = DevLogServiceBindingEnv;
 
@@ -20,11 +21,14 @@ export async function end_tier_1_watched_recording_with_outcome(
     error_message?: string;
   },
 ): Promise<void> {
-  const payload: Record<string, unknown> = { outcome: outcome.outcome };
-  if (outcome.outcome === "error" && outcome.error_message) {
-    payload.error_message = outcome.error_message;
-  }
   await wait_until_no_call_of_this_recording_is_open();
-  record_semantic_dev_log_line("run ended", payload, "0");
+  make_one_line({
+    moment: "run ended",
+    place: 0,
+    call: "0",
+    called_by: "0",
+    position: "0",
+    data: make_the_data_of_a_run_that_ended(outcome),
+  });
   await send_the_held_lines_once_and_close_the_recording(env);
 }
