@@ -423,38 +423,38 @@ Top-level folders under the Situation Registrar component. The four path folders
 
 ## Module specification — `notice_delivery/`
 
-**Folder Given.** Pending notice rows exist on this situation’s store after `situation_save` committed. Required save-path freshness writes have landed, or they remain as pending rows retried here (including leftover person-file / register freshness rows). Acting hearers were fixed when rows were built from the hearer table; freshness destinations were fixed with the save; delivery does not re-judge. Answered-from-holds rows name memory and knowledge only — not the situation worker. <!-- ND-GIVEN; PA4 PA5 PA6; registrar Q9 step 4 -->
+**Folder Given.** Pending rows exist on this situation’s store after `situation_save` committed. Required save-path writes have landed, or they remain as pending rows retried here. Acting hearers were fixed when rows were built from the hearer table; delivery does not re-judge. Answered-from-holds rows name memory and knowledge only — not the situation worker.
 
 **Problem this folder prevents.** A saved version with no part reacting (lost notice after crash). A retried notice applied twice as if new (second copy must change nothing).
 
-**Scope.** Drain pending rows: deliver, retry until done, second delivery harmless. Stays in this Spec — not a second notices Spec. Does not append versions, run write_checks, or send customer channel messages.
+**Scope.** Drain pending rows: deliver, retry until done, second delivery harmless. Does not append versions, run write_checks, or send customer channel messages.
 
 **Words.** **At least once** means keep trying until success; duplicates may occur. **Second copy does nothing** means the hearer ignores a notice already applied and/or the row is marked delivered. A **delivery-retry alarm** wakes this situation Durable Object to finish undelivered rows. It is not a wait **time signal** (those are set by the situation worker for due times).
 
-**Mechanism.** After commit (and after required freshness), load undelivered rows → deliver each to its hearer → mark delivered on success → on failure leave pending and arm retry alarm. Hearers that need exact truth read the situation the notice names.
+**Mechanism.** The object’s own alarm drives delivery and retries. After commit (and after freshness), the write path calls `arm_retry_alarm` for the current time and returns; it never runs the drain inside the writer’s request. The alarm’s run loads undelivered rows → delivers each to its hearer → marks delivered on success → on failure leaves pending and counts the try → if any remain, `arm_retry_alarm` keeps the next-try time in a row and sets the alarm. When the alarm runs, the object drains again and re-arms from its stored schedule. The schedule is the object’s own because Cloudflare’s automatic alarm retries are limited. `arm_retry_alarm` is the only function that calls `setAlarm`.
 
-**Rejected.** Exactly-once network. Writer broadcasts to hearers. A separate Spec owns delivery. Queue required on day one. Conflating wait time-signals with delivery-retry alarms. Re-deciding PL-10 / hearer table at deliver time.
+**Rejected.** Exactly-once network. Writer broadcasts to hearers. A separate Spec owns delivery. Queue required on day one. Conflating wait time-signals with delivery-retry alarms. Re-deciding the hearer table at deliver time. A Set standing in for the alarm.
 
-**Patterns (product check).** At-least-once delivery with idempotent hearer. Outbox drain (pending → deliver → mark). Durable Object alarm for retry.
+**Patterns (product check).** At-least-once delivery with idempotent hearer. Outbox drain (pending → deliver → mark). Durable Object alarm for retry, re-armed from stored rows.
 
-**Who may call whom.** Registrar write path after freshness, or this object’s retry alarm, calls `run_deliver_pending_notices`. Only this folder marks notice rows delivered. Does not append versions; does not call AI; does not set wait time-signals.
+**Who may call whom.** Registrar write path after freshness, or this object’s alarm handler, calls `run_deliver_pending_notices`. Only this folder marks notice rows delivered. Does not append versions; does not call AI; does not set wait time-signals.
 
-**Security (six questions).** Branches: isolation, application security (typed notice payload), overload (retry backoff), logging, hardening. Actors: same-business hearers; situation object binding. Cross-shop: must not deliver Bloom’s notice into Bob’s parts. AI-as-attacker: notice body is typed save fields, not CRM prose as orders. Kill switch: pause deliver loop / stop arming alarms; pending rows remain. New reach: only Tend hearer doors already in architecture.
+**Security (six questions).** Branches: isolation, application security (typed notice payload), overload (retry backoff), logging, hardening. Actors: same-business hearers; situation object binding. Cross-shop: must not deliver Bloom’s notice into Bob’s parts. AI-as-attacker: notice body is typed save fields, not CRM prose as orders. Kill switch: pause delivery; pending rows remain. New reach: only Tend hearer doors already in architecture.
 
-**Compliance.** Supports reliable internal signalling that a change happened. Does not send WhatsApp/email; communication layer does outbound to people.
+**Compliance.** Supports reliable internal signalling that a change happened. Does not send WhatsApp/email; the communication layer does outbound to people.
 
-**Negative preparation.** Crash after commit before deliver → rows remain; alarm retries. Hearer down → pending; retry; version stays. Second deliver → no-op. Answered-from-holds → must not wake situation worker to reason. Link rows → no acting hearer.
+**Negative preparation.** Crash after commit before deliver → rows remain; alarm retries. Hearer down → pending; retry; version stays. Second deliver → no-op. Answered-from-holds → must not wake situation worker to reason. A slow or failing hearer never changes the writer’s answer.
 
-**Transport (first day).** Direct invoke to the hearer plus pending rows plus delivery-retry alarm. A platform queue in front of every notice waits for measurement. Confirm in simulation that deliver cannot run before the situation transaction has committed.
+**Transport (first day).** Direct invoke to the hearer plus pending rows plus the object’s own alarm with a stored schedule. A platform queue in front of every notice waits for measurement. Delivery never runs before the situation transaction has committed.
 
 ### Files
 
 | File | Product job |
 |---|---|
-| `run_deliver_pending_notices` | Load undelivered rows; deliver each; arm retry if any remain |
-| `deliver_one_pending_notice` | Invoke one hearer’s door with situation id, version, and kind |
+| `run_deliver_pending_notices` | Load undelivered rows; deliver each; count tries; mark on success; arm retry if any remain |
+| `deliver_one_pending_notice` | Invoke one hearer’s door with situation id, version, kind, and hearer |
 | `mark_notice_delivered` | Mark the row done after success (or confirm hearer already applied) |
-| `arm_retry_alarm` | Schedule this situation object to wake and retry undelivered rows |
+| `arm_retry_alarm` | Keep the next-try time in a row and set this object’s alarm when undelivered rows remain |
 
 ### Module specification per file
 
@@ -464,7 +464,7 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | One door that drains pending notices for this situation. |
 | Shape | Plain function on the situation Durable Object path. |
-| Calls | Load undelivered → `deliver_one_pending_notice` per row → `mark_notice_delivered` on success → `arm_retry_alarm` if any remain. |
+| Calls | Load undelivered → `deliver_one_pending_notice` per row with a 10-second time limit → count the try → `mark_notice_delivered` on success → `arm_retry_alarm` if any remain. |
 | On failure | Leave failed rows pending; arm retry; do not roll back the version. |
 | Does not | Rebuild the hearer table; append versions; set wait time-signals. |
 
@@ -473,9 +473,9 @@ Top-level folders under the Situation Registrar component. The four path folders
 | Topic | Rule |
 |---|---|
 | Product job | Hand one pending notice to its hearer. |
-| Shape | Plain function. |
-| Algorithm | Invoke the hearer named on the row with typed payload (situation, version, kind). Do not invent extra hearers. |
-| Does not | Mark delivered itself unless the runner’s contract says so after success; call AI; send customer messages. |
+| Shape | Plain function; the hearer door is asynchronous. |
+| Algorithm | Invoke the hearer named on the row with typed payload (situation, version, kind, hearer). Do not invent extra hearers. |
+| Does not | Mark delivered itself; call AI; send customer messages. |
 | On failure | Return failure to the runner; row stays pending. |
 
 **`mark_notice_delivered`**
@@ -483,10 +483,10 @@ Top-level folders under the Situation Registrar component. The four path folders
 | Topic | Rule |
 |---|---|
 | Product job | Record that this pending row is done so retries stop. |
-| Shape | Plain function; writes this situation’s notice rows. |
-| Algorithm | Mark delivered after successful deliver; if the hearer reports already-applied, mark delivered too (second copy harmless). |
+| Shape | Plain function; writes this situation’s pending rows. |
+| Algorithm | Mark delivered after successful deliver; if the hearer reports already-applied, mark delivered too (second copy harmless). A failed mark leaves the row pending. |
 | Does not | Delete version history; deliver again. |
-| On failure | Typed failure; runner may retry mark or leave for next alarm. |
+| On failure | Typed failure; runner leaves the row for the next alarm. |
 
 **`arm_retry_alarm`**
 
@@ -494,9 +494,12 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | Ensure undelivered rows get another wake. |
 | Shape | Plain function using this Durable Object’s alarm. |
-| Algorithm | If undelivered rows remain, schedule a retry wake with backoff the Spec locks in Exact later; if none remain, do not leave a useless alarm. |
-| Does not | Set wait due-time signals for people/dates; replace check-in logic. |
-| On failure | Surface failure; pending rows still exist for a later wake or restart rebuild of alarms. |
+| Algorithm | It is the only function that calls `setAlarm`. If undelivered rows remain, keep the next-try time in a stored row and call `setAlarm` for it with the gap R80 sets; if none remain, clear the row and leave no useless alarm. When `pause_notice_delivery` is on, it calls no `setAlarm`, keeps the stored next-try time, and answers `{ ok: true, armed: false }`. |
+| Does not | Set wait due-time signals for people or dates; replace check-in logic. |
+| On failure | Surface failure; pending rows and the stored next-try time still exist for a later wake or restart rebuild of the alarm. |
+
+---
+
 ## The four stores
 
 Each store is a Durable Object class running Tend’s own code, with its own SQLite and one writer: the Situation Registrar. Each object records its shop at first use and refuses any other. <!-- decisions 43–47 -->
