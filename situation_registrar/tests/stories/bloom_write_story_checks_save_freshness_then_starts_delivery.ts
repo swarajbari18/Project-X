@@ -164,9 +164,9 @@ export async function run_bloom_write_story_checks_save_freshness_then_starts_de
     );
   }
   const body = (await read.json()) as {
-    lines: Array<{ moment: string; run: string }>;
+    lines: Array<{ moment: string; program: string }>;
   };
-  const for_recording = body.lines.filter((line) => line.run === recording_key);
+  const for_recording = body.lines;
   const run_ended_line_count = for_recording.filter(
     (line) => line.moment === "run ended",
   ).length;

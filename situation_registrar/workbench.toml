@@ -5,3 +5,9 @@ whether_instrumentation_runs = true
 
 # Spec DL26: tests/ holds the gate and story harnesses; they are copied as written, not instrumented.
 ignore_folders = ["tests"]
+
+# The health route opens no recording: no key, no line, no send (laptop live watch G).
+paths_never_watched = ["/health"]
+
+# `token` here is a lookup key made of a row's own ids joined by NUL characters, not a secret.
+names_that_are_not_secrets = ["token"]

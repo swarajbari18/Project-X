@@ -68,14 +68,14 @@ function assert_workbench_toml_is_instrumentation_only(): void {
   }
 }
 
-function assert_entry_wraps_once_and_product_folders_do_not_import_workbench(): void {
+function assert_entry_is_plain_product_code_and_product_folders_do_not_import_workbench(): void {
   const entry = readFileSync(
     join(COMPONENT_ROOT, "registrar_watched_worker_entry.ts"),
     "utf8",
   );
-  if (!entry.includes("wrap_worker_handler_for_watched_run")) {
+  if (entry.includes("from \"../workbench/") || entry.includes("@project-x/workbench")) {
     fail(
-      "Worker entry must wrap fetch once with wrap_worker_handler_for_watched_run.",
+      "Worker entry must be plain product code: the build step writes the marks into its copy, so the original imports nothing from the workbench (PR11).",
     );
   }
   if (!entry.includes("SituationDurableObject")) {
@@ -96,7 +96,7 @@ function assert_entry_wraps_once_and_product_folders_do_not_import_workbench(): 
         source.includes("from \"../workbench/") ||
         source.includes("from '@project-x/workbench") ||
         source.includes('from "@project-x/workbench') ||
-        source.includes("wrap_worker_handler_for_watched_run")
+        source.includes("watch_one_fetch_handler")
       ) {
         fail(
           `Product folder ${folder}/${file} must not import workbench (PR11).`,
@@ -144,7 +144,7 @@ function assert_doubles_are_named_as_doubles(): void {
 assert_consumer_owns_packaging_files();
 assert_wrangler_build_and_bindings();
 assert_workbench_toml_is_instrumentation_only();
-assert_entry_wraps_once_and_product_folders_do_not_import_workbench();
+assert_entry_is_plain_product_code_and_product_folders_do_not_import_workbench();
 assert_durable_object_calls_accept_not_restitch();
 assert_doubles_are_named_as_doubles();
 console.log(

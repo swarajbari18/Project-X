@@ -14,10 +14,6 @@ name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
 [[durable_objects.bindings]]
-name = "DEV_LOG_COORDINATOR"
-class_name = "DevLogServiceCoordinator"
-
-[[durable_objects.bindings]]
 name = "SITUATION"
 class_name = "SituationDurableObject"
 
@@ -26,7 +22,6 @@ tag = "v1-registrar-stories"
 new_sqlite_classes = [
   "Tier1RunStoreDurableObject",
   "WorkbenchHomeCatalogDurableObject",
-  "DevLogServiceCoordinator",
 ]
 
 [[migrations]]
@@ -40,3 +35,4 @@ service = "situation-registrar-stories"
 [[services]]
 binding = "DEV_LOG_SERVICE"
 service = "situation-registrar-stories"
+entrypoint = "ReceiveDevLogLines"

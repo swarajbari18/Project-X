@@ -158,9 +158,9 @@ export async function run_bloom_read_story_tip_and_person_file_hold_for_version(
     throw new Error("Reading the run store after the Bloom read story failed.");
   }
   const body = (await read.json()) as {
-    lines: Array<{ moment: string; run: string }>;
+    lines: Array<{ moment: string; program: string }>;
   };
-  const for_recording = body.lines.filter((line) => line.run === recording_key);
+  const for_recording = body.lines;
   const run_ended_line_count = for_recording.filter(
     (line) => line.moment === "run ended",
   ).length;

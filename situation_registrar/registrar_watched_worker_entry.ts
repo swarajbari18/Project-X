@@ -1,30 +1,31 @@
 /**
  * Watched Worker entry for the Situation Registrar consumer.
- * This entry is the only registrar file that imports workbench: it wraps fetch for
- * watched-run wiring (PR11), calls the situation Durable Object through the recording
- * door, and exports the situation class wrapped for the recording door.
- * Product modules under write_checks / situation_save / save_path_freshness /
- * notice_delivery must not import workbench.
+ *
+ * This is plain product code: it imports nothing from the workbench. The build step writes the
+ * marks into a copy of it (the entry wrap and the export wrap), and the mark on each outside call
+ * carries the recording door value into the situation Durable Object by itself (WR7, PR11).
+ *
+ * Product modules under write_checks / situation_save / save_path_freshness / notice_delivery
+ * import nothing from the workbench either.
  */
 
-import { call_durable_object_with_recording_door } from "../workbench/dev_log_machinery/dev_log_runtime/call_durable_object_with_recording_door";
-import { wrap_durable_object_class_for_recording_door } from "../workbench/dev_log_machinery/dev_log_runtime/restore_recording_context_at_durable_object_door";
-import { wrap_worker_handler_for_watched_run } from "../workbench/dev_log_machinery/dev_log_runtime/wrap_worker_handler_for_watched_run";
-import { SituationDurableObject as SituationDurableObjectWithoutRecordingDoor } from "./situation_durable_object";
-
-/**
- * The class Wrangler registers for the SITUATION binding: the product class, wrapped so each
- * request restores the recording the calling Worker had and sends the object's own lines.
- */
-export const SituationDurableObject = wrap_durable_object_class_for_recording_door(
-  SituationDurableObjectWithoutRecordingDoor,
-);
+export { SituationDurableObject } from "./situation_durable_object";
 
 export type RegistrarWatchedWorkerEnv = {
   SITUATION: DurableObjectNamespace;
   DEV_LOG_SERVICE: { fetch: typeof fetch };
   whether_scratch_watches_are_allowed?: boolean;
 };
+
+/** Calls the situation Durable Object as product code would: the mark on this call adds the door. */
+function call_situation_object(
+  stub: DurableObjectStub,
+  request_or_url: Request | string,
+): Promise<Response> {
+  return stub.fetch(
+    typeof request_or_url === "string" ? new Request(request_or_url) : request_or_url,
+  );
+}
 
 export async function handle_registrar_watched_request(
   request: Request,
@@ -46,16 +47,14 @@ export async function handle_registrar_watched_request(
 
   if (
     request.method === "POST" &&
-    (url.pathname === "/situation/accept_write" ||
-      url.pathname === "/accept_write")
+    (url.pathname === "/situation/accept_write" || url.pathname === "/accept_write")
   ) {
     if (!situation_id) {
       const preview = (await request.clone().json().catch(() => null)) as {
         raw_write?: { situation_id?: string };
         situation_id?: string;
       } | null;
-      const from_body =
-        preview?.raw_write?.situation_id ?? preview?.situation_id ?? "";
+      const from_body = preview?.raw_write?.situation_id ?? preview?.situation_id ?? "";
       if (!from_body) {
         return new Response(
           "Accept write needs situation_id (query, header, or body) so the situation Durable Object can be addressed.",
@@ -63,9 +62,8 @@ export async function handle_registrar_watched_request(
         );
       }
       const id = env.SITUATION.idFromName(String(from_body));
-      const stub = env.SITUATION.get(id);
-      return call_durable_object_with_recording_door(
-        stub,
+      return call_situation_object(
+        env.SITUATION.get(id),
         new Request("https://situation/accept_write", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -74,9 +72,8 @@ export async function handle_registrar_watched_request(
       );
     }
     const id = env.SITUATION.idFromName(situation_id);
-    const stub = env.SITUATION.get(id);
-    return call_durable_object_with_recording_door(
-      stub,
+    return call_situation_object(
+      env.SITUATION.get(id),
       new Request("https://situation/accept_write", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -85,10 +82,7 @@ export async function handle_registrar_watched_request(
     );
   }
 
-  if (
-    request.method === "POST" &&
-    url.pathname === "/situation/drain_pending"
-  ) {
+  if (request.method === "POST" && url.pathname === "/situation/drain_pending") {
     if (!situation_id) {
       return new Response(
         "Drain pending needs situation_id so leftover notices can finish on that object.",
@@ -96,9 +90,8 @@ export async function handle_registrar_watched_request(
       );
     }
     const id = env.SITUATION.idFromName(situation_id);
-    const stub = env.SITUATION.get(id);
-    return call_durable_object_with_recording_door(
-      stub,
+    return call_situation_object(
+      env.SITUATION.get(id),
       new Request("https://situation/drain_pending", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -112,28 +105,22 @@ export async function handle_registrar_watched_request(
       return new Response("Read tip needs situation_id.", { status: 400 });
     }
     const id = env.SITUATION.idFromName(situation_id);
-    const stub = env.SITUATION.get(id);
-    return call_durable_object_with_recording_door(
-      stub,
+    return call_situation_object(
+      env.SITUATION.get(id),
       `https://situation/read_tip?situation_id=${encodeURIComponent(situation_id)}`,
     );
   }
 
-  if (
-    request.method === "GET" &&
-    url.pathname === "/situation/read_person_file_hold"
-  ) {
+  if (request.method === "GET" && url.pathname === "/situation/read_person_file_hold") {
     const person_id = url.searchParams.get("person_id") ?? "";
     if (!situation_id || !person_id) {
-      return new Response(
-        "Read person-file hold needs situation_id and person_id.",
-        { status: 400 },
-      );
+      return new Response("Read person-file hold needs situation_id and person_id.", {
+        status: 400,
+      });
     }
     const id = env.SITUATION.idFromName(situation_id);
-    const stub = env.SITUATION.get(id);
-    return call_durable_object_with_recording_door(
-      stub,
+    return call_situation_object(
+      env.SITUATION.get(id),
       `https://situation/read_person_file_hold?situation_id=${encodeURIComponent(situation_id)}&person_id=${encodeURIComponent(person_id)}`,
     );
   }
@@ -144,21 +131,12 @@ export async function handle_registrar_watched_request(
   );
 }
 
-const wrapped = wrap_worker_handler_for_watched_run(
-  async (request, env, _ctx) =>
-    handle_registrar_watched_request(
-      request,
-      env as unknown as RegistrarWatchedWorkerEnv,
-    ),
-  { paths_never_watched: ["/health"] },
-);
-
 export default {
   async fetch(
     request: Request,
     env: RegistrarWatchedWorkerEnv,
-    ctx: ExecutionContext,
+    _ctx: ExecutionContext,
   ): Promise<Response> {
-    return wrapped(request, env as never, ctx);
+    return handle_registrar_watched_request(request, env);
   },
 };
