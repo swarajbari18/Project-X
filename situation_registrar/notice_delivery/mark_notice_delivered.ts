@@ -7,6 +7,11 @@ export type MarkNoticeDeliveredInput = {
   version_number: number;
   hearer: string;
   notice_kind: string;
+  /**
+   * The situation the notice came from, present on an owed-arrival row: the
+   * row is identified by all five parts (R85), absent being the empty string.
+   */
+  from_situation_id?: string;
   review?: ProductReviewRecorder;
 };
 
@@ -17,7 +22,8 @@ export type MarkNoticeDeliveredResult =
 /**
  * Record that this pending notice row is done so retries stop.
  * Marks after successful deliver; if the hearer already applied, mark too
- * (second copy harmless). Does not delete version history or deliver again.
+ * (second copy harmless). The row is the one the five-part key names (R85).
+ * Does not delete version history or deliver again.
  */
 export function mark_notice_delivered(
   input: MarkNoticeDeliveredInput,
@@ -27,6 +33,7 @@ export function mark_notice_delivered(
     version_number: input.version_number,
     hearer: input.hearer,
     notice_kind: input.notice_kind,
+    from_situation_id: input.from_situation_id ?? "",
   });
   if (!result.ok) {
     return { ok: false, reason: "pending_row_missing" };

@@ -1,6 +1,7 @@
 import type { PendingNoticeRow } from "../shapes/pending_notice_row";
 import type { BusinessRegisterDoor } from "../save_path_freshness/business_register_door";
 import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
+import type { RegistrarClock } from "../shapes/the_registrar_clock";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import {
   HEARER_CONVERSATION_MANAGER,
@@ -13,6 +14,7 @@ import { write_new_number_into_register } from "../save_path_freshness/write_new
 import { write_version_into_person_file } from "../save_path_freshness/write_version_into_person_file";
 import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
 import type { HearerDoorRegistry } from "./hearer_door";
+import { the_longest_wait_for_a_hearer_to_answer_one_try as the_code_constant_for_the_longest_wait } from "./next_delivery_try_schedule";
 
 export type DeliverOnePendingNoticeInput = {
   pending_row: PendingNoticeRow;
@@ -20,6 +22,14 @@ export type DeliverOnePendingNoticeInput = {
   person_file: PersonFileDoor;
   register: BusinessRegisterDoor;
   situation_store: TheSituationStoreDoor;
+  /** Tend’s one clock, handed in at the object (R27); never read from the platform here. */
+  clock?: RegistrarClock;
+  /**
+   * R71: how long one try waits for a hearer’s answer. The product passes the
+   * code constant `the_longest_wait_for_a_hearer_to_answer_one_try`; a gate row
+   * passes another value to prove that constant is what sets the give-up.
+   */
+  the_longest_wait_for_a_hearer_to_answer_one_try?: number;
   review?: ProductReviewRecorder;
 };
 
@@ -89,8 +99,11 @@ export async function deliver_one_pending_notice(
   if (door === undefined) {
     return { ok: false, reason: "hearer_door_missing" };
   }
-  const applied = await door.apply_pending_notice(payload);
-  if (!applied.ok) {
+  const applied = await the_answer_within_the_longest_wait(
+    door.apply_pending_notice(payload),
+    the_longest_wait(input),
+  );
+  if (applied === undefined || !applied.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
   input.review?.b_cross({
@@ -99,6 +112,35 @@ export async function deliver_one_pending_notice(
     version_number: row.version_number,
   });
   return { ok: true, already_applied: applied.already_applied };
+}
+
+/** The longest wait this try allows: the code constant unless a row hands another. */
+function the_longest_wait(input: DeliverOnePendingNoticeInput): number {
+  return (
+    input.the_longest_wait_for_a_hearer_to_answer_one_try ??
+    the_code_constant_for_the_longest_wait
+  );
+}
+
+/**
+ * R71: one try waits at most the longest wait for the hearer’s answer. Past it
+ * the try counts as failed (the answer is `undefined`); a late answer still
+ * arrives at the hearer, which is why a second copy changes nothing (R23).
+ * The timer is the wait itself, not a reading of any clock.
+ */
+async function the_answer_within_the_longest_wait<Answer>(
+  answer: Promise<Answer>,
+  longest_wait_in_milliseconds: number,
+): Promise<Answer | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const too_late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), longest_wait_in_milliseconds);
+  });
+  try {
+    return await Promise.race([answer, too_late]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 async function deliver_person_file_freshness(
@@ -203,13 +245,16 @@ async function deliver_the_intake_row_for_the_central_situation(
   if (door === undefined) {
     return { ok: false, reason: "hearer_door_missing" };
   }
-  const applied = await door.apply_pending_notice({
-    situation_id: row.situation_id,
-    version_number: row.version_number,
-    notice_kind: row.notice_kind,
-    hearer: row.hearer,
-  });
-  if (!applied.ok) {
+  const applied = await the_answer_within_the_longest_wait(
+    door.apply_pending_notice({
+      situation_id: row.situation_id,
+      version_number: row.version_number,
+      notice_kind: row.notice_kind,
+      hearer: row.hearer,
+    }),
+    the_longest_wait(input),
+  );
+  if (applied === undefined || !applied.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
   input.review?.b_cross({

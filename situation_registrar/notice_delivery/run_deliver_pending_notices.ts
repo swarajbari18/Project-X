@@ -1,5 +1,6 @@
 import type { BusinessRegisterDoor } from "../save_path_freshness/business_register_door";
 import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
+import type { RegistrarClock } from "../shapes/the_registrar_clock";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_for_save";
 import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
@@ -16,6 +17,14 @@ export type RunDeliverPendingNoticesInput = {
   delivery_retry_alarm: DeliveryRetryAlarmDoor;
   person_file: PersonFileDoor;
   register: BusinessRegisterDoor;
+  /**
+   * Tend’s one clock, handed in at the object (R27). The drain never reads the
+   * platform time itself: it stamps the try’s time from this, and hands it to
+   * the retry schedule.
+   */
+  clock?: RegistrarClock;
+  /** The random fraction in [0, 1) for R80’s gap; the product passes its generator. */
+  random_fraction?: () => number;
   review?: ProductReviewRecorder;
 };
 
@@ -34,10 +43,17 @@ export type RunDeliverPendingNoticesResult =
 
 /**
  * One door that drains pending notices for this situation.
- * Load undelivered → deliver each → mark on success → arm retry iff any remain.
- * On failure: leave pending; arm retry; do not roll back the version.
- * Does not rebuild the hearer table; does not append versions; does not set
- * wait time-signals. Must not run while a situation save transaction is open.
+ *
+ * Load undelivered → deliver one → count the try → mark on success → arm a real
+ * retry iff any remain (R71). A failed try is counted too, with when it ran and
+ * why it failed, and its row stays pending (R72, R80). A failed mark leaves the
+ * row pending and is not counted as delivered. Zero undelivered rows means no
+ * deliver calls and no alarm (R71, R75).
+ *
+ * Each delivery is awaited in turn (R77): a hearer that answers late is heard,
+ * not treated as failed. Does not rebuild the hearer table; does not append
+ * versions; does not set wait time-signals. Must not run while a situation save
+ * transaction is open.
  */
 export async function run_deliver_pending_notices(
   input: RunDeliverPendingNoticesInput,
@@ -68,6 +84,17 @@ export async function run_deliver_pending_notices(
       review: input.review,
     });
     if (!delivered.ok) {
+      // The try failed: count it, keeping when it ran and why it failed
+      // (R80, R104). Its row stays pending and the retry is armed below.
+      input.situation_store.count_the_failed_try_on_a_pending_notice({
+        situation_id: row.situation_id,
+        version_number: row.version_number,
+        hearer: row.hearer,
+        notice_kind: row.notice_kind,
+        from_situation_id: row.from_situation_id ?? "",
+        tried_at: input.clock?.now() ?? "",
+        failure_reason: delivered.reason,
+      });
       input.review?.record_level_a({
         kind: "A-notice",
         situation_id: row.situation_id,
@@ -78,7 +105,7 @@ export async function run_deliver_pending_notices(
       });
       continue;
     }
-    mark_notice_delivered({
+    const marked = mark_notice_delivered({
       // Phase-1 bridge: mark_notice_delivered is shared and keeps its old
       // store type until the lead rules on its phase-2 change. It uses only
       // mark_pending_notice_delivered, which both store doors have.
@@ -88,8 +115,13 @@ export async function run_deliver_pending_notices(
       version_number: row.version_number,
       hearer: row.hearer,
       notice_kind: row.notice_kind,
+      from_situation_id: row.from_situation_id,
       review: input.review,
     });
+    if (!marked.ok) {
+      // A failed mark leaves the row pending (R72); the retry below carries it.
+      continue;
+    }
     delivered_count += 1;
   }
 
@@ -100,6 +132,13 @@ export async function run_deliver_pending_notices(
     situation_id: input.situation_id,
     undelivered_remain: still_pending.length > 0,
     delivery_retry_alarm: input.delivery_retry_alarm,
+    situation_store: input.situation_store,
+    // Tries have just run: R80’s gap applies from their attempt counts.
+    a_try_has_just_finished: true,
+    ...(input.clock !== undefined ? { clock: input.clock } : {}),
+    ...(input.random_fraction !== undefined
+      ? { random_fraction: input.random_fraction }
+      : {}),
   });
 
   input.review?.b_door("run_deliver_pending_notices", "came_out");

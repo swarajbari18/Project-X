@@ -25,6 +25,7 @@ watch_dir = [
   "vitest.stories.config.ts",
   "address_entry_store",
   "business_register_store",
+  "neighbour_stand_ins",
   "notice_delivery",
   "packaging",
   "person_file_store",
@@ -68,6 +69,12 @@ TEND_AUTHOR = "conversation_manager"
 binding = "DEV_LOG_SERVICE"
 service = "workbench-dev-log-service"
 entrypoint = "ReceiveDevLogLines"
+
+# The hearer stand-in program for memory and knowledge, started beside the
+# registrar on the laptop (piece 6.3).
+[[services]]
+binding = "HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN"
+service = "hearer-stand-in-program"
 
 [dev]
 port = 8789
