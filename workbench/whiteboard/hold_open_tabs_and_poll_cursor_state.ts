@@ -1,7 +1,7 @@
 import type { WhiteboardProfileFlagsForPage } from "../workbench_program/expose_active_workbench_profile_to_page";
 import {
   calendar_month_key_from_day_key,
-  utc_calendar_day_key_for_today,
+  laptop_local_calendar_day_key_for_today,
   type HomeDayLineWhenVisibleOnPoll,
   type HomeRowFilterOnWhiteboard,
 } from "../workbench_program/home_day_line_for_poll_and_home_screen";
@@ -52,12 +52,20 @@ export type WhiteboardClientSessionState = {
   compare_choosing_picked_keys: string[];
   /** Home day line (screen §3): filter, shown day, calendar open — survives poll rebuild. */
   home_day_line: HomeDayLineWhenVisibleOnPoll;
+  /** Keys of striped tabs the person closed this browser session. A closed key never opens a tab again. */
+  ephemeral_watch_keys_closed_by_user_this_session: string[];
+  /** The generation of the last answer applied; undefined until one has been. */
+  last_poll_generation_seen_for_scratch_discovery: number | undefined;
+  /** The log service's start id of the last answer applied; undefined until one has been. */
+  last_dev_log_service_start_id_seen: string | undefined;
+  /** Scratch keys whose whole record came back empty while the log service was reachable. */
+  ephemeral_watch_keys_whose_lines_are_gone: string[];
 };
 
 const OPENED_TABS_STORAGE_KEY = "workbench_whiteboard_opened_tabs";
 
 function default_home_day_line(): HomeDayLineWhenVisibleOnPoll {
-  const today = utc_calendar_day_key_for_today();
+  const today = laptop_local_calendar_day_key_for_today();
   return {
     which_home_row_filter_is_on: "what_ran_this_day",
     calendar_day_key_being_shown: today,
@@ -83,8 +91,16 @@ export function create_empty_whiteboard_client_session(): WhiteboardClientSessio
     compare_flip_index: 0,
     compare_choosing_picked_keys: [],
     home_day_line: default_home_day_line(),
+    ephemeral_watch_keys_closed_by_user_this_session: [],
+    last_poll_generation_seen_for_scratch_discovery: undefined,
+    last_dev_log_service_start_id_seen: undefined,
+    ephemeral_watch_keys_whose_lines_are_gone: [],
   };
   return session;
+}
+
+export function remember_scratch_keys_whose_lines_are_gone(keys: string[]): void {
+  get_whiteboard_client_session().ephemeral_watch_keys_whose_lines_are_gone = [...keys];
 }
 
 export function get_whiteboard_client_session(): WhiteboardClientSessionState {
@@ -219,6 +235,29 @@ export function open_tier_2_scratch_watch_as_tab_on_whiteboard_session(ephemeral
   save_opened_tabs();
 }
 
+/**
+ * The program offered a new temporary run key: add its striped tab to the bar and start watching it,
+ * and leave the screen where it is. A key the person closed this session, or one already open, adds
+ * nothing. Returns whether a tab was added.
+ */
+export function add_striped_tab_for_new_temporary_run_without_switching_screen(ephemeral_watch_key: string): boolean {
+  const key = ephemeral_watch_key.trim();
+  const s = get_whiteboard_client_session();
+  if (!key || s.ephemeral_watch_keys_closed_by_user_this_session.includes(key) || s.opened_tabs_in_bar.some((tab) => tab.tab_key === key)) {
+    return false;
+  }
+  add_opened_tab({ tab_kind: "tier_2_scratch", tab_key: key });
+  save_opened_tabs();
+  return true;
+}
+
+/** The answer has been applied: its generation and the log service's start id are what the next poll sends. */
+export function remember_scratch_discovery_numbers_of_the_applied_answer(generation: number, start_id: string): void {
+  const s = get_whiteboard_client_session();
+  s.last_poll_generation_seen_for_scratch_discovery = generation;
+  s.last_dev_log_service_start_id_seen = start_id;
+}
+
 /** "Run with this input" shows the new attempt in the same tab, in place of the one there (§12.6). */
 export function replace_run_tab_with_new_attempt_on_whiteboard_session(old_key: string, new_key: string): void {
   const s = get_whiteboard_client_session();
@@ -283,6 +322,9 @@ export function close_opened_tab_on_whiteboard_session(tab_key: string): void {
     s.open_watch_tabs = s.open_watch_tabs.filter((t) => t.recording_key_for_tier_1 !== tab_key);
   } else if (tab.tab_kind === "tier_2_scratch") {
     s.open_watch_tabs = s.open_watch_tabs.filter((t) => t.ephemeral_watch_key_for_tier_2 !== tab_key);
+    if (!s.ephemeral_watch_keys_closed_by_user_this_session.includes(tab_key)) {
+      s.ephemeral_watch_keys_closed_by_user_this_session = [...s.ephemeral_watch_keys_closed_by_user_this_session, tab_key];
+    }
   }
   if (s.current_tab_key === tab_key) {
     show_home_screen_on_whiteboard_session();
@@ -318,20 +360,44 @@ export function cancel_compare_choosing_on_whiteboard_session(): void {
 
 /* ---------- the poll request ---------- */
 
-/** The program draws the first tier 1 tab it is sent (poll table), so the current run goes first; the bar keeps its own order. */
+function key_of_watch_tab(tab: OpenWatchTabState): string | undefined {
+  return tab.which_watched_recording_tier === "tier_1" ? tab.recording_key_for_tier_1 : tab.ephemeral_watch_key_for_tier_2;
+}
+
+/** The program draws the first tab it is sent, whatever its tier (poll table), so the tab being looked at goes first; the bar keeps its own order. */
 export function snapshot_for_poll_request(): Record<string, unknown> {
   const s = get_whiteboard_client_session();
   const current = s.current_tab_key;
+  const gone = new Set(s.ephemeral_watch_keys_whose_lines_are_gone);
   const watch_tabs = [
-    ...s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 === current),
-    ...s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 !== current),
-  ];
+    ...s.open_watch_tabs.filter((tab) => key_of_watch_tab(tab) === current),
+    ...s.open_watch_tabs.filter((tab) => key_of_watch_tab(tab) !== current),
+  ].map((tab) => {
+    const key = tab.ephemeral_watch_key_for_tier_2;
+    if (tab.which_watched_recording_tier === "tier_2" && key && gone.has(key)) {
+      /* Lines are gone: keep the tab in the poll so the page can still draw it, but do not ask
+         for lines after N as a live watch. New-key discovery still rides on the same poll. */
+      return {
+        ...tab,
+        display_line_number_after_which_to_read: 0,
+        client_known_logical_line_fragment_pairs: [],
+      };
+    }
+    return tab;
+  });
   const body: Record<string, unknown> = {
     poll_client_request_version: 1,
     which_screen_is_visible: s.which_screen_is_visible,
     whether_home_rows_are_frozen: s.whether_home_rows_are_frozen,
     open_watch_tabs: watch_tabs,
+    ephemeral_watch_keys_closed_by_user_this_session: [...s.ephemeral_watch_keys_closed_by_user_this_session],
   };
+  if (s.last_poll_generation_seen_for_scratch_discovery !== undefined) {
+    body.last_poll_generation_seen_for_scratch_discovery = s.last_poll_generation_seen_for_scratch_discovery;
+  }
+  if (s.last_dev_log_service_start_id_seen !== undefined) {
+    body.last_dev_log_service_start_id_seen = s.last_dev_log_service_start_id_seen;
+  }
   if (s.compare_selection && s.which_screen_is_visible === "compare_tab") {
     body.compare_selection_when_visible = s.compare_selection;
   }
@@ -343,6 +409,11 @@ export function snapshot_for_poll_request(): Record<string, unknown> {
   }
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
     body.home_day_line_when_visible = { ...s.home_day_line };
+  }
+  try {
+    body.laptop_time_zone_for_civil_day = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // A runtime with no zone still sends the rest of the poll.
   }
   return body;
 }
