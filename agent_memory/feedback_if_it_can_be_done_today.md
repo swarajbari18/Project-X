@@ -20,4 +20,4 @@ Swaraj, 5 November 2026: "If we can do it today, we should not shift it tomorrow
 - When an obstacle makes a wanted thing look useless today, such as a run too short to watch, solve the obstacle.
 - The assistant's reading of the limit, **awaiting his yes:** wait only when it cannot work yet because what it stands on does not exist; when he ruled it (sign-in and onboarding come after everything else); or when the need itself is uncertain (a library like Zod: "If we need it, then we'll have it").
 
-Related: [[feedback-product-engineering-not-software]], [[project-plan-1-conversation]], [[feedback-loops-from-product-stages]].
+Related: [[feedback-product-engineering-not-software]], [[project-plan-1-conversation]].

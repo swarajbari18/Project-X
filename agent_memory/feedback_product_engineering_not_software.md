@@ -25,4 +25,4 @@ Swaraj's rule, in his words:
 - Software engineering is a tool used inside this. Its facts still bind: one thread is one thread.
 - That "Too strong" verdict is about whether the idea is new. It is the assistant's, and he may overrule it. Never use it to wave this rule away.
 
-Related: [[feedback-if-it-can-be-done-today]], [[feedback-loops-from-product-stages]], [[feedback-product-names]], [[project-stack-typescript-decided]].
+Related: [[feedback-if-it-can-be-done-today]], [[feedback-product-names]], [[project-stack-typescript-decided]].
