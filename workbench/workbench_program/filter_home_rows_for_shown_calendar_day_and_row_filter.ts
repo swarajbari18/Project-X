@@ -145,8 +145,21 @@ export function ending_word_for_attempt_outcome(
 
 function tile_from_catalog_row(
   attempt: ForeverKeptAttemptRowFromCatalog,
+  whether_any_line_of_the_run_is_kept_by_recording_key: ReadonlyMap<string, boolean>,
 ): HomeAttemptTileForPage {
-  const ending_word = ending_word_for_attempt_outcome(attempt.outcome);
+  let ending_word = ending_word_for_attempt_outcome(attempt.outcome);
+  if (
+    attempt.outcome !== null &&
+    ending_word !== "finished" &&
+    whether_any_line_of_the_run_is_kept_by_recording_key.get(attempt.recording_key) === false
+  ) {
+    // Both are needed (DL18): the component's door has answered (an outcome is set on the row)
+    // and the run store answered that it holds no line of this run. Nothing of the run was ever
+    // kept, so the ending is named as such instead of the outcome's word. A fresh attempt (no
+    // outcome, no line yet) stays running, a run with kept lines and no `run ended` line stays
+    // running after any restart, and an attempt already listed as finished stays so.
+    ending_word = "no ending record";
+  }
   let whether_running = ending_word === "running";
   let outcome_word: string | null =
     ending_word === "running" || ending_word === "finished" ? null : ending_word;
@@ -208,6 +221,7 @@ function row_for_thing(
   thing_name: string,
   all_of_thing: ForeverKeptAttemptRowFromCatalog[],
   shown: string,
+  whether_any_line_of_the_run_is_kept_by_recording_key: ReadonlyMap<string, boolean>,
 ): HomeRowBuiltForWhiteboard {
   const newest_first = all_of_thing
     .slice()
@@ -225,7 +239,12 @@ function row_for_thing(
   return {
     thing_kind: thing_kind_for_home_row(thing_name),
     thing_name,
-    attempts_on_shown_day: on_day.map(tile_from_catalog_row),
+    attempts_on_shown_day: on_day.map((attempt) =>
+      tile_from_catalog_row(
+        attempt,
+        whether_any_line_of_the_run_is_kept_by_recording_key,
+      ),
+    ),
     attempts_in_all_count: all_of_thing.length,
     later_pointer: later ? pointer_from(later) : null,
     earlier_pointer: earlier ? pointer_from(earlier) : null,
@@ -261,6 +280,7 @@ function compare_rows_newest_first(a: HomeRowBuiltForWhiteboard, b: HomeRowBuilt
 export function filter_home_rows_for_shown_calendar_day_and_row_filter(
   attempts: readonly ForeverKeptAttemptRowFromCatalog[],
   day_line: HomeDayLineWhenVisibleOnPoll,
+  whether_any_line_of_the_run_is_kept_by_recording_key: ReadonlyMap<string, boolean>,
 ): HomeDayLineScreenChrome {
   const today = laptop_local_calendar_day_key_for_today();
   const shown = day_line.calendar_day_key_being_shown;
@@ -288,7 +308,14 @@ export function filter_home_rows_for_shown_calendar_day_and_row_filter(
     } else if (!thing_matches_filter(thing_name, filter)) {
       continue;
     }
-    rows.push(row_for_thing(thing_name, list, shown));
+    rows.push(
+      row_for_thing(
+        thing_name,
+        list,
+        shown,
+        whether_any_line_of_the_run_is_kept_by_recording_key,
+      ),
+    );
   }
 
   // Rows with nothing on the shown day follow, by name.
