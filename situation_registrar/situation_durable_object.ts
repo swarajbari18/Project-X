@@ -32,7 +32,15 @@ import {
   check_the_situation_store_tables_on_wake,
   create_the_situation_store_door,
   ensure_the_situation_store_belongs_to,
+  type TheSituationStoreDoor,
 } from "./situation_store/situation_store_sqlite";
+import type { CheckPartsSavedTogetherReads } from "./write_checks/check_parts_saved_together";
+import { the_registrar_clock_reading_the_platform } from "./shapes/the_registrar_clock";
+import { look_at_another_situation } from "./situation_store/look_at_another_situation";
+import type {
+  WriteCreatedRowIntoRegister,
+  WriteLinkRowsIntoRegister,
+} from "./save_path_freshness/write_created_row_into_register";
 import {
   check_the_person_file_store_tables_on_wake,
   ensure_the_person_file_store_belongs_to,
@@ -47,15 +55,24 @@ import {
 import {
   check_the_business_register_store_tables_on_wake,
   ensure_the_business_register_store_belongs_to,
+  read_the_created_rows,
+  read_the_number_lookup_with_marks,
+  write_a_created_row_into_the_register,
   write_a_number_row_for_this_situation,
 } from "./business_register_store/business_register_store_sqlite";
 import {
+  count_open_problems,
+  make_a_link_row,
+  mark_the_number_row_wrong,
+  remove_a_link_row,
+} from "./business_register_store/link_door";
+import {
   read_the_private_door_settings_from_the_request_header,
+  set_the_private_door_settings_header_on,
   type ThePrivateDoorSettings,
   type ThePrivateDoorSettingsOutcome,
 } from "./the_private_doors_settings";
-import { create_person_file_door_calling_a_durable_object } from "./save_path_freshness/person_file_door";
-import { create_business_register_door_calling_a_durable_object } from "./save_path_freshness/business_register_door";
+import { create_person_file_door_calling_a_durable_object } from "./save_path_freshness/person_file_door";import { create_business_register_door_calling_a_durable_object } from "./save_path_freshness/business_register_door";
 import type { PersonFileDoor } from "./save_path_freshness/person_file_door";
 import type { BusinessRegisterDoor } from "./save_path_freshness/business_register_door";
 import { run_deliver_pending_notices } from "./notice_delivery/run_deliver_pending_notices";
@@ -150,17 +167,14 @@ export function check_the_object_name_and_the_private_door_settings(input: {
   }
 
   const message_id = input.situation_id_in_the_message;
-  if (
-    message_id.length === 0 ||
-    message_id.includes(":") ||
-    message_id.trim() !== message_id
-  ) {
+  const id_problem = situation_id_shape_problem(message_id);
+  if (id_problem !== null) {
     return {
       ok: false,
       outcome: "refused",
       reason_kind: "id_shape_wrong",
       rule_id: "R35",
-      detail: `The message id ${message_id} is not one bare token; the object reaches <shop>:<id> from the settings and the bare id.`,
+      detail: id_problem,
     };
   }
 
@@ -180,6 +194,60 @@ export function check_the_object_name_and_the_private_door_settings(input: {
     situation_id: message_id,
     settings,
   };
+}
+
+/**
+ * R35: a situation id in the message is one token: a plain id with no colon,
+ * or an opened-for id `of:<asking situation>:<request id>` (R19), whose parts
+ * are each one bare token. Anything else is id_shape_wrong.
+ */
+function situation_id_shape_problem(message_id: string): string | null {
+  if (message_id.length === 0 || message_id.trim() !== message_id) {
+    return `The message id ${message_id} is empty or has surrounding space; the object reaches <shop>:<id> from the settings and the bare id.`;
+  }
+  if (!message_id.includes(":")) {
+    return null;
+  }
+  const parts = message_id.split(":");
+  if (parts.length === 3 && parts[0] === "of" && parts[1]!.length > 0 && parts[2]!.length > 0) {
+    return null;
+  }
+  return `The message id ${message_id} is not one token; it is a plain id with no colon, or an opened-for id of:<asking situation>:<request id>.`;
+}
+
+/**
+ * The register door’s created-row writer, over the real register object door:
+ * the owed created row is written through /write_created_row.
+ */
+function created_row_writer_for(register: BusinessRegisterDoor): WriteCreatedRowIntoRegister {
+  return async (row) => {
+    const written = await register.write_a_created_row(row);
+    return written.ok
+      ? { ok: true, already_written: written.already_written }
+      : { ok: false, reason: "register_write_failed" };
+  };
+}
+
+/** The register door’s link-row writer, over the real register object door. */
+function link_row_writer_for(register: BusinessRegisterDoor): WriteLinkRowsIntoRegister {
+  return async (row) => {
+    const written = await register.write_a_link_row(row);
+    return written.ok
+      ? { ok: true, already_written: written.already_written }
+      : { ok: false, reason: "register_write_failed" };
+  };
+}
+
+/** The asking situation ids an opened-for raw write names, read before the body is trusted. */
+function opened_for_asking_ids_in_the_raw_write(raw: unknown): string[] {  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return [];
+  }
+  const partners = (raw as Record<string, unknown>).partners;
+  if (partners === null || typeof partners !== "object" || Array.isArray(partners)) {
+    return [];
+  }
+  const asking = (partners as Record<string, unknown>).opened_for_situation_id;
+  return typeof asking === "string" && asking.length > 0 ? [asking] : [];
 }
 
 function refused_response(refusal: RefusedOrFaultWriteResult): Response {
@@ -217,6 +285,10 @@ export class SituationStoreDurableObject {
     /**
      * How the object reads the private door settings. The class passes the
      * real header reader in production; a test may pass a reader with a fault.
+     */
+    /**
+     * The settings reader. The class passes the real header reader in
+     * production; a test may pass a reader with a fault.
      */
     private readonly read_the_settings: (
       request: Request,
@@ -286,22 +358,44 @@ export class SituationStoreDurableObject {
       const person_file_door = this.person_file_door(checked.shop);
       const register_door = this.register_door(checked.shop);
       const outer_chain_steps: OuterChainStepName[] = [];
+      // Delivery finds a per-person conversation manager door by asking for a
+      // situation's present person afresh. This object answers for its own
+      // situation directly and asks another situation's object for its own.
+      const store_reaching_other_situations: TheSituationStoreDoor = {
+        ...door,
+        read_present_person_for_situation: (situation_id: string) =>
+          this.read_present_person_of_a_situation({
+            shop: checked.shop,
+            situation_id,
+            this_situation_id: checked.situation_id,
+            this_door: door,
+            settings: checked.settings,
+          }),
+      };
       const result: AcceptSituationWriteResult = await accept_situation_write(
         body.raw_write,
         {
           tip_store: door,
-          situation_store: door,
+          situation_store: store_reaching_other_situations,
           person_file: person_file_door,
           register: register_door,
+          register_created_row_writer: created_row_writer_for(register_door),
+          register_link_row_writer: link_row_writer_for(register_door),
           hearer_doors: create_in_memory_hearer_door_registry(),
           delivery_retry_alarm: create_in_memory_delivery_retry_alarm_door(),
           review: create_product_review_recorder({
             stage: "local",
             level_b_recording: true,
           }),
-          when: typeof body.when === "string" ? body.when : undefined,
-          record_outer_chain_step: (step) => outer_chain_steps.push(step),
-        },
+          author_from_settings: checked.settings.author,
+          parts_reads: await this.parts_reads_for(
+            checked.shop,
+            checked.situation_id,
+            door,
+            body.raw_write,
+          ),
+          clock: the_registrar_clock_reading_the_platform,
+          record_outer_chain_step: (step) => outer_chain_steps.push(step),        },
       );
       const version_number =
         result.ok && "version_number" in result
@@ -334,7 +428,19 @@ export class SituationStoreDurableObject {
     if (request.method === "POST" && url.pathname === "/drain_pending") {
       const drain = await run_deliver_pending_notices({
         situation_id: checked.situation_id,
-        situation_store: door,
+        // The H9 intake row asks the central situation's object for its
+        // present person, so the drain gets the door that can reach it.
+        situation_store: {
+          ...door,
+          read_present_person_for_situation: (situation_id: string) =>
+            this.read_present_person_of_a_situation({
+              shop: checked.shop,
+              situation_id,
+              this_situation_id: checked.situation_id,
+              this_door: door,
+              settings: checked.settings,
+            }),
+        },
         hearer_doors: create_in_memory_hearer_door_registry(),
         delivery_retry_alarm: create_in_memory_delivery_retry_alarm_door(),
         person_file: this.person_file_door(checked.shop),
@@ -362,6 +468,31 @@ export class SituationStoreDurableObject {
     if (request.method === "GET" && url.pathname === "/read_open_waits") {
       return answer_a_read(() => ({
         waits: door.list_open_wait_rows(checked.situation_id),
+      }));
+    }
+
+    if (request.method === "GET" && url.pathname === "/read_present_person") {
+      // R37: the situation's present person id, or empty. Delivery asks this
+      // of the central situation's object at every attempt (H9).
+      try {
+        return Response.json({
+          present_person_id: await door.read_present_person_for_situation(
+            checked.situation_id,
+          ),
+        });
+      } catch (error) {
+        return typed_read_failure(
+          `The store could not answer the present person: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    if (request.method === "GET" && url.pathname === "/read_the_stored_opened_for") {
+      return answer_a_read(() => ({
+        opened_for:
+          door.read_the_stored_opened_for(checked.situation_id) ?? null,
       }));
     }
 
@@ -395,8 +526,143 @@ export class SituationStoreDurableObject {
       }));
     }
 
+    if (request.method === "GET" && url.pathname === "/look_at_another_situation") {
+      // R13: only the situation worker asks.
+      if (checked.settings.author !== "situation_worker") {
+        return refused_response({
+          ok: false,
+          outcome: "refused",
+          reason_kind: "look_not_allowed",
+          rule_id: "R13",
+          detail: `The look is asked by the situation worker only; ${checked.settings.author} may not ask it.`,
+        });
+      }
+      const situation_to_look_at = url.searchParams.get("look_at") ?? "";
+      // The other situation is another Durable Object of this shop, read
+      // through its own object by the same routes (R13).
+      const other_object =
+        this.env.SITUATION_STORE === undefined
+          ? undefined
+          : this.env.SITUATION_STORE.get(
+              this.env.SITUATION_STORE.idFromName(
+                `${checked.shop}:${situation_to_look_at}`,
+              ),
+            );
+      if (other_object === undefined) {
+        return refused_response({
+          ok: false,
+          outcome: "refused",
+          reason_kind: "look_not_allowed",
+          rule_id: "R13",
+          detail: `Situation ${situation_to_look_at} cannot be read, so its typed fields are not shown.`,
+        });
+      }
+      // The object reads the settings only from the header, so each request
+      // to the other object carries the same settings (R103).
+      const with_the_settings = (path: string): Request => {
+        const request = new Request(
+          `https://situation/${path}?situation_id=${encodeURIComponent(situation_to_look_at)}`,
+        );
+        const headers = new Headers(request.headers);
+        set_the_private_door_settings_header_on(headers, checked.settings);
+        return new Request(request, { headers });
+      };
+      const other_tip_answer = await other_object.fetch(with_the_settings("read_tip"));
+      const other_history_answer = await other_object.fetch(
+        with_the_settings("read_full_history"),
+      );
+      const other_waits_answer = await other_object.fetch(
+        with_the_settings("read_open_waits"),
+      );
+      const other_understanding_answer = await other_object.fetch(
+        with_the_settings("read_current_understanding"),
+      );
+      if (
+        !other_tip_answer.ok ||
+        !other_history_answer.ok ||
+        !other_waits_answer.ok ||
+        !other_understanding_answer.ok
+      ) {
+        return refused_response({
+          ok: false,
+          outcome: "refused",
+          reason_kind: "look_not_allowed",
+          rule_id: "R13",
+          detail: `Situation ${situation_to_look_at} cannot be read, so its typed fields are not shown.`,
+        });
+      }
+      const other_tip = (await other_tip_answer.json()) as {
+        tip: { belongs_to_person_id?: string; where_the_work_stands?: string | null };
+      };
+      const other_versions = (
+        (await other_history_answer.json()) as {
+          versions: { change_kind: string; numbers_first_recorded: { number_kind: "order" | "incident"; number: string }[] }[];
+        }
+      ).versions;
+      const other_waits = ((await other_waits_answer.json()) as {
+        waits: { wait_id: string }[];
+      }).waits;
+      const other_understanding = ((await other_understanding_answer.json()) as {
+        current_understanding: string;
+      }).current_understanding;
+      const other_newest = other_versions[other_versions.length - 1];
+      const register_door = this.register_door(checked.shop);
+      const my_numbers = await register_door.read_a_situation_for_a_look({
+        situation_id: checked.situation_id,
+        numbers_tied_to_this_person_only: true,
+      });
+      const their_numbers = await register_door.read_a_situation_for_a_look({
+        situation_id: situation_to_look_at,
+        numbers_tied_to_this_person_only: false,
+      });
+      if (!my_numbers.ok || !their_numbers.ok) {
+        return refused_response({
+          ok: false,
+          outcome: "fault",
+          reason_kind: "store_unavailable",
+          rule_id: "R37",
+          detail: "The register could not answer the numbers and links for the look.",
+        });
+      }
+      const looked = look_at_another_situation({
+        asking: {
+          situation_id: checked.situation_id,
+          belongs_to_person_id: door.read_belongs_to_person_id(checked.situation_id),
+          numbers_tied_to_this_person: my_numbers.numbers.map((row) => ({
+            number_kind: row.number_kind,
+            number: row.number,
+          })),
+          opened_for_situation_ids: my_numbers.link_partners
+            .filter((link) => link.reason === "opened for" || link.reason === "opened for by")
+            .map((link) => link.other_situation_id),
+        },
+        other: {
+          situation_id: situation_to_look_at,
+          belongs_to_person_id: other_tip.tip.belongs_to_person_id ?? "",
+          numbers: their_numbers.numbers.map((row) => ({
+            number_kind: row.number_kind,
+            number: row.number,
+          })),
+          status: other_tip.tip.where_the_work_stands ?? "",
+          change_kind: other_newest?.change_kind ?? "",
+          waits: other_waits.map((wait) => wait.wait_id),
+          current_understanding: other_understanding,
+        },
+      });
+      if (!looked.ok) {
+        return refused_response({
+          ok: false,
+          outcome: "refused",
+          reason_kind: looked.reason_kind,
+          rule_id: looked.rule_id,
+          detail: looked.detail,
+        });
+      }
+      return Response.json(looked);
+    }
+
     return new Response(
-      "Situation store routes: /accept_write, /drain_pending, /read_tip, /read_open_waits, /read_version, /read_full_history, /read_current_understanding.",
+      "Situation store routes: /accept_write, /drain_pending, /read_tip, /read_open_waits, /read_version, /read_full_history, /read_current_understanding, /look_at_another_situation.",
       { status: 404 },
     );
   }
@@ -429,6 +695,86 @@ export class SituationStoreDurableObject {
         return this.env.BUSINESS_REGISTER_STORE!.get(id);
       },
     });
+  }
+
+  /**
+   * The parts check’s reads, settled before the check runs: the open wait ids
+   * from this situation’s own store, and the register listing read per asking
+   * situation id (the opened-for field is read from the raw write, since the
+   * parts check runs before the body is trusted).
+   */
+  private async parts_reads_for(
+    shop: string,
+    situation_id: string,
+    door: TheSituationStoreDoor,
+    raw_write: unknown,
+  ): Promise<CheckPartsSavedTogetherReads> {
+    const asking_ids = opened_for_asking_ids_in_the_raw_write(raw_write);
+    const listed = new Map<string, boolean>();
+    for (const asking of asking_ids) {
+      listed.set(asking, await this.situation_is_listed_in_the_register(shop, asking));
+    }
+    return {
+      situation_is_listed_in_the_register: (asking) => listed.get(asking) ?? false,
+      open_wait_ids_for_this_situation: () =>
+        door.list_open_wait_ids_for_situation(situation_id),
+      stored_opened_for: () =>
+        door.read_the_stored_opened_for(situation_id),
+    };
+  }
+
+  /**
+   * Whether this shop’s register lists a situation in its created rows (R46).
+   * The register door is asynchronous; this read settles before the check
+   * answers. A register that cannot answer counts as not listing it, so the
+   * opened-for write refuses rather than assuming the asking situation exists.
+   */
+  private async situation_is_listed_in_the_register(
+    shop: string,
+    situation_id: string,
+  ): Promise<boolean> {
+    const answered = await this.register_door(shop).situation_is_listed_in_the_created_rows(
+      situation_id,
+    );
+    return answered.ok && answered.listed;
+  }
+
+  /**
+   * A situation’s present person, read afresh: this object’s own store answers
+   * directly; another situation of this shop is asked through its own object
+   * (R37, R97). Never the saved version’s person, and never stored.
+   */
+  private async read_present_person_of_a_situation(input: {
+    shop: string;
+    situation_id: string;
+    this_situation_id: string;
+    this_door: TheSituationStoreDoor;
+    settings: Parameters<typeof set_the_private_door_settings_header_on>[1];
+  }): Promise<string> {
+    if (input.situation_id === input.this_situation_id) {
+      return input.this_door.read_present_person_for_situation(input.situation_id);
+    }
+    if (this.env.SITUATION_STORE === undefined) {
+      return "";
+    }
+    const other_object = this.env.SITUATION_STORE.get(
+      this.env.SITUATION_STORE.idFromName(
+        `${input.shop}:${input.situation_id}`,
+      ),
+    );
+    const request = new Request(
+      `https://situation/read_present_person?situation_id=${encodeURIComponent(input.situation_id)}`,
+    );
+    const headers = new Headers(request.headers);
+    set_the_private_door_settings_header_on(headers, input.settings);
+    const answer = await other_object.fetch(new Request(request, { headers }));
+    if (!answer.ok) {
+      return "";
+    }
+    const body = (await answer.json()) as { present_person_id?: unknown };
+    return typeof body.present_person_id === "string"
+      ? body.present_person_id
+      : "";
   }
 }
 
@@ -637,16 +983,140 @@ export class BusinessRegisterStoreDurableObject {
         const number_kind =
           url.searchParams.get("number_kind") === "incident" ? "incident" : "order";
         const number = url.searchParams.get("number") ?? "";
-        const rows = executor.read_all<{ situation_id: string }>(
-          "SELECT situation_id FROM number_rows WHERE number_kind = ? AND number = ? ORDER BY situation_id",
-          number_kind,
-          number,
-        );
-        return { situation_ids: rows.map((row) => row.situation_id) };
+        const rows = read_the_number_lookup_with_marks(executor, number_kind, number);
+        if (!rows.ok) {
+          throw new Error(rows.detail);
+        }
+        return {
+          situation_ids: rows.value.map((row) => row.situation_id),
+          marks: rows.value.map((row) => ({
+            situation_id: row.situation_id,
+            source: row.source,
+            marked_wrong: row.marked_wrong,
+          })),
+        };
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/read_created_rows") {
+      return answer_a_read(() => {
+        const asked = url.searchParams.get("situation_id") ?? "";
+        const rows = read_the_created_rows(executor);
+        if (!rows.ok) {
+          throw new Error(rows.detail);
+        }
+        return {
+          listed:
+            asked.length === 0
+              ? rows.value.length > 0
+              : rows.value.some(
+                  (row: { created_kind: string; created_id: string }) =>
+                    row.created_kind === "situation" && row.created_id === asked,
+                ),
+        };
+      });
+    }
+    if (
+      request.method === "POST" &&
+      (url.pathname === "/write_created_row" ||
+        url.pathname === "/write_link_row" ||
+        url.pathname === "/remove_link_row")
+    ) {
+      const body = (await request.json()) as Record<string, unknown>;
+      if (url.pathname === "/write_created_row") {
+        write_a_created_row_into_the_register(executor, {
+          created_kind: body.created_kind === "person" ? "person" : "situation",
+          created_id: String(body.created_id ?? ""),
+          created_time: String(body.created_time ?? ""),
+          team: String(body.team ?? ""),
+          unassigned_mark: body.unassigned_mark === true,
+          opened_for_situation_id: String(body.opened_for_situation_id ?? ""),
+          open: body.open === true,
+        });
+        return Response.json({ ok: true, already_written: false });
+      }
+      if (url.pathname === "/remove_link_row") {
+        const removed = remove_a_link_row(executor, {
+          first_situation_id: String(body.first_situation_id ?? ""),
+          second_situation_id: String(body.second_situation_id ?? ""),
+          reason: String(body.reason ?? ""),
+          removed_by: String(body.removed_by ?? ""),
+          removed_at: String(body.removed_at ?? ""),
+          removal_reason: String(body.removal_reason ?? ""),
+        });
+        return Response.json(removed);
+      }
+      const made = make_a_link_row(executor, {
+        first_situation_id: String(body.first_situation_id ?? ""),
+        second_situation_id: String(body.second_situation_id ?? ""),
+        reason: String(body.reason ?? ""),
+        signal: String(body.signal ?? ""),
+        made_by: String(body.made_by ?? ""),
+        made_at: String(body.made_at ?? ""),
+      });
+      return Response.json(
+        made.ok
+          ? { ok: true, already_written: made.already_written }
+          : { ok: false, already_written: false },
+      );
+    }
+    if (request.method === "POST" && url.pathname === "/mark_number_row_wrong") {
+      const body = (await request.json()) as Record<string, unknown>;
+      const marked = mark_the_number_row_wrong(executor, {
+        number_kind: body.number_kind === "incident" ? "incident" : "order",
+        number: String(body.number ?? ""),
+        situation_id: String(body.situation_id ?? ""),
+        marked_by: String(body.marked_by ?? ""),
+        marked_at: String(body.marked_at ?? ""),
+      });
+      return Response.json(marked);
+    }
+    if (request.method === "GET" && url.pathname === "/read_a_situation_for_a_look") {
+      return answer_a_read(() => {
+        const situation_id = url.searchParams.get("situation_id") ?? "";
+        const tied_only =
+          url.searchParams.get("numbers_tied_to_this_person_only") === "true";
+        const numbers = executor
+          .read_all<{ number_kind: "order" | "incident"; number: string; source: string }>(
+            `SELECT number_kind, number, source FROM number_rows
+              WHERE situation_id = ? ORDER BY number_kind, number`,
+            situation_id,
+          )
+          .filter(
+            (row) =>
+              !tied_only ||
+              row.source === "business_system" ||
+              row.source === "person_confirmed",
+          );
+        const link_partners = executor
+          .read_all<{ other_situation_id: string; reason: string }>(
+            `SELECT CASE WHEN first_situation_id = ? THEN second_situation_id
+                         ELSE first_situation_id END AS other_situation_id, reason
+               FROM link_rows
+              WHERE (first_situation_id = ? OR second_situation_id = ?)
+                AND removed_by = ''`,
+            situation_id,
+            situation_id,
+            situation_id,
+          );
+        return {
+          ok: true,
+          belongs_to_person_id: "",
+          numbers,
+          link_partners,
+        };
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/count_open_problems") {
+      return answer_a_read(() => {
+        const count = count_open_problems(executor);
+        if (!count.ok) {
+          throw new Error(count.detail);
+        }
+        return { ok: true, open_problems: count.value };
       });
     }
     return new Response(
-      "Business register routes: /list_situation_under_number, /read_situations_under_number.",
+      "Business register routes: /list_situation_under_number, /read_situations_under_number, /read_created_rows, /mark_number_row_wrong, /count_open_problems.",
       { status: 404 },
     );
   }
@@ -715,10 +1185,12 @@ export class SituationDurableObject {
       situation_store: this.doors.situation_store_double,
       person_file: this.doors.person_file_double,
       register: this.doors.register_double,
+      register_created_row_writer: created_row_writer_for(this.doors.register_double),
+      register_link_row_writer: link_row_writer_for(this.doors.register_double),
       hearer_doors: this.doors.hearer_doors_double,
       delivery_retry_alarm: this.doors.delivery_retry_alarm_double,
       review: this.doors.review,
-      when: body.when,
+      clock: the_registrar_clock_reading_the_platform,
       record_outer_chain_step: (step) => outer_chain_steps.push(step),
     });
 

@@ -7,7 +7,12 @@ import type {
   RefusedOrFaultWriteResult,
   WriteChecksResult,
 } from "./shapes/refuse_and_fault_result";
-import { create_fault_write_result } from "./shapes/refuse_and_fault_result";
+import type {
+  SituationWriteRequest,
+  WrittenByPart,
+} from "./shapes/situation_write_request";
+import type { SavedChangeEntry, SavedChangeRecord } from "./shapes/saved_change_record";
+import type { RegistrarClock } from "./shapes/the_registrar_clock";
 import type { SituationTipStoreDoor } from "./situation_store/read_tip_snapshot_for_situation";
 import type { TheSituationStoreDoor } from "./situation_store/situation_store_sqlite";
 import {
@@ -18,9 +23,14 @@ import {
   run_write_checks,
   type WriteCheckStepName,
 } from "./write_checks/run_write_checks";
+import type { CheckPartsSavedTogetherReads } from "./write_checks/check_parts_saved_together";
 import type { BusinessRegisterDoor } from "./save_path_freshness/business_register_door";
 import type { PersonFileDoor } from "./save_path_freshness/person_file_door";
 import { run_save_path_freshness } from "./save_path_freshness/run_save_path_freshness";
+import type {
+  WriteCreatedRowIntoRegister,
+  WriteLinkRowsIntoRegister,
+} from "./save_path_freshness/write_created_row_into_register";
 import type { DeliveryRetryAlarmDoor } from "./notice_delivery/delivery_retry_alarm_door";
 import type { HearerDoorRegistry } from "./notice_delivery/hearer_door";
 import { run_deliver_pending_notices } from "./notice_delivery/run_deliver_pending_notices";
@@ -31,6 +41,21 @@ export type SituationWriteSaveDone = {
   outcome: "situation_write_save_done";
   version_number: number;
   version_row: SituationSaveSuccess["version_row"];
+  /**
+   * The save’s change record, the same list object the transaction answered
+   * (R105). It is absent when this call committed nothing (a retry that only
+   * finished owed writes): no record is made up for it.
+   */
+  changes_saved?: SavedChangeEntry[];
+};
+
+export type SituationWriteSavedNotFinished = {
+  ok: true;
+  outcome: "situation_write_saved_not_finished";
+  version_number: number;
+  missing: string[];
+  /** The committed save's own record, when this call made the commit. */
+  changes_saved?: SavedChangeEntry[];
 };
 
 export type AcceptSituationWriteResult =
@@ -38,6 +63,7 @@ export type AcceptSituationWriteResult =
   | AlreadySavedWriteResult
   | SituationSaveSuccess
   | SituationWriteSaveDone
+  | SituationWriteSavedNotFinished
   | {
       ok: true;
       outcome: "checks_passed_save_not_run_in_piece_1";
@@ -53,6 +79,12 @@ export type OuterChainStepName =
 export type AcceptSituationWriteOptions = {
   tip_store: SituationTipStoreDoor;
   /**
+   * Parts-check reads: the register listing and this situation’s open waits.
+   * The object supplies them from its store doors; a bare tip store supplies
+   * none.
+   */
+  parts_reads?: CheckPartsSavedTogetherReads;
+  /**
    * When provided (piece 2+), after checks pass the outer door runs
    * situation_save. With person_file + register (piece 3+), it then runs
    * save-path freshness and returns writer success only after required
@@ -64,6 +96,10 @@ export type AcceptSituationWriteOptions = {
   person_file?: PersonFileDoor;
   /** Business-register door for first-recorded number freshness (piece 3+). */
   register?: BusinessRegisterDoor;
+  /** The register door’s created-row writer (the save’s owed created row). */
+  register_created_row_writer: WriteCreatedRowIntoRegister;
+  /** The register door’s link-row writer (the save’s owed link rows). */
+  register_link_row_writer: WriteLinkRowsIntoRegister;
   /** Acting-hearer doors for notice delivery (piece 4 product path). */
   hearer_doors?: HearerDoorRegistry;
   /** Delivery-retry alarm door (piece 4 product path). */
@@ -75,6 +111,30 @@ export type AcceptSituationWriteOptions = {
    * Product writer path does not set this.
    */
   skip_notice_delivery?: boolean;
+  /**
+   * R34: the author the private door settings name. The object passes its
+   * settings’ author; the body never decides it.
+   */
+  author_from_settings?: WrittenByPart;
+  /**
+   * The situation this retry is for, so an unfinished key can finish its owed
+   * writes. The object passes the id the message names.
+   */
+  pending_write_situation_id?: string;
+  /**
+   * Tend’s one clock (R27), handed in at the object. The save’s time is
+   * stamped from it; a caller’s own time is never read. It is required: only
+   * the object passes the platform clock, and no function below it supplies a
+   * default.
+   */
+  clock: RegistrarClock;
+  /** The hearer map this save builds pending rows from (the real map by default). */
+  hearers_for?: (
+    write: SituationWriteRequest,
+    stored_opened_for_reason: string | undefined,
+  ) => string[] | null;
+  /** Gate row: reads the change record the save answered (R105). */
+  record_situation_save_record?: (record: SavedChangeRecord) => void;
   record_step?: (step: WriteCheckStepName) => void;
   record_outer_chain_step?: (step: OuterChainStepName) => void;
   /**
@@ -84,7 +144,6 @@ export type AcceptSituationWriteOptions = {
   on_ready_for_save?: (
     checks: Extract<WriteChecksResult, { outcome: "ready_for_save" }>,
   ) => void;
-  when?: string;
 };
 
 /**
@@ -96,16 +155,21 @@ export type AcceptSituationWriteOptions = {
  * With hearer_doors + delivery_retry_alarm as well: starts notice_delivery
  * after freshness (piece 4 product path). Delivery may still run or retry.
  */
+export function accept_situation_write(
+  raw_write: unknown,
+  options: AcceptSituationWriteOptions,
+): Promise<AcceptSituationWriteResult>;
 export async function accept_situation_write(
   raw_write: unknown,
   options: AcceptSituationWriteOptions,
 ): Promise<AcceptSituationWriteResult> {
   options.review?.b_door("accept_situation_write", "went_in");
-  options.record_outer_chain_step?.("write_checks");
-  options.review?.b_door("run_write_checks", "went_in");
+  options.record_outer_chain_step?.("write_checks");  options.review?.b_door("run_write_checks", "went_in");
 
-  const checks = run_write_checks(raw_write, {
+  const checks = await run_write_checks(raw_write, {
     tip_store: options.tip_store,
+    author_from_settings: options.author_from_settings,
+    parts_reads: options.parts_reads,
     record_step: options.record_step,
   });
 
@@ -131,6 +195,12 @@ export async function accept_situation_write(
     return checks;
   }
 
+  if (checks.outcome === "finish_owed_writes_first") {
+    // The key is saved but a required write is still owed: finish it first,
+    // then answer. Nothing is appended.
+    return finish_the_owed_writes(checks.version_number, options, situation_id_named_by_the_raw_write(raw_write));
+  }
+
   if (checks.outcome !== "ready_for_save") {
     options.review?.b_door("accept_situation_write", "came_out");
     return checks;
@@ -143,7 +213,8 @@ export async function accept_situation_write(
     options.review?.b_door("run_situation_save", "went_in");
     const save = run_situation_save(checks.write, {
       situation_store: options.situation_store,
-      when: options.when,
+      clock: options.clock,
+      hearers_for: options.hearers_for,
     });
     options.review?.b_door("run_situation_save", "came_out");
     if (!save.ok) {
@@ -156,6 +227,10 @@ export async function accept_situation_write(
       return save;
     }
     options.review?.b_changed("version_append");
+    // R105: the save’s change record reaches this answer as the same list.
+    options.record_situation_save_record?.({
+      changes_saved: save.changes_saved,
+    });
     options.review?.record_level_a({
       kind: "A-version",
       situation_id: checks.write.situation_id,
@@ -174,21 +249,28 @@ export async function accept_situation_write(
         person_file: options.person_file,
         register: options.register,
         delivery_retry_alarm: options.delivery_retry_alarm,
+        write_created_row_into_register: options.register_created_row_writer,
+        write_link_rows_into_register: options.register_link_row_writer,
       });
       options.review?.b_door("run_save_path_freshness", "came_out");
       if (!freshness.ok || !freshness.save_done) {
-        const fault = create_fault_write_result(
-          "store_unavailable",
-          freshness.detail ??
-            `Required save-path freshness did not land for situation ${checks.write.situation_id} version ${save.version_number}; writer success is not returned while freshness remains missing.`,
-        );
+        // R65: the version is saved; the answer says so and names what is
+        // missing. It is never “nothing saved” and never “done”.
+        const missing = freshness.missing ?? ["required_copy"];
+        const saved_not_finished: SituationWriteSavedNotFinished = {
+          ok: true,
+          outcome: "situation_write_saved_not_finished",
+          version_number: save.version_number,
+          missing,
+          // The commit's own record; never a second one.
+          changes_saved: save.changes_saved,
+        };
         options.review?.record_level_a({
           kind: "A-refuse",
-          reason_kind: fault.reason_kind,
+          reason_kind: "saved_not_finished",
         });
-        options.review?.b_refuse(fault.reason_kind);
         options.review?.b_door("accept_situation_write", "came_out");
-        return fault;
+        return saved_not_finished;
       }
       if (freshness.causer_person_file_written) {
         options.review?.b_changed("person_file_version_taken_in");
@@ -221,6 +303,7 @@ export async function accept_situation_write(
         outcome: "situation_write_save_done",
         version_number: save.version_number,
         version_row: save.version_row,
+        changes_saved: save.changes_saved,
       };
     }
 
@@ -238,6 +321,67 @@ export async function accept_situation_write(
 
 export function situation_write_save_call_chain_folder_names(): readonly SaveCallChainFolderName[] {
   return SAVE_CALL_CHAIN_FOLDER_NAMES;
+}
+
+function situation_id_named_by_the_raw_write(raw: unknown): string {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return "";
+  }
+  const id = (raw as Record<string, unknown>).situation_id;
+  return typeof id === "string" ? id : "";
+}
+
+/**
+ * A key saved but unfinished: finish its owed writes first, then answer.
+ * Nothing is appended. When they land the answer is save-done; when they do
+ * not the answer is saved-not-finished again, naming what is missing.
+ */
+async function finish_the_owed_writes(
+  version_number: number,
+  options: AcceptSituationWriteOptions,
+  situation_id: string,
+): Promise<AcceptSituationWriteResult> {
+  if (options.situation_store === undefined) {
+    return {
+      ok: true,
+      outcome: "finish_owed_writes_first",
+      version_number,
+    } as never;
+  }
+  if (options.person_file === undefined || options.register === undefined) {
+    return {
+      ok: true,
+      outcome: "situation_write_saved_not_finished",
+      version_number,
+      missing: ["person_file", "register"],
+    };
+  }
+  const freshness = await run_save_path_freshness({
+    situation_id,
+    version_number,
+    situation_store: options.situation_store,
+    person_file: options.person_file,
+    register: options.register,
+    delivery_retry_alarm: options.delivery_retry_alarm,
+    write_created_row_into_register: options.register_created_row_writer,
+    write_link_rows_into_register: options.register_link_row_writer,
+  });
+  if (!freshness.ok || !freshness.save_done) {
+    return {
+      ok: true,
+      outcome: "situation_write_saved_not_finished",
+      version_number,
+      missing: freshness.missing ?? ["required_copy"],
+    };
+  }
+  // No transaction committed in this call, so there is no change record to
+  // carry: the answer holds none rather than a made-up one.
+  return {
+    ok: true,
+    outcome: "situation_write_save_done",
+    version_number,
+    version_row: undefined as never,
+  };
 }
 
 /** Piece 1 never invokes situation_save; probes use this to prove that. */

@@ -3,9 +3,10 @@ import type { BusinessRegisterDoor } from "../save_path_freshness/business_regis
 import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import {
+  HEARER_CONVERSATION_MANAGER,
+  HEARER_INTAKE,
   HEARER_PERSON_FILE,
   HEARER_REGISTER,
-  NOTICE_KIND_CAUSER_PERSON_FILE_FRESHNESS,
   NOTICE_KIND_REGISTER_NUMBER_FRESHNESS,
 } from "../situation_save/change_kind_hearer_map";
 import { write_new_number_into_register } from "../save_path_freshness/write_new_number_into_register";
@@ -24,12 +25,23 @@ export type DeliverOnePendingNoticeInput = {
 
 export type DeliverOnePendingNoticeResult =
   | { ok: true; already_applied: boolean }
-  | { ok: false; reason: "hearer_apply_failed" | "hearer_door_missing" | "version_row_missing" };
+  | {
+      ok: false;
+      reason:
+        | "hearer_apply_failed"
+        | "hearer_door_missing"
+        | "version_row_missing"
+        | "the_saved_situation_has_no_person"
+        | "the_central_situation_has_no_person";
+    };
 
 /**
  * Hand one pending notice to its hearer with a typed payload.
  * Does not invent extra hearers. Does not mark delivered itself.
  * Freshness destination rows reuse person-file / register doors (idempotent).
+ * The notice payload is the four fields of the law’s table: the person is not a
+ * payload field. A conversation manager door is asked for by the person the
+ * saved version belongs to (R26); every other hearer’s door by its name.
  */
 export async function deliver_one_pending_notice(
   input: DeliverOnePendingNoticeInput,
@@ -42,17 +54,41 @@ export async function deliver_one_pending_notice(
   if (row.hearer === HEARER_REGISTER) {
     return deliver_register_freshness(input);
   }
-
-  const door = input.hearer_doors.get_hearer(row.hearer);
-  if (door === undefined) {
-    return { ok: false, reason: "hearer_door_missing" };
+  if (row.hearer === HEARER_INTAKE) {
+    return deliver_the_intake_row_for_the_central_situation(input);
   }
+
   const payload = {
     situation_id: row.situation_id,
     version_number: row.version_number,
     notice_kind: row.notice_kind,
     hearer: row.hearer,
   };
+
+  let door;
+  if (row.hearer === HEARER_CONVERSATION_MANAGER) {
+    // The person comes from the saved version, never from the payload or the
+    // row. There is one conversation manager per person.
+    const saved_version = input.situation_store.read_version_row(
+      row.situation_id,
+      row.version_number,
+    );
+    if (saved_version === undefined) {
+      return { ok: false, reason: "version_row_missing" };
+    }
+    const person = saved_version.belongs_to_person_id;
+    if (person.length === 0) {
+      // There is no conversation manager for a situation with no person: the
+      // row stays undelivered with this reason, and never reaches a shared door.
+      return { ok: false, reason: "the_saved_situation_has_no_person" };
+    }
+    door = input.hearer_doors.get_conversation_manager_door(person);
+  } else {
+    door = input.hearer_doors.get_hearer(row.hearer);
+  }
+  if (door === undefined) {
+    return { ok: false, reason: "hearer_door_missing" };
+  }
   const applied = await door.apply_pending_notice(payload);
   if (!applied.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
@@ -69,9 +105,9 @@ async function deliver_person_file_freshness(
   input: DeliverOnePendingNoticeInput,
 ): Promise<DeliverOnePendingNoticeResult> {
   const row = input.pending_row;
-  if (row.notice_kind !== NOTICE_KIND_CAUSER_PERSON_FILE_FRESHNESS) {
-    return { ok: false, reason: "hearer_apply_failed" };
-  }
+  // The delivery decides by the row's hearer: the person file has one kind of
+  // row, so a row stored under an earlier kind name is still delivered (and a
+  // retry of its save finishes that row instead of writing a second one).
   const version = input.situation_store.read_version_row(
     row.situation_id,
     row.version_number,
@@ -137,4 +173,49 @@ async function deliver_register_freshness(
     version_number: row.version_number,
   });
   return { ok: true, already_applied: false };
+}
+
+/**
+ * H9: the intake row is delivered to the conversation manager door of the
+ * CENTRAL situation’s present person, read afresh at every attempt and never
+ * stored in the row or the payload. When the central situation has no person,
+ * the row stays undelivered with that reason and never reaches a shared door
+ * or the saved version’s person.
+ */
+async function deliver_the_intake_row_for_the_central_situation(
+  input: DeliverOnePendingNoticeInput,
+): Promise<DeliverOnePendingNoticeResult> {
+  const row = input.pending_row;
+  const central_situation_id =
+    input.situation_store.read_the_stored_opened_for(row.situation_id)
+      ?.opened_for_situation_id ?? "";
+  if (central_situation_id.length === 0) {
+    // The row exists only for a central situation; with none there is no door.
+    return { ok: false, reason: "hearer_door_missing" };
+  }
+  const present_person = await input.situation_store.read_present_person_for_situation(
+    central_situation_id,
+  );
+  if (present_person.length === 0) {
+    return { ok: false, reason: "the_central_situation_has_no_person" };
+  }
+  const door = input.hearer_doors.get_conversation_manager_door(present_person);
+  if (door === undefined) {
+    return { ok: false, reason: "hearer_door_missing" };
+  }
+  const applied = await door.apply_pending_notice({
+    situation_id: row.situation_id,
+    version_number: row.version_number,
+    notice_kind: row.notice_kind,
+    hearer: row.hearer,
+  });
+  if (!applied.ok) {
+    return { ok: false, reason: "hearer_apply_failed" };
+  }
+  input.review?.b_cross({
+    to_hearer: row.hearer,
+    situation_id: row.situation_id,
+    version_number: row.version_number,
+  });
+  return { ok: true, already_applied: applied.already_applied };
 }

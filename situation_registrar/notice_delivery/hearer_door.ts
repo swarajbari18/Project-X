@@ -22,6 +22,14 @@ export type HearerDoor = {
 
 export type HearerDoorRegistry = {
   get_hearer: (hearer_name: string) => HearerDoor | undefined;
+  /**
+   * The conversation manager door of one person (R26): there is one
+   * conversation manager per person, so the door is asked for by person id,
+   * never by the shared hearer name.
+   */
+  get_conversation_manager_door: (person_id: string) => HearerDoor | undefined;
+  conversation_manager_invoke_count_for: (person_id: string) => number;
+  conversation_manager_payloads_for: (person_id: string) => TypedNoticePayload[];
   invoke_count_for: (hearer_name: string) => number;
   apply_count_for: (hearer_name: string) => number;
   effect_count_for: (hearer_name: string) => number;
@@ -56,11 +64,10 @@ function notice_key(payload: TypedNoticePayload): string {
  */
 export function create_in_memory_hearer_door_registry(): HearerDoorRegistry {
   const by_name = new Map<string, HearerState>();
+  const by_person = new Map<string, HearerState>();
   let direct_intake_to_worker = 0;
 
-  function ensure(hearer_name: string): HearerState {
-    let state = by_name.get(hearer_name);
-    if (state !== undefined) return state;
+  function make_state(): HearerState {
     const self: HearerState = {
       door: {
         async apply_pending_notice(payload) {
@@ -88,13 +95,37 @@ export function create_in_memory_hearer_door_registry(): HearerDoorRegistry {
       fail_always: false,
       applied_keys: new Set(),
     };
-    by_name.set(hearer_name, self);
     return self;
+  }
+
+  function ensure(hearer_name: string): HearerState {
+    let state = by_name.get(hearer_name);
+    if (state !== undefined) return state;
+    state = make_state();
+    by_name.set(hearer_name, state);
+    return state;
+  }
+
+  function ensure_person(person_id: string): HearerState {
+    let state = by_person.get(person_id);
+    if (state !== undefined) return state;
+    state = make_state();
+    by_person.set(person_id, state);
+    return state;
   }
 
   return {
     get_hearer(hearer_name) {
       return ensure(hearer_name).door;
+    },
+    get_conversation_manager_door(person_id) {
+      return person_id.length === 0 ? undefined : ensure_person(person_id).door;
+    },
+    conversation_manager_invoke_count_for(person_id) {
+      return by_person.get(person_id)?.invoke_count ?? 0;
+    },
+    conversation_manager_payloads_for(person_id) {
+      return [...(by_person.get(person_id)?.payloads ?? [])];
     },
     invoke_count_for(hearer_name) {
       return by_name.get(hearer_name)?.invoke_count ?? 0;
