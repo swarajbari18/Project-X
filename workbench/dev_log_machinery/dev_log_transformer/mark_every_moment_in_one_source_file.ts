@@ -247,8 +247,80 @@ export function mark_every_moment_in_one_source_file(
       `import { ${frame_helpers.join(", ")} } from "${marking.import_specifier_for_runtime_file("run_call_inside_its_frame")}";\n`,
     );
   }
+  const startup_value_names = top_level_names_declared_by(source_file);
+  if (startup_value_names.length > 0) {
+    // DL38: at the end of the file, after its own statements, the file has finished loading, so
+    // its top-level names hold what they will hold. One call hands them to the runtime, which
+    // copies and hides them as line values are (table 1.3, DL30).
+    helper_names_used.add("remember_the_startup_values_of_one_loaded_file");
+    import_lines.push(
+      `import { remember_the_startup_values_of_one_loaded_file } from "${marking.import_specifier_for_runtime_file("keep_the_code_record_of_this_program")}";\n`,
+    );
+    marked_text = `${marked_text}\nremember_the_startup_values_of_one_loaded_file(${JSON.stringify(relative_path)}, { ${startup_value_names
+      .map((name) => `${name}: ${name}`)
+      .join(", ")} });\n`;
+  }
   marked_text = import_lines.join("") + marked_text;
   return { marked_text, helper_names_used };
+}
+
+/**
+ * The names a watched file declares at its top level: `var`, `let`, `const`, `function` and
+ * `class` declarations, as DL38 names them. A `var` written inside a top-level block is hoisted
+ * to the file and is included; a `let` or `const` of a block is not seen outside the block and is
+ * not included. A `declare` declaration is a type only and has no value to read.
+ */
+function top_level_names_declared_by(source_file: ts.SourceFile): string[] {
+  const names: string[] = [];
+  const remember = (name: string): void => {
+    if (!names.includes(name)) {
+      names.push(name);
+    }
+  };
+  const remember_bound_names = (name: ts.BindingName): void => {
+    if (ts.isIdentifier(name)) {
+      remember(name.text);
+      return;
+    }
+    for (const element of name.elements) {
+      if (ts.isBindingElement(element)) {
+        remember_bound_names(element.name);
+      }
+    }
+  };
+  const has_declare_modifier = (node: ts.Node): boolean =>
+    (ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : []).some(
+      (modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword,
+    );
+  const look_for_a_hoisted_var = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) {
+      return;
+    }
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isVariableDeclarationList(node.parent) &&
+      (node.parent.flags & ts.NodeFlags.BlockScoped) === 0
+    ) {
+      remember_bound_names(node.name);
+    }
+    ts.forEachChild(node, look_for_a_hoisted_var);
+  };
+  for (const statement of source_file.statements) {
+    if (ts.isVariableStatement(statement) && !has_declare_modifier(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        remember_bound_names(declaration.name);
+      }
+    }
+    if (
+      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      statement.name &&
+      !has_declare_modifier(statement)
+    ) {
+      remember(statement.name.text);
+    }
+    look_for_a_hoisted_var(statement);
+  }
+  return names;
 }
 
 function collect_names_of_watched_functions_in_this_file(source_file: ts.SourceFile): Set<string> {

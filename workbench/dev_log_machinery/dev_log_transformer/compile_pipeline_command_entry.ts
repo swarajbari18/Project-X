@@ -8,9 +8,8 @@
  *   3. Resolve the watched source paths.
  *   4. Mark each listed .ts from the original sources, asking each kind to mark its own syntax.
  *   5. Wrap what the entry file exports.
- *   6. Write the copy, with the generated place table.
- * From piece 10.4 the code record is built before the copy is written; until then that step is a
- * stand-in (the test that fails until 10.4 is MK28).
+ *   6. Build the code record of the build (DL38).
+ *   7. Write the copy, with the generated place table and code record.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -21,6 +20,10 @@ import type { WorkbenchProfileConfig } from "../../config/list_workbench_profile
 import { mint_time_ordered_unique_string } from "../dev_log_runtime/mint_time_ordered_unique_string";
 import type { DevLogPlaceRow } from "../dev_log_runtime/types_for_dev_log_line_and_envelope";
 import type { RecordingSettingsInTheCopy } from "../dev_log_runtime/watch_a_program_entry";
+import {
+  build_the_code_record,
+  generated_module_text_of_the_code_record,
+} from "./build_the_code_record";
 import { mark_every_moment_in_one_source_file } from "./mark_every_moment_in_one_source_file";
 import { read_workbench_toml_for_watch_globs } from "./read_workbench_toml_for_watch_globs";
 import { resolve_watched_source_paths_from_globs } from "./resolve_watched_source_paths_from_globs";
@@ -182,6 +185,18 @@ generatedFiles.set(
     `export const THE_PLACES_OF_THIS_BUILD = ${JSON.stringify(places, null, 2)};`,
     "",
   ].join("\n"),
+);
+// DL38: the code as it was, stored once per build. Built from the marked pass's places and the
+// original texts they point into, and written into the copy before the copy is written.
+generatedFiles.set(
+  "workbench_generated_code_record.ts",
+  generated_module_text_of_the_code_record(
+    build_the_code_record({
+      build: build_id,
+      original_texts: watched_source_texts,
+      places,
+    }),
+  ),
 );
 
 const outputRoot = write_instrumented_source_tree(plan, transformed, generatedFiles);

@@ -66,6 +66,15 @@ function import_specifier_for_the_place_table(from_relative_path: string): strin
   return rel;
 }
 
+function import_specifier_for_the_code_record(from_relative_path: string): string {
+  const from_dir = path.dirname(from_relative_path);
+  let rel = path.posix.relative(from_dir.split(path.sep).join("/") || ".", "workbench_generated_code_record");
+  if (!rel.startsWith(".")) {
+    rel = `./${rel}`;
+  }
+  return rel;
+}
+
 /**
  * The relative specifier from the entry file's folder to the story door file in the
  * consumer, without the `.ts` extension, so the copy's entry imports the copy's door.
@@ -304,10 +313,17 @@ export function wrap_what_the_entry_file_exports(
     `import { remember_the_places_and_build_of_this_program } from "${import_specifier_for_runtime_file("make_one_line", options.entry_relative_path, options.consumer_root_absolute)}";\n`,
   );
   runtime_import_lines.push(
+    `import { remember_the_code_record_of_this_program } from "${import_specifier_for_runtime_file("keep_the_code_record_of_this_program", options.entry_relative_path, options.consumer_root_absolute)}";\n`,
+  );
+  runtime_import_lines.push(
     `import { THE_BUILD_ID, THE_PART_OF_THIS_BUILD, THE_PLACES_OF_THIS_BUILD } from ${JSON.stringify(import_specifier_for_the_place_table(options.entry_relative_path))};\n`,
   );
   runtime_import_lines.push(
-    `remember_the_places_and_build_of_this_program(THE_PLACES_OF_THIS_BUILD, THE_BUILD_ID, THE_PART_OF_THIS_BUILD);\n`,
+    `import { THE_CODE_RECORD_OF_THIS_BUILD } from ${JSON.stringify(import_specifier_for_the_code_record(options.entry_relative_path))};\n`,
+  );
+  runtime_import_lines.push(
+    `remember_the_places_and_build_of_this_program(THE_PLACES_OF_THIS_BUILD, THE_BUILD_ID, THE_PART_OF_THIS_BUILD);\n` +
+      `remember_the_code_record_of_this_program(THE_CODE_RECORD_OF_THIS_BUILD);\n`,
   );
 
   return `${runtime_import_lines.join("")}${extra_imports.join("")}${statements.join("\n")}\n`;
