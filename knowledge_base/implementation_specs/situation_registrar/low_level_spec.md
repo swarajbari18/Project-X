@@ -153,21 +153,22 @@ Top-level folders under the Situation Registrar component. The four path folders
 
 **Who may call whom.** Outside the folder, only `run_write_checks` is called (from `accept_situation_write`). Only the runner calls the check functions. Checks never call `situation_save`, `notice_delivery`, or each other. Checks never open SQLite.
 
-**Security (six questions).** Branches touched: application security (shape, extra fields), isolation between businesses, identity of which Tend part is author, AI/agent (no AI call; text is never an order), logging/audit of refuses, hardening (checks cannot write). Actors: Tend writers for one business fixed by the Durable Object binding — not a shop field in the body. Cross-shop failure: a write must not read another business’s tip; situation id resolves only inside this business’s object. AI-as-attacker: CRM notes never reach these functions as instructions. Kill switch: disable writes at the registrar entry before this folder; unknown shape fails closed. New reach: none — no new outside tool or network destination; new write fields stay refused until Spec names them.
+**Security (six questions).** Branches touched: application security (shape, extra fields), isolation between businesses, identity of which Tend part is author, AI/agent (no AI call; text is never an order), logging/audit of refuses, hardening (checks cannot write). Actors: Tend writers for one business fixed by the private door settings — not a shop field in the body. Cross-shop failure: a write must not read another business’s tip; the situation id resolves only inside this business’s object. AI-as-attacker: CRM notes never reach these functions as instructions. Kill switch: stop saving at the registrar entry before this folder; unknown shape fails closed. New reach: none.
 
-**Compliance.** One business per object; no shop column. Refuse reason returned to the writer. No erasure or history rewrite here. No AI on this path.
+**Compliance.** One business per object; no shop column. Refuse reason returned to the writer and recorded with its rule id. No erasure or history rewrite here. No AI on this path.
 
-**Negative preparation.** Same new intent twice with a new key must re-check (including base). Same `idempotency_key` after a successful commit returns existing version success — not a second append. Never a half-save (this folder never saves). Tip read unavailable → typed failure, no save. After deploy, unknown or old shapes refuse. Never refuse “reply did not cancel wait.” Stale built-on after another writer committed → refuse `built_on_old_version`; nothing saved for that attempt.
+**Negative preparation.** Same new intent twice with a new key must re-check (including base). Same `idempotency_key` after a finished commit returns existing version success — not a second append. Same key after a commit whose owed writes are unfinished finishes those writes first. Never a half-save (this folder never saves). Tip read unavailable → typed fault, no save. After deploy, unknown or old shapes refuse. Never refuse “reply did not cancel wait.” Stale built-on after another writer committed → refuse `built_on_old_version`; nothing saved for that attempt.
 
 ### Files
 
 | File | Product job |
 |---|---|
-| `run_write_checks` | Run checks in order; return refuse, already-saved success, or hand a checked write toward save |
+| `run_write_checks` | Run checks in order; return refuse, already-saved success, unfinished-key hand-off, or a checked write toward save |
 | `check_write_shape` | Required fields present; runtime shape OK; unknown extras refuse |
+| `check_parts_saved_together` | Fixed table: change kind → required partner fields; wait and number checks |
 | `check_writer_allowed` | Fixed table: author × change kind → allow or deny |
-| `check_parts_saved_together` | Fixed table: change kind → required partner fields |
-| `check_idempotency_replay` | After tip: completed same `idempotency_key` → success with existing version |
+| `check_idempotency_replay` | After tip: finished same key → success with existing version; unfinished → finish owed writes; same key different content → refuse |
+| `check_person_allowed` | Fixed rule: a present person must equal the situation’s, or set it when the situation has none |
 | `check_state_move_allowed` | Fixed table of allowed moves of where_the_work_stands, using the tip snapshot |
 | `check_base_version` | Built-on version equals newest in the tip snapshot; missing base refuses |
 
@@ -178,13 +179,14 @@ Top-level folders under the Situation Registrar component. The four path folders
 | Topic | Rule |
 |---|---|
 | Product job | One door for `write_checks/`. |
-| Shape | Plain function. |
-| Calls | `check_write_shape` → `check_writer_allowed` → `check_parts_saved_together` → tip read via situation store door → `check_idempotency_replay` → `check_state_move_allowed` → `check_base_version`. |
+| Shape | Plain function; takes the write and `author_from_settings` from the private door. |
+| Calls | `check_write_shape` → `check_parts_saved_together` → `check_writer_allowed` → tip read via situation store door → `check_idempotency_replay` → `check_person_allowed` → `check_state_move_allowed` → `check_base_version`. |
 | On pass | Hands the checked write to `situation_save` (via the outer door). |
-| On already saved | Returns success with existing `version_number`; does not call `situation_save`. |
-| On refuse | Returns refuse with reason kind; does not call `situation_save`. |
+| On already saved | Returns success with existing `version_number`; does not append. |
+| On saved but unfinished | Hands the version number to the outer door so owed writes finish before any answer. |
+| On refuse | Returns refuse with reason kind; nothing is saved. |
 | Does not | Save versions, waits, or notices; deliver notices; call AI; judge merit. |
-| On failure | Tip read failure → typed failure to the writer; nothing saved. |
+| On failure | Tip read failure → typed fault to the writer; nothing saved. |
 
 **`check_write_shape`**
 
@@ -192,9 +194,19 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | Refuse when the write’s shape is wrong. |
 | Shape | Plain function; lean runtime checks Tend owns. |
-| Algorithm | Required fields present; types/shapes match the named write type; unknown extra fields refuse. |
+| Algorithm | Required fields present; types/shapes match the named write type; unknown extra fields refuse; `causer_person_id` is an unknown extra and refuses `shape_wrong`; `shape_version` accepted only for current and previous; `team`, when present, requires `built_on_version` 0; on the first version at least one of `team` and `belongs_to_person_id` is present. |
 | Does not | Author table; version race; state moves. |
-| On failure | Refuse: shape wrong. |
+| On failure | Refuse `shape_wrong` or `unknown_shape_version`. |
+
+**`check_parts_saved_together`**
+
+| Topic | Rule |
+|---|---|
+| Product job | Refuse when something that must be saved together is missing or malformed. |
+| Shape | Plain function. |
+| Algorithm | Lookup fixed table: change kind → required partner fields. Check each wait add (id, description, end condition) and each cancel (the wait exists on this situation). Check each number entry has a source. Check each link has a known reason. Check each opened-for write: the asking situation is listed in this shop’s register, it is not this situation, and the request id matches `^[A-Za-z0-9_.-]{1,64}$`. |
+| Does not | Infer which wait a reply cancels; decide business merit. |
+| On failure | Refuse `parts_missing`, `wait_unknown`, `wait_id_reused`, `number_source_missing`, `link_reason_unknown`, `opened_for_situation_unknown`, or `opened_for_itself`. |
 
 **`check_writer_allowed`**
 
@@ -202,29 +214,29 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | Refuse when this author may not make this kind of change. |
 | Shape | Plain function. |
-| Algorithm | Lookup fixed table (author × change kind). Example: situation worker + completed → deny. |
+| Algorithm | First compare the body’s `written_by` with the door settings’ author; a difference refuses `author_not_allowed`. Then lookup fixed table (author × change kind) with the settings’ author. Example: situation worker + completed → deny. `link` and `unlink` are not situation writes. Erasure carry-out is refused on this path. |
 | Does not | Read message meaning; decide business merit. |
-| On failure | Refuse: author not allowed. |
-
-**`check_parts_saved_together`**
-
-| Topic | Rule |
-|---|---|
-| Product job | Refuse when something that must be saved together is missing. |
-| Shape | Plain function. |
-| Algorithm | Lookup fixed table: change kind → required partner fields (e.g. closure needs outcome; work item needs owner). |
-| Does not | Infer which wait a reply cancels. |
-| On failure | Refuse: required partner missing. |
+| On failure | Refuse `author_not_allowed`. |
 
 **`check_idempotency_replay`**
 
 | Topic | Rule |
 |---|---|
-| Product job | Treat a retry of an already-committed write as success without appending again. |
+| Product job | Treat a retry of a finished write as success without appending again, and a retry of an unfinished one as a finish-first hand-off. |
 | Shape | Plain function; runs after the tip read. |
-| Algorithm | If the tip (or key lookup on version rows) shows this `idempotency_key` already committed, return success with that `version_number`. Otherwise continue the check pipeline. |
+| Algorithm | If the tip shows this `idempotency_key` finished, return success with that `version_number`. If it shows the key saved with owed writes unfinished, return the hand-off with that version number. If the key exists with different content, refuse. Otherwise continue. |
 | Does not | Compare built-on to newest (that is `check_base_version`); save; deliver. |
-| On failure | Not applicable — miss means continue; store fault surfaces as tip/store unavailable. |
+| On failure | Miss means continue; store fault surfaces as tip unavailable. |
+
+**`check_person_allowed`**
+
+| Topic | Rule |
+|---|---|
+| Product job | Refuse a body that names a different person than the situation belongs to. |
+| Shape | Plain function; runs after the tip read and idempotency, before the state move. |
+| Algorithm | No `belongs_to_person_id` → pass. Tip has none → pass (it sets the person: the first version or the accept). Equal → pass. Else refuse `person_mismatch`. |
+| Does not | Compare built-on to newest; save; deliver. |
+| On failure | Refuse `person_mismatch`. |
 
 **`check_state_move_allowed`**
 
@@ -232,9 +244,9 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | Refuse when the move of where_the_work_stands is not allowed. |
 | Shape | Plain function. |
-| Algorithm | State machine with a table: current value from tip snapshot × proposed value → allow, deny, or no state change in this write. |
-| Does not | Choose completed (conversation manager decides that upstream); open storage itself. |
-| On failure | Refuse: state move not allowed. |
+| Algorithm | State machine with a table: current value from tip snapshot × proposed value × author → allow or deny. A move out of `completed` requires the `reopened` mark. |
+| Does not | Choose completed (the conversation manager decides that upstream); open storage itself. |
+| On failure | Refuse `state_move_not_allowed`. |
 
 **`check_base_version`**
 
@@ -244,7 +256,7 @@ Top-level folders under the Situation Registrar component. The four path folders
 | Shape | Plain function. |
 | Algorithm | Compare built-on version to newest in tip snapshot; if newest is newer, refuse; if base does not exist, refuse. |
 | Does not | Write the new version; open storage itself. |
-| On failure | Refuse: built on old version, or base version missing. |
+| On failure | Refuse `built_on_old_version`, or `base_version_missing`. |
 
 ---
 
