@@ -466,51 +466,113 @@ After **piece 5**:
 
 ---
 
-### Piece 10 — Laptop live watch with watched Tend consumers
+### Piece 10.1 — The curl tab
 
-**Completion:** this piece is done only when every **Gate / machine** line and every **You see** line below is true on the live programs. The "tight paraphrase" and "documented stub" allowances at the top of this file do not apply to this piece.
+The code of this piece is on the tree. The law below is what that code does.
 
-**Rule families (orientation):** **Laptop live watch** section in law (A–H, private door, live check); PR5; PR8b, DL31; DL9, DL11; WR7; ST5; GT10; screen §3.36–37.
+**Rule families (orientation):** Laptop live watch F, G; PR5; ST5; WR11; screen §2, §3, §6.
 
-**Law to read:** `low_level_spec.md` section **Laptop live watch with watched Tend consumers**, then the module specifications it names; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_you_see_requires_live_or_fail.md`; Situation Registrar `implementation_pieces.md` piece 5.
+**Law lines:** Laptop live watch F, G and poll discovery; LW4, LW7, LW8, LW9 word for word; screen §2 points 2, 9 and 10; screen §3 points 4, 10, 11, 15, 40 and 41; screen §6 temporary-run strip; log-service 10.1 stand-in on the open address; launcher under **What Swaraj types**.
 
-**Depends on:** Pieces **6–8**; Situation Registrar pieces **1–4** and its piece 5 packaging files.
+**What the owner sees:** He types `npm run workbench-on-laptop`, `npm run registrar-on-laptop`, then the locked curl. A striped tab named `scratch` opens by itself, about a second later. He clicks it and sees the map of every function that ran, names only (145 boxes in a trial run). The strip says the state word, then `scratch`, then `unknown trigger`, then the walking controls.
 
-**Build order inside this piece.** Finish and check each step live before the next one.
+**Files this piece created:**
 
-| Step | Build | Files | Live proof |
-|---|---|---|---|
-| 1 | Logged copy loads: skip the output folder, remove stale copies, rewrite imports that leave the consumer root, `watch_dir`, `registrar-on-laptop` | `write_instrumented_source_tree.ts`; `inject_went_in_and_came_out_calls.ts`; `situation_registrar/wrangler.toml`, `package.json`; root `package.json` | LW1, LW2, LW3 |
-| 2 | Lines leave the registrar Worker: flush inside the recording and batch scope; `/health` opens no recording | `wrap_worker_handler_for_watched_run.ts`; `registrar_watched_worker_entry.ts` | Dev log service accepts at least 1 line for one curl, and 0 for `/health` |
-| 3 | One call tree across programs: id prefix, reserved crossing position, numbering kept across flushes, screen numbers from tree order | `maintain_call_tree_state_for_run.ts`; `hold_dev_log_lines_until_send.ts`; `assign_display_line_number_for_incoming_dev_log_rows.ts`; `build_call_tree_layout_from_dev_log_lines.ts` | LW6 after step 4 |
-| 4 | The saving program logs: door wire, class wrapper, flush | `build_recording_door_wire.ts`; `call_durable_object_with_recording_door.ts`; `restore_recording_context_at_durable_object_door.ts`; `registrar_watched_worker_entry.ts`, which exports the wrapped class | LW5, LW6, LW14 |
-| 5 | The whiteboard reads the right places: `RUN_STORE` with `script_name`, `DEV_LOG_SERVICE` binding, `workbench-on-laptop` starts both programs | `workbench_program/wrangler.toml`; `workbench/package.json`; `workbench/scripts/start_workbench_programs_on_laptop.mjs` | A tier 1 line accepted by the dev log service comes back from the workbench poll |
-| 6 | The curl tab opens by itself: key discovery, poll fields, client opening, closed tabs. The poll reads the whole scratch bucket from display number 0 every poll, and the scratch tab draws the whole record the poll returns; the cursor decides nothing that is drawn. | `dev_log_service/`; `workbench_program/`; `whiteboard/` | LW4, LW7, LW8, LW9 |
-| 7 | The story runs live: private door, story route, terminal command, "Run again", rows only after a run | `registrar_story_entrypoint_for_workbench.ts`; `run_component_story_through_private_door.ts`; `things_the_workbench_can_run_again.ts`; `filter_home_rows_for_shown_calendar_day_and_row_filter.ts`; `story_runner/` | LW10 to LW13 |
-| 8 | `npm run laptop-live-check` holds LW1 to LW14 | `workbench/scripts/`; root `package.json` | The whole check passes twice in a row |
+- `workbench/dev_log_service/record_ephemeral_watch_key_for_poll_discovery.ts`
+- `workbench/dev_log_service/list_new_ephemeral_watch_keys_for_poll_since_generation.ts`
+- `workbench/workbench_program/fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service.ts`
+- `workbench/scripts/start_workbench_programs_on_laptop.mjs`
+- `workbench/scripts/laptop_live_check/run_the_live_rows_for_the_curl_tab.ts`
+- `workbench/scripts/laptop_live_check/run_the_page_checks_for_the_curl_tab_without_a_browser.ts`
 
-**Existing data.** `RUN_STORE` moves to the dev log service by binding only. Never delete `.wrangler/state`, seed data, or the old local run-store files. Keep the existing `v1` migration and the class export as they are: `wrangler dev` starts and polls the shared store with them in place. A `deleted_classes` migration is not allowed on the laptop.
+**Files this piece changed:**
+
+- `workbench/dev_log_service/serve_dev_log_service_worker.ts`
+- `workbench/dev_log_service/receive_dev_log_batch_from_watched_worker.ts`
+- `workbench/dev_log_service/ephemeral_scratch_buffer/delete_ephemeral_scratch_bucket_by_watch_key.ts`
+- `workbench/dev_log_service/wrangler.toml` (`[dev]` port 8788)
+- `workbench/workbench_program/wrangler.toml` (`[dev]` port 8787 and the `DEV_LOG_SERVICE` binding; `RUN_STORE` stays with no `script_name`)
+- `workbench/workbench_program/assemble_poll_tick_response_for_browser.ts`
+- `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts`
+- `workbench/workbench_program/home_day_line_for_poll_and_home_screen.ts`
+- `workbench/whiteboard/boot_whiteboard_client_on_first_load.ts`
+- `workbench/whiteboard/hold_open_tabs_and_poll_cursor_state.ts`
+- `workbench/whiteboard/run_poll_loop_against_workbench_program.ts`
+- `workbench/whiteboard/apply_poll_tick_json_to_screen.ts`
+- `workbench/whiteboard/render_top_bar_from_tick_payload.ts`
+- `workbench/whiteboard/render_run_strip_from_tick_payload.ts`
+- `workbench/whiteboard/send_scratch_tab_close_to_workbench_program.ts`
+- `workbench/whiteboard/paint_run_map_from_layout_payload.ts`
+- `workbench/whiteboard/whiteboard_layout.css`
+- `workbench/whiteboard/whiteboard_static_shell_bytes.ts`
+- `workbench/whiteboard/whiteboard_client_boot_bundle_bytes.ts`
+- `workbench/package.json` (`on-laptop`)
+- root `package.json` (`workbench-on-laptop`)
+- `situation_registrar/wrangler.toml` (`[dev]` port 8789)
+
+**Files forbidden:**
+
+- `situation_registrar/accept_situation_write.ts`
+- `situation_registrar/write_checks/`
+- `situation_registrar/situation_save/`
+- `situation_registrar/save_path_freshness/`
+- `situation_registrar/notice_delivery/`
+- `situation_registrar/situation_durable_object.ts`
+- `situation_registrar/packaging/`
+- `workbench/dev_log_machinery/`
+- `workbench/run_store/`
 
 **Gate / machine:**
 
-- `npm run laptop-live-check` passes LW1 to LW14.
-- `npm run workbench-gate`, `npm run registrar-gate` and `npm run registrar-story-checks` are green.
-- Mechanism audit PASS for A to H and the private door, each against its **Rejected** line.
+- Live rows LW4, LW7, LW8, LW9 on the three `wrangler dev` programs, and the three launcher rows.
+- An unknown workbench operation answers 400. A malformed workbench operation answers 400. Neither falls through to batch receive.
+- `npm run workbench-gate`.
+- LW2, LW3, LW6 and LW14 stay true on this tree; LW5 is re-proved at piece 10.2 on the new line-making path. LW1 first passes at piece 10.2, on the new line-making path.
 
-**You see (same wording as the law):**
+**Tests due now:**
 
-DONE MEANS, with the three separate wrangler dev programs running:
+| ID | Kind | Check |
+|---|---|---|
+| LW4 | live | Send the locked curl. The answer is `situation_write_save_done`. The next poll with no open tabs returns exactly one new scratch key. Broken version: register a key on every delivery, or never register it. |
+| LW7 | live | `GET /health` on the registrar. No new scratch key. Broken version: `/health` opens a recording. |
+| LW8 | live | Poll with the LW4 key in the closed list; then delete its bucket and poll from generation 0 with an empty closed list. The key is not returned either time. Broken version: do not forget the key on delete. |
+| LW9 | live | Restart the dev log service, send the curl again, poll with the old generation and start id. Exactly one new scratch key. Broken version: do not compare start ids. |
+| 10.1-bar | machine | Page CSS: opened tabs sit in `.opened-tabs-group` with sideways scroll; `html` and `body` hide sideways page scroll; an opened tab's words stay on one line. Poll bar slice: “nothing running” or the running count is in the running group. Page check: the group can scroll sideways, the words `scratch` and `unknown trigger` stay whole, and the screen already showing does not change. Broken version: the page scrolls sideways, a tab's words wrap, or the new tab switches the screen. |
+| 10.1-strip | machine | Drawn strip HTML of an opened scratch tab, left to right: state word, `scratch`, `unknown trigger` in fixed-width type, then the walking controls when no call is open, or `last record N s ago` while a call is open. Not shown: Story/Test/File, an attempt number, the two attempt buttons, Notes, Compare with…. Input card has no editor and no “Run with this input”; the same card for a kept run does. Broken version: the strip says Story, attempt, Notes or Compare, or shows an attempt button, or shows the walking controls while a call is open. |
+| 10.1-gone | machine | After the log service restarts, the open scratch tab stays. Strip text is exactly `This temporary run's lines are gone. Close the tab.`, with no walking controls, no running word and no last-record words. Map HTML has no boxes. Watching that key stops: its read cursor stays 0. The page still asks for new keys: the poll still carries a numeric generation. Broken version: the tab vanishes, the strip stays on the old words, or the page stops asking for new keys. |
+| 10.1-close | machine | Close waits for the delete. A failed delete keeps the tab and the page says exactly `The close did not finish.` Broken version: the tab leaves before the delete answers, or a failed delete removes the tab. |
+| 10.1-day | machine | Poll request carries `laptop_time_zone_for_civil_day`. Home day keys use that zone. Broken version: the day is taken from UTC with no zone. |
+| 10.1-down | machine | Measures two of the four reachability cases. Log service only down: poll words exactly `The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran.` Page cannot reach the workbench program: `Poll to the workbench program failed; try again when the bench is up.` The run store only down and both down cases are measured at piece 10.3 by 10.3-run-store-down and 10.3-both-down. Broken version: one shared “could not reach” sentence, or an empty screen that reads as “nothing ran”. |
+| 10.1-draw | machine | The page sends the looked-at tab first. The poll answer’s map slice is that tab only. With a kept tab open and a scratch tab looked at, the strip key is the scratch key and the map holds `accept_situation_write`. Broken version: the program draws every open run or scratch tab, or draws the kept run under the scratch tab. |
+| 10.1-400 | live | Unknown operation → 400. Malformed operation → 400. Broken version: the body falls through to batch receive. |
+| 10.1-one-curl | machine | One curl adds exactly one striped scratch tab to the bar by itself, and the screen stays on Home. Broken version: the tab does not appear, two tabs appear, or the screen switches to it. |
+| 10.1-second-curl | machine | A second curl adds a second tab without switching away from the tab being looked at; opening the second tab draws the second run, not the first. Broken version: the second tab takes over the screen, or the first run is drawn under the second tab. |
+| 10.1-repeat-key | machine | The program is made to offer the same key again (polls sent from generation 0 with an empty closed list): still one tab held and one painted. Broken version: a second tab for the same key. |
+| 10.1-poll-fields | machine | Every poll the page sends carries a numeric generation of 1 or more, a string start id, and the closed list. Broken version: a poll omits one, or sends generation 0 after an answer was applied. |
+| 10.1-closed-tab | machine | With the delete held back, a closed tab stays closed over ordinary polls and over polls that ask as if the page knew nothing; a third curl then adds a new tab. Broken version: the closed key comes back, or the new tab does not appear. |
+| 10.1-map | machine | The 10.1 map: a long finished run fits the window at its real scale, with no minimum-zoom floor; a long function name makes its box taller; names wrap; far type stays large; a temporary-run input hover says only `Click the node to pin this.` Piece 10.2 replaces this row with MAP1 to MAP4. Broken version: a floor, a fixed box height, a cut name, shrunken far type, or `and change it` in the hover. |
+| 10.1-launch-port | live | The log service port is taken: the launcher says in its own words which port, starts nothing, leaves no wrangler process, and exits 1. Broken version: it starts anyway, or exits 0. |
+| 10.1-launch-start | live | The launcher starts the log service and then the workbench program, prints both addresses, the program reaches the log service, and Ctrl+C stops both. Broken version: one address missing, the program cannot reach the log service, or a port stays open after Ctrl+C. |
+| 10.1-launch-crash | live | Kill the workbench program: the launcher stops the log service, says in its own words that the workbench program stopped, and exits 1. Broken version: the log service is left running, or the exit code is 0. |
+| 10.1-calendar | machine | Today and a past day with `run_count` 0 are pickable. A future day is not. A day with `run_count` > 0 has the stronger look. Legend words are those of screen §3.15. Broken version: a past empty day cannot be picked, or a future day can. |
 
-- Story: Swaraj runs the Bloom write story, a new attempt appears on Home, and opening it shows the steps inside the registrar, including the save. Running it again shows the full steps again.
-- Curl: Swaraj sends a curl request to the registrar, and a temporary scratch tab opens by itself showing the same steps.
+**EYE CHECK — 10.1:**
 
-Swaraj types `npm run workbench-on-laptop`, `npm run registrar-on-laptop`, then `npm run registrar-story`, then the locked curl command.
+- Start the three programs. Send the locked curl. Look at the bar: a striped tab reading `scratch` and `unknown trigger` appears without taking over the screen. “nothing running” stays at the right edge.
+- Click that tab. Look at the strip: state word, then `scratch`, then `unknown trigger`, then the walking controls. Look at the map: one column of named boxes.
+- Open many tabs. Look at the bar: the opened tabs scroll sideways inside their group, and a newly opened tab is in view; the page itself does not scroll sideways.
+- Restart the log service. Look at the open scratch tab: it stays, and the strip says exactly `This temporary run's lines are gone. Close the tab.` The map shows no boxes.
+- Stop the log service. Look at the page words: `The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran.`
 
-**Golden / Visual:** Browser look at the live whiteboard for both paths. The map of a run that crosses two programs is checked against the run-page screen law. An agent does not Accept the eye layer. Playwright is never used.
+**Tests due later:**
 
-**Not in scope:** simulation deploy; WB19 live agents; Situation Registrar product rules; the Bloom read story on Home; stories of other components.
+- MK1 and the new line shape → 10.2
+- MAP1–MAP4 → 10.2
+- T14 private door → 10.2
+- LW10–LW13, point E → 10.3
+- Stop, missing lines, full memory, alarms → 10.7
 
-**Blocks "done":** any LW row failing or not run; evidence from Vitest only; an attempt left "running"; a registrar product module changed to make logging work.
+**What it must not build:** data in the boxes; any change to what a line holds; the story door; `registrar-story`; “Run again” for the registrar; a Stop button; alarms; point E; settings; changes to `dev_log_machinery/` or `run_store/`; the owner's map decisions (MAP1–MAP4) of piece 10.2.
 
 **/code scope:** Workbench spec 01 **piece 10** only, including the named packaging files under `situation_registrar/`. Stop at the checkpoint.
 
