@@ -5,8 +5,9 @@
  * one named product fault switched on inside the real code path - and proves that version fails
  * the same assertion, so a row cannot pass by proving nothing.
  *
- * Rows: MK1, MK2, MK3, MK4, MK5, MK24, MK27 of the law, and 10.2-method-on, 10.2-level,
- * 10.2-start-id-after-restart and 10.2-places-after-restart of the piece.
+ * Rows: MK1, MK2, MK3, MK4, MK5, MK10, MK11, MK12, MK13, MK14, MK24, MK27 of the law, and
+ * 10.2-method-on, 10.2-level, 10.2-start-id-after-restart and 10.2-places-after-restart of the
+ * piece.
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -34,6 +35,54 @@ import { switch_the_callback_naming_fault_for_one_gate_row } from "../dev_log_ma
 import { mark_every_moment_in_one_source_file } from "../dev_log_machinery/dev_log_transformer/mark_every_moment_in_one_source_file";
 import { switch_the_this_callee_fault_for_one_gate_row } from "../dev_log_machinery/dev_log_transformer/mark_every_moment_in_one_source_file";
 import { switch_the_run_store_read_fault_for_one_gate_row } from "../run_store/read_tier_1_lines_after_display_number";
+import {
+  assert_the_getter_went_into_one_line,
+  MK10_SAMPLE_SOURCE,
+  the_broken_version_of_the_getter_row,
+} from "../tests/gate/mk10_the_getter_lines";
+import {
+  assert_the_setter_wrote_its_value,
+  MK11_SAMPLE_SOURCE,
+  the_broken_version_of_the_setter_row,
+} from "../tests/gate/mk11_the_setter_value";
+import {
+  assert_the_deleted_field_looks_like_a_delete,
+  MK12_SAMPLE_SOURCE,
+  the_broken_version_of_the_deleted_field_row,
+} from "../tests/gate/mk12_the_deleted_field";
+import {
+  assert_the_local_writes_carry_their_old_value,
+  MK13_SAMPLE_SOURCE,
+  the_broken_version_of_the_local_writes_row,
+} from "../tests/gate/mk13_the_local_writes";
+import {
+  assert_the_local_change_belongs_to_its_owner_call,
+  MK14_SAMPLE_SOURCE,
+  the_broken_version_of_the_nested_change_row,
+} from "../tests/gate/mk14_the_local_owner";
+import {
+  assert_the_refusing_answer_is_marked,
+  broken_versions_of_the_refusing_answer_row,
+  MK23_SAMPLE_SOURCE,
+  THE_REFUSAL,
+} from "../tests/gate/mk23_the_refusing_answer";
+import {
+  assert_the_saved_mark_names_the_change,
+  broken_versions_of_the_saved_mark_row,
+  MK25_SAMPLE_SOURCE,
+} from "../tests/gate/mk25_the_saved_mark";
+import {
+  assert_one_mark_per_record,
+  broken_versions_of_the_one_mark_row,
+  ONE_MARK_PER_RECORD_SAMPLE_SOURCE,
+} from "../tests/gate/one_mark_per_record";
+import {
+  decide_what_one_broken_run_proved,
+  ENV_NAME_OF_THE_ONE_BROKEN_VERSION,
+  words_of_what_one_broken_run_proved,
+  type OneBrokenVersionInMemory,
+} from "../tests/gate/one_broken_version_in_memory";
+import { run_one_child_in_its_own_process_group } from "../tests/gate/load_one_broken_version_in_memory";
 
 const workbenchRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -67,6 +116,73 @@ async function row(id: string, run: (broken: boolean) => Promise<void>): Promise
     return;
   }
   console.log(`PASS ${id}: the row held, and its broken version failed.`);
+}
+
+/**
+ * Runs one row's broken version in a fresh process: the one named piece of product text is
+ * replaced in memory there, before the product loads (a module already loaded in this process
+ * can never be replaced), and the child prints the row's own failure words.
+ */
+async function run_the_child_under_its_broken_version(
+  child_entry: string,
+  broken_version: OneBrokenVersionInMemory,
+): Promise<ReturnType<typeof decide_what_one_broken_run_proved>> {
+  const child_environment: NodeJS.ProcessEnv = { ...process.env };
+  delete child_environment[ENV_NAME_OF_THE_ONE_BROKEN_VERSION];
+  child_environment[ENV_NAME_OF_THE_ONE_BROKEN_VERSION] = JSON.stringify(broken_version);
+  const child = await run_one_child_in_its_own_process_group({
+    program: "npx",
+    arguments_: ["tsx", child_entry],
+    cwd: workbenchRoot,
+    environment: child_environment,
+    limit_in_milliseconds: 4 * 60 * 1000,
+  });
+  if (child.whether_stopped_by_its_time_limit) {
+    return {
+      kind: "the_gate_failed_with_its_own_raw_message",
+      raw_output: `${child.output}\nthe run was stopped by its time limit`,
+    };
+  }
+  return decide_what_one_broken_run_proved({
+    exit_code: child.exit_code,
+    output: child.output,
+    whether_a_broken_version_was_asked_for: true,
+  });
+}
+
+/**
+ * Runs one row, then its broken version made in memory, each alone. The broken version must fail
+ * the row by the row's own words at the joint it names: anything else (a crash, a missing
+ * replacement, another joint) fails the gate and is never counted as proof.
+ */
+async function row_with_its_broken_version_made_in_memory(
+  id: string,
+  child_entry: string,
+  run_the_row: () => Promise<void>,
+  broken_version: OneBrokenVersionInMemory,
+  the_joint_it_must_fail_at: string,
+): Promise<void> {
+  await row(id, async (broken) => {
+    if (!broken) {
+      await run_the_row();
+      return;
+    }
+    const proved = await run_the_child_under_its_broken_version(child_entry, broken_version);
+    if (proved.kind !== "the_row_failed_by_its_own_expectation") {
+      throw new Error(
+        `the broken version was not proved by the row's own words: ${words_of_what_one_broken_run_proved(proved)}`,
+      );
+    }
+    if (!proved.words_it_failed_with.startsWith(the_joint_it_must_fail_at)) {
+      throw new Error(
+        `the broken version failed the row at another joint: expected ${JSON.stringify(the_joint_it_must_fail_at)}, got ${JSON.stringify(proved.words_it_failed_with)}`,
+      );
+    }
+    console.log(
+      `[one broken version] ${id}: the row failed by its own words: ${proved.words_it_failed_with}`,
+    );
+    throw new TheRowsOwnCheckFailure(proved.words_it_failed_with);
+  });
 }
 
 /**
@@ -259,6 +375,119 @@ async function main(): Promise<void> {
       expect(leftByError.includes("SyntaxError"), `the line must say it left by SyntaxError; got ${leftByError}`);
     });
   });
+
+  // MK10-MK14: the changed kinds. Each sample is marked by the real mark step, imported and run
+  // in a scratch recording; the row reads the stored lines of its own kind, then runs its broken
+  // version made in memory (one named piece of product text replaced in a fresh process).
+  await row_with_its_broken_version_made_in_memory(
+    "MK10",
+    "tests/gate/mk10_the_getter_lines.ts",
+    async () => {
+      const rows = await run_a_sample("getter_sample", MK10_SAMPLE_SOURCE, (module) => {
+        module.use();
+      });
+      assert_the_getter_went_into_one_line(rows);
+    },
+    the_broken_version_of_the_getter_row,
+    "The getter line:",
+  );
+
+  await row_with_its_broken_version_made_in_memory(
+    "MK11",
+    "tests/gate/mk11_the_setter_value.ts",
+    async () => {
+      const rows = await run_a_sample("setter_sample", MK11_SAMPLE_SOURCE, (module) => {
+        module.use();
+      });
+      assert_the_setter_wrote_its_value(rows);
+    },
+    the_broken_version_of_the_setter_row,
+    "The setter's value:",
+  );
+
+  await row_with_its_broken_version_made_in_memory(
+    "MK12",
+    "tests/gate/mk12_the_deleted_field.ts",
+    async () => {
+      const rows = await run_a_sample("deleted_field_sample", MK12_SAMPLE_SOURCE, (module) => {
+        module.use();
+      });
+      assert_the_deleted_field_looks_like_a_delete(rows);
+    },
+    the_broken_version_of_the_deleted_field_row,
+    "The field line:",
+  );
+
+  await row_with_its_broken_version_made_in_memory(
+    "MK13",
+    "tests/gate/mk13_the_local_writes.ts",
+    async () => {
+      const rows = await run_a_sample("local_writes_sample", MK13_SAMPLE_SOURCE, (module) => {
+        module.set_and_change();
+      });
+      assert_the_local_writes_carry_their_old_value(rows);
+    },
+    the_broken_version_of_the_local_writes_row,
+    "The old value:",
+  );
+
+  await row_with_its_broken_version_made_in_memory(
+    "MK14",
+    "tests/gate/mk14_the_local_owner.ts",
+    async () => {
+      const rows = await run_a_sample("local_owner_sample", MK14_SAMPLE_SOURCE, (module) => {
+        module.outer();
+      });
+      assert_the_local_change_belongs_to_its_owner_call(rows);
+    },
+    the_broken_version_of_the_nested_change_row,
+    "The owner:",
+  );
+
+  // The marks of piece 10.5: a refused answer and a saved change. Each row runs its own check,
+  // then its registered fault alone in a fresh process.
+  await row_with_its_broken_version_made_in_memory(
+    "MK23",
+    "tests/gate/mk23_the_refusing_answer.ts",
+    async () => {
+      const rows = await run_a_sample("refusing_answer_sample", MK23_SAMPLE_SOURCE, (module) => {
+        module.save_order({ update: () => THE_REFUSAL });
+      });
+      assert_the_refusing_answer_is_marked(rows);
+    },
+    broken_versions_of_the_refusing_answer_row[0]!.broken_version!,
+    "The answer line of the outside call:",
+  );
+
+  await row_with_its_broken_version_made_in_memory(
+    "MK25",
+    "tests/gate/mk25_the_saved_mark.ts",
+    async () => {
+      const rows = await run_a_sample("saved_mark_sample", MK25_SAMPLE_SOURCE, (module) => {
+        module.save_order();
+      });
+      assert_the_saved_mark_names_the_change(rows);
+    },
+    broken_versions_of_the_saved_mark_row[0]!.broken_version!,
+    "The old value:",
+  );
+
+  await row_with_its_broken_version_made_in_memory(
+    "10.5-one-mark-per-record",
+    "tests/gate/one_mark_per_record.ts",
+    async () => {
+      const rows = await run_a_sample("one_mark_per_record_sample", ONE_MARK_PER_RECORD_SAMPLE_SOURCE, (module) => {
+        module.handle_save();
+      });
+      const places = places_of_the_sample();
+      assert_one_mark_per_record(
+        rows,
+        (placeNumber) => places.find((place) => place.place_number === placeNumber)?.function_name ?? "",
+      );
+    },
+    broken_versions_of_the_one_mark_row[0]!.broken_version!,
+    "The saved mark:",
+  );
 
   await row("MK24", async (broken) => {
     await with_the_fault_if_broken(broken, "write_only_the_went_in_line", switch_the_frame_fault_for_one_gate_row, async () => {

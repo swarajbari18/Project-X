@@ -267,10 +267,10 @@ async function main() {
     const logged_files = list_typescript_files_in_the_logged_tree(consumer);
     expect_that(
       "The logged tree holds every .ts file once, ignored ones included",
-      JSON.stringify(logged_files) === JSON.stringify(["lonely_file.ts", "main.ts", "other_skipped/thing.ts", "tests/helper_test.ts", "types_only.ts", "workbench_generated_place_table.ts"]),
+      JSON.stringify(logged_files) === JSON.stringify(["lonely_file.ts", "main.ts", "other_skipped/thing.ts", "tests/helper_test.ts", "types_only.ts", "workbench_generated_code_record.ts", "workbench_generated_place_table.ts"]),
       JSON.stringify(logged_files),
     );
-    if (logged_files.length === 6) {
+    if (logged_files.length === 7) {
       expect_that("main.ts is instrumented", the_logged_text_of(consumer, "main.ts").includes("run_call_inside_its_frame"), "no run_call_inside_its_frame in main.ts");
       const expected_test_file_copy = TEST_FILE_SOURCE.replace('"../../an_outside_file"', '"../../../an_outside_file"');
       expect_that(
@@ -314,8 +314,8 @@ async function main() {
     );
     const counts = read_the_counts_in(compile.printed);
     expect_that(
-      "The printed line counts truthfully again: 6 files held, 4 instrumented, 2 copied as written",
-      counts !== undefined && counts.holds === 6 && counts.instrumented === 4 && counts.copied === 2,
+      "The printed line counts truthfully again: 7 files held, 4 instrumented, 3 copied as written",
+      counts !== undefined && counts.holds === 7 && counts.instrumented === 4 && counts.copied === 3,
       `printed: ${compile.printed.slice(-300)}`,
     );
   }

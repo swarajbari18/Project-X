@@ -17,6 +17,28 @@ import {
 } from "./long_value_on_the_page";
 import { broken_versions_of_the_text_before_its_line_row } from "./text_before_its_line";
 import { broken_versions_of_the_text_given_up_row } from "./text_given_up";
+import { joints_of_the_empty_change_entry_row_in_order } from "./empty_change_entry_refused";
+import { joints_of_the_refused_row_in_order } from "./refused_the_whole_way";
+import {
+  broken_versions_of_the_drawn_change_row,
+  joints_of_the_drawn_change_row_in_order,
+} from "./drawn_change_line";
+import {
+  broken_versions_of_the_changed_row,
+  joints_of_the_changed_row_in_order,
+} from "./changed_the_whole_way";
+import {
+  broken_versions_of_the_card_blocks_row,
+  joints_of_the_card_blocks_row_in_order,
+} from "./card_blocks_of_the_new_kinds";
+import {
+  broken_versions_of_the_seed_watched_row,
+  joints_of_the_seed_watched_row_in_order,
+} from "./seed_watched";
+import {
+  broken_versions_of_the_data_class_row,
+  joints_of_the_data_class_row_in_order,
+} from "./refuse_a_product_data_class_with_a_public_constructor";
 
 export type OneRowThatHasABrokenVersion = {
   row_id: string;
@@ -25,6 +47,125 @@ export type OneRowThatHasABrokenVersion = {
   /** The row's own checks in order: a broken version after today's first red proves nothing. */
   joints_in_order: string[];
 };
+
+/**
+ * 10.5-empty-change-entry-refused's broken version (:988): "the entry is dropped silently". The
+ * refused mark of the empty entry is left out: its assignment in `run_call_inside_its_frame.ts`
+ * is dropped, so nothing records the fault.
+ */
+const broken_versions_of_the_empty_change_entry_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "the entry is dropped silently",
+    broken_version: {
+      file: "dev_log_machinery/dev_log_runtime/run_call_inside_its_frame.ts",
+      text: "    data.refused = REASON_KIND_OF_AN_EMPTY_CHANGE_ENTRY;",
+      by: "    void REASON_KIND_OF_AN_EMPTY_CHANGE_ENTRY;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The stored mark:",
+  },
+];
+
+/**
+ * 10.5-refused-the-whole-way's broken versions (:991), one for each joint the row can really
+ * switch, each alone: the refused mark, the refusal kind, the copy, the delivery, the store, the
+ * poll answer, the page's state, the box and the card.
+ */
+const broken_versions_of_the_refused_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "the refused mark is missing",
+    broken_version: {
+      file: "dev_log_machinery/moment_kinds/outside_call_came_out/make_this_line.ts",
+      text: "      data.refused = reason_kind;",
+      by: "      void reason_kind;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The refused mark:",
+  },
+  {
+    name: "the refusal kind is wrong",
+    broken_version: {
+      file: "dev_log_machinery/moment_kinds/outside_call_came_out/make_this_line.ts",
+      text: '  return typeof record.reason_kind === "string" ? record.reason_kind : "refused";',
+      by: '  return "refused";',
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The refusal kind:",
+  },
+  {
+    name: "the copy drops the answer's fields",
+    broken_version: {
+      file: "dev_log_machinery/dev_log_runtime/copy_a_value_for_a_line.ts",
+      text: "`${plain_name(key) ? key : JSON.stringify(key)}:${copy_one_value(value, key, state, objects_on_the_way)}`",
+      by: "`${plain_name(key) ? key : JSON.stringify(key)}:`",
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The copy:",
+  },
+  {
+    name: "the delivery drops the lines",
+    broken_version: {
+      file: "dev_log_machinery/dev_log_runtime/push_dev_log_batch_to_dev_log_service.ts",
+      text: "current.lines.push(cut.line);",
+      by: "void cut.line;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The delivery:",
+  },
+  {
+    name: "the store keeps no data",
+    broken_version: {
+      file: "run_store/append_tier_1_line_rows_to_sqlite.ts",
+      text: "JSON.stringify(row.data ?? {})",
+      by: '"{}"',
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The store:",
+  },
+  {
+    name: "the poll answer drops the new lines",
+    broken_version: {
+      file: "workbench_program/read_tier_1_or_tier_2_watch_lines_for_page.ts",
+      text: `  const new_dev_log_lines = dedupe_watch_line_fragments_after_display_shift(
+    whole_lines as Array<WatchLineIdentity & Record<string, unknown>>,
+    known,
+  ).sort((a, b) => Number(a.display_line_number ?? 0) - Number(b.display_line_number ?? 0)) as WatchLineRowForPage[];`,
+      by: "  const new_dev_log_lines: WatchLineRowForPage[] = [];",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The poll answer:",
+  },
+  {
+    name: "the page's state keeps no map",
+    broken_version: {
+      file: "whiteboard/apply_poll_tick_json_to_screen.ts",
+      text: "last_run_map = tick.run_map_layout_slice;",
+      by: "last_run_map = null;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The page's state:",
+  },
+  {
+    name: "the box draws no refusal words",
+    broken_version: {
+      file: "workbench_program/build_call_tree_layout_from_dev_log_lines.ts",
+      text: "refusal_line_words(call.refusal)",
+      by: '""',
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The box:",
+  },
+  {
+    name: "the card draws no refusal block",
+    broken_version: {
+      file: "workbench_program/build_call_tree_layout_from_dev_log_lines.ts",
+      text: "        call.refusal.rule === call.refusal.words\n          ? call.refusal.rule\n          : `${call.refusal.rule}\\n${call.refusal.words}`",
+      by: '""',
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The card:",
+  },
+];
 
 /**
  * GT3: every row here is run once as it is, and once for each broken version it names, each
@@ -75,4 +216,63 @@ export const rows_that_have_a_broken_version: OneRowThatHasABrokenVersion[] = [
     broken_versions: broken_versions_of_the_long_value_row,
     joints_in_order: joints_of_the_long_value_row_in_order,
   },
+  {
+    row_id: "10.5-empty-change-entry-refused",
+    spec_relative_to_workbench: "tests/gate/empty_change_entry_refused.spec.ts",
+    joints_in_order: joints_of_the_empty_change_entry_row_in_order,
+    broken_versions: broken_versions_of_the_empty_change_entry_row,
+  },
+  {
+    row_id: "10.5-refused-the-whole-way",
+    spec_relative_to_workbench: "tests/gate/refused_the_whole_way.spec.ts",
+    joints_in_order: joints_of_the_refused_row_in_order,
+    broken_versions: broken_versions_of_the_refused_row,
+  },
+  {
+    row_id: "10.5-drawn-change-line",
+    spec_relative_to_workbench: "tests/gate/drawn_change_line.spec.ts",
+    joints_in_order: joints_of_the_drawn_change_row_in_order,
+    broken_versions: broken_versions_of_the_drawn_change_row,
+  },
+  {
+    row_id: "10.5-changed-the-whole-way",
+    spec_relative_to_workbench: "tests/gate/changed_the_whole_way.spec.ts",
+    joints_in_order: joints_of_the_changed_row_in_order,
+    broken_versions: broken_versions_of_the_changed_row,
+  },
+  {
+    row_id: "10.5-seed-watched",
+    spec_relative_to_workbench: "tests/gate/seed_watched.spec.ts",
+    joints_in_order: joints_of_the_seed_watched_row_in_order,
+    broken_versions: broken_versions_of_the_seed_watched_row,
+  },
+  {
+    row_id: "10.5-card-blocks-of-the-new-kinds",
+    spec_relative_to_workbench: "tests/gate/card_blocks_of_the_new_kinds.spec.ts",
+    joints_in_order: joints_of_the_card_blocks_row_in_order,
+    broken_versions: broken_versions_of_the_card_blocks_row,
+  },
+  {
+    row_id: "T22",
+    spec_relative_to_workbench: "tests/gate/refuse_a_product_data_class_with_a_public_constructor.spec.ts",
+    joints_in_order: joints_of_the_data_class_row_in_order,
+    broken_versions: broken_versions_of_the_data_class_row,
+  },
 ];
+
+export type OneRowThatWaitsForItsKind = {
+  row_id: string;
+  /** The Node runner that runs this row: the mark step cannot run in the Workers pool. */
+  run_by: string;
+  broken_versions: BrokenVersionOfThisRow[];
+  joints_in_order: string[];
+};
+
+/**
+ * Rows run by a Node runner, not by a Vitest spec, cannot go in the list above:
+ * `scripts/run_gate_rows_with_their_broken_versions.ts` runs every row in it through Vitest, and
+ * Vitest would find no test file. A Node-run row whose broken version is proved by its runner's
+ * own child run does not wait here (MK6-MK14 are proved that way); a Node-run row whose fault
+ * text waits goes in this list with its joint until its product text exists.
+ */
+export const rows_whose_broken_versions_wait_for_their_kind: OneRowThatWaitsForItsKind[] = [];
