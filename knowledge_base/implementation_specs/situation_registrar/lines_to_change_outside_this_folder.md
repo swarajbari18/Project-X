@@ -163,7 +163,7 @@ The repair pieces in `implementation_pieces.md` rewrite these paths. The rename 
 | `situation_registrar/save_path_freshness/business_register_door.ts` | 2, 50 | the same for the Business register. |
 | `situation_registrar/situation_durable_object.ts` | 4, 13, 15, 39, 45, 81–86, 98–103, 116, 123, 131, 142, 146–148, 169–173, 177, 198, 202, 213, 229, 237 | "Neighbour doors are packaging doubles" → "The four stores are real Durable Objects with their own SQLite; only the hearers are stand-ins." All `*_double` fields → real doors. `causer_person_id` → `belongs_to_person_id`. The note at 237 "not a finished person-file Durable Object" is deleted: it is one. |
 | `situation_registrar/packaging/wire_situation_doors_as_named_doubles_for_watched_consumer.ts` | 1–44 | Replaced in piece 6.1 by `wire_situation_doors_for_running_consumer.ts`; the doubles file is deleted. |
-| `situation_registrar/situation_save/change_kind_hearer_map.ts` | 42, 83–85 | `outreach_person_situation_version` is removed as a kind (the “opened for” field decides the central arrival); `link`/`unlink` rows are removed from the situation path. |
+| `situation_registrar/situation_save/change_kind_hearer_map.ts` | 42, 83–85 | `outreach_person_situation_version` is removed as a kind (the situation’s stored “opened for” reason decides the central arrival); `link`/`unlink` rows are removed from the situation path. |
 | `situation_registrar/situation_save/write_wait_rows_for_this_save.ts` | 70–80 | The cancel keeps the wait's description, end condition and due time. |
 | `situation_registrar/situation_store/situation_store_for_save.ts` | 99–420 | In-memory Maps → SQLite (piece 6.1); test hooks (seed, set tip, fail next, fixed counters) leave product code (piece 6.5). |
 | `situation_registrar/notice_delivery/mark_notice_delivered.ts` | 34 | `b_changed` → `record_builder_change`. |
@@ -242,3 +242,9 @@ The same model change is owed here, and only Swaraj or another writer can make i
 - `starting_point.md:211` "a merge is no longer one transaction" → delete (no merge exists).
 - `code_index.md:29` CM-CONTAINS "Conversation manager contains intake, situation worker, communication" → "Conversation manager holds intake, its loops and the communication layer; the situation worker is a separate part."
 - `same_order_number_not_same_person.md:42` mentions `causer_person_id` → `belongs_to_person_id` and `caused_by`.
+
+---
+
+## 9. The conversation manager (not built)
+
+**The conversation manager** (not built): told of a version it wrote itself, it reads the situation, finds nothing new and writes nothing.
