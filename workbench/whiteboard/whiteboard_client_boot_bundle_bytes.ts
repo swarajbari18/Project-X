@@ -69,6 +69,7 @@ function create_empty_whiteboard_client_session() {
     walk_step_index: 0,
     total_walk_step_count: 0,
     whether_walk_is_at_rest: true,
+    call_id_whose_card_is_shown: null,
     compare_selection: null,
     compare_flip_index: 0,
     compare_choosing_picked_keys: [],
@@ -425,6 +426,9 @@ function snapshot_for_poll_request() {
       total_walk_step_count: s.total_walk_step_count
     };
   }
+  if (s.which_screen_is_visible === "run_tab" && s.call_id_whose_card_is_shown) {
+    body.call_id_whose_card_is_shown = s.call_id_whose_card_is_shown;
+  }
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
     body.home_day_line_when_visible = { ...s.home_day_line };
   }
@@ -497,6 +501,9 @@ function set_the_call_whose_inside_is_open_in_tab(tab_key, call_id) {
     delete tab.call_id_whose_inside_is_open;
     delete tab.highest_display_line_number_page_holds_inside_the_open_call;
   }
+}
+function set_the_call_whose_card_is_shown_on_whiteboard_session(call_id) {
+  get_whiteboard_client_session().call_id_whose_card_is_shown = call_id;
 }
 function remember_the_inside_lines_the_page_received(tab_key, display_line_numbers) {
   const tab = get_whiteboard_client_session().open_watch_tabs.find(
@@ -1337,7 +1344,25 @@ function card_blocks_html(blocks, program) {
 function card_of_box_html(box, c) {
   const flipped = c.compare_boxes?.[box.box_id] ?? null;
   return \`<p class="card-name">\${escape_html(box.card_full_name)}</p>
-    <p class="card-where">\${escape_html(box.card_where_words)}</p>\${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}\`;
+    <p class="card-where">\${escape_html(box.card_where_words)}</p>\${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}\${card_code_html(box.card_code, flipped ? flipped.program : box.program)}\`;
+}
+function card_code_html(code, program) {
+  if (!code) {
+    return "";
+  }
+  if (!code.lines || code.lines.length === 0) {
+    return code.words ? \`<p class="card-code-words">\${escape_html(code.words)}</p>\` : "";
+  }
+  const words_by_line = /* @__PURE__ */ new Map();
+  for (const band of code.bands ?? []) {
+    words_by_line.set(band.line_number, band.words);
+  }
+  return \`<div class="card-code"><p class="mini-heading">THE CODE OF THIS FUNCTION</p>\${code.lines.map((line) => {
+    const words = words_by_line.get(line.line_number);
+    return \`<span class="code-line\${words ? " is-marked" : ""}"><i>\${line.line_number}</i>\${escape_html(
+      text_with_its_marks_drawn(line.text, program)
+    )}\${words ? \` <b class="code-band-words">\${escape_html(words)}</b>\` : ""}</span>\`;
+  }).join("")}</div>\`;
 }
 function output_done_at(c) {
   const first_out = c.layout.input_and_output?.first_call_ended_step_index ?? null;
@@ -1612,6 +1637,7 @@ function repaint_pinned_card(inst) {
   const html = pinned_card_html(inst, c);
   if (!html) {
     inst.pinned = null;
+    remember_the_pinned_call_for_the_poll(inst);
     inst.pinned_card.hidden = true;
     return;
   }
@@ -1621,8 +1647,14 @@ function repaint_pinned_card(inst) {
     check_input_edit(inst);
   }
 }
+function remember_the_pinned_call_for_the_poll(inst) {
+  set_the_call_whose_card_is_shown_on_whiteboard_session(
+    inst.pinned?.kind === "box" ? inst.pinned.box_id : null
+  );
+}
 function pin(inst, pinned) {
   inst.pinned = pinned;
+  remember_the_pinned_call_for_the_poll(inst);
   inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned?.kind === "box" ? pinned.box_id : null);
   inst.compare_card.hidden = true;
   hide_hover_now(inst);
@@ -1650,6 +1682,7 @@ function open_compare_card(inst, box_id) {
   }
   hide_hover_now(inst);
   inst.pinned = null;
+  remember_the_pinned_call_for_the_poll(inst);
   inst.pinned_card.hidden = true;
   inst.compare_card.innerHTML = \`<p class="card-top"><span class="pinned-tag">every attempt</span><button class="small-button" type="button" data-map-act="close-card">\\xD7 close (Esc)</button></p>\${html}\`;
   inst.compare_card.hidden = false;
@@ -2018,6 +2051,7 @@ function paint_map_into_host(name, host, contents, callbacks) {
     inst.contents = null;
     inst.world.innerHTML = "";
     inst.pinned = null;
+    remember_the_pinned_call_for_the_poll(inst);
     inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
     inst.pinned_card.hidden = true;
     inst.compare_card.hidden = true;
@@ -2030,6 +2064,7 @@ function paint_map_into_host(name, host, contents, callbacks) {
   inst.contents = contents;
   if (is_new) {
     inst.pinned = null;
+    remember_the_pinned_call_for_the_poll(inst);
     inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
     inst.pinned_card.hidden = true;
     inst.compare_card.hidden = true;

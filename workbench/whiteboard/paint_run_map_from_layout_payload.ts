@@ -1,6 +1,7 @@
 import type {
   CallTreeLayoutModel,
   CardBlockOnRunMap,
+  CodeOfTheCardShown,
   CompareBoxForOneAttempt,
   CompareCardBlock,
   CompareInputOrOutput,
@@ -10,6 +11,7 @@ import type {
 import type { MinimalElement } from "./minimal_dom_for_whiteboard_tests";
 import { escape_html, patch_whiteboard_region_in_place_from_html } from "./patch_whiteboard_region_in_place_from_html";
 import {
+  set_the_call_whose_card_is_shown_on_whiteboard_session,
   stored_value_text_held_by_the_page,
   whether_the_page_asked_and_the_answer_held_no_whole_text,
 } from "./hold_open_tabs_and_poll_cursor_state";
@@ -418,7 +420,33 @@ function card_blocks_html(
 function card_of_box_html(box: RunMapBox, c: MapPaintContents): string {
   const flipped = c.compare_boxes?.[box.box_id] ?? null;
   return `<p class="card-name">${escape_html(box.card_full_name)}</p>
-    <p class="card-where">${escape_html(box.card_where_words)}</p>${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}`;
+    <p class="card-where">${escape_html(box.card_where_words)}</p>${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}${card_code_html(box.card_code, flipped ? flipped.program : box.program)}`;
+}
+
+/**
+ * The card's code block (screen §11.10–12, WB21): every line of the function with its number,
+ * a grey band behind a marked line, and the bold words at its end. A card with no code says the
+ * words it has instead: the code was not kept, or only the code as it is now can be shown.
+ */
+function card_code_html(code: CodeOfTheCardShown | undefined, program: string): string {
+  if (!code) {
+    return "";
+  }
+  if (!code.lines || code.lines.length === 0) {
+    return code.words ? `<p class="card-code-words">${escape_html(code.words)}</p>` : "";
+  }
+  const words_by_line = new Map<number, string>();
+  for (const band of code.bands ?? []) {
+    words_by_line.set(band.line_number, band.words);
+  }
+  return `<div class="card-code"><p class="mini-heading">THE CODE OF THIS FUNCTION</p>${code.lines
+    .map((line) => {
+      const words = words_by_line.get(line.line_number);
+      return `<span class="code-line${words ? " is-marked" : ""}"><i>${line.line_number}</i>${escape_html(
+        text_with_its_marks_drawn(line.text, program),
+      )}${words ? ` <b class="code-band-words">${escape_html(words)}</b>` : ""}</span>`;
+    })
+    .join("")}</div>`;
 }
 
 function output_done_at(c: MapPaintContents): boolean {
@@ -752,6 +780,7 @@ function repaint_pinned_card(inst: MapInstance): void {
   const html = pinned_card_html(inst, c);
   if (!html) {
     inst.pinned = null;
+    remember_the_pinned_call_for_the_poll(inst);
     inst.pinned_card.hidden = true;
     return;
   }
@@ -764,8 +793,19 @@ function repaint_pinned_card(inst: MapInstance): void {
   }
 }
 
+/**
+ * The session keeps the pinned card's call, so the poll asks for its code (and for no other
+ * box's): :1107. A pinned input or output node, or a closed card, clears it.
+ */
+function remember_the_pinned_call_for_the_poll(inst: MapInstance): void {
+  set_the_call_whose_card_is_shown_on_whiteboard_session(
+    inst.pinned?.kind === "box" ? inst.pinned.box_id : null,
+  );
+}
+
 function pin(inst: MapInstance, pinned: MapInstance["pinned"]): void {
   inst.pinned = pinned;
+  remember_the_pinned_call_for_the_poll(inst);
   inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned?.kind === "box" ? pinned.box_id : null);
   inst.compare_card.hidden = true;
   hide_hover_now(inst);
@@ -795,6 +835,7 @@ function open_compare_card(inst: MapInstance, box_id: string): void {
   }
   hide_hover_now(inst);
   inst.pinned = null;
+  remember_the_pinned_call_for_the_poll(inst);
   inst.pinned_card.hidden = true;
   inst.compare_card.innerHTML = `<p class="card-top"><span class="pinned-tag">every attempt</span><button class="small-button" type="button" data-map-act="close-card">× close (Esc)</button></p>${html}`;
   inst.compare_card.hidden = false;
@@ -1229,6 +1270,7 @@ export function paint_map_into_host(
     inst.contents = null;
     inst.world.innerHTML = "";
     inst.pinned = null;
+    remember_the_pinned_call_for_the_poll(inst);
     inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
     inst.pinned_card.hidden = true;
     inst.compare_card.hidden = true;
@@ -1241,6 +1283,7 @@ export function paint_map_into_host(
   inst.contents = contents;
   if (is_new) {
     inst.pinned = null;
+    remember_the_pinned_call_for_the_poll(inst);
     inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
     inst.pinned_card.hidden = true;
     inst.compare_card.hidden = true;

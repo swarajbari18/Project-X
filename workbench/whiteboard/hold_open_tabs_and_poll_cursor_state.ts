@@ -46,6 +46,8 @@ export type WhiteboardClientSessionState = {
   walk_step_index: number;
   total_walk_step_count: number;
   whether_walk_is_at_rest: boolean;
+  /** The call whose card is pinned on the run page, or null: the poll asks for its code (:1107). */
+  call_id_whose_card_is_shown: string | null;
   compare_selection: {
     list_of_recording_keys_in_flip_order: string[];
     which_recording_key_is_baseline: string;
@@ -99,6 +101,7 @@ export function create_empty_whiteboard_client_session(): WhiteboardClientSessio
     walk_step_index: 0,
     total_walk_step_count: 0,
     whether_walk_is_at_rest: true,
+    call_id_whose_card_is_shown: null,
     compare_selection: null,
     compare_flip_index: 0,
     compare_choosing_picked_keys: [],
@@ -543,6 +546,10 @@ export function snapshot_for_poll_request(): Record<string, unknown> {
       total_walk_step_count: s.total_walk_step_count,
     };
   }
+  if (s.which_screen_is_visible === "run_tab" && s.call_id_whose_card_is_shown) {
+    // The pinned card's call: the answer carries its code, and no other tick carries code (:1107).
+    body.call_id_whose_card_is_shown = s.call_id_whose_card_is_shown;
+  }
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
     body.home_day_line_when_visible = { ...s.home_day_line };
   }
@@ -635,6 +642,14 @@ export function set_the_call_whose_inside_is_open_in_tab(tab_key: string, call_i
     delete tab.call_id_whose_inside_is_open;
     delete tab.highest_display_line_number_page_holds_inside_the_open_call;
   }
+}
+
+/**
+ * The person pinned a box's card on the run page: the poll names that call, and the answer
+ * carries its code (:1107, :1129). Closing the card forgets it.
+ */
+export function set_the_call_whose_card_is_shown_on_whiteboard_session(call_id: string | null): void {
+  get_whiteboard_client_session().call_id_whose_card_is_shown = call_id;
 }
 
 /**

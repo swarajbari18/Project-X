@@ -1679,6 +1679,7 @@ button.day:hover {
 
 .card-code {
   padding: 6px 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11.5px;
   line-height: 1.5;
   overflow-x: auto;
@@ -1706,6 +1707,24 @@ button.day:hover {
 .code-line.is-marked {
   font-weight: 700;
   background: #e2e2e2;
+}
+
+/* The bold words at the end of a marked line say what the line did (§11.11). */
+.code-band-words {
+  margin-left: 0.6em;
+  font-weight: 700;
+  color: #111;
+}
+
+.card-code .mini-heading {
+  margin: 0 8px 3px;
+}
+
+/* A card with no code block says its words instead: the code was not kept, or only the present code can be shown (§11.12). */
+.card-code-words {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #333;
 }
 
 /* ---------- a live run (screen §8; try_15_live_run_on_the_map.css, where part 8's words win) ---------- */
