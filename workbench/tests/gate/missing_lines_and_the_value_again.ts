@@ -328,12 +328,19 @@ export const broken_versions_of_the_missing_lines_row: BrokenVersionOfThisRow[] 
       file: "run_store/read_tier_1_lines_after_display_number.ts",
       text: `  const how_many_lines_of_the_run_were_not_saved = sql
     .exec(
-      \`SELECT program, MAX(number) AS highest_number, COUNT(*) AS stored_line_count FROM lines GROUP BY program\`,
+      \`SELECT program, MAX(number) AS highest_number, MIN(number) AS lowest_number, COUNT(*) AS stored_line_count FROM lines GROUP BY program\`,
     )
     .toArray()
     .reduce(
       (missing, row) =>
-        missing + (Number(row.highest_number ?? 0) - Number(row.stored_line_count ?? 0)),
+        missing +
+        Math.max(
+          0,
+          Number(row.highest_number ?? 0) -
+            Number(row.lowest_number ?? 0) +
+            1 -
+            Number(row.stored_line_count ?? 0),
+        ),
       0,
     );`,
       by: "  const how_many_lines_of_the_run_were_not_saved = 0;",

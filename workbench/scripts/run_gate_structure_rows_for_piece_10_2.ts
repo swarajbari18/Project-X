@@ -249,6 +249,7 @@ async function main(): Promise<void> {
       "known_secret_field_names_for_redaction",
       "names_that_are_not_secrets",
       "paths_never_watched",
+      "alarm_trigger_words",
     ];
     for (const [profileName, profileConfig] of profiles) {
       const pipeline = spawnSync(process.execPath, ["--import", "tsx", compileEntry], {
@@ -272,7 +273,7 @@ async function main(): Promise<void> {
       const keys = [...settingsText.matchAll(/([a-z_]+):/g)].map((match) => match[1]);
       expect(
         expectedKeys.every((key) => keys.includes(key)) && keys.length === expectedKeys.length,
-        `the ${profileName} settings object must hold exactly the seven keys; got ${keys.join(", ")}`,
+        `the ${profileName} settings object must hold exactly the eight keys; got ${keys.join(", ")}`,
       );
       const expectedSettings: Array<[string, unknown]> = [
         ["whether_all_moment_kinds_are_recorded", profileConfig.whether_all_moment_kinds_are_recorded === "on"],
@@ -282,6 +283,7 @@ async function main(): Promise<void> {
         ["known_secret_field_names_for_redaction", profileConfig.known_secret_field_names_for_redaction],
         ["names_that_are_not_secrets", toml.names_that_are_not_secrets],
         ["paths_never_watched", toml.paths_never_watched],
+        ["alarm_trigger_words", toml.alarm_trigger_words],
       ];
       for (const [key, value] of expectedSettings) {
         expect(

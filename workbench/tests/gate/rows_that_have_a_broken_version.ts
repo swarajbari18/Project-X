@@ -236,7 +236,135 @@ const broken_versions_of_the_both_down_row: BrokenVersionOfThisRow[] = [
  * alone, by `scripts/run_gate_rows_with_their_broken_versions.ts`. A broken version that waits
  * for product code is listed with its joint and is not run until that code exists.
  */
+
+/* ---------- feedback fixes rows (24 Dec 2026) ---------- */
+
+const broken_versions_of_the_retry_trigger_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "the alarm origin renders no trigger words",
+    broken_version: {
+      file: "starters/run_a_late_alarm_with_its_own_kept_run.ts",
+      text: "return situation_id ? `${component_words} · ${situation_id}` : component_words;",
+      by: "return \"\";",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The retry alarm trigger must be",
+  },
+];
+
+const broken_versions_of_the_first_tick_trigger_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "the discovery list drops trigger words",
+    broken_version: {
+      file: "dev_log_service/record_ephemeral_watch_key_for_poll_discovery.ts",
+      text: "list.trigger_words_given_to_each_listed_key.get(ephemeral_watch_key) ?? \"\"",
+      by: '""',
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The new-key list must carry",
+  },
+];
+
+const broken_versions_of_the_box_overflow_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "no box ever reports overflow",
+    broken_version: {
+      file: "whiteboard/paint_run_map_from_layout_payload.ts",
+      text: "  const overflows = scroll_height > client_height + 1;",
+      by: "  const overflows = false;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "Only the box whose painted moments overflow",
+  },
+];
+
+const broken_versions_of_the_card_readability_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "card blocks stay compact",
+    broken_version: {
+      file: "workbench_program/build_call_tree_layout_from_dev_log_lines.ts",
+      text: "json_with_stored_value_marks_kept(value, 2)",
+      by: "json_with_stored_value_marks_kept(value)",
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "Nested card data must be indented",
+  },
+];
+
+const broken_versions_of_the_card_follow_pin_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "a box click pins nothing and opens no following card",
+    broken_version: {
+      file: "whiteboard/paint_run_map_from_layout_payload.ts",
+      text: "        open_following_for(inst, { kind: \"box\", box_id });",
+      by: "        close_pinned_card(inst);",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "Clicking a box must open an unpinned following card",
+  },
+];
+
+const broken_versions_of_the_follow_sets_step_one_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "follow only moves the viewport",
+    broken_version: {
+      file: "whiteboard/paint_run_map_from_layout_payload.ts",
+      text: "      inst.callbacks.go_to_step?.(0);",
+      by: "      void 0;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "Clicking follow on a finished run must set the walk to step 1",
+  },
+];
+
+const broken_versions_of_the_missing_lines_baseline_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "the count still assumes numbering starts at 1",
+    broken_version: {
+      file: "run_store/read_tier_1_lines_after_display_number.ts",
+      text: `Math.max(
+          0,
+          Number(row.highest_number ?? 0) -
+            Number(row.lowest_number ?? 0) +
+            1 -
+            Number(row.stored_line_count ?? 0),
+        )`,
+      by: "Number(row.highest_number ?? 0) - Number(row.stored_line_count ?? 0)",
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "A contiguous run numbered 80 and 81 in one alive worker has 0 missing lines",
+  },
+];
+
+const broken_versions_of_the_unchanged_poll_skip_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "every poll repaints",
+    broken_version: {
+      file: "whiteboard/apply_poll_tick_json_to_screen.ts",
+      text: "  const unchanged = previous_signature === signature && !repaint_needed;",
+      by: "  const unchanged = false;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "An unchanged poll answer must not replace the kept map slice",
+  },
+];
+
+
+const broken_versions_of_the_arrow_repeat_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "a held arrow key repeats the step",
+    broken_version: {
+      file: "whiteboard/handle_walk_and_map_keyboard.ts",
+      text: '    if (event.repeat && (key === "ArrowRight" || key === "ArrowLeft")) {\n      return;\n    }',
+      by: "    void event.repeat;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "A held ArrowRight key repeat must not run through steps",
+  },
+];
+
 export const rows_that_have_a_broken_version: OneRowThatHasABrokenVersion[] = [
+
   {
     row_id: "10.2-came-out-the-whole-way",
     spec_relative_to_workbench: "tests/gate/came_out_the_whole_way.spec.ts",
@@ -394,6 +522,69 @@ export const rows_that_have_a_broken_version: OneRowThatHasABrokenVersion[] = [
     spec_relative_to_workbench: "tests/gate/later_lines_after_the_ending.spec.ts",
     joints_in_order: joints_of_the_later_lines_row_in_order,
     broken_versions: broken_versions_of_the_later_lines_row,
+  },
+  {
+    row_id: "10.7-retry-trigger",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["The retry alarm trigger must be", "A retry alarm with no object name uses", "An alarm with no declared words"],
+    broken_versions: broken_versions_of_the_retry_trigger_row,
+    test_name_pattern: "10.7-retry-trigger:",
+  },
+  {
+    row_id: "10.2-first-tick-trigger",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["The newly recorded scratch key must appear", "The new-key list must carry", "The first paint of the new scratch tab must show"],
+    broken_versions: broken_versions_of_the_first_tick_trigger_row,
+    test_name_pattern: "10.2-first-tick-trigger:",
+  },
+  {
+    row_id: "MAP5-box-overflow-hint",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["Moments must be clipped", "Moment labels must stay", "A box face must hold", "A box whose moments fit", "Only the box whose painted moments overflow", "A box whose moments overflow must show the more hint"],
+    broken_versions: broken_versions_of_the_box_overflow_row,
+    test_name_pattern: "MAP5-box-overflow-hint:",
+  },
+  {
+    row_id: "10.5-card-readability",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["Nested card data must be indented", "A stored-value mark must not be drawn escaped", "The saved-change mark must stay whole"],
+    broken_versions: broken_versions_of_the_card_readability_row,
+    test_name_pattern: "10.5-card-readability:",
+  },
+  {
+    row_id: "10.6-card-follow-pin-step",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["Clicking a box must open an unpinned following card", "The following card must carry", "Pin must move the card", "The pinned card must stay", "The pinned card must remain", "Minimizing must keep", "Restoring must bring", "A step repaint must keep the pinned card", "Escape must close", "A second Escape must close"],
+    broken_versions: broken_versions_of_the_card_follow_pin_row,
+    test_name_pattern: "10.6-card-follow-pin-step:",
+  },
+  {
+    row_id: "10.6-follow-sets-step-one",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["Clicking follow on a finished run must set the walk to step 1", "Follow must hide its button", "Pressing F on a finished run must also set the walk to step 1"],
+    broken_versions: broken_versions_of_the_follow_sets_step_one_row,
+    test_name_pattern: "10.6-follow-sets-step-one:",
+  },
+  {
+    row_id: "10.7-missing-lines-baseline",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["A contiguous run numbered 80 and 81 in one alive worker has 0 missing lines", "Numbers 80 and 82 have 1 gap"],
+    broken_versions: broken_versions_of_the_missing_lines_baseline_row,
+    test_name_pattern: "10.7-missing-lines-baseline:",
+  },
+  {
+    row_id: "10.6-unchanged-poll-skip",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["An unchanged poll answer must not replace", "A poll whose strip content changed must repaint"],
+    broken_versions: broken_versions_of_the_unchanged_poll_skip_row,
+    test_name_pattern: "10.6-unchanged-poll-skip:",
+  },
+  {
+    row_id: "10.6-arrow-repeat-guard",
+    spec_relative_to_workbench: "tests/gate/feedback_fixes.spec.ts",
+    joints_in_order: ["One real ArrowRight press must advance one step", "A held ArrowRight key repeat must not run through steps", "One real ArrowLeft press must go back one step"],
+    broken_versions: broken_versions_of_the_arrow_repeat_row,
+    test_name_pattern: "10.6-arrow-repeat-guard:",
   },
 ];
 

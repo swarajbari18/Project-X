@@ -3,6 +3,18 @@
  * depend on this file.
  */
 export const gate_vitest_specs_bound_to_locked_manifest_rows = [
+  { plan_test_id: "10.5-card-step-data", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.6-arrow-repeat-guard", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.7-retry-trigger", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.2-first-tick-trigger", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.2-bar-overlay", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "MAP5-box-overflow-hint", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.5-card-readability", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.6-card-follow-pin-step", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.6-follow-sets-step-one", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.6-card-scroll", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.7-missing-lines-baseline", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
+  { plan_test_id: "10.6-unchanged-poll-skip", vitest_spec_relative_path: "tests/gate/feedback_fixes.spec.ts" },
   { plan_test_id: "TS4-a", vitest_spec_relative_path: "tests/gate/forbidden_cross_shop_read_when_bloom_asks_for_bobs_record_B_1.spec.ts" },
   { plan_test_id: "CL3-a", vitest_spec_relative_path: "tests/gate/advancing_one_named_clock_leaves_the_other_clock_unchanged.spec.ts" },
   { plan_test_id: "DL4-a", vitest_spec_relative_path: "tests/gate/logging_must_not_change_http_answer_when_dev_log_fails.spec.ts" },

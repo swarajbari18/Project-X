@@ -100,7 +100,7 @@ export const broken_versions_of_the_drawn_change_row: BrokenVersionOfThisRow[] =
     name: "the box line shows only the new value",
     broken_version: {
       file: "workbench_program/build_call_tree_layout_from_dev_log_lines.ts",
-      text: "  const before = entry.old === undefined ? \"\" : `${String(entry.old)} `;",
+      text: "  const before = entry.old === undefined ? \"\" : `${text_of_a_data_value(entry.old)} `;",
       by: "  const before = \"\";",
       piece: "statement",
     },

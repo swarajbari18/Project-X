@@ -194,7 +194,7 @@ export const broken_versions_of_the_came_out_row: BrokenVersionOfThisRow[] = [
     name: "the box draws no data",
     broken_version: {
       file: "whiteboard/paint_run_map_from_layout_payload.ts",
-      text: 'html += `<dl class="moments">${moments}</dl>`;',
+      text: 'html += `<div class="moments-clip"><dl class="moments">${moments}</dl><span class="box-more-hint" aria-hidden="true">… more</span></div>`;',
       by: "void moments;",
       piece: "statement",
     },
@@ -204,8 +204,8 @@ export const broken_versions_of_the_came_out_row: BrokenVersionOfThisRow[] = [
     name: "the card draws no blocks",
     broken_version: {
       file: "whiteboard/paint_run_map_from_layout_payload.ts",
-      text: "flipped ? flipped.card_blocks : box.card_blocks",
-      by: "[]",
+      text: "card_blocks_at_this_step(box, c)",
+      by: '{ blocks: [], state_line: "" }',
       piece: "expression",
     },
     the_words_the_row_fails_with: "The card:",
