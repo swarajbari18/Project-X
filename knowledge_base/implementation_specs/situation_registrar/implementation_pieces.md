@@ -184,166 +184,146 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 ### Piece 1 — Write checks and shapes
 
-**Rule families (orientation):** R6, R12–R15, R34–R50, R72–R77. Save / freshness / delivery Exact are **not** piece 1 done.
+**Rule families (orientation):** R41–R52, R81–R88.
 
-**Law to read:** Words used here; Structure (outer door may be stub); Module specification — `write_checks/`; Data shapes (includes `causer_person_id`, `numbers_first_recorded`); Author, partner, and state tables; Change kind → hearer map (shapes/types only in piece 1 — pending-row build is piece 2); Error meanings; Exact Group 1–3 rows this piece owns; open items OI3 / OI5; companion `same_order_number_not_same_person.md`.
+**Law to read:** Words used here; Structure (outer door may be stub); Module specification — `write_checks/`; Data shapes; Author, partner, and state tables; Change kind → hearer map (shapes/types only); Error meanings; Exact rows this piece owns; open items OI3 / OI5; companion `same_order_number_not_same_person.md`.
 
-**Repo paths:** `{component_root}/write_checks/` — files per Spec (`run_write_checks`, `check_write_shape`, `check_writer_allowed`, `check_parts_saved_together`, `check_idempotency_replay`, `check_state_move_allowed`, `check_base_version`). Shared shape/create doors as Spec names. Tip/situation-store **Repository door** (fixture or real) outside the four-folder map. Gate script `registrar-gate` + harness.
+**Repo paths:** `{component_root}/write_checks/` — files per Spec. Shared shape/create doors as Spec names. Tip/situation-store **Repository door** outside the four-folder map. Gate script `registrar-gate` + harness.
 
 **Spec modules (required this piece):** Entire `write_checks/` folder. Handwritten runtime shape; no Zod; plain-function pipeline; Rejected Strategies/Adapter/factory/mega-function/per-check SQLite.
 
 **Test readiness:**
 
-- **Ready now:** EX-R6, EX-R12 (checks-only stub OK), EX-R13, EX-R14, EX-R15, EX-R34, EX-R35, EX-R36, EX-R38, EX-R39, EX-R40, EX-R41, EX-R42, EX-R43, EX-R44, EX-R45, EX-R46, EX-R47, EX-R48, EX-R49, EX-R50, EX-R72, EX-R73, EX-R74, EX-R77; shape half of EX-R75 / EX-R76 as contract tests if split — else defer round-trip to piece 2
+- **Ready now:** EX-R36, EX-R41–R42, EX-R44–R51, EX-R83, EX-R86, EX-R88
 - **Deferred open:** OI3 full enum cells; OI5 display strings
-- **Deferred → pieces 2–4:** All Exact IDs owned by pieces 2–4 (see ownership table)
+- **Deferred → pieces 2–6.5:** All Exact IDs owned by later pieces
 
 **Gate / machine:**
 
-- `npm run registrar-gate` from repository root (create if missing).
-- Every **Ready now** ID for piece 1 green; flip check for at least one Mechanism Exact (prefer EX-R41 or EX-R43).
+- `npm run registrar-gate` from repository root.
+- Every **Ready now** ID for piece 1 green; flip check for at least one Mechanism Exact (prefer EX-R42).
+- EX-R42 asserts the check order shape → parts → writer → tip → idempotency → person → state → base; `assert_write_checks_piece_1_exact_rows.ts` and `write_checks_and_shapes_piece_1.spec.ts` expect the person step.
 - Mid-module mechanism audits PASS for check order, idempotency short-circuit, base race refuse, Rejected checker designs, handwritten shape.
 
 **You see:**
 
 - `write_checks` folder exists with Spec file responsibilities.
 - Stale built-on refuses `built_on_old_version` with nothing saved.
-- Same completed `idempotency_key` returns existing version without save.
+- Same finished `idempotency_key` returns existing version without save.
 - Gate entry `registrar-gate` runs and exits 0 for this piece’s scope.
 
 **Golden / Visual:** none for this piece.
 
 **Not in scope:** `situation_save` product append; person-file / register writes; notice deliver; full `accept_situation_write` chain beyond checks stub.
 
-**Blocks piece 1 “done”:** none for modules; OI3 / OI5 block only full-enum / display Then. Author × hearer orphans do **not** block piece 1 (see [Post-audit build gates](#post-audit-build-gates-11-dec-2026)).
-
-**/code scope:** Situation Registrar piece 1 only — write_checks + shapes modules + piece 1 Exact IDs green under `npm run registrar-gate`; stop before piece 2. Do not start piece 2 until author × hearer orphans are locked per Post-audit build gates.
+**/code scope:** Situation Registrar piece 1 only. Do not start piece 2 inside it.
 
 ---
 
 ### Piece 2 — Situation save
 
-**Rule families (orientation):** R2, R4–R5 (build), R16, R20–R30, R51–R56. Delivery and freshness perform are **not** piece 2 done.
+**Rule families (orientation):** R22, R53–R60, R84–R85.
 
-**Law to read:** Module specification — `situation_save/`; PA4 / PA17; Pending notice / version / wait shapes; Exact rows this piece owns; hearer table **and** change-kind → hearer map for pending-row build; [Post-audit build gates](#post-audit-build-gates-11-dec-2026); **[Stage 4 carry-forward](#stage-4-carry-forward-present-tense)** (orphan dispositions, EX-R1 → piece 4, Option 2 / H6 / erasure locks).
+**Law to read:** Module specification — `situation_save/`; Data shapes (version, wait, pending); Exact rows this piece owns; hearer table **and** change-kind → hearer map.
 
 **Repo paths:** `{component_root}/situation_save/` — `run_situation_save`, `append_version_row`, `write_wait_rows_for_this_save`, `build_and_write_pending_notice_rows`. Situation Durable Object SQLite ownership as Spec. Component root: `situation_registrar/`.
 
-**Spec modules (required this piece):** Entire `situation_save/` folder. One transaction; append-only; one pending-notice table with acting hearers + freshness destinations; omit writer as acting hearer; Rejected save-then-notice-outside-TX / writer broadcast / deliver-here / person-register-write-here. Conversation locks override lagging Spec paragraphs for Option 2 / H6 / erasure until Spec write.
+**Spec modules (required this piece):** Entire `situation_save/` folder. One transaction; append-only; one pending table with acting hearers + owed writes; omit writer as acting hearer; Rejected save-then-notice-outside-TX / writer broadcast / deliver-here / store-write-here.
 
 **Test readiness:**
 
-- **Ready now:** EX-R2, EX-R4, EX-R5, EX-R16, EX-R20, EX-R21, EX-R22, EX-R23, EX-R24, EX-R25, EX-R26, EX-R27, EX-R28, EX-R29, EX-R30, EX-R51, EX-R52, EX-R53, EX-R54, EX-R55, EX-R56; EX-R75 / EX-R76 round-trip
-- **Integration:** Checked write from piece 1 pipeline (or fixture checked write that matches Spec)
-- **Deferred → pieces 3–4:** Freshness perform Exact; deliver Exact; full outer-door Exact
-- **Deferred → piece 4:** EX-R1 (correct deferral target — not piece 2)
-- **Out of done bar:** Wrangler / workbench consumer packaging (Option A → piece 5)
+- **Ready now:** EX-R22, EX-R53–R59, EX-R84–R85
+- **Integration:** Checked write from piece 1 pipeline
+- **Deferred → pieces 3–6.5:** Freshness perform Exact; deliver Exact; full outer-door Exact
 
 **Gate / machine:**
 
 - `npm run registrar-gate` includes piece 1 + piece 2 Exact IDs.
-- Mid-module mechanism audits PASS for TX order, append-only, pending-row build (H-table + freshness destinations including Option 2 and H6 kinds), Rejected outside-TX notices.
-- Stage 4 Accept-with-caveats is enough to leave piece 2 when Gate / machine and You see hold; caveats live in Stage 4 carry-forward.
+- Mid-module mechanism audits PASS for TX order, append-only, pending-row build (hearer table + owed writes), Rejected outside-TX notices.
 
 **You see:**
 
 - Commit lands version + waits + pending rows together; crash-before-commit leaves nothing; crash-after-commit leaves pending.
 - Answered-from-holds pending rows name memory only; needs-work names worker + memory.
-- `update_worth_telling` pending acting hearers name memory + conversation manager’s communication layer (not worker).
-- `handoff` / `reply_with_wait_cancel` / `step_started_unknown` pending acting hearers name conversation manager + memory (outside-system wait mark also status-check).
-- Erasure carry-out kinds refuse `author_not_allowed` on this path.
-- Causer person-file / register freshness **rows** exist when required; perform is piece 3.
+- Owed-write rows exist for the person file, the created row, the number row, and the link row when each is required.
 
 **Golden / Visual:** none.
 
-**Not in scope:** `write_version_into_person_file` / register perform; `notice_delivery` drain; arming delivery-retry alarms; workbench packaging.
+**Not in scope:** store-copy perform; `notice_delivery` drain; arming delivery-retry alarms; workbench packaging.
 
-**Blocks piece 2 “done”:** piece 1 not at checkpoint; author × hearer orphans not locked (Post-audit + Stage 4 carry-forward). Tip-From unused / contract-create throws / Spec lag / workbench Option A do **not** block piece 2 done.
-
-**/code scope:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; orphans locked per Stage 4 carry-forward; EX-R1 deferred to piece 4; stop before piece 3.
+**/code scope:** Situation Registrar piece 2 only.
 
 ---
 
 ### Piece 3 — Save-path freshness
 
-**Rule families (orientation):** R7–R11, R17, R19, R33, R57–R63. Acting-hearer delivery is **not** piece 3 done.
+**Rule families (orientation):** R21, R61–R69.
 
-**Law to read:** Module specification — `save_path_freshness/`; decision 45 / PA9–PA10 / PA16; Exact rows this piece owns; N10 / N11; [Post-audit build gates](#post-audit-build-gates-11-dec-2026); **[Stage 4 carry-forward — Address in piece 3](#address-in-piece-3-consultant-freeze--briefing--code-must-name-these)** (mandatory for consultant FREEZE, briefing, and `/code`).
+**Law to read:** Module specification — `save_path_freshness/`; Exact rows this piece owns; N10 / N11.
 
-**Repo paths:** `{component_root}/save_path_freshness/` — `run_save_path_freshness`, `write_version_into_person_file`, `write_new_number_into_register`. Person-file and register Durable Object doors (real or doubles that obey Spec no-op / fail shapes). Component root: `situation_registrar/`.
+**Repo paths:** `{component_root}/save_path_freshness/` — `run_save_path_freshness`, `write_version_into_person_file`, `write_new_number_into_register`. Person-file and register Durable Object doors. Component root: `situation_registrar/`.
 
-**Spec modules (required this piece):** Entire `save_path_freshness/` folder. Causer before work ends; first-time number before save-done; Rejected queue-wait / lag-merge / distributed TX / wait on index for save-done; told-before-send reuses person-file write; causer-only on save path. Do **not** “correct” piece 2 `situation_save` back to Spec paragraphs that omit Option 2 / H6 / erasure locks.
+**Spec modules (required this piece):** Entire `save_path_freshness/` folder. Person file before save-done; first-time number before save-done; Rejected queue-wait / lag-merge / distributed TX / wait on index for save-done; told-before-send reuses person-file write; highest version wins.
 
 **Test readiness:**
 
-- **Ready now:** EX-R7, EX-R8, EX-R9, EX-R10, EX-R11, EX-R17, EX-R19, EX-R33, EX-R57, EX-R58, EX-R59, EX-R60, EX-R61, EX-R62, EX-R63
-- **Integration:** Committed situation + pending freshness rows from piece 2 (or fixture commit that matches Spec)
-- **Deferred → piece 4:** Deliver Exact; leftover freshness drain via `notice_delivery` (EX-R61 deliver half may use piece 3 no-op + piece 4 drain)
-- **Deferred open:** OI4 deeper first-time-register Exact families beyond EX-R8 / EX-R57
-- **Out of done bar:** Wrangler / workbench consumer packaging (Option A → piece 5); tip-From / contract-create optional hygiene unless those files are already open
+- **Ready now:** EX-R21, EX-R61–R62, EX-R64–R69
+- **Integration:** Committed situation + pending rows from piece 2
+- **Deferred → piece 4:** Deliver Exact; leftover row drain
+- **Deferred open:** OI4 deeper first-time-register Exact families
 
 **Gate / machine:**
 
 - `npm run registrar-gate` includes pieces 1–3 Exact IDs.
 - Mid-module mechanism audits PASS for remold bans, save-done vs delivery split, retry-from-pending, told-before-send reuse.
-- Consultant FREEZE / briefing / `/code` paste must name every bullet under Stage 4 carry-forward **Address in piece 3**.
 
 **You see:**
 
-- After commit, causer person file holds the version before save-done.
-- First-time order number for **this** situation blocks save-done until this situation is listed under that number (append even if other situations already share the number). Do-not-block only when **this** situation is already listed — never skip append because the number exists elsewhere (EX-R8(b)).
-- Public door `write_new_number_into_register` exists as Spec names it.
+- After commit, the situation’s person file holds the version before save-done.
+- First-time order number for **this** situation blocks save-done until this situation is listed under that number (append even if other situations already share the number).
 - Writer success can return while acting-hearer notices remain undelivered.
 
 **Golden / Visual:** none.
 
-**Not in scope:** `deliver_one_pending_notice` for worker/memory; full outer-door e2e; Level B door catalog Exact; workbench packaging.
+**Not in scope:** `deliver_one_pending_notice` for worker/memory; full outer-door e2e; workbench packaging.
 
-**Blocks piece 3 “done”:** pieces 1–2 not at checkpoint. Spec lag (until Swaraj says write Spec), tip-From unused, contract-create throws, leftover freshness mark/drain (piece 4), and workbench Option A do **not** block piece 3 done.
-
-**Stage 4 leave bar:** Accept-with-caveats (gate floor + mechanism) is enough to leave piece 3. Caveats live in [Stage 4 carry-forward](#stage-4-carry-forward-present-tense) → Address in piece 4 / piece 5 / Spec write. Do not reopen piece 3 as failed.
-
-**/code scope:** Situation Registrar piece 3 only — save_path_freshness modules + piece 3 Exact IDs green; carry every Stage 4 carry-forward **Address in piece 3** bullet; stop before piece 4.
+**/code scope:** Situation Registrar piece 3 only.
 
 ---
 
 ### Piece 4 — Notice delivery and outer door
 
-**Rule families (orientation):** R1, R3, R18, R31–R32, R37, R64–R86. Completes the Spec path (workbench laptop packaging is piece 5).
+**Rule families (orientation):** R33, R87.
 
-**Law to read:** Module specification — `notice_delivery/`; Structure outer door / Writer success; Logging and review; Exact Group 1 / 4 rows this piece owns; open OI2; **[Stage 4 carry-forward — Address in piece 4](#address-in-piece-4-consultant-freeze--briefing--code-must-name-these)** (mandatory — includes leftover freshness drain, product writer path vs harness, do-not-correct situation_save).
+**Law to read:** Module specification — `notice_delivery/`; Structure outer door / Writer success; Logging, evidence and stopping; Exact rows this piece owns; open OI3–OI5.
 
-**Repo paths:** `{component_root}/notice_delivery/` — `run_deliver_pending_notices`, `deliver_one_pending_notice`, `mark_notice_delivered`, `arm_retry_alarm`. Situation Durable Object `accept_situation_write` chaining all four folders. Hearer doubles (worker, memory, …) that support second-copy no-op. Component root: `situation_registrar/`.
+**Repo paths:** `{component_root}/notice_delivery/` and `accept_situation_write` on the situation object. Hearer stand-in programs that support second-copy no-op. Component root: `situation_registrar/`.
 
-**Spec modules (required this piece):** Entire `notice_delivery/` folder; outer door `accept_situation_write` as Spec Public contracts; Level A/B emit points for this Spec. At-least-once drain of acting-hearer **and** leftover freshness destination rows; alarm ≠ wait time-signal; Rejected exactly-once network / queue-required-day-one / re-judge hearer at deliver / separate Spec owns delivery. EX-R21/22 deliver half lives here (piece 2 owned destinations only). EX-R61 deliver half / leftover freshness mark lives here.
+**Spec modules (required this piece):** Entire `notice_delivery/` folder; outer door chain; evidence points for this Spec. At-least-once drain of acting-hearer **and** leftover owed-write rows; alarm ≠ wait time-signal; Rejected exactly-once network / queue-required-day-one / re-judge hearer at deliver / separate Spec owns delivery.
 
 **Test readiness:**
 
-- **Ready now:** EX-R1, EX-R3, EX-R18, EX-R31, EX-R32, EX-R37, EX-R64, EX-R65, EX-R66, EX-R67, EX-R68, EX-R69, EX-R70, EX-R78, EX-R79, EX-R81, EX-R82, EX-R83, EX-R84, EX-R85, EX-R86
-- **Deferred open:** EX-R71 (OI2); OI3 / OI4 / OI5 as Spec open items
-- **Integration:** Pieces 1–3 at checkpoint; end-to-end accept-write for needs-work, race, answered-from-holds, crash-after-commit — product path supplies person-file + register doors and starts delivery
-- **Strengthen (from piece 2 / piece 3 Stage 4):** anti-cheat counters that always return 0; writer-omit under-exercised pairs; overlay Exact that asserts only the additive hearer; leftover freshness drain after piece-3 perform; do not green full-chain Exact on doorless save-only harness
-- **Out of done bar until piece 5:** Wrangler / workbench consumer packaging (Option A)
+- **Ready now:** EX-R33, EX-R87
+- **Deferred open:** OI3 / OI4 / OI5
+- **Integration:** Pieces 1–3 at checkpoint; end-to-end accept-write
+- **Strengthen (from earlier Stage 4):** counters that always return 0; writer-omit under-exercised pairs; overlay Exact that asserts only the additive hearer; leftover row drain
 
 **Gate / machine:**
 
-- `npm run registrar-gate` green for all Exact yet? = Yes rows in this Spec except deferred-open EX-R71 / OI3–OI5.
-- Mid-module mechanism audits PASS for outbox drain, second-copy no-op, alarm vs wait signal, outer-door chain, Rejected strategies, B-door enumeration.
-- Before piece 4 closes as Spec-complete for product path, walk piece 5 (workbench) in full conversation — do not invent Exact for Wrangler packaging.
+- `npm run registrar-gate` green for all Exact yet? = Yes rows except deferred-open
+- Mid-module mechanism audits PASS for outbox drain, second-copy no-op, alarm vs wait signal, outer-door chain, Rejected strategies, builder-door enumeration.
 
 **You see:**
 
 - Full `accept_situation_write` chains checks → save → freshness → start of delivery.
-- Crash after commit still drains via alarm/restart; second deliver changes nothing.
-- Writer success after required freshness while delivery may still run.
+- A committed version with an undelivered notice is drained on retry; second deliver changes nothing.
+- Writer success after required writes while delivery may still run.
 
-**Golden / Visual:** none for this Spec piece (no screen law). Golden narrative story string may wait until Swaraj locks a named walkthrough Exact. Whiteboard visibility of registrar stories waits for piece 5.
+**Golden / Visual:** none for this Spec piece (no screen law).
 
-**Not in scope:** Locking OI2 backoff numbers; full change_kind enum freeze; deeper OI4 Exact families; display-string Exact; workbench packaging Exact invent.
+**Not in scope:** Locking retry numbers (R80 sets them); full enum freeze; deeper OI4 families; display strings; workbench packaging.
 
-**Blocks piece 4 “done”:** pieces 1–3 not at checkpoint; OI2 does not block modules or EX-R66. Workbench Option A does **not** block piece 4 module/Exact done — it blocks claiming laptop whiteboard readiness.
-
-**/code scope:** Situation Registrar piece 4 only — notice_delivery + outer door + remaining Exact yet? = Yes IDs green under `npm run registrar-gate`; carry Stage 4 **Address in piece 4**; stop; no invent of OI2–OI5 Thens; no invent workbench Exact.
+**/code scope:** Situation Registrar piece 4 only.
 
 ---
 
@@ -351,38 +331,44 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 **Completion:** this piece is done only when workbench spec 01 **piece 10** is done. The "tight paraphrase" and "documented stub" allowances at the top of this file do not apply to this piece.
 
-**Rule families (orientation):** Workbench consumer packaging (PR8–PR12, PR18). Registrar product Exact stays pieces 1–4. This piece makes the product path **watchable** on the laptop — it does not reopen Spec folders or invent Exact Then for Wrangler vars.
+**Rule families (orientation):** Workbench consumer packaging (PR8–PR12, PR18). Registrar product Exact stays with the Spec. This piece makes the product path **watchable** on the laptop.
 
-**Law to read:** This file’s [Address in piece 5](#address-in-piece-5-workbench-packaging--present-tense); registrar `low_level_spec.md` Structure / outer door / public contracts (existing path only); workbench Spec consumer rules for `wrangler.toml`, `workbench.toml`, compile pipeline, tier 1 starters; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`. Pieces 1–4 CLOSED — do not rebuild.
+**Law to read:** registrar `low_level_spec.md` Structure / outer door / public contracts; workbench Spec consumer rules for `wrangler.toml`, `workbench.toml`, compile pipeline, tier 1 starters; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`.
 
-**Repo paths:** Watched **consumer root** is **`situation_registrar/`** (locked — each Tend component keeps `wrangler.toml` and `workbench.toml` in its own tree; not a harness beside the component; not under `workbench/`). Files: `wrangler.toml` (Worker `main`, Durable Object bindings, `[build].command` → workbench compile pipeline bin); `workbench.toml` (instrument globs; Wrangler does not read this file); Worker entry exporting `fetch`; situation Durable Object class that calls existing `accept_situation_write` (pieces 1–4). Person-file / register / hearer **doors** wired to real in-isolate stores or Spec-shaped doubles. Bloom (and Bob when isolation stories need it) via `simulated_businesses/`. Registrar stories under `situation_registrar/tests/stories/` (and gate surface as needed — write path + read path). Reuse workbench program, dev log service, starters, profiles — do not re-implement workbench Spec 01.
+**Repo paths:** Watched **consumer root** is **`situation_registrar/`**. Files: `wrangler.toml`; `workbench.toml`; Worker entry exporting `fetch`; situation Durable Object class that calls `accept_situation_write`; person-file / register / hearer **doors**; Bloom via `simulated_businesses/`; registrar stories under `situation_registrar/tests/stories/`.
 
-**Spec modules (required this piece):** Packaging and story wiring only. Product modules `write_checks/`, `situation_save/`, `save_path_freshness/`, `notice_delivery/` already exist — wire them; do not rewrite hearer map / Option 2 / H6 / H7 / erasure refuse to lagging Spec. Rejected: invent Exact for publish-into-Wrangler-vars; treat `registrar-gate` green alone as whiteboard-ready; callers outside the situation object stitching the four folder doors; quiet-laptop multi-role impersonation UI as this piece’s done bar; shipping conversation manager outbound email or finished memory business-index as required neighbours.
+**Spec modules (required this piece):** Packaging and story wiring only. Do not rewrite hearer map / tables to lagging Spec. Rejected: invent Exact for publish-into-Wrangler-vars; treat `registrar-gate` green alone as whiteboard-ready; callers outside the situation object stitching the folder doors; quiet-laptop multi-role impersonation UI as this piece’s done bar.
 
 **Test readiness:**
 
-- **Ready now (packaging Gate / stories):** Consumer layout checks; local `wrangler dev` + workbench-on-laptop path documented; Bloom **write** story (checks → save → freshness → start of delivery) watchable as tier 1 recording; `npm run registrar-gate` still green for pieces 1–4 Exact.
-- **Deferred open:** EX-R71 / OI2–OI5 unchanged — never invent Then.
-- **Out of done bar:** Simulation Cloudflare deploy; `full_simulation` agents; beta/production; locking OI2 backoff numbers; Spec hearer/author prose write unless Swaraj separately says write Spec.
+- **Ready now (packaging Gate / stories):** Consumer layout checks; local `wrangler dev` + workbench-on-laptop path documented; Bloom **write** story watchable as tier 1 recording; `npm run registrar-gate` still green.
+- **Deferred open:** OI3–OI5 unchanged.
+- **Out of done bar:** Simulation Cloudflare deploy; `full_simulation` agents; beta/production.
 
 **Gate / machine:**
 
-- `npm run registrar-gate` remains green (pieces 1–4 Exact; no regress).
-- Documented commands from repository root run **three separate** `wrangler dev` programs on the laptop (workbench program, dev log service, situation registrar consumer) with profile `laptop_quiet` on the workbench side.
-- Consumer exposes **`RegistrarStoryEntrypoint`**, the private door the workbench program calls to run a story (**rejected:** Host or header as proof of tier‑1 recording context).
-- Development-shaped `wrangler dev` on the registrar consumer uses the **instrumented** bundle (PR8b/DL31) — **required**, not optional.
-- Situation Durable Object uses **WR7** door: restore `WatchedRecordingContext` and flush DO dev log batches (save steps must be recordable).
-- Packaging mechanism audit PASS: consumer owns `wrangler.toml` + `workbench.toml` + `main` outside workbench package source; situation Durable Object still owns `accept_situation_write` chain; no invent publish-into-Wrangler Exact; doubles named as doubles.
-- **Laptop watchability acceptance** for Bloom write story and registrar curl scratch path is **workbench spec 01 piece 10** **You see** (DONE MEANS there). This piece 5 gate proves packaging wiring exists; it does **not** Accept eye watchability without piece 10.
-- `npm run registrar-story` runs the Bloom write story live. The Vitest registrar stories run under `npm run registrar-story-checks` and stay green.
+- `npm run registrar-gate` remains green.
+- Documented commands run **three separate** `wrangler dev` programs on the laptop with profile `laptop_quiet`.
+- Consumer exposes **`RegistrarStoryEntrypoint`**, the private door the workbench program calls to run a story.
+- Development-shaped `wrangler dev` on the registrar consumer uses the **instrumented** bundle.
+- Situation Durable Object uses the WR7 door: restore `WatchedRecordingContext` and flush DO dev log batches.
+- Packaging mechanism audit PASS; doubles named as doubles.
+- **Laptop watchability acceptance** is workbench spec 01 piece 10 **You see**.
 
 **You see:**
 
-- Packaging and stories are wired so workbench **piece 10** can be exercised: registrar consumer under instrumented `wrangler dev`, situation DO door, WorkerEntrypoint export, `DEV_LOG_SERVICE` append path.
-- **Watchability (Bloom write + curl)** is judged only by workbench piece 10 **DONE MEANS** with three `wrangler dev` programs — not by `registrar-gate` green and not by Vitest monolith pools.
-- After workbench piece 10 is done, Swaraj’s bar matches that DONE MEANS (story on Home with full registrar steps including save, repeat run full steps again; curl opens scratch tab by itself with same steps).
-- The Bloom read story (tip and/or person-file hold for that version) is a packaging goal for a later eye bar when locked. It is not watched in this piece, is not on Home, and is not a substitute for piece 10 DONE MEANS.
-- `registrar-gate` green alone is **not** described as whiteboard-ready.
+- Packaging and stories are wired so workbench **piece 10** can be exercised.
+- **Watchability** is judged only by workbench piece 10 **DONE MEANS**, not by `registrar-gate` green.
+- `registrar-gate` green alone is **not** whiteboard-ready.
+
+**Golden / Visual:** no registrar screen law. Swaraj’s eye bar is workbench piece 10 DONE MEANS only.
+
+**Not in scope:** Simulation deploy; fake agents; impersonation UI; outbound email; finished memory business index; inventing OI3–OI5 Then; reopening earlier product modules.
+
+**/code scope:** Situation Registrar piece 5 only.
+
+---
+
 
 **Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so workbench **piece 10** can show registrar stories. Swaraj’s eye bar for Bloom write + curl is **workbench piece 10 DONE MEANS** only (agent does not Accept the eye layer).
 
