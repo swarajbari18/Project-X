@@ -262,34 +262,32 @@ Top-level folders under the Situation Registrar component. The four path folders
 
 ## Module specification — `situation_save/`
 
-**Folder Given.** A checked write has passed `write_checks`. This code runs inside one situation’s Durable Object (own private SQLite; one request at a time for this situation). Delivery of notices is not this folder’s job. <!-- SS-GIVEN; registrar Q9 -->
+**Folder Given.** A checked write has passed `write_checks`. This code runs inside one situation’s Durable Object (own private SQLite; one request at a time for this situation). Delivery of notices is not this folder’s job.
 
-**Words.** A **transaction** means several writes to this store all land, or none do. **Pending notice rows** are rows in the same store that say which hearer still needs this version; they are saved with the version; sending them is `notice_delivery/`.
-
-**Save order inside one transaction.** Append version N+1 → write wait-row changes for this save → build and write pending notice rows from the hearer table (writer never hears its own write) → commit. Crash before commit → nothing new. Crash after commit → notice rows exist for retry.
+**Save order inside one transaction.** Append version N+1 → write wait-row changes for this save → build and write pending rows (acting hearers from the hearer table, and the owed writes: person file copy, created row, number rows, link rows, owed arrivals) → arm the retry wake through `arm_retry_alarm` if any pending row exists → commit. Crash before commit → nothing new. Crash after commit → pending rows exist for retry.
 
 **Functions under the Durable Object.** The Durable Object class owns the SQLite handle and the one-at-a-time line. Save steps are plain functions the object calls. They do not keep “last save” across requests.
 
-**Rejected.** Save the version, then write notices outside the transaction. Writer calls every hearer itself. Rewrite an old version row. Call AI. Write person file or register here. Deliver notices here. Strategy/Adapter plug-ins for this folder. A save class that carries mutable save state across requests.
+**Rejected.** Save the version, then write notices outside the transaction. Writer calls every hearer itself. Rewrite an old version row. Call AI. Write person file or register outside the pending rows. Deliver notices here. Strategy/Adapter plug-ins for this folder. A save class that carries mutable save state across requests.
 
-**Patterns (product check).** Transaction (all or none). Pending notice rows with the version (outbox). Repository: only this situation store path writes version, wait, and pending-notice tables. Append-only versions.
+**Patterns (product check).** Transaction (all or none). Pending rows with the version (outbox). Repository: only the situation store path writes version, wait, and pending-notice tables. Append-only versions.
 
-**Who may call whom.** Outside the folder, only `run_situation_save` (after `write_checks`). Only the runner calls the three writers. Only these functions write version / wait / pending-notice tables. `notice_delivery` reads pending rows later; it does not write versions.
+**Who may call whom.** Outside the folder, only `run_situation_save` (after `write_checks`). Only the runner calls the three writers. Only these functions write version / wait / pending tables. `notice_delivery` reads pending rows later; it does not write versions.
 
-**Security (six questions).** Branches: application security (checked writes only), isolation (this object = one business’s situation), data (append-only history), logging (who / why / when on the version), hardening (no network deliver from here). Actors: Tend writers; shop fixed by which Durable Object runs — not a shop field in the body. Cross-shop: Bloom’s object must not write Bob’s SQLite. AI-as-attacker: no AI in this folder; payload stored as data, not run as instructions. Kill switch: disable commits at registrar entry or at the runner. New reach: none; new columns need Spec + migration.
+**Security (six questions).** Branches: application security (checked writes only), isolation (this object = one business’s situation), data (append-only history), logging (who / why / when on the version), hardening (no network deliver from here). Actors: Tend writers; shop fixed by which Durable Object runs — not a shop field in the body. Cross-shop: Bloom’s object must not write Bob’s SQLite. AI-as-attacker: no AI in this folder; payload stored as data, not run as instructions. Kill switch: stop saving at the registrar entry or at the runner. New reach: none; new columns need Spec + migration.
 
 **Compliance.** Append-only supports later audit reconstruction. Erasure is not a silent rewrite in this folder. Isolation = per-business objects.
 
-**Negative preparation.** Crash after commit → delivery can retry from pending rows. Crash before commit → no new version. A second call after a committed save is a new write and must pass checks again (including base version). Hearer table must name hearers for each change kind.
+**Negative preparation.** Crash after commit → delivery and owed writes retry from pending rows. Crash before commit → no new version. A second call after a committed save is a new write and must pass checks again (including base). The hearer table names hearers for each change kind. An unknown wait is never created by a cancel. A wait id is never silently replaced.
 
 ### Files
 
 | File | Product job |
 |---|---|
-| `run_situation_save` | Begin transaction; run the three writers; commit or roll back; continue the call chain |
+| `run_situation_save` | Begin transaction; run the three writers; arm the wake; commit or roll back; continue the call chain |
 | `append_version_row` | Insert version N+1 only; never update an old version |
-| `write_wait_rows_for_this_save` | Apply wait adds/cancels for this save in the same transaction |
-| `build_and_write_pending_notice_rows` | From hearer table + write fields, insert pending notice rows; skip the writer as hearer |
+| `write_wait_rows_for_this_save` | Apply wait adds/cancels for this save in the same transaction, keeping a closed wait’s description |
+| `build_and_write_pending_notice_rows` | From hearer table + typed marks + owed writes, insert pending rows; skip the writer as hearer |
 
 ### Module specification per file
 
@@ -299,10 +297,10 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | One door for `situation_save/`. |
 | Shape | Plain function called from the situation Durable Object. |
-| Calls | Begin transaction → `append_version_row` → `write_wait_rows_for_this_save` → `build_and_write_pending_notice_rows` → commit. |
-| On success | Hands off toward `save_path_freshness` then `notice_delivery`. |
-| On failure | Roll back; nothing new lands; typed failure to the writer. |
-| Does not | Deliver notices; write person file or register; re-run write_checks; call AI. |
+| Calls | Begin transaction → `append_version_row` → `write_wait_rows_for_this_save` → `build_and_write_pending_notice_rows` → arm the retry wake through `arm_retry_alarm` if pending rows exist → commit. |
+| On success | Hands off toward `save_path_freshness`, then `notice_delivery`. |
+| On failure | Roll back; nothing new lands; typed fault to the writer. |
+| Does not | Deliver notices; write store copies; re-run write_checks; call AI. |
 
 **`append_version_row`**
 
@@ -310,7 +308,7 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | Append the new version so it is readable on its own. |
 | Shape | Plain function; writes only inside the open transaction. |
-| Algorithm | Insert version N+1 with who wrote it, why, when, and payload fields the Spec names; never UPDATE an older version row. |
+| Algorithm | Insert version N+1 with who wrote it, why, when, what caused it, the person it belongs to, and payload fields the Spec names; never UPDATE an older version row. State is the proposed value, or the tip’s, and never an invented default. |
 | Does not | Write waits or notices; deliver. |
 | On failure | Abort the transaction (runner rolls back). |
 
@@ -320,18 +318,18 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | Apply this save’s wait changes with the version. |
 | Shape | Plain function; same transaction. |
-| Algorithm | Add and/or cancel wait rows the checked write names; waits that may outlast the run are stored on this situation. |
-| Does not | Update memory and knowledge’s business-wide waits copy; set alarms (situation worker sets time signals). |
+| Algorithm | Add wait rows the checked write names (including a wait the tool declared); end a cancelled wait by marking it ended, keeping its description, end condition and due time, and naming the ending version. An add with an existing wait id refuses; a cancel of an unknown wait refuses. |
+| Does not | Update memory and knowledge’s business-wide waits copy; set alarms for wait due times (the situation worker sets those). |
 | On failure | Abort the transaction. |
 
 **`build_and_write_pending_notice_rows`**
 
 | Topic | Rule |
 |---|---|
-| Product job | Record who must hear this version, before delivery — acting hearers and freshness destinations. |
+| Product job | Record who must hear this version and which writes are owed, before delivery. |
 | Shape | Plain function; same transaction. |
-| Algorithm | Insert pending rows into **one** pending-notice table: (1) acting hearers from the change-kind → hearer map (and typed marks on the write); (2) freshness destinations — causer person file on every save (`causer_person_id`); business register when `numbers_first_recorded` is non-empty. Omit the writer as an acting hearer. |
-| Does not | Send the notice; mark delivered; call hearers’ code; invent a second pending-freshness table. |
+| Algorithm | Insert pending rows into **one** pending table: (1) acting hearers from the change-kind → hearer map and typed marks; (2) owed writes — the person-file copy always (when the situation has a person), the created Situation or Person row, the number rows when `numbers_first_recorded` is non-empty, and the link rows made by this save; (3) the owed arrivals this save owes: a withdrawal when it ends a wait on another situation, a return when it ends an asked situation. An owed arrival is an owed write with hearer `situation_store:<destination_situation_id>`, notice kind `withdrawn_arrival` or `return_arrival`, and `from_situation_id` the sender, with the version that owes it. Omit the writer as an acting hearer. |
+| Does not | Send the notice; mark delivered; call hearers’ code; invent a second pending table. |
 | On failure | Abort the transaction. |
 
 ---
