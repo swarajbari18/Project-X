@@ -579,6 +579,161 @@ Deferral rows to record in `gate_test_deferrals.tsv`:
 
 ---
 
+### Piece 6.3 — Telling other parts, with a real alarm
+
+**Rule families (orientation):** R16–R17, R23, R40, R71–R80.
+
+**What the owner sees:** Stop the hearer program, save a change, restart both programs, and the notice arrives with no new save. A failed try is counted, and the object wakes itself. A fourth send to the same situation is refused, and an ended ask is withdrawn or returned by itself.
+
+**Law lines it must satisfy:** R16, R17, R23, R40, R71–R80. Exact: EX-R16–R17, EX-R23, EX-R40, EX-R71–R80, EX-R71b, EX-R80b.
+
+**LW5, rewritten.** Once delivery runs from the alarm, its steps are outside the curl’s recording. The workbench’s late-alarm rule gives an alarm that rings after its run ended its own run, joined to that run (workbench piece 10.7, built before the registrar pieces, so 6.3 relies on it). The curl’s recording holds `handle_registrar_watched_request`, `accept_situation_write`, at least one function from each of `write_checks`, `situation_save` and `save_path_freshness`, plus the step that stores the owed notice and sets the alarm; the alarm’s joined run holds the `notice_delivery` functions. The workbench LW5 and LW10 rows are changed to this in this piece.
+
+**The hearer stand-in program.** It is a second local Worker, `hearer-stand-in-program`, in `situation_registrar/neighbour_stand_ins/hearer_stand_in_program/` with its own `wrangler_for_the_hearer_stand_in.toml`, port 8790, its own `--persist-to` folder and the same `WRANGLER_REGISTRY_PATH` as the registrar. It exports one SQLite Durable Object, `HearerStandInDurableObject`: `apply_pending_notice(payload)` stores the four-part notice key and answers `{ok:true, already_applied}`; `/set_behaviour` makes it slow or failing. The registrar binds it with `[[services]] binding = "HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN" service = "hearer-stand-in-program"` in `situation_registrar/wrangler.toml`, and `hearer_door.ts` resolves `memory_and_knowledge` to that binding. In local development each Worker runs its own `wrangler dev`, and the binding shows connected or not connected. Stop = kill the stand-in’s process; the call throws; the door returns `{ok:false, reason:"hearer_apply_failed"}`; the try is counted and the alarm armed. Restart = start it again; the persisted alarm fires and the drain applies the notice and marks it delivered. No new save.
+
+**Files created**
+
+- `situation_registrar/notice_delivery/next_delivery_try_schedule.ts` (stored next-try time and gaps; the gap R80 sets)
+- `situation_registrar/situation_store/count_a_send_against_the_budget.ts` (internal to `situation_store/`; reached from outside only through `situation_store_sqlite.ts`)
+- `situation_registrar/situation_store/store_an_owed_arrival.ts` (internal to `situation_store/`; reached from outside only through `situation_store_sqlite.ts`)
+- `situation_registrar/neighbour_stand_ins/hearer_stand_in_program/hearer_stand_in_program.ts`
+- `situation_registrar/neighbour_stand_ins/hearer_stand_in_program/wrangler_for_the_hearer_stand_in.toml`
+- `situation_registrar/scripts/run_the_alarm_check.ts`
+- `situation_registrar/tests/gate/a_real_alarm.spec.ts`
+- `situation_registrar/tests/gate/assert_a_real_alarm_exact_rows.ts`
+
+**Files changed**
+
+- `situation_registrar/notice_delivery/arm_retry_alarm.ts` (calls `setAlarm`; the only caller)
+- `situation_registrar/notice_delivery/delivery_retry_alarm_door.ts` (the real door; no Set)
+- `situation_registrar/notice_delivery/run_deliver_pending_notices.ts`, `deliver_one_pending_notice.ts`, `mark_notice_delivered.ts`, `hearer_door.ts` (asynchronous)
+- `situation_registrar/situation_durable_object.ts` (the `alarm()` handler drains and re-arms; on 6.2’s version)
+- `situation_registrar/situation_store/situation_store_sqlite.ts` (next-try time row; attempt count; the send rows the budget counts; on 6.2’s version)
+- `situation_registrar/situation_save/build_and_write_pending_notice_rows.ts` (the owed withdrawn and return arrivals; on 6.2’s version)
+- `situation_registrar/accept_situation_write.ts` (start delivery by calling `arm_retry_alarm` for the current time and returning; count a send against the receiving situation’s budget)
+- `situation_registrar/wrangler.toml` (the hearer stand-in service binding; on 6.1’s version)
+- `situation_registrar/shapes/pending_notice_row.ts`, `pending_notice_uniqueness_contract.ts` (the `from_situation_id` field and the five-part key)
+- `situation_registrar/scripts/run_the_ready_for_a_real_business_check.ts` (names the hearer stand-in and what replaces it)
+- `situation_registrar/tests/gate/assert_situation_save_piece_2_exact_rows.ts` (EX-R85 follows the five-part key)
+- `situation_registrar/tests/gate/assert_notice_delivery_piece_4_exact_rows.ts` (EX-R17’s new Then)
+- `situation_registrar/tests/gate/gate_test_manifest.tsv`, `gate_test_deferrals.tsv`
+
+**Files forbidden**
+
+- every path under `knowledge_base/` except the two workbench spec rows named in the LW5 paragraph, and every path under `workbench/`
+- `situation_registrar/save_path_freshness/` and `write_checks/` beyond what delivery needs
+- `situation_registrar/review_evidence/` (6.4)
+
+The send-budget refusal passes its rule id: `send_budget_spent` (R16).
+
+**Tests due now**
+
+1. **Alarm is real (EX-R73):** after a failed delivery, the object has an alarm set for a future time; when it fires, the drain runs again. **Broken version:** today `armed.add(situation_id)` on a Set; no `setAlarm`, no `alarm()`. The test must fail on it.
+2. **Restart re-arms from the stored time (EX-R74):** save with undelivered rows; restart; the alarm exists again. **Broken version:** the Set is empty after restart. The test must fail on it.
+3. **Hearer stopped, then back (EX-R71):** a stand-in hearer program is stopped; save; restart both; the notice is applied with no new save. **Broken version:** today the hearer always succeeds and nothing wakes. The test must fail on it.
+4. **Failed tries are counted (EX-R80):** fail three times, then succeed. **Broken version:** today `attempt_count` rises only on success. The test must fail on it.
+5. **Writer does not wait (EX-R76):** a hearer that answers after two seconds; the writer’s answer time does not depend on it. **Broken version:** today accept runs the whole delivery before returning. The test must fail on it.
+6. **Failed mark stays pending (EX-R72):** the mark fails; the row is pending. **Broken version:** today the runner counts it delivered anyway. The test must fail on it.
+7. **The send budget (EX-R16):** s-50 sends to s-61 three times; a fourth in 24 hours is refused `send_budget_spent`; the refusal is stored in s-61’s SQLite as a `refused_send_budget_spent` send row, and a different pair is not affected; each send is saved on s-61’s own object and no call from s-50’s object writes s-61’s SQLite; the central update and the withdrawn and return arrivals add no send row. **Broken version:** no send rows and no budget check exist, or the counter is kept in s-50’s store (it passes a shallow test and fails the s-61 read-back), or the door counts every write including a return. The test must fail on it.
+8. **Withdrawal and return (EX-R17):** s-50 waits on s-61’s answer r-1 and ends the wait early; s-61 gets a stored “withdrawn” arrival. s-61 ends the asked situation; s-50 gets a stored return arrival. Neither counts against the budget, and the alarm delivers both; after delivery s-61’s pending table holds one row for its worker with `withdrawn_arrival` from s-50, s-50’s holds the return from s-61, and both send tables stay empty. **Broken version:** no owed arrivals are built, or the arrival stays only in the sender’s table and is delivered to the sender’s own worker, so nothing is stored for s-61. The test must fail on it.
+9. **Second delivery changes nothing (EX-R23):** an undelivered notice for version 6 to memory is delivered twice. **Broken version:** the second delivery appends again. The test must fail on it.
+10. **Exact truth, not the lagging copy (EX-R40):** a business-wide index stand-in lags; a hearer needs exact truth. **Broken version:** the hearer reads the index copy. The test must fail on it.
+11. **No useless alarm (EX-R75):** (a) undelivered rows remain; (b) all delivered. **Broken version:** an alarm left armed after the last delivery. The test must fail on it.
+12. **A hearer answers later (EX-R77):** a stand-in hearer answers after a delay. **Broken version:** a synchronous hearer call that treats the late answer as a failure. The test must fail on it.
+13. **Only the row’s hearer (EX-R78):** a pending row for memory, version 3. **Broken version:** delivery rebuilds the table and calls the situation worker too. The test must fail on it.
+14. **The mark path (EX-R79):** a successful hearer apply. **Broken version:** the mark appends a version or sets a wait due time. The test must fail on it.
+15. **The 10-second limit (EX-R71b):** a hearer that never answers. **Broken version:** the attempt waits forever, so no next try is scheduled. The test must fail on it.
+16. **LW5’s two runs (EX-R73):** poll both runs, read the join, find the delivery lines in the alarm’s run. **Broken version:** delivery still runs inside the writer’s request. The test must fail on it.
+17. **The retry gap (EX-R80b):** a hearer that keeps failing, the random fraction fixed at 0.5; after k failures for k = 1, 2, 3 and 9 the stored next-try gaps are 1 500, 3 000, 6 000 and 225 000 ms (at fraction 0: 1 000, 2 000, 4 000 and 150 000 ms); no gap exceeds 300 000 ms; the ninth and twentieth failures still arm exactly one alarm; after a restart the stored time is re-armed exactly. **Broken version:** a fixed short gap, so the gap never grows and the cap is never reached. The test must fail on it.
+
+Deferral row to record in `gate_test_deferrals.tsv`:
+
+- `EX-R17_worker_reaction  situation_worker_part_not_built  The situation worker is not built; this Spec proves the arrival is stored for the destination, delivered to its worker door stand-in, and never counted.`
+
+**Tests due later**
+
+- Refusal and switch evidence → **piece 6.4**
+- Remaining failure kinds → **piece 6.5**
+
+**What this piece must NOT build**
+
+- Stop switches, Level A storage, or the person file / register modules.
+- Wait due-time alarms (the situation worker owns those).
+
+---
+
+### Piece 6.4 — Evidence and the two stop switches
+
+**Rule families (orientation):** R31–R32, R89–R94.
+
+**What the owner sees:** After a refused save, restart, and read why it was refused, with its rule number. Stop saving for Bloom and Bloom refuses while Bob continues. Pause telling and the unsent notices stay while saves continue.
+
+**Law lines it must satisfy:** R31, R32, R89–R94. Exact: EX-R31–R32, EX-R89–R94, EX-R90b.
+
+**Files created**
+
+- `situation_registrar/review_evidence/product_evidence_store.ts` (Level A beside the situation, in the situation’s SQLite)
+- `situation_registrar/stop_switches/the_two_stop_switches.ts` (the switch state in the business register object)
+- `situation_registrar/shapes/shapes_door.ts` (re-exports every shared shape and create door)
+- `situation_registrar/scripts/run_the_switches_and_evidence_check.ts`
+- `situation_registrar/tests/gate/evidence_and_two_switches.spec.ts`
+- `situation_registrar/tests/gate/assert_evidence_and_two_switches_exact_rows.ts`
+
+**Files changed**
+
+- `situation_registrar/review_evidence/product_review_recorder.ts` (Level B methods get product names: `record_builder_door`, `record_builder_refusal`, `record_builder_change`, `record_builder_crossing`; stage from configuration)
+- `situation_registrar/packaging/wire_situation_doors_for_running_consumer.ts` (the stage comes from configuration, not a fixed value)
+- `situation_registrar/save_path_freshness/run_save_path_freshness.ts` (the Level A owed-write point: each owed write landing or still missing)
+- `situation_registrar/accept_situation_write.ts` (switch check; evidence with rule id)
+- `situation_registrar/notice_delivery/run_deliver_pending_notices.ts` (pause check)
+- `situation_registrar/notice_delivery/mark_notice_delivered.ts`, `deliver_one_pending_notice.ts` (old Level B names become product names)
+- `situation_registrar/tests/gate/assert_notice_delivery_piece_4_exact_rows.ts`, `tests/gate/notice_delivery_piece_4.spec.ts` (old Level B names become product names; the generated `.workbench-instrumented/` copies follow their sources)
+- `situation_registrar/business_register_store/business_register_store_sqlite.ts` (switch rows; on 6.2’s version)
+- `situation_registrar/situation_store/situation_store_sqlite.ts` (the Level A table, append and read; the shapes door re-exports; on 6.3’s version)
+- `situation_registrar/situation_durable_object.ts` (`/read_product_evidence`, `/throw_stop_switch`, `/read_stop_switches`; passes `env`; on 6.3’s version)
+- `situation_registrar/registrar_watched_worker_entry.ts` (the routes; `TEND_STAGE` in the env type; on 6.2’s version)
+- `situation_registrar/wrangler.toml` (`[vars] TEND_STAGE`; on 6.3’s version)
+- `situation_registrar/notice_delivery/arm_retry_alarm.ts` (the pause check inside it; on 6.3’s version)
+- `situation_registrar/save_path_freshness/business_register_door.ts` (the switch doors on the register door type)
+- `situation_registrar/tests/stories/wrangler_for_registrar_stories.toml`, `tests/stories/registrar_stories_worker_entry.ts` (the stage var where the stories run the wiring; on 6.1’s version)
+- The import rewrites the named-door rule forces, in every product module that imports across a folder boundary: `situation_save/append_version_row.ts`, `write_wait_rows_for_this_save.ts`, `build_and_write_pending_notice_rows.ts`, `run_situation_save.ts`; `notice_delivery/deliver_one_pending_notice.ts`, `run_deliver_pending_notices.ts`, `mark_notice_delivered.ts`, `arm_retry_alarm.ts`; `save_path_freshness/run_save_path_freshness.ts`, `write_new_number_into_register.ts`, `write_version_into_person_file.ts`; `situation_store/situation_store_for_save.ts`, `read_tip_snapshot_for_situation.ts`, `tip_snapshot.ts`; `accept_situation_write.ts`; `packaging/wire_situation_doors_for_running_consumer.ts`
+- `situation_registrar/tests/gate/gate_test_manifest.tsv`, `gate_test_deferrals.tsv`
+
+**Files forbidden**
+
+- every path under `knowledge_base/` and `workbench/`
+- `situation_registrar/write_checks/`, `situation_registrar/situation_save/` beyond passing the rule id
+
+Every switch refusal passes its rule id: a third switch name `shape_wrong` (R91), a wrong role `author_not_allowed` (R92), a missing or same second person `parts_missing` (R92); each refusal is recorded in Level A with it.
+
+**Tests due now**
+
+1. **Refusal read back after restart (EX-R89):** refuse a stale write; restart; read Level A. The Then compares the recorded `rule_id` with the `rule_id` the refusal returned, never a literal guess. The `send_budget_spent` refusal is also recorded in Level A with rule id R16 and read back after a restart; the send row is the receipt and stays. **Broken version:** today Level A is an in-memory array nobody reads, and the refusal carries no rule id. The test must fail on it.
+2. **Stage from configuration (EX-R90):** run with stage `beta`; no Level B lines. **Broken version:** today the stage is fixed `"local"`. The test must fail on it.
+3. **Stop saving for Bloom only (EX-R91, EX-R92, EX-R93):** throw the switch for Bloom; Bloom refuses `stopped`; Bob saves; reads answer; a save already in flight finishes; a per-folder switch is refused. **Broken version:** no switch exists. The test must fail on it.
+4. **Pause telling (EX-R91, EX-R94):** pause; save; the rows stay and no new alarm is armed; saving continues. **Broken version:** no pause exists. The test must fail on it.
+5. **The import check (EX-R31, EX-R32):** a module outside a folder imports only that folder’s named door; a fixture caller that stitches two folder doors and a fixture folder tree with a separate notices folder are refused. **Broken version:** a module that imports another folder’s internal file and is not refused. The test must fail on it.
+6. **Owed write evidence (EX-R89, the A-owed-write point):** an owed write is recorded in Level A and read back after a restart. **Broken version:** `run_save_path_freshness` writes no Level A line, so nothing is read back. The test must fail on it.
+7. **The stage variable (EX-R90b):** TEND_STAGE missing, then an unknown name, then “beta”, then “local”; Level B records in none of the first three and in the last only; a fallback to “local” is refused. **Broken version:** the fixed `stage: "local"` lets beta record. The test must fail on it.
+
+Deferral rows to record in `gate_test_deferrals.tsv`:
+
+- `EX-R92_identity_half  configuration_surface_not_built  The owner, configurator and product-team identities are proved by the configuration surface, which is not built; it also carries an all-businesses throw to each business’s register. This Spec proves the registrar’s half: the matrix on what the private door settings name, that each register accepts an all-businesses throw only from the product team with a second, different product-team person, and every use recorded.`
+- `EX-R94_resume_half  configuration_surface_not_built  The surface that lifts a pause and drains each situation is not built. This Spec proves the registrar’s half: no alarm is armed while paused, and a drain after the lift arms again.`
+- `EX-R89_erasure_half  erasure_not_built  Erasure is out of this Spec; the erasure tool is a neighbour not built, with its plan in starting_point.md section 7. This Spec proves the rest of EX-R89: the refusal with its rule id, the delivery status and the owed-write landing read after a restart.`
+
+**Tests due later**
+
+- The no-test-switch search and the remaining failures → **piece 6.5**
+
+**What this piece must NOT build**
+
+- Per-folder switches (there are exactly two).
+- A switch that needs a code change or a deploy.
+- Workbench UI for the switches.
+
+---
+
 
 **Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so workbench **piece 10** can show registrar stories. Swaraj’s eye bar for Bloom write + curl is **workbench piece 10 DONE MEANS** only (agent does not Accept the eye layer).
 
