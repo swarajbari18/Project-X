@@ -40,9 +40,9 @@ import { mark_notice_delivered } from "../../notice_delivery/mark_notice_deliver
 import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
 import {
   create_product_review_recorder,
-  LEVEL_A_KINDS,
   type ProductReviewRecorder,
 } from "../../review_evidence/product_review_recorder";
+import { PRODUCT_EVIDENCE_POINT_KINDS } from "../../review_evidence/product_evidence_store";
 import { build_fixture_situation_write_body } from "./build_fixture_situation_write_body";
 
 const COMPONENT_ROOT = join(
@@ -1547,14 +1547,14 @@ export async function assert_level_a_unchanged_when_level_b_depth_changes(): Pro
   }
 }
 
-/** EX-R84 — Only three Level A kinds. */
-export async function assert_level_a_kinds_are_only_ledger_refuse_and_notice(): Promise<void> {
+/** EX-R84 — Only four Level A kinds: ledger, refusal, notice status and owed write landing. */
+export async function assert_level_a_kinds_are_the_ledger_refuse_notice_and_owed_write(): Promise<void> {
   if (
-    [...LEVEL_A_KINDS].sort().join("|") !==
-    ["A-notice", "A-refuse", "A-version"].sort().join("|")
+    [...PRODUCT_EVIDENCE_POINT_KINDS].sort().join("|") !==
+    ["A-notice", "A-owed-write", "A-refuse", "A-version"].sort().join("|")
   ) {
     fail(
-      "Level A kinds must be only ledger (A-version), check outcomes (A-refuse), and notice delivery status (A-notice).",
+      "Level A kinds must be only the ledger (A-version), check outcomes (A-refuse), notice delivery status (A-notice), and owed write landing (A-owed-write).",
     );
   }
   const review = create_product_review_recorder({
@@ -1576,7 +1576,7 @@ export async function assert_level_a_kinds_are_only_ledger_refuse_and_notice(): 
     }),
   );
   for (const point of review.level_a_points()) {
-    if (!(LEVEL_A_KINDS as readonly string[]).includes(point.kind)) {
+    if (!(PRODUCT_EVIDENCE_POINT_KINDS as readonly string[]).includes(point.kind)) {
       fail(
         `No parallel free-text Level A log or new kinds; got unexpected ${point.kind}.`,
       );

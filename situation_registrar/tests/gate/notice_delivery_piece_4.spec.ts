@@ -17,7 +17,7 @@ import {
   assert_an_old_person_file_notice_kind_still_delivers,
   assert_a_stored_old_kind_still_answers_every_read,
   assert_level_a_holds_version_refuse_and_notice_status,
-  assert_level_a_kinds_are_only_ledger_refuse_and_notice,
+  assert_level_a_kinds_are_the_ledger_refuse_notice_and_owed_write,
   assert_level_a_unchanged_when_level_b_depth_changes,
   assert_level_b_doors_refuse_changed_and_cross_when_recording_on,
   assert_level_b_off_in_beta_production_and_not_business_db,
@@ -134,8 +134,8 @@ describe("Situation Registrar piece 4 — notice delivery and outer door", () =>
     await assert_level_a_unchanged_when_level_b_depth_changes();
   });
 
-  it("Level A kinds are only ledger refuse and notice status", async () => {
-    await assert_level_a_kinds_are_only_ledger_refuse_and_notice();
+  it("Level A kinds are the ledger, refusal, notice status, and owed-write landing", async () => {
+    await assert_level_a_kinds_are_the_ledger_refuse_notice_and_owed_write();
   });
 
   it("Level B records named doors refuse changed and cross when recording is on", async () => {

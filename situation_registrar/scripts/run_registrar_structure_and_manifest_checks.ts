@@ -1,12 +1,24 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import {
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 import { change_kinds_the_author_table_allows } from "../write_checks/author_change_kind_allow_table";
 import {
   change_kinds_the_hearer_map_names,
   owed_notice_kinds_the_code_names,
-} from "../situation_save/change_kind_hearer_map";
-import { LOCKED_WRITE_REASON_KINDS } from "../shapes/refuse_and_fault_result";
+} from "../situation_save/run_situation_save";
+import { LOCKED_WRITE_REASON_KINDS } from "../shapes/shapes_door";
 
 /**
  * Structure and manifest audit for the Situation Registrar.
@@ -145,6 +157,16 @@ const READY_EXACT_IDS = [
   "EX-R80",
   "EX-R80b",
   "EX-R80c",
+  // Piece 6.4
+  "EX-R31",
+  "EX-R32",
+  "EX-R89",
+  "EX-R90",
+  "EX-R90b",
+  "EX-R91",
+  "EX-R92",
+  "EX-R93",
+  "EX-R94",
 ] as const;
 
 const REQUIRED_WRITE_CHECK_FILES = [
@@ -186,8 +208,7 @@ const REQUIRED_STORE_DOOR_FILES: Record<string, string> = {
 };
 
 function fail(message: string): never {
-  console.error(message);
-  process.exit(1);
+  throw new Error(message);
 }
 
 function assert_write_checks_layout(): void {
@@ -573,18 +594,32 @@ function law_section_after(text: string, heading: string, ends_at: string): stri
   return text.slice(start, end < 0 ? undefined : end);
 }
 
+export type LawTableNames = {
+  author_table_kinds: string[];
+  hearer_map_kinds: string[];
+  reason_kinds: string[];
+  owed_notice_kinds: string[];
+};
+
+/** The names the product code declares for the law table check. */
+export function the_code_law_table_names(): LawTableNames {
+  return {
+    author_table_kinds: change_kinds_the_author_table_allows(),
+    hearer_map_kinds: change_kinds_the_hearer_map_names(),
+    reason_kinds: [...LOCKED_WRITE_REASON_KINDS],
+    owed_notice_kinds: owed_notice_kinds_the_code_names(),
+  };
+}
+
 /**
  * The names check: the law's tables and the code must name the same change
  * kinds, reason kinds and owed notice kinds, in both directions. A name the
  * law has and the code lacks fails, and a name the code has and the law lacks
  * fails too.
  */
-function assert_the_codes_names_equal_the_laws(input: {
-  author_table_kinds: string[];
-  hearer_map_kinds: string[];
-  reason_kinds: string[];
-  owed_notice_kinds: string[];
-}): void {
+export function assert_the_law_tables_match_the_code(
+  input: LawTableNames,
+): void {
   const spec_text = readFileSync(SPEC_PATH, "utf8");
   const author_section = law_section_after(
     spec_text,
@@ -636,20 +671,7 @@ function assert_the_codes_names_equal_the_laws(input: {
   compare("change kind in the author table", law_author_kinds, input.author_table_kinds);
   compare("change kind in the hearer map", law_hearer_kinds, input.hearer_map_kinds);
   compare("reason kind", law_reason_kinds, input.reason_kinds);
-  // The two owed notice kinds 6.3 builds may be absent until 6.3; no other
-  // name may differ.
-  const owed_built_later = new Set(["withdrawn_arrival", "return_arrival"]);
-  const owed_in_code = new Set(input.owed_notice_kinds);
-  for (const name of law_owed_notice_kinds) {
-    if (!owed_in_code.has(name) && !owed_built_later.has(name)) {
-      fail(`The law names owed notice kind ${name}, and the code does not.`);
-    }
-  }
-  for (const name of owed_in_code) {
-    if (!law_owed_notice_kinds.has(name)) {
-      fail(`The code names owed notice kind ${name}, and the law does not.`);
-    }
-  }
+  compare("owed notice kind", law_owed_notice_kinds, input.owed_notice_kinds);
 }
 
 function assert_manifest_matches_ready_and_deferrals(): void {
@@ -729,20 +751,351 @@ function assert_no_zod_in_product(): void {
   }
 }
 
-assert_write_checks_layout();
-assert_situation_save_layout();
-assert_save_path_freshness_layout();
-assert_notice_delivery_layout();
-assert_four_store_door_files();
-assert_manifest_matches_ready_and_deferrals();
-assert_every_ready_row_is_called_by_the_suite();
-assert_the_codes_names_equal_the_laws({
-  author_table_kinds: change_kinds_the_author_table_allows(),
-  hearer_map_kinds: change_kinds_the_hearer_map_names(),
-  reason_kinds: [...LOCKED_WRITE_REASON_KINDS],
-  owed_notice_kinds: owed_notice_kinds_the_code_names(),
-});
-assert_no_zod_in_product();
-console.log(
-  `Registrar structure and manifest checks passed: ${READY_EXACT_IDS.length} ready Exact ids, every other Spec id deferred with its piece, four store doors present.`,
-);
+// ---------------------------------------------------------------------------
+// R31, R32 and R102: the real top-folder, named-door, import and law-table check
+// ---------------------------------------------------------------------------
+
+export type LawStructureTables = {
+  top_folders: string[];
+  door_by_folder: Record<string, string | null>;
+};
+
+/**
+ * The law's Structure folder table and Named door table, read from the law
+ * itself: the list of top folders and each folder's one named door file.
+ */
+export function read_the_law_structure_tables(): LawStructureTables {
+  const spec_text = readFileSync(SPEC_PATH, "utf8");
+  const structure_section = law_section_after(
+    spec_text,
+    "## Structure",
+    "**Outer door.**",
+  );
+  const folder_table = law_section_after(
+    structure_section,
+    "| Folder | Product job |",
+    "**Named door per folder.**",
+  );
+  const top_folders = markdown_table_rows(folder_table)
+    .slice(1)
+    .map((cells) =>
+      (cells[0] ?? "").replace(/`/g, "").trim().replace(/\/$/, ""),
+    )
+    .filter((name) => /^[a-z][a-z0-9_]*$/.test(name));
+  if (top_folders.length === 0) {
+    fail(
+      "The law's Structure table names no top folders; the structure check cannot run.",
+    );
+  }
+  const door_table = law_section_after(
+    structure_section,
+    "| Folder | Named door |",
+    "**Outer door.**",
+  );
+  const door_by_folder: Record<string, string | null> = {};
+  for (const cells of markdown_table_rows(door_table).slice(1)) {
+    const folder = (cells[0] ?? "").replace(/`/g, "").trim().replace(/\/$/, "");
+    if (!/^[a-z][a-z0-9_]*$/.test(folder)) continue;
+    const door_cell = cells[1] ?? "";
+    const quoted = /`([^`]+)`/.exec(door_cell)?.[1] ?? null;
+    door_by_folder[folder] = quoted;
+  }
+  for (const folder of top_folders) {
+    if (!(folder in door_by_folder)) {
+      fail(
+        `The law's named door table has no row for top folder ${folder}.`,
+      );
+    }
+  }
+  for (const folder of Object.keys(door_by_folder)) {
+    if (!top_folders.includes(folder)) {
+      fail(
+        `The law's named door table names ${folder}, which is not in the law's Structure top folders.`,
+      );
+    }
+  }
+  return { top_folders, door_by_folder };
+}
+
+const NON_PRODUCT_TOP_FOLDERS = new Set([
+  "tests",
+  "scripts",
+  "packaging",
+  "node_modules",
+]);
+
+const SAVE_CHAIN_FOLDER_NAMES = new Set([
+  "write_checks",
+  "situation_save",
+  "save_path_freshness",
+  "notice_delivery",
+]);
+
+function strip_comments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+}
+
+export type ProductModuleSource = {
+  relative_path: string;
+  source: string;
+};
+
+function collect_ts_files_recursively(
+  root: string,
+  relative_directory: string,
+  into: ProductModuleSource[],
+): void {
+  for (const entry of readdirSync(join(root, relative_directory), {
+    withFileTypes: true,
+  })) {
+    const relative_path = `${relative_directory}/${entry.name}`;
+    if (entry.isDirectory()) {
+      collect_ts_files_recursively(root, relative_path, into);
+      continue;
+    }
+    if (entry.name.endsWith(".ts")) {
+      into.push({
+        relative_path,
+        source: readFileSync(join(root, relative_path), "utf8"),
+      });
+    }
+  }
+}
+
+/**
+ * Every product module under root: the root's own .ts files, the law's top
+ * folders recursively, and the harness packaging files (which include the
+ * composition root the stitcher rule names). Tests, scripts, node_modules and
+ * dot folders are not product modules.
+ */
+export function product_modules_for_import_check(
+  root: string,
+): ProductModuleSource[] {
+  const { top_folders } = read_the_law_structure_tables();
+  const modules: ProductModuleSource[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (entry.isFile()) {
+      if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) {
+        modules.push({
+          relative_path: entry.name,
+          source: readFileSync(join(root, entry.name), "utf8"),
+        });
+      }
+      continue;
+    }
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith(".")) continue;
+    if (entry.name === "packaging") {
+      for (const file of readdirSync(join(root, entry.name))) {
+        if (file.endsWith(".ts")) {
+          modules.push({
+            relative_path: `${entry.name}/${file}`,
+            source: readFileSync(join(root, entry.name, file), "utf8"),
+          });
+        }
+      }
+      continue;
+    }
+    if (NON_PRODUCT_TOP_FOLDERS.has(entry.name)) continue;
+    if (top_folders.includes(entry.name)) {
+      collect_ts_files_recursively(root, entry.name, modules);
+    }
+  }
+  return modules;
+}
+
+function import_specifiers_of(source: string): string[] {
+  const cleaned = strip_comments(source);
+  const specifiers = new Set<string>();
+  const patterns = [
+    /(?:import|export)\s+(?:type\s+)?[^'"]*?\sfrom\s+["']([^"']+)["']/g,
+    /(?:^|\n)\s*import\s+["']([^"']+)["']/g,
+    /import\s*\(\s*["']([^"']+)["']\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of cleaned.matchAll(pattern)) {
+      specifiers.add(match[1]!);
+    }
+  }
+  return [...specifiers];
+}
+
+function resolve_an_import(
+  root: string,
+  importer_relative_path: string,
+  specifier: string,
+): string | null {
+  if (!specifier.startsWith(".")) return null;
+  const base = resolve(
+    dirname(join(root, importer_relative_path)),
+    specifier,
+  );
+  if (existsSync(base) && statSync(base).isFile()) return base;
+  if (existsSync(`${base}.ts`)) return `${base}.ts`;
+  if (existsSync(join(base, "index.ts"))) return join(base, "index.ts");
+  return `${base}.ts`;
+}
+
+function relative_inside_root(
+  root: string,
+  target: string,
+): string | null {
+  const rel = relative(resolve(root), resolve(target));
+  if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) {
+    return null;
+  }
+  return rel.split("\\").join("/");
+}
+
+/**
+ * The full real structure and import check for root (EX-R31/R32, R31/R32/
+ * R102): the top folders are exactly the law's Structure list; every named
+ * door file exists; a module outside a folder imports only that folder's named
+ * door (type-only too) and a folder's internal files stay inside it; the
+ * shapes door is shapes/shapes_door.ts; only accept_situation_write chains
+ * save-chain doors and only the composition root wires them; and the law's
+ * tables equal the code in both directions.
+ */
+export function run_the_structure_and_import_check(root: string): void {
+  const { top_folders, door_by_folder } = read_the_law_structure_tables();
+
+  // R31: the top folders are exactly the law's list.
+  const directories = readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter(
+      (name) =>
+        !name.startsWith(".") && !NON_PRODUCT_TOP_FOLDERS.has(name),
+    )
+    .sort();
+  const expected = [...top_folders].sort();
+  for (const folder of directories) {
+    if (!expected.includes(folder)) {
+      fail(
+        `The top folders must be exactly the law's list; found an extra top folder: ${folder}.`,
+      );
+    }
+  }
+  for (const folder of expected) {
+    if (!directories.includes(folder)) {
+      fail(
+        `The top folders must include ${folder}; it is missing from the component.`,
+      );
+    }
+  }
+
+  // R102: each top folder has its one named door file.
+  for (const [folder, door] of Object.entries(door_by_folder)) {
+    if (door === null) continue;
+    const door_path = join(root, folder, door);
+    if (!existsSync(door_path) || !statSync(door_path).isFile()) {
+      fail(
+        `The ${folder} folder must have its named door ${door} (R102); ${folder}/${door} is missing.`,
+      );
+    }
+  }
+
+  // R102 / R31: outside imports go through the named door; folder internals
+  // stay inside their folder; only accept_situation_write chains save-chain
+  // doors; the composition root wires them and never chains a write path.
+  for (const module of product_modules_for_import_check(root)) {
+    const importer_parts = module.relative_path.split("/");
+    const importer_folder =
+      importer_parts.length > 1 ? importer_parts[0]! : null;
+    let save_chain_doors_imported = 0;
+    for (const specifier of import_specifiers_of(module.source)) {
+      const resolved = resolve_an_import(
+        root,
+        module.relative_path,
+        specifier,
+      );
+      if (resolved === null) continue;
+      const target_relative = relative_inside_root(root, resolved);
+      if (target_relative === null) continue;
+      const target_parts = target_relative.split("/");
+      if (target_parts.length < 2) continue;
+      const target_folder = target_parts[0]!;
+      const target_file = target_parts.slice(1).join("/");
+      if (!(target_folder in door_by_folder)) {
+        // Composition/harness roots are not product folders with doors.
+        continue;
+      }
+      if (target_folder === importer_folder) continue;
+      const door = door_by_folder[target_folder] ?? null;
+      if (door === null) {
+        fail(
+          `The ${target_folder} folder has no named door; its programs are bound, never imported: ${module.relative_path} imports ${specifier}.`,
+        );
+      }
+      if (target_file !== door) {
+        fail(
+          `A module outside a folder may import only that folder's named door: ${module.relative_path} imports ${target_folder}/${target_file}, not ${target_folder}/${door}.`,
+        );
+      }
+      if (SAVE_CHAIN_FOLDER_NAMES.has(target_folder)) {
+        save_chain_doors_imported += 1;
+      }
+    }
+    const importer_is_in_save_chain =
+      importer_folder !== null &&
+      SAVE_CHAIN_FOLDER_NAMES.has(importer_folder);
+    const is_the_outer_write_door =
+      module.relative_path === "accept_situation_write.ts";
+    const is_the_composition_root =
+      module.relative_path ===
+      "packaging/wire_situation_doors_for_running_consumer.ts";
+    if (
+      save_chain_doors_imported >= 2 &&
+      !importer_is_in_save_chain &&
+      !is_the_outer_write_door &&
+      !is_the_composition_root
+    ) {
+      fail(
+        `Callers must not stitch two folder doors themselves: ${module.relative_path} imports ${save_chain_doors_imported} save-chain folder doors (R32); only accept_situation_write chains them and only the composition root wires them.`,
+      );
+    }
+  }
+
+  // R32: the law's tables and the code name the same kinds in both directions.
+  assert_the_law_tables_match_the_code(the_code_law_table_names());
+}
+
+function run_the_registrar_structure_and_manifest_checks(): void {
+  assert_write_checks_layout();
+  assert_situation_save_layout();
+  assert_save_path_freshness_layout();
+  assert_notice_delivery_layout();
+  assert_four_store_door_files();
+  run_the_structure_and_import_check(COMPONENT_ROOT);
+  assert_manifest_matches_ready_and_deferrals();
+  assert_every_ready_row_is_called_by_the_suite();
+  assert_the_law_tables_match_the_code(the_code_law_table_names());
+  assert_no_zod_in_product();
+  console.log(
+    `Registrar structure and manifest checks passed: ${READY_EXACT_IDS.length} ready Exact ids, every other Spec id deferred with its piece, four store doors present.`,
+  );
+}
+
+function is_the_main_module(): boolean {
+  const entry = process.argv[1];
+  if (entry === undefined) return false;
+  try {
+    return (
+      realpathSync(resolve(entry)) ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (is_the_main_module()) {
+  try {
+    run_the_registrar_structure_and_manifest_checks();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}

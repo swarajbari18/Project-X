@@ -511,6 +511,14 @@ function a_business_register_namespace_that_answers_the_save(): never {
     get: () => ({
       fetch: async (request: Request) => {
         const path = new URL(request.url).pathname;
+        if (request.method === "GET" && path === "/read_stop_switches") {
+          return Response.json({
+            ok: true,
+            stop_saving: false,
+            pause_notice_delivery: false,
+            uses: [],
+          });
+        }
         if (path === "/list_situation_under_number") {
           return Response.json({ already_listed: false });
         }

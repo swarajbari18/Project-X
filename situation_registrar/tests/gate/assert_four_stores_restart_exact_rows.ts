@@ -288,6 +288,14 @@ function a_business_register_namespace_stub(): never {
     get: () => ({
       fetch: async (request: Request) => {
         const url = new URL(request.url);
+        if (request.method === "GET" && url.pathname === "/read_stop_switches") {
+          return Response.json({
+            ok: true,
+            stop_saving: false,
+            pause_notice_delivery: false,
+            uses: [],
+          });
+        }
         if (url.pathname === "/list_situation_under_number") {
           return Response.json({ already_listed: false });
         }
