@@ -1,0 +1,7 @@
+# Watched Situation Registrar consumer. Wrangler does not read this file.
+# The workbench compile pipeline uses it before a development-shaped bundle.
+component_name = "Situation Registrar"
+whether_instrumentation_runs = true
+
+# Spec DL26: tests/ holds the gate and story harnesses; they are copied as written, not instrumented.
+ignore_folders = ["tests"]
