@@ -763,12 +763,13 @@ A fixed table names who hears which kind of change. Routing uses typed fields th
 | H6 | What the worker concludes | Situation worker | Conversation manager’s update decision; memory and knowledge |
 | H7 | Wait on an outside system | Situation worker | Also the status-check service |
 | H8 | Change that may be an owner alert | Situation worker | Also the owner view |
-| H9 | New version of a person’s situation in an outreach | Situation worker | Also intake, as an arrival for the central situation |
-| H10 | A link | Memory and knowledge | No part that acts; a link never carries a change |
+| H9 | A version of a person’s situation whose “opened for” field names a central situation (reason central) | Situation worker | Also intake, as an arrival for the central situation |
+
+A link has no hearer row: it is a register write, and it wakes no acting part.
 
 ### Change kind → hearer rows
 
-`build_and_write_pending_notice_rows` builds acting-hearer rows only from this map plus typed marks on the write. Every allowed `change_kind` on this path has exactly one acting-hearer set. Full freeze of every future `change_kind` name stays an open Exact item; the rows below are law. <!-- H-MAP; Fix 1 -->
+`build_and_write_pending_notice_rows` builds acting-hearer rows only from this map plus typed marks on the write. Every allowed `change_kind` on this path has exactly one acting-hearer set. Full freeze of every future `change_kind` name stays an open Exact item (OI3); the rows below are law.
 
 | `change_kind` (and marks) | Hearer row | Acting hearers |
 |---|---|---|
@@ -777,19 +778,54 @@ A fixed table names who hears which kind of change. Routing uses typed fields th
 | `opt_in` or `opt_out` | H3 | H1 or H2 set for that arrival, **plus** communication consent |
 | `platform_rule_version` | H4 | Situation worker; memory and knowledge |
 | `completed` | H5 | Situation worker (remove check-in); memory and knowledge |
-| Worker conclusion kinds (`worker_understanding`, `plan`, `facts`, `conflicts`, `next_step`, `what_should_be_said`, `waits`, `outcomes`, `work_item`, `split_merge_reroute`, `reopened`, and other worker conclusion kinds in the author table) | H6 | Conversation manager update decision; memory and knowledge |
-| Worker save that includes an outside-system wait (typed mark on the write) | H7 | H6 set, **plus** status-check service |
-| Worker save marked owner-alert-shaped (typed mark on the write) | H8 | H6 set, **plus** owner view |
-| `outreach_person_situation_version` | H9 | H6 set, **plus** intake (arrival for the central situation) |
-| `link` or `unlink` | H10 | No acting hearer |
+| `update_worth_telling` | H6-style | Memory and knowledge; communication layer |
+| Worker conclusion kinds (`worker_understanding`, `plan`, `facts`, `conflicts`, `next_step`, `what_should_be_said`, `waits`, `outcomes`, `work_item`, `split_reroute`, `reopened`, `handoff`, `reply_with_wait_cancel`, `step_started_unknown`, and other worker conclusion kinds in the author table) | H6 | Conversation manager update decision; memory and knowledge |
+| Worker save that includes an outside-system wait (typed mark) | H7 | H6 set, **plus** status-check service |
+| Worker save marked owner-alert-shaped (typed mark) | H8 | H6 set, **plus** owner view |
 
-Omit the writer as an acting hearer. Freshness destinations (causer person file; register when numbers are first recorded) are separate rows in the same pending-notice table — not chosen from this map.
+Omit the writer as an acting hearer. The owed writes (person file; created row; number row; link row) are separate rows in the same pending table — not chosen from this map. The central arrival is H9, decided by the write’s “opened for” field (reason central), not by a change kind.
 
 ---
 
-## Product rules for versions and notices
+## Author, partner, and state tables
 
-| ID | Rule |
+### Author × change_kind (allow)
+
+| change_kind (examples; hearer map names these) | Allowed `written_by` |
+|---|---|
+| `arrival_needs_work` / `answered_from_holds` / `opt_in` / `opt_out` / `update_worth_telling` / `platform_rule_version` / `completed` | `conversation_manager` |
+| `worker_understanding` / `plan` / `facts` / `conflicts` / `next_step` / `what_should_be_said` / `waits` / `outcomes` / `work_item` / `split_reroute` / `reopened` / `handoff` / `reply_with_wait_cancel` / `step_started_unknown` | `situation_worker` |
+
+Any other pair → refuse `author_not_allowed`. `link` and `unlink` are not situation writes: the register door takes them. A link made during a tool call (opened for, handed on from) is authored by the conversation manager of the opened situation’s person and written with that save. Memory and knowledge authors every link found later and maintains all links. Erasure carry-out is refused on this path. Exact may freeze the full enum of `change_kind` names; this table’s partitioning by author is law.
+
+### Partners required (examples; Exact freezes the full map)
+
+| change_kind | Required partners |
+|---|---|
+| completed / closure | `outcome` |
+| work_item | the other situation and the request it waits on |
+| handoff | `new_owner` (pending until accept) |
+| reply_with_wait_cancel | wait cancel set for the wait it answers |
+| step_started_unknown | wait the tool declared |
+| answered_from_holds | mark naming what was told |
+| opened_for | asking situation, request id, question, deadline |
+
+Missing → refuse `parts_missing`.
+
+### where_the_work_stands moves
+
+Values: `running`, `waiting`, `blocked`, `completed`.
+
+| From → to | Who may write it |
+|---|---|
+| → `running` / `waiting` / `blocked` | `situation_worker` |
+| → `completed` | `conversation_manager` only |
+| `blocked` → `completed` by worker | Refuse `state_move_not_allowed` |
+| out of `completed` | Only with the `reopened` mark |
+| No state change in this write | Allowed; omit `where_the_work_stands_after` |
+
+---
+
 |---|---|
 | PA1 | This Spec is one Spec for versions and notices. Co-save of notice rows with a version and delivery, retry, and second-copy-harmless live in the same Spec law. |
 | PA2 | Every situation write passes through the Situation Registrar. Intake and the situation worker never call each other. |
@@ -915,45 +951,6 @@ Expected refuses and soft faults are **return values**, not throws.
 Success: `{ ok: true, version_number, … }` after save path completes (including required freshness). Idempotent replay of a completed `idempotency_key` returns success with the existing `version_number` and `reason_kind` absent or `already_saved` as the Spec’s Exact locks.
 
 Throws are not used for the refuse kinds above.
-
----
-
-## Author, partner, and state tables
-
-### Author × change_kind (allow)
-
-| change_kind (examples; hearer map names these) | Allowed `written_by` |
-|---|---|
-| `arrival_needs_work` / `answered_from_holds` / `opt_in` / `opt_out` / `update_worth_telling` / `platform_rule_version` / `completed` | `conversation_manager` |
-| `worker_understanding` / `plan` / `facts` / `conflicts` / `next_step` / `what_should_be_said` / `waits` / `outcomes` / `work_item` / `split_merge_reroute` / `reopened` / `outreach_person_situation_version` | `situation_worker` |
-| `link` / `unlink` | `memory_link_keeper` |
-| Erasure carry-out | `memory_cleaner` |
-
-Any other pair → refuse `author_not_allowed`. Exact may freeze the full enum of `change_kind` names; this table’s partitioning by author is law.
-
-### Partners required (examples; Exact freezes the full map)
-
-| change_kind | Required partners |
-|---|---|
-| completed / closure | `outcome` |
-| work_item | `owner` |
-| handoff | `new_owner` (pending until accept) |
-| reply_with_wait_cancel | wait cancel set for the wait it answers |
-| step_started_unknown | wait the tool declared |
-| answered_from_holds | mark naming what was told |
-
-Missing → refuse `parts_missing`.
-
-### where_the_work_stands moves
-
-Values: `running`, `waiting`, `blocked`, `completed`.
-
-| From → to | Who may write it |
-|---|---|
-| → `running` / `waiting` / `blocked` | `situation_worker` |
-| → `completed` | `conversation_manager` only |
-| `blocked` → `completed` by worker | Refuse `state_move_not_allowed` |
-| No state change in this write | Allowed; omit `where_the_work_stands_after` |
 
 ---
 
