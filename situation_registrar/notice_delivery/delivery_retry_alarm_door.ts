@@ -17,36 +17,7 @@ export type DeliveryRetryAlarmDoor = {
   /** Clear any armed delivery-retry wake when nothing remains. */
   clear_delivery_retry_wake: (input: { situation_id: string }) => void;
   delivery_retry_wake_is_armed: () => boolean;
-  /** Must stay zero — delivery must not set wait due-times. */
-  wait_due_times_set_count: () => number;
 };
-
-export type InMemoryDeliveryRetryAlarmDoor = DeliveryRetryAlarmDoor & {
-  armed_situation_ids: () => string[];
-};
-
-export function create_in_memory_delivery_retry_alarm_door(): InMemoryDeliveryRetryAlarmDoor {
-  const armed = new Set<string>();
-  let wait_due_times = 0;
-
-  return {
-    schedule_delivery_retry_wake(input) {
-      armed.add(input.situation_id);
-    },
-    clear_delivery_retry_wake(input) {
-      armed.delete(input.situation_id);
-    },
-    delivery_retry_wake_is_armed() {
-      return armed.size > 0;
-    },
-    wait_due_times_set_count() {
-      return wait_due_times;
-    },
-    armed_situation_ids() {
-      return [...armed];
-    },
-  };
-}
 
 /**
  * The object’s own alarm slot, as the Situation object holds it: one alarm at a
@@ -78,9 +49,6 @@ export function create_the_objects_own_alarm_door(
     },
     delivery_retry_wake_is_armed() {
       return storage.read_alarm() !== undefined;
-    },
-    wait_due_times_set_count() {
-      return 0;
     },
   };
 }

@@ -32,7 +32,7 @@ import {
   CURRENT_SITUATION_WRITE_SHAPE_VERSION,
   PREVIOUS_SITUATION_WRITE_SHAPE_VERSION,
 } from "../../shapes/write_shape_versions";
-import { create_in_memory_situation_tip_store } from "../../situation_store/read_tip_snapshot_for_situation";
+import { create_in_memory_situation_tip_store } from "./fixture_situation_store_with_test_controls";
 import { run_write_checks } from "../../write_checks/run_write_checks";
 import type { WriteCheckStepName } from "../../write_checks/run_write_checks";
 import { check_writer_allowed } from "../../write_checks/check_writer_allowed";

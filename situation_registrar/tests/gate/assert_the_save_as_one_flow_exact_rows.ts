@@ -47,16 +47,17 @@ import {
   make_the_opened_for_situation_id,
   type LookConditions,
 } from "../../situation_store/look_at_another_situation";
+import type { BusinessRegisterDoor } from "../../save_path_freshness/business_register_door";
 import {
   create_in_memory_business_register_door,
-  type BusinessRegisterDoor,
-  type InMemoryBusinessRegisterDoor,
-} from "../../save_path_freshness/business_register_door";
-import { write_new_number_into_register } from "../../save_path_freshness/write_new_number_into_register";
-import {
   create_in_memory_person_file_door,
+  create_in_memory_situation_store_for_save,
+  create_in_memory_situation_tip_store,
+  type InMemoryBusinessRegisterDoor,
   type InMemoryPersonFileDoor,
-} from "../../save_path_freshness/person_file_door";
+} from "./fixture_situation_store_with_test_controls";
+import { write_new_number_into_register } from "../../save_path_freshness/write_new_number_into_register";
+
 import {
   create_the_person_file_store_tables,
   ensure_the_person_file_store_belongs_to,
@@ -68,8 +69,7 @@ import {
   type SavedChangeEntry,
   type SavedChangeRecord,
 } from "../../shapes/saved_change_record";
-import { create_in_memory_situation_tip_store } from "../../situation_store/read_tip_snapshot_for_situation";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+
 import {
   create_situation_version_row,
   the_content_of_a_write,
@@ -93,10 +93,10 @@ import { append_version_row } from "../../situation_save/append_version_row";
 import { run_save_path_freshness } from "../../save_path_freshness/run_save_path_freshness";
 import { acting_hearers_for_checked_write } from "../../situation_save/change_kind_hearer_map";
 import {
+  create_in_memory_delivery_retry_alarm_door,
   create_in_memory_hearer_door_registry,
-} from "../../notice_delivery/hearer_door";
-import type { HearerDoorRegistry } from "../../notice_delivery/hearer_door";
-import { create_in_memory_delivery_retry_alarm_door } from "../../notice_delivery/delivery_retry_alarm_door";
+  type TestHearerDoorRegistry as HearerDoorRegistry,
+} from "./fixture_situation_store_with_test_controls";
 import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
 import { readdirSync, readFileSync } from "node:fs";
 import {

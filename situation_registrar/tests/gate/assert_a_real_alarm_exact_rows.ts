@@ -28,16 +28,14 @@ import {
   run_the_product_fetch_and_note_any_late_alarm,
 } from "../../../workbench/starters/run_a_late_alarm_with_its_own_kept_run";
 import { WorkbenchHomeCatalogDurableObject } from "../../../workbench/workbench_program/workbench_home_catalog_durable_object";
-import { create_in_memory_business_register_door } from "../../save_path_freshness/business_register_door";
-import { create_in_memory_person_file_door } from "../../save_path_freshness/person_file_door";
 import {
+  create_in_memory_business_register_door,
   create_in_memory_delivery_retry_alarm_door,
-  type DeliveryRetryAlarmDoor,
-} from "../../notice_delivery/delivery_retry_alarm_door";
-import {
   create_in_memory_hearer_door_registry,
-  type HearerDoorRegistry,
-} from "../../notice_delivery/hearer_door";
+  create_in_memory_person_file_door,
+  type TestHearerDoorRegistry as HearerDoorRegistry,
+} from "./fixture_situation_store_with_test_controls";
+import type { DeliveryRetryAlarmDoor } from "../../notice_delivery/delivery_retry_alarm_door";
 import { deliver_one_pending_notice } from "../../notice_delivery/deliver_one_pending_notice";
 import { mark_notice_delivered } from "../../notice_delivery/mark_notice_delivered";
 import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
@@ -69,7 +67,7 @@ import {
   ensure_the_situation_store_belongs_to,
   type TheSituationStoreDoor,
 } from "../../situation_store/situation_store_sqlite";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+import { create_in_memory_situation_store_for_save } from "./fixture_situation_store_with_test_controls";
 import { a_registrar_clock_fixed_at } from "./a_registrar_clock_fixed_at";
 import { build_fixture_situation_write_body } from "./build_fixture_situation_write_body";
 import { the_register_writers_of } from "./the_register_writers_a_test_save_passes";
@@ -356,7 +354,6 @@ function a_recording_alarm_door(): RecordingAlarmDoor {
     },
     delivery_retry_wake_is_armed: () =>
       armed_entries.length > cleared_entries.length,
-    wait_due_times_set_count: () => 0,
     armed_entries,
     cleared_entries,
   };

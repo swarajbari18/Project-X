@@ -10,8 +10,8 @@
  * destination situation’s own object, reached through the SITUATION_STORE
  * binding at its `/store_an_owed_arrival` route (R17).
  *
- * The delivery-retry alarm is the object’s own alarm when the caller hands it
- * (R73); the in-memory double is only for a caller that has none.
+ * The delivery-retry alarm is the object’s own alarm, handed in by the caller
+ * (R73).
  */
 
 import {
@@ -24,8 +24,7 @@ import {
 } from "../save_path_freshness/run_save_path_freshness";
 import {
   create_hearer_door_registry_reaching_the_situation_stores,
-  create_in_memory_delivery_retry_alarm_door,
-  create_in_memory_hearer_door_registry,
+  create_the_local_hearer_door_registry,
   type DeliveryRetryAlarmDoor,
   type HearerApplyResult,
   type HearerDoorRegistry,
@@ -44,7 +43,6 @@ import {
 
 export {
   arm_retry_alarm,
-  create_in_memory_delivery_retry_alarm_door,
   create_the_objects_own_alarm_door,
   run_deliver_pending_notices,
   type DeliveryRetryAlarmDoor,
@@ -71,7 +69,7 @@ export type RunningConsumerSituationDoors = {
   register: BusinessRegisterDoor;
   /** Stand-in until the hearer stand-in program is bound; the destination store is real. */
   hearer_doors: HearerDoorRegistry;
-  /** The object’s own alarm (R73) when the caller hands it; a double otherwise. */
+  /** The object’s own alarm (R73), handed by the caller. */
   delivery_retry_alarm: DeliveryRetryAlarmDoor;
   review: ProductReviewRecorder;
 };
@@ -156,12 +154,12 @@ export function wire_situation_doors_for_running_consumer(input: {
    */
   hearer_stand_in_bindings?: HearerStandInBindings;
   hearer_doors?: HearerDoorRegistry;
-  delivery_retry_alarm?: DeliveryRetryAlarmDoor;
+  delivery_retry_alarm: DeliveryRetryAlarmDoor;
   review?: ProductReviewRecorder;
 }): RunningConsumerSituationDoors {
   const local_hearers =
     input.hearer_doors ??
-    create_in_memory_hearer_door_registry(input.hearer_stand_in_bindings);
+    create_the_local_hearer_door_registry(input.hearer_stand_in_bindings);
   const hearer_doors =
     input.situation_store_object_for === undefined
       ? local_hearers
@@ -182,8 +180,7 @@ export function wire_situation_doors_for_running_consumer(input: {
       register_object: input.register_object,
     }),
     hearer_doors,
-    delivery_retry_alarm:
-      input.delivery_retry_alarm ?? create_in_memory_delivery_retry_alarm_door(),
+    delivery_retry_alarm: input.delivery_retry_alarm,
     review:
       input.review ??
       create_product_review_recorder({

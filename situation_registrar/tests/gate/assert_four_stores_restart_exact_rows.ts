@@ -60,19 +60,21 @@ import {
   ensure_the_situation_store_belongs_to,
 } from "../../situation_store/situation_store_sqlite";
 import {
-  create_in_memory_person_file_door,
   create_person_file_door_calling_a_durable_object,
   type PersonFileDoor,
 } from "../../save_path_freshness/person_file_door";
 import {
-  create_in_memory_hearer_door_registry,
   type HearerApplyResult,
   type HearerDoor,
-  type HearerDoorRegistry,
 } from "../../notice_delivery/hearer_door";
-import { create_in_memory_business_register_door } from "../../save_path_freshness/business_register_door";
-import { create_in_memory_delivery_retry_alarm_door } from "../../notice_delivery/delivery_retry_alarm_door";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+import {
+  create_in_memory_business_register_door,
+  create_in_memory_delivery_retry_alarm_door,
+  create_in_memory_hearer_door_registry,
+  create_in_memory_person_file_door,
+  create_in_memory_situation_store_for_save,
+  type TestHearerDoorRegistry as HearerDoorRegistry,
+} from "./fixture_situation_store_with_test_controls";
 import { deliver_one_pending_notice } from "../../notice_delivery/deliver_one_pending_notice";
 import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
 import { write_version_into_person_file } from "../../save_path_freshness/write_version_into_person_file";

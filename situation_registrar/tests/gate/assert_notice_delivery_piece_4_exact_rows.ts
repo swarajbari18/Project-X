@@ -15,8 +15,12 @@ import {
   COMMUNICATION_DOES_NOT_CONTAIN_CONVERSATION_MANAGER,
   SITUATION_WORKER_IS_OUTSIDE_CONVERSATION_MANAGER,
 } from "../../shapes/product_part_containment";
-import { create_in_memory_business_register_door } from "../../save_path_freshness/business_register_door";
-import { create_in_memory_person_file_door } from "../../save_path_freshness/person_file_door";
+import {
+  create_in_memory_business_register_door,
+  create_in_memory_delivery_retry_alarm_door,
+  create_in_memory_hearer_door_registry,
+  create_in_memory_person_file_door,
+} from "./fixture_situation_store_with_test_controls";
 import { create_situation_version_row } from "../../shapes/version_row_contract";
 import {
   HEARER_MEMORY_AND_KNOWLEDGE,
@@ -25,7 +29,7 @@ import {
   HEARER_STATUS_CHECK_SERVICE,
   PARTNER_OUTSIDE_SYSTEM_WAIT_MARK,
 } from "../../situation_save/change_kind_hearer_map";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+import { create_in_memory_situation_store_for_save } from "./fixture_situation_store_with_test_controls";
 import {
   create_the_situation_store_door,
   create_the_situation_store_tables,
@@ -33,8 +37,6 @@ import {
 } from "../../situation_store/situation_store_sqlite";
 import type { StoreSqlExecutor } from "../../shapes/store_sql_executor";
 import { create_pending_notice_row } from "../../shapes/pending_notice_row";
-import { create_in_memory_delivery_retry_alarm_door } from "../../notice_delivery/delivery_retry_alarm_door";
-import { create_in_memory_hearer_door_registry } from "../../notice_delivery/hearer_door";
 import { deliver_one_pending_notice } from "../../notice_delivery/deliver_one_pending_notice";
 import { mark_notice_delivered } from "../../notice_delivery/mark_notice_delivered";
 import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";

@@ -36,17 +36,15 @@ import {
   create_the_person_file_store_tables,
   ensure_the_person_file_store_belongs_to,
 } from "../../person_file_store/person_file_store_sqlite";
+import type { BusinessRegisterDoor } from "../../save_path_freshness/run_save_path_freshness";
 import {
   create_in_memory_business_register_door,
-  create_in_memory_person_file_door,
-  type BusinessRegisterDoor,
-} from "../../save_path_freshness/run_save_path_freshness";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_sqlite";
-import {
   create_in_memory_delivery_retry_alarm_door,
   create_in_memory_hearer_door_registry,
-  run_deliver_pending_notices,
-} from "../../notice_delivery/run_deliver_pending_notices";
+  create_in_memory_person_file_door,
+  create_in_memory_situation_store_for_save,
+} from "./fixture_situation_store_with_test_controls";
+import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
 import {
   CURRENT_SITUATION_WRITE_SHAPE_VERSION,
   create_pending_notice_row,

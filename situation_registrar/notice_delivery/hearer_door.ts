@@ -30,30 +30,6 @@ export type HearerDoorRegistry = {
    * never by the shared hearer name.
    */
   get_conversation_manager_door: (person_id: string) => HearerDoor | undefined;
-  conversation_manager_invoke_count_for: (person_id: string) => number;
-  conversation_manager_payloads_for: (person_id: string) => TypedNoticePayload[];
-  invoke_count_for: (hearer_name: string) => number;
-  apply_count_for: (hearer_name: string) => number;
-  effect_count_for: (hearer_name: string) => number;
-  total_invoke_count: () => number;
-  payloads_for: (hearer_name: string) => TypedNoticePayload[];
-  fail_hearer_next: (hearer_name: string) => void;
-  fail_hearer_always: (hearer_name: string) => void;
-  clear_hearer_failures: (hearer_name: string) => void;
-  /** Anti-cheat: intake must never call the worker directly. */
-  direct_intake_to_worker_call_count: () => number;
-  record_direct_intake_to_worker_call: () => void;
-};
-
-type HearerState = {
-  door: HearerDoor;
-  invoke_count: number;
-  apply_count: number;
-  effect_count: number;
-  payloads: TypedNoticePayload[];
-  fail_next: boolean;
-  fail_always: boolean;
-  applied_keys: Set<string>;
 };
 
 function notice_key(payload: TypedNoticePayload): string {
@@ -113,66 +89,52 @@ function the_memory_and_knowledge_stand_in_door(
   };
 }
 
+/** One local hearer door that applies a notice once and no-ops a second copy. */
+function create_a_local_hearer_door(): HearerDoor {
+  const applied_keys = new Set<string>();
+  return {
+    async apply_pending_notice(payload) {
+      const key = notice_key(payload);
+      if (applied_keys.has(key)) {
+        return { ok: true, already_applied: true };
+      }
+      applied_keys.add(key);
+      return { ok: true, already_applied: false };
+    },
+  };
+}
+
 /**
- * Local doubles for acting hearers. Freshness destinations (person_file /
- * register) are delivered through their own doors in deliver_one.
+ * The local hearer doors for acting hearers not yet built. Freshness
+ * destinations (person_file / register) are delivered through their own doors
+ * in deliver_one.
  *
  * When the environment holds the hearer stand-in binding, memory and
  * knowledge resolves to that stand-in program; every other hearer (and memory
  * and knowledge when the binding is absent) is the local door.
  */
-export function create_in_memory_hearer_door_registry(
+export function create_the_local_hearer_door_registry(
   bindings?: HearerStandInBindings,
 ): HearerDoorRegistry {
-  const by_name = new Map<string, HearerState>();
-  const by_person = new Map<string, HearerState>();
-  let direct_intake_to_worker = 0;
+  const by_name = new Map<string, HearerDoor>();
+  const by_person = new Map<string, HearerDoor>();
 
-  function make_state(): HearerState {
-    const self: HearerState = {
-      door: {
-        async apply_pending_notice(payload) {
-          self.invoke_count += 1;
-          self.apply_count += 1;
-          self.payloads.push({ ...payload });
-          if (self.fail_always || self.fail_next) {
-            self.fail_next = false;
-            return { ok: false, reason: "hearer_apply_failed" };
-          }
-          const key = notice_key(payload);
-          if (self.applied_keys.has(key)) {
-            return { ok: true, already_applied: true };
-          }
-          self.applied_keys.add(key);
-          self.effect_count += 1;
-          return { ok: true, already_applied: false };
-        },
-      },
-      invoke_count: 0,
-      apply_count: 0,
-      effect_count: 0,
-      payloads: [],
-      fail_next: false,
-      fail_always: false,
-      applied_keys: new Set(),
-    };
-    return self;
+  function ensure(hearer_name: string): HearerDoor {
+    let door = by_name.get(hearer_name);
+    if (door === undefined) {
+      door = create_a_local_hearer_door();
+      by_name.set(hearer_name, door);
+    }
+    return door;
   }
 
-  function ensure(hearer_name: string): HearerState {
-    let state = by_name.get(hearer_name);
-    if (state !== undefined) return state;
-    state = make_state();
-    by_name.set(hearer_name, state);
-    return state;
-  }
-
-  function ensure_person(person_id: string): HearerState {
-    let state = by_person.get(person_id);
-    if (state !== undefined) return state;
-    state = make_state();
-    by_person.set(person_id, state);
-    return state;
+  function ensure_person(person_id: string): HearerDoor {
+    let door = by_person.get(person_id);
+    if (door === undefined) {
+      door = create_a_local_hearer_door();
+      by_person.set(person_id, door);
+    }
+    return door;
   }
 
   return {
@@ -185,50 +147,10 @@ export function create_in_memory_hearer_door_registry(
           bindings.HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN,
         );
       }
-      return ensure(hearer_name).door;
+      return ensure(hearer_name);
     },
     get_conversation_manager_door(person_id) {
-      return person_id.length === 0 ? undefined : ensure_person(person_id).door;
-    },
-    conversation_manager_invoke_count_for(person_id) {
-      return by_person.get(person_id)?.invoke_count ?? 0;
-    },
-    conversation_manager_payloads_for(person_id) {
-      return [...(by_person.get(person_id)?.payloads ?? [])];
-    },
-    invoke_count_for(hearer_name) {
-      return by_name.get(hearer_name)?.invoke_count ?? 0;
-    },
-    apply_count_for(hearer_name) {
-      return by_name.get(hearer_name)?.apply_count ?? 0;
-    },
-    effect_count_for(hearer_name) {
-      return by_name.get(hearer_name)?.effect_count ?? 0;
-    },
-    total_invoke_count() {
-      let sum = 0;
-      for (const state of by_name.values()) {
-        sum += state.invoke_count;
-      }
-      return sum;
-    },
-    payloads_for(hearer_name) {
-      return [...(by_name.get(hearer_name)?.payloads ?? [])];
-    },
-    fail_hearer_next(hearer_name) {
-      ensure(hearer_name).fail_next = true;
-    },
-    fail_hearer_always(hearer_name) {
-      ensure(hearer_name).fail_always = true;
-    },
-    clear_hearer_failures(hearer_name) {
-      const state = ensure(hearer_name);
-      state.fail_next = false;
-      state.fail_always = false;
-    },
-    direct_intake_to_worker_call_count: () => direct_intake_to_worker,
-    record_direct_intake_to_worker_call() {
-      direct_intake_to_worker += 1;
+      return person_id.length === 0 ? undefined : ensure_person(person_id);
     },
   };
 }

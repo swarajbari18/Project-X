@@ -28,11 +28,13 @@ import {
 } from "../../shapes/pending_notice_uniqueness_contract";
 import { run_write_checks } from "../../write_checks/run_write_checks";
 import { deliver_one_pending_notice } from "../../notice_delivery/deliver_one_pending_notice";
-import { create_in_memory_hearer_door_registry } from "../../notice_delivery/hearer_door";
-import type { HearerDoorRegistry } from "../../notice_delivery/hearer_door";
-import { create_in_memory_person_file_door } from "../../save_path_freshness/person_file_door";
-import { create_in_memory_business_register_door } from "../../save_path_freshness/business_register_door";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+import {
+  create_in_memory_business_register_door,
+  create_in_memory_hearer_door_registry,
+  create_in_memory_person_file_door,
+  create_in_memory_situation_store_for_save,
+  type TestHearerDoorRegistry as HearerDoorRegistry,
+} from "./fixture_situation_store_with_test_controls";
 import type { SituationWriteRequest } from "../../shapes/situation_write_request";
 import { a_registrar_clock_fixed_at } from "./a_registrar_clock_fixed_at";
 import { the_register_writers_a_test_save_passes } from "./the_register_writers_a_test_save_passes";

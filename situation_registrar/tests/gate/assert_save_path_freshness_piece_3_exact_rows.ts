@@ -8,14 +8,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { accept_situation_write } from "../../accept_situation_write";
-import { create_in_memory_business_register_door } from "../../save_path_freshness/business_register_door";
-import { create_in_memory_person_file_door } from "../../save_path_freshness/person_file_door";
 import {
+  create_in_memory_business_register_door,
   create_in_memory_delivery_retry_alarm_door,
+  create_in_memory_hearer_door_registry,
+  create_in_memory_person_file_door,
+} from "./fixture_situation_store_with_test_controls";
+import {
   create_the_objects_own_alarm_door,
   type DeliveryRetryAlarmDoor,
 } from "../../notice_delivery/delivery_retry_alarm_door";
-import { create_in_memory_hearer_door_registry } from "../../notice_delivery/hearer_door";
 import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
 import {
   run_save_path_freshness,
@@ -25,7 +27,7 @@ import { write_new_number_into_register } from "../../save_path_freshness/write_
 import { write_version_into_person_file } from "../../save_path_freshness/write_version_into_person_file";
 import { create_situation_version_row } from "../../shapes/version_row_contract";
 import { run_situation_save } from "../../situation_save/run_situation_save";
-import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+import { create_in_memory_situation_store_for_save } from "./fixture_situation_store_with_test_controls";
 import { run_write_checks } from "../../write_checks/run_write_checks";
 import { build_fixture_situation_write_body } from "./build_fixture_situation_write_body";
 
