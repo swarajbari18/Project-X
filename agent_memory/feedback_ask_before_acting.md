@@ -1,6 +1,6 @@
 ---
 name: feedback-ask-before-acting
-description: "Project-X Section 12: act on what is already decided without asking; two audits after every write are standing; ask only on real gaps or conflicts"
+description: "Do settled work without asking; ask only about something critical: a real gap, a conflict only he can settle, or a product decision"
 metadata:
   node_type: memory
   type: feedback
@@ -8,15 +8,13 @@ metadata:
   modified: 2026-10-20T09:32:21.458Z
 ---
 
-Updated 2026-10-20. Earlier (2026-10-16) Swaraj wanted me to ask before agents, scratch files, audits, or edits. On 2026-10-17 he changed that: "if we decided, then now just do... avoid asking questions". He was annoyed at being asked about execution details that were already settled.
+Do work that is already decided, without asking. Ask only about something critical.
 
-**Why:** Asking about settled points wastes his time. Running ahead on undecided work wastes his money. Both have happened.
+**Why:** Swaraj, October 2026: "if we decided, then now just do... avoid asking questions". And 17 December 2026: "Do not ask me for many questions as long as it is nothing critical." Asking about settled points wastes his time. Running ahead on undecided work wastes his money. Both have happened.
 
 **How to apply:**
-- Steps the record already decides (the next file in the agreed order, the file split inside a view, the two audits after every write, reusing the same audit agents for a re-audit): just do them.
-- Stop and ask only for a real gap, a conflict between sources, or something only he can decide (for example whether a Level 2 answer is accepted). Bring the full picture with the question: story, rule, where it is written, status.
-- Still never create scratch notes in the repo, and never edit Level 2 or foundation files beyond the request without asking.
-- Long files are fine (2026-10-20). Don't stop to ask about splitting at 300 lines.
-- Decisions go in `knowledge_base/architecture/construction_record.md`, entry 21. The Cursor handoff prompt is `section_12_starting_prompt.md` at the repo root.
+- Steps the record already decides, including audits a skill or file requires: do them.
+- Stop and ask for a real gap, a conflict between sources that only he can settle, or a decision about how Tend behaves. Bring the whole picture with the question: the story, the rule, and what it means today.
+- Do not edit Level 2 or foundation files beyond the request, and do not add optional extras nobody asked for.
 
-Related: [[feedback-section12-output-shape]], [[open-labels-check-the-record]]
+Related: [[feedback-open-labels-check-the-record]], [[feedback-working-files-location]]
