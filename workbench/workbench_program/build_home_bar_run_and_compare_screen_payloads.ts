@@ -1,10 +1,13 @@
 import { whether_the_workbench_can_run_thing_again } from "./things_the_workbench_can_run_again";
 import {
+  build_code_of_the_card_shown,
   build_compare_shared_layout_and_attempt_contents,
   build_home_tiny_picture_from_dev_log_lines,
   build_run_map_layout_from_recorded_run,
   read_recorded_run_from_dev_log_lines,
   type CallTreeLayoutModel,
+  type CodeOfTheCardShown,
+  type CodeRecordForTheCard,
   type CompareAttemptBoxContents,
   type DevLogLineForLayout,
   type HomeTinyPicture,
@@ -257,6 +260,12 @@ export type ScreenPayloadBuildInput = {
     trigger_words_for_temporary_run?: string;
     /** The inside lines of the call the person opened, after the highest number the page holds. */
     lines_inside_the_call_whose_inside_is_open?: readonly DevLogLineForLayout[];
+    /** The build of the shown call's own program, read from the run store: it names the code record of the card. */
+    build_id_of_the_shown_call?: string;
+    /** The call whose card is shown: the answer carries its code, and no other tick carries code (:1129). */
+    call_id_whose_card_is_shown?: string;
+    /** The build's code record, read this tick from CODE_RECORD_OF_ONE_BUILD. */
+    code_record_of_this_build?: CodeRecordForTheCard;
   };
   compare?: {
     list_of_recording_keys_in_flip_order: string[];
@@ -466,6 +475,8 @@ export function build_home_bar_run_and_compare_screen_payloads(
   run_strip_screen_slice?: RunStripScreenSlice;
   run_map_layout_slice?: RunMapLayoutSlice;
   compare_flip_screen_slice?: CompareFlipScreenSlice;
+  /** The code of the call whose card is shown, when the request named one (:1129). */
+  code_of_the_card_shown?: CodeOfTheCardShown;
 } {
   const attempt_by_key = new Map(input.all_attempts.map((a) => [a.recording_key, a]));
 
@@ -519,12 +530,25 @@ export function build_home_bar_run_and_compare_screen_payloads(
   /* The run strip and the map (§6–10). */
   let run_strip_screen_slice: RunStripScreenSlice | undefined;
   let run_map_layout_slice: RunMapLayoutSlice | undefined;
+  let code_of_the_card_shown: CodeOfTheCardShown | undefined;
   if (input.active_run && input.which_screen_is_visible === "run_tab") {
     const whether_temporary_run = input.active_run.which_watched_recording_tier === "tier_2";
     const whether_temporary_run_lines_are_gone =
       whether_temporary_run && input.active_run.whether_temporary_run_lines_are_gone === true;
     const meta = whether_temporary_run ? undefined : attempt_by_key.get(input.active_run.recording_key);
     const run = read_recorded_run_from_dev_log_lines(input.active_run.lines);
+    /* The card of one call: its code comes from the stored code record of the build, read once
+       this tick. No other tick carries code, so the box slice stays within RS4's budget (:1129). */
+    const call_id_whose_card_is_shown =
+      typeof input.active_run.call_id_whose_card_is_shown === "string" &&
+      input.active_run.call_id_whose_card_is_shown
+        ? input.active_run.call_id_whose_card_is_shown
+        : "";
+    code_of_the_card_shown = call_id_whose_card_is_shown
+      ? build_code_of_the_card_shown(run, call_id_whose_card_is_shown, input.active_run.code_record_of_this_build, {
+          build: input.active_run.build_id_of_the_shown_call ?? "",
+        })
+      : undefined;
     /* A kept run is live until it ends. A temporary run has no ending record, so it is live while
        any of its calls is still open. A temporary run whose lines are gone is not live. */
     const whether_live = whether_temporary_run_lines_are_gone
@@ -534,7 +558,17 @@ export function build_home_bar_run_and_compare_screen_payloads(
         : meta
           ? meta.outcome === null
           : !run.whether_run_ended;
-    const layout = build_run_map_layout_from_recorded_run(run, { whether_live });
+    const layout = build_run_map_layout_from_recorded_run(run, {
+      whether_live,
+      ...(code_of_the_card_shown
+        ? {
+            card_of_one_call: {
+              call_id: String(input.active_run.call_id_whose_card_is_shown),
+              code: code_of_the_card_shown,
+            },
+          }
+        : {}),
+    });
     const same_thing = meta
       ? input.all_attempts
           .filter((a) => a.thing_name === meta.thing_name)
@@ -645,5 +679,6 @@ export function build_home_bar_run_and_compare_screen_payloads(
     run_strip_screen_slice,
     run_map_layout_slice,
     compare_flip_screen_slice,
+    code_of_the_card_shown,
   };
 }

@@ -12,7 +12,11 @@ import {
   expose_active_workbench_profile_to_page,
   type WhiteboardProfileFlagsForPage,
 } from "./expose_active_workbench_profile_to_page";
-import type { DevLogLineForLayout } from "./build_call_tree_layout_from_dev_log_lines";
+import type {
+  CodeOfTheCardShown,
+  CodeRecordForTheCard,
+  DevLogLineForLayout,
+} from "./build_call_tree_layout_from_dev_log_lines";
 import type { DevLogPlaceRow, DevLogValuePiece } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 import { call_home_catalog_for_home_and_running_bar } from "./call_home_catalog_for_home_and_running_bar";
 import { fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service } from "./fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service";
@@ -58,6 +62,8 @@ export type PollTickRequestBody = {
   last_dev_log_service_start_id_seen?: string;
   /** The laptop's IANA time zone, so today and a kept run's day follow the laptop civil day. */
   laptop_time_zone_for_civil_day?: string;
+  /** The call whose card is shown: the answer then carries `code_of_the_card_shown` for it (:1107). */
+  call_id_whose_card_is_shown?: string;
 };
 
 type ScreenSlices = ReturnType<typeof build_home_bar_run_and_compare_screen_payloads>;
@@ -87,6 +93,8 @@ export type PollTickResponseBody = {
   run_strip_screen_slice?: ScreenSlices["run_strip_screen_slice"];
   run_map_layout_slice?: ScreenSlices["run_map_layout_slice"];
   compare_flip_screen_slice?: ScreenSlices["compare_flip_screen_slice"];
+  /** The code of the call whose card is shown, when the request named one (:1129). */
+  code_of_the_card_shown?: CodeOfTheCardShown;
   profile_flags_slice?: WhiteboardProfileFlagsForPage;
   /** Temporary run keys that are new to the page, without the ones it closed. */
   new_ephemeral_watch_keys_to_open_tabs_for: string[];
@@ -156,6 +164,30 @@ export class PollRefusedBecauseTheTimeZoneIsMissing extends Error {
 }
 
 /**
+ * The code record of one build, as `CODE_RECORD_OF_ONE_BUILD` answers it (:553, :776). It is read
+ * only when the card of a call is shown, so no other tick carries code (:1129).
+ */
+async function read_the_code_record_of_one_build(
+  env: { CODE_RECORD_OF_ONE_BUILD?: DurableObjectNamespace },
+  build: string,
+): Promise<CodeRecordForTheCard | undefined> {
+  if (!env.CODE_RECORD_OF_ONE_BUILD || !build) {
+    return undefined;
+  }
+  const id = env.CODE_RECORD_OF_ONE_BUILD.idFromName(build);
+  const stub = env.CODE_RECORD_OF_ONE_BUILD.get(id);
+  const answer = await stub.fetch("https://code-record/read_the_code_record_of_one_build", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ build }),
+  });
+  if (!answer.ok) {
+    return undefined;
+  }
+  return (await answer.json()) as CodeRecordForTheCard;
+}
+
+/**
  * The fault a gate row switches on to prove its check: the poll is the real one, with one law
  * broken on purpose. Only a gate row calls the switch; a real poll never does.
  */
@@ -174,7 +206,11 @@ export function switch_the_poll_fault_for_one_gate_row(fault: PollFaultForOneGat
 }
 
 export async function assemble_poll_tick_response_for_browser(
-  env: WatchLinesReadEnv & { WORKBENCH_ACTIVE_PROFILE?: string },
+  env: WatchLinesReadEnv & {
+    WORKBENCH_ACTIVE_PROFILE?: string;
+    /** The code record of one build each, read for the card only (:553, :1129). */
+    CODE_RECORD_OF_ONE_BUILD?: DurableObjectNamespace;
+  },
   body: PollTickRequestBody,
   options?: { include_profile_flags?: boolean },
 ): Promise<PollTickResponseBody> {
@@ -257,6 +293,10 @@ export async function assemble_poll_tick_response_for_browser(
   /* The whole record of one attempt: the map and tiny pictures need every line (DL11),
      not only the new lines the page's cursor asks for. View depth filters what is drawn (DL28). */
   const whole_lines_by_key: Record<string, DevLogLineForLayout[]> = {};
+  /** The build of each recording read, as the run store answered it: it names the code record. */
+  const build_of_the_recording_by_key = new Map<string, string>();
+  /** The build of each line's own program in a recording, by program prefix (a run may span several). */
+  const build_by_program_of_the_recording_by_key = new Map<string, Record<string, string>>();
   /** Reads one whole record from display number 0: a kept run from the run store, a temporary run from its bucket. */
   const read_whole_record = async (
     recording_key: string,
@@ -292,6 +332,14 @@ export async function assemble_poll_tick_response_for_browser(
     }
     if (full.trigger_words_for_temporary_run) {
       trigger_words_by_tab_key.set(recording_key, full.trigger_words_for_temporary_run);
+    }
+    if (full.build) {
+      // The build id of the recording, kept by the run store: it names the code record of the card.
+      build_of_the_recording_by_key.set(recording_key, full.build);
+    }
+    if (Object.keys(full.build_by_program).length > 0) {
+      // Each line's own program's build: a run that spans programs has one build for each.
+      build_by_program_of_the_recording_by_key.set(recording_key, full.build_by_program);
     }
     if (!full.run_store_reachable) {
       run_store_ok = false;
@@ -387,6 +435,26 @@ export async function assemble_poll_tick_response_for_browser(
         whole_from_zero.new_dev_log_lines.length === 0 &&
         whole_from_zero.lines_still_arriving.length === 0;
     }
+    /* The card of one call, when the page pins one: the code record is named by the build of
+       that call's own program (a run may span programs), and read once this tick. An old-form
+       run has no build; the card is still carried, and says its code was not kept
+       (:1107, :1129, screen 11.12). */
+    const call_id_whose_card_is_shown =
+      typeof body.call_id_whose_card_is_shown === "string" ? body.call_id_whose_card_is_shown : "";
+    let build_of_the_shown_call = "";
+    if (call_id_whose_card_is_shown) {
+      const line_of_the_call = lines.find(
+        (line) => String(line.call ?? "") === call_id_whose_card_is_shown,
+      );
+      const program_of_the_call = String(line_of_the_call?.program ?? "");
+      build_of_the_shown_call =
+        build_by_program_of_the_recording_by_key.get(active_key)?.[program_of_the_call] ??
+        build_of_the_recording_by_key.get(active_key) ??
+        "";
+    }
+    const code_record_of_the_card = build_of_the_shown_call
+      ? await read_the_code_record_of_one_build(env, build_of_the_shown_call)
+      : undefined;
     active_run = {
       recording_key: active_key,
       which_watched_recording_tier: tab_being_looked_at.which_watched_recording_tier,
@@ -397,6 +465,13 @@ export async function assemble_poll_tick_response_for_browser(
       ...(whether_temporary_run_lines_are_gone ? { whether_temporary_run_lines_are_gone: true } : {}),
       ...(trigger_words_by_tab_key.get(active_key)
         ? { trigger_words_for_temporary_run: trigger_words_by_tab_key.get(active_key) }
+        : {}),
+      ...(call_id_whose_card_is_shown
+        ? {
+            call_id_whose_card_is_shown,
+            ...(build_of_the_shown_call ? { build_id_of_the_shown_call: build_of_the_shown_call } : {}),
+            code_record_of_this_build: code_record_of_the_card,
+          }
         : {}),
     };
   }
@@ -534,6 +609,7 @@ export async function assemble_poll_tick_response_for_browser(
     run_strip_screen_slice: screens.run_strip_screen_slice,
     run_map_layout_slice: screens.run_map_layout_slice,
     compare_flip_screen_slice: screens.compare_flip_screen_slice,
+    code_of_the_card_shown: screens.code_of_the_card_shown,
     profile_flags_slice: options?.include_profile_flags ? profile : undefined,
     new_ephemeral_watch_keys_to_open_tabs_for: new_temporary_run_keys.new_ephemeral_watch_keys_to_open_tabs_for,
     poll_generation_for_scratch_discovery: new_temporary_run_keys.poll_generation_for_scratch_discovery,

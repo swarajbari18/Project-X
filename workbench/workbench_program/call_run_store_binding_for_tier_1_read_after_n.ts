@@ -39,5 +39,10 @@ export async function call_run_store_binding_for_tier_1_read_after_n(
     lines: Array.isArray(body.lines) ? body.lines : [],
     places: Array.isArray(body.places) ? body.places : [],
     values: Array.isArray(body.values) ? body.values : [],
+    build: typeof body.build === "string" ? body.build : "",
+    build_by_program:
+      body.build_by_program && typeof body.build_by_program === "object"
+        ? (body.build_by_program as Record<string, string>)
+        : {},
   };
 }

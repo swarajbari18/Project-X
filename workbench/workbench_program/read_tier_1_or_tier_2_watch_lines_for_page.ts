@@ -163,6 +163,10 @@ export type WatchLinesReadResult = {
   values: DevLogValuePiece[];
   trigger_words_for_temporary_run: string;
   part: string;
+  /** The build id of the recording (:791): the card's code record is named by it (:1129). Empty when unknown. */
+  build: string;
+  /** The build of each line's own program, by program prefix: a call's card names its own program's build. */
+  build_by_program: Record<string, string>;
 };
 
 export async function read_tier_1_or_tier_2_watch_lines_for_page(
@@ -179,6 +183,8 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
   let values: DevLogValuePiece[] = [];
   let trigger_words = "";
   let part = "";
+  let build = "";
+  let build_by_program: Record<string, string> = {};
   let run_store_reachable = true;
   let dev_log_service_reachable = true;
   /** RS9: the old-form join is for the old store's runs only. */
@@ -215,6 +221,8 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
             raw = answer.lines as WatchLineRowForPage[];
             places = answer.places;
             values = answer.values;
+            build = answer.build;
+            build_by_program = answer.build_by_program;
             lines_came_from_the_old_run_store =
               which_store === "old run store in the workbench program";
             if (
@@ -336,6 +344,8 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
     values,
     trigger_words_for_temporary_run: trigger_words,
     part,
+    build,
+    build_by_program,
   };
 }
 

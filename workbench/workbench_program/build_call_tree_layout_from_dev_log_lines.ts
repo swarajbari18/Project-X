@@ -131,6 +131,9 @@ export type RecordedCall = {
   /** Empty until a recorded slot carries the class name. */
   class_name: string;
   where_line: string;
+  /** The file of the call's place, and its line: where the function is written. */
+  file_of_the_function: string;
+  place_line: number;
   changes: ChangeSavedByCall[];
   refusal: { rule: string; words: string } | null;
   /** The data of the line that opened the call (table 1.4: given, on, level). */
@@ -284,6 +287,8 @@ export function read_recorded_run_from_dev_log_lines(
         where_line: line.place_row
           ? `${line.place_row.file}:${line.place_row.line}`
           : String(line.where ?? ""),
+        file_of_the_function: String(line.place_row?.file ?? ""),
+        place_line: Number(line.place_row?.line ?? 0),
         changes: [],
         refusal: null,
         went_in_data: data_or_payload(line),
@@ -565,6 +570,8 @@ export type RunMapBox = {
   card_full_name: string;
   card_where_words: string;
   card_blocks: CardBlockOnRunMap[];
+  /** The card's code, on the box whose call is the one whose card is shown; no other box has it. */
+  card_code?: CodeOfTheCardShown;
 };
 
 export type RunMapEdge = {
@@ -821,6 +828,210 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
   return blocks;
 }
 
+/* ---------- the code of one call's card (screen §11.10–12, WB21) ---------- */
+
+/** One numbered line of a card's code block: the line's number in the file, and its stored text. */
+export type CardCodeLine = { line_number: number; text: string };
+
+/** One marked line of a card's code block: the line it sits on, and the bold words at its end. */
+export type CardCodeBand = { line_number: number; words: string };
+
+/**
+ * The code of the call whose card is shown (the poll answer's `code_of_the_card_shown`, :1129):
+ * the build it was read from, the function's file and first and last line, every line of the
+ * function with its number and the stored text, and one band for each recorded moment of the
+ * call. When no code can be shown it holds the card's words instead (`words`), and no code block.
+ */
+export type CodeOfTheCardShown = {
+  build?: string;
+  file?: string;
+  function_first_line?: number;
+  function_last_line?: number;
+  lines?: CardCodeLine[];
+  bands?: CardCodeBand[];
+  /** The card's words when it draws no code block: the code was not kept, or only the present code can be shown. */
+  words?: string;
+};
+
+/** The code record of one build, as `CODE_RECORD_OF_ONE_BUILD` answers it (:776). */
+export type CodeRecordForTheCard = {
+  file_texts: Array<{ file: string; text: string }>;
+  functions: Array<{
+    file: string;
+    function_name: string;
+    class_name: string;
+    start_line: number;
+    end_line: number;
+  }>;
+  places?: DevLogPlaceRow[];
+};
+
+/** Screen 11.12 (:1840), word for word: a run saved before the workbench kept its code. */
+export const THE_CODE_WAS_NOT_KEPT_WORDS = "This attempt ran before the workbench kept its code.";
+
+/** Screen 11.12 (:1840): only the code as it is now can be shown. */
+export const THE_FILE_HAS_CHANGED_WORDS =
+  "The file has changed since this attempt, so only the code as it is now can be shown.";
+
+/**
+ * The fault a gate row switches on to prove its check: the card is the real one, with one law
+ * broken on purpose. Only a gate row calls the switch; a real poll never does.
+ */
+export type CardFaultForOneGateRow =
+  | "none"
+  | "read_the_file_as_it_is_now"
+  | "show_file_changed_or_empty_block";
+
+let card_fault_for_the_gate_row: CardFaultForOneGateRow = "none";
+
+export function switch_the_card_fault_for_one_gate_row(fault: CardFaultForOneGateRow): void {
+  card_fault_for_the_gate_row = fault;
+}
+
+/** The fields a saved mark names, one for each saved change entry. */
+function field_names_saved_in(data: Record<string, unknown> | null | undefined): string[] {
+  const saved = data?.saved;
+  if (saved === undefined || saved === null) {
+    return [];
+  }
+  const entries: unknown[] = Array.isArray(saved) ? saved : [saved];
+  const names: string[] = [];
+  for (const entry of entries) {
+    if (entry && typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      const named = ["field", "field_name_in_product_words", "field_name"].find(
+        (key) => typeof record[key] === "string" && String(record[key]),
+      );
+      names.push(named ? String(record[named]) : one_line_json(entry));
+    } else if (typeof entry === "string" && entry) {
+      names.push(entry);
+    }
+  }
+  return names;
+}
+
+/**
+ * The bands of one call's card (screen 11.11, :1839): "◂ calls N" on the called call's
+ * `called_at_line`, "◂ came out" on this call's `left_from_line`, and "◂ changed <field>" on the
+ * place line of the call that saved. One band per line: a line that did several things says them
+ * in one band, as "◂ calls 8, and came out".
+ */
+function bands_of_the_card(
+  run: RecordedRun,
+  call: RecordedCall,
+  first_line: number,
+  last_line: number,
+): CardCodeBand[] {
+  const by_line = new Map<number, string[]>();
+  const add = (line: number, words: string): void => {
+    if (!Number.isFinite(line) || line < first_line || line > last_line) {
+      return;
+    }
+    by_line.set(line, [...(by_line.get(line) ?? []), words]);
+  };
+  const children_of_the_call = [...run.by_call_id.values()]
+    .filter((child) => child.made_by_call_id === call.call_id)
+    .sort((left, right) => left.order_under_caller - right.order_under_caller);
+  for (const child of children_of_the_call) {
+    const called_at = Number(child.went_in_data?.called_at_line ?? 0);
+    // The moment's own line when the mark says it, else the place row's line (:1129).
+    add(called_at || child.place_line, `◂ calls ${child.call_number}`);
+    for (const field of field_names_saved_in(child.came_out_data)) {
+      add(child.place_line, `◂ changed ${field}`);
+    }
+  }
+  const left_from = Number(call.came_out_data?.left_from_line ?? 0);
+  if (left_from) {
+    add(left_from, "◂ came out");
+  }
+  const saved_by_this_call = field_names_saved_in(call.came_out_data);
+  if (saved_by_this_call.length > 0) {
+    // The outside call that ran the save: the last call this one made.
+    const where_the_save_ran =
+      children_of_the_call[children_of_the_call.length - 1]?.place_line ?? call.place_line;
+    for (const field of saved_by_this_call) {
+      add(where_the_save_ran, `◂ changed ${field}`);
+    }
+  }
+  return [...by_line.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([line_number, words]) => ({
+      line_number,
+      words: words
+        .map((one, index) => (index === 0 ? one : `, and ${one.replace(/^◂ /, "")}`))
+        .join(""),
+    }));
+}
+
+/**
+ * The code of one call's card, from the stored code record of the attempt's build: the function's
+ * file and lines, every line of it numbered with the STORED text, and one band per recorded
+ * moment of the call. The file as it is on disk is never read: the record is the code as it was
+ * when the attempt ran (WB21, screen 11.12). A run with no record says exactly that its code was
+ * not kept, and has no code block.
+ */
+export function build_code_of_the_card_shown(
+  run: RecordedRun,
+  call_id: string,
+  code_record: CodeRecordForTheCard | undefined,
+  options?: { build?: string },
+): CodeOfTheCardShown | undefined {
+  const call = run.by_call_id.get(call_id);
+  if (!call) {
+    return undefined;
+  }
+  const record_has_something =
+    Boolean(code_record) &&
+    ((code_record!.file_texts?.length ?? 0) > 0 || (code_record!.functions?.length ?? 0) > 0);
+  if (!record_has_something) {
+    if (card_fault_for_the_gate_row === "show_file_changed_or_empty_block") {
+      // The fault: a run with no record is drawn as one whose file changed, with an empty block.
+      return { words: THE_FILE_HAS_CHANGED_WORDS, lines: [] };
+    }
+    // Screen 11.12: no code record, so the card says so and draws no code block.
+    return { words: THE_CODE_WAS_NOT_KEPT_WORDS };
+  }
+  const function_rows = code_record!.functions;
+  const function_row =
+    function_rows.find(
+      (row) =>
+        row.function_name === call.function_name &&
+        row.class_name === call.class_name &&
+        (!call.file_of_the_function || row.file === call.file_of_the_function),
+    ) ??
+    function_rows.find(
+      (row) => row.function_name === call.function_name && row.class_name === call.class_name,
+    ) ??
+    function_rows.find((row) => row.function_name === call.function_name);
+  const file_text = function_row
+    ? code_record!.file_texts.find((one) => one.file === function_row.file)?.text
+    : undefined;
+  if (!function_row || file_text === undefined) {
+    // The record is there but not this function's code: only the code as it is now can be shown.
+    return { words: THE_FILE_HAS_CHANGED_WORDS };
+  }
+  /* The fault: the function's lines are taken from the place table the run carries (the file as
+     the run reads it now) instead of the stored function row of the build. */
+  const read_the_file_as_it_is_now =
+    card_fault_for_the_gate_row === "read_the_file_as_it_is_now" && call.place_line > 0;
+  const first_line = read_the_file_as_it_is_now ? call.place_line : function_row.start_line;
+  const last_line = read_the_file_as_it_is_now ? call.place_line : function_row.end_line;
+  return {
+    build: String(options?.build ?? ""),
+    file: function_row.file,
+    function_first_line: first_line,
+    function_last_line: last_line,
+    lines: file_text
+      .split("\n")
+      .slice(first_line - 1, last_line)
+      .map((text, index) => ({ line_number: first_line + index, text })),
+    bands: bands_of_the_card(run, call, first_line, last_line),
+  };
+}
+
+/** The code of one call, to hang on its box: the call, and the card built for it. */
+export type CardOfOneCallForLayout = { call_id: string; code: CodeOfTheCardShown };
+
 /** The call where the error happened: the first, in step order, to end with an error. */
 function call_where_error_started(calls: readonly RecordedCall[]): string | null {
   let first: RecordedCall | null = null;
@@ -844,7 +1055,13 @@ export function build_call_tree_layout_from_dev_log_lines(
 
 export function build_run_map_layout_from_recorded_run(
   run: RecordedRun,
-  options?: { whether_live?: boolean; pile_when_more_than?: number; whether_a_box_grows_for_its_name?: boolean },
+  options?: {
+    whether_live?: boolean;
+    pile_when_more_than?: number;
+    whether_a_box_grows_for_its_name?: boolean;
+    /** The card of one call is shown: its code is built and hung on its box. */
+    card_of_one_call?: CardOfOneCallForLayout;
+  },
 ): CallTreeLayoutModel {
   const g = RUN_MAP_GEOMETRY;
   const whether_live = options?.whether_live === true;
@@ -1026,6 +1243,15 @@ export function build_run_map_layout_from_recorded_run(
       card_blocks: card_blocks_for_box(node, run),
     };
   });
+  if (options?.card_of_one_call) {
+    // One card per tick: only the box of the call whose card is shown carries its code (:1129).
+    const box_of_the_card = boxes.find((box) =>
+      box.member_call_ids.includes(options.card_of_one_call!.call_id),
+    );
+    if (box_of_the_card) {
+      box_of_the_card.card_code = options.card_of_one_call.code;
+    }
+  }
 
   /* Lines: from the middle of the caller's right edge to the called box's left edge,
      level with its function name; a smooth curve that leaves and arrives level (§7.8–10). */

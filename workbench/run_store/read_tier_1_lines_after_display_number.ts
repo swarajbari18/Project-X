@@ -24,6 +24,17 @@ export type Tier1ReadAnswer = {
   lines: Tier1StoredLine[];
   places: DevLogPlaceRow[];
   values: DevLogValuePiece[];
+  /**
+   * The build id of the recording, kept with its programs (:791). Empty before any line was
+   * saved. A recording may span several watched programs, each built on its own: the first
+   * program's build is here, and every program's own build is in `build_by_program`.
+   */
+  build: string;
+  /**
+   * The build of each line's own program, by program prefix: the card's code record is named by
+   * the build of the shown box's own call (:1129).
+   */
+  build_by_program: Record<string, string>;
 };
 
 /**
@@ -141,10 +152,12 @@ export function read_tier_1_lines_after_display_number_from_the_new_form(
   const program_names = [...new Set(lines.map((line) => line.program))];
   const builds = new Set<string>();
   const part_by_program = new Map<string, string>();
+  const build_by_program: Record<string, string> = {};
   for (const program of program_names) {
     for (const row of sql.exec(`SELECT build, part FROM programs WHERE program = ?`, program).toArray()) {
       builds.add(String(row.build));
       part_by_program.set(program, String(row.part));
+      build_by_program[program] = String(row.build);
     }
   }
   // The part of a line is its program's part, kept with the build: a box shows it after any restart.
@@ -205,7 +218,7 @@ export function read_tier_1_lines_after_display_number_from_the_new_form(
     }
   }
 
-  return { lines, places, values };
+  return { lines, places, values, build: [...builds][0] ?? "", build_by_program };
 }
 
 /**
