@@ -9,9 +9,19 @@ compatibility_flags = [ "nodejs_compat" ]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
 
+# The code record of one build each, named by build id (DL38). Only this Worker writes and
+# reads it.
+[[durable_objects.bindings]]
+name = "CODE_RECORD_OF_ONE_BUILD"
+class_name = "CodeOfOneBuildDurableObject"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Tier1RunStoreDurableObject"]
+
+[[migrations]]
+tag = "v2-code-record-of-one-build"
+new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
 
 [dev]
 port = 8788

@@ -21,6 +21,13 @@ script_name = "workbench-dev-log-service"
 name = "OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM"
 class_name = "Tier1RunStoreDurableObject"
 
+# The code record of one build each, owned by the dev log service (DL38). The card reads it
+# through this binding; the workbench program never writes it.
+[[durable_objects.bindings]]
+name = "CODE_RECORD_OF_ONE_BUILD"
+class_name = "CodeOfOneBuildDurableObject"
+script_name = "workbench-dev-log-service"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurableObject"]
