@@ -13,6 +13,11 @@ class_name = "Tier1RunStoreDurableObject"
 name = "CODE_RECORD_OF_ONE_BUILD"
 class_name = "CodeOfOneBuildDurableObject"
 
+# The alarm's join (DL42, :422), owned by the simulation log service beside the run store.
+[[durable_objects.bindings]]
+name = "LATE_ALARM_JOIN_STORE"
+class_name = "LateAlarmJoinStoreDurableObject"
+
 [[migrations]]
 tag = "v1-simulation"
 new_sqlite_classes = ["Tier1RunStoreDurableObject"]
@@ -25,3 +30,7 @@ deleted_classes = ["DevLogServiceCoordinator"]
 [[migrations]]
 tag = "v3-simulation-code-record-of-one-build"
 new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
+
+[[migrations]]
+tag = "v4-simulation-late-alarm-join-store"
+new_sqlite_classes = ["LateAlarmJoinStoreDurableObject"]

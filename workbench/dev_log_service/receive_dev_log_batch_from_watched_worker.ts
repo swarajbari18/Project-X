@@ -28,6 +28,8 @@ export type DevLogServiceReceiveEnv = {
   RUN_STORE: DurableObjectNamespace;
   /** The code record store of one build each; absent where the service is run without it. */
   CODE_RECORD_OF_ONE_BUILD?: DurableObjectNamespace;
+  /** The late alarm's join store (DL42, :422); absent in the gate environment. */
+  LATE_ALARM_JOIN_STORE?: DurableObjectNamespace;
   WORKBENCH_ACTIVE_PROFILE?: string;
   /** Set only by a gate row's own start command, to switch one product fault on. Never set for a watched run. */
   WORKBENCH_GATE_FAULT_FOR_ONE_ROW?: string;

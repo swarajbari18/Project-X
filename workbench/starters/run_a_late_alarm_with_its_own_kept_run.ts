@@ -22,8 +22,13 @@ import {
   claim_late_alarm_kept_run_in_the_home_catalog,
   forget_late_alarm_join_in_the_home_catalog,
   record_late_alarm_join_in_the_home_catalog,
+  type LateAlarmJoinTransportEnv,
   type LateAlarmKeptRunClaim,
 } from "../workbench_program/call_home_catalog_for_home_and_running_bar";
+import {
+  create_watched_fetch_alarm_join_capture,
+  run_with_watched_fetch_alarm_join_capture,
+} from "../dev_log_machinery/dev_log_runtime/watched_fetch_alarm_join_capture";
 import { build_tier_1_watched_recording_context_for_ceremony } from "./build_tier_1_watched_recording_context_for_ceremony";
 import { end_tier_1_watched_recording_with_outcome } from "./end_tier_1_watched_recording_with_outcome";
 import { mint_tier_1_recording_key } from "./mint_tier_1_recording_key";
@@ -93,9 +98,13 @@ export async function run_the_product_fetch_and_note_any_late_alarm(
   ) => number | undefined,
 ): Promise<Response> {
   const recording = read_watched_recording_context();
+  const whether_a_join_store_is_bound = Boolean(
+    env?.WORKBENCH_HOME_CATALOG || env?.DEV_LOG_SERVICE,
+  );
   if (
     !state ||
-    !env?.WORKBENCH_HOME_CATALOG ||
+    !env ||
+    !whether_a_join_store_is_bound ||
     !recording ||
     recording.which_watched_recording_tier !== "tier_1"
   ) {
@@ -103,18 +112,46 @@ export async function run_the_product_fetch_and_note_any_late_alarm(
     return the_fetch();
   }
   const alarm_before = await read_the_alarm_safely(state);
+  const capture = create_watched_fetch_alarm_join_capture((proxy_env, fields) =>
+    record_late_alarm_join_in_the_home_catalog(
+      (proxy_env ?? env) as LateAlarmJoinTransportEnv,
+      fields,
+    ),
+  );
   try {
-    return await the_fetch();
+    return await run_with_watched_fetch_alarm_join_capture(capture, () =>
+      the_fetch(),
+    );
   } finally {
-    const alarm_after = await read_the_alarm_safely(state);
-    if (alarm_after !== alarm_before) {
-      await note_the_alarm_change(
-        state,
-        env,
-        alarm_before,
-        alarm_after,
-        read_the_set_alarm_moment_epoch_ms,
-      );
+    try {
+      /* Await the pre-record and real setAlarm promises the proxy started inside the fetch
+         before reading the alarm back, so the set_at moment map and the alarm compare see the
+         settled fetches. */
+      await capture.wait_for_tracked_promises();
+      const alarm_after = await read_the_alarm_safely(state);
+      const last_pre_recorded = capture.last_pre_recorded_fire_at_epoch_ms();
+      if (
+        last_pre_recorded !== null &&
+        alarm_after === last_pre_recorded
+      ) {
+        // The pending join was already recorded before the product set the alarm.
+      } else if (last_pre_recorded !== null && alarm_after === null) {
+        // The product cleared the alarm during the fetch after a pre-record: forget that join.
+        await forget_late_alarm_join_in_the_home_catalog(env, {
+          alarm_object_id: String(state.id.toString()),
+          alarm_fire_at_epoch_ms: last_pre_recorded,
+        });
+      } else if (alarm_after !== alarm_before) {
+        await note_the_alarm_change(
+          state,
+          env,
+          alarm_before,
+          alarm_after,
+          read_the_set_alarm_moment_epoch_ms,
+        );
+      }
+    } catch {
+      // The join is workbench bookkeeping; its failure never reaches the product (DL4).
     }
   }
 }
@@ -129,8 +166,11 @@ async function note_the_alarm_change(
   ) => number | undefined,
 ): Promise<void> {
   try {
-    const catalog = env?.WORKBENCH_HOME_CATALOG;
-    if (!state || !catalog) {
+    if (
+      !state ||
+      !env ||
+      (!env.WORKBENCH_HOME_CATALOG && !env.DEV_LOG_SERVICE)
+    ) {
       return;
     }
     const recording = read_watched_recording_context();
@@ -138,35 +178,34 @@ async function note_the_alarm_change(
       !recording ||
       recording.which_watched_recording_tier !== "tier_1" ||
       !recording.recording_key_for_tier_1 ||
-      recording.attempt_number_for_thing < 1
+      recording.attempt_number_for_thing < 1 ||
+      !recording.thing_name_for_home_row
     ) {
       return;
     }
     const alarm_object_id = String(state.id.toString());
     if (alarm_after === null) {
       if (alarm_before !== null) {
-        await forget_late_alarm_join_in_the_home_catalog(
-          { WORKBENCH_HOME_CATALOG: catalog },
-          { alarm_object_id, alarm_fire_at_epoch_ms: alarm_before },
-        );
+        await forget_late_alarm_join_in_the_home_catalog(env, {
+          alarm_object_id,
+          alarm_fire_at_epoch_ms: alarm_before,
+        });
       }
       return;
     }
-    await record_late_alarm_join_in_the_home_catalog(
-      { WORKBENCH_HOME_CATALOG: catalog },
-      {
-        alarm_object_id,
-        alarm_object_name: String(state.id.name ?? ""),
-        alarm_fire_at_epoch_ms: alarm_after,
-        joined_to_recording_key: recording.recording_key_for_tier_1,
-        joined_to_attempt_number: recording.attempt_number_for_thing,
-        /* CL4: the moment the product called `setAlarm`, read on the real clock, so the
-           drawn line counts from the true set instant, not from this fetch's return. */
-        set_at: new Date(
-          read_the_set_alarm_moment_epoch_ms?.(alarm_after) ?? Date.now(),
-        ).toISOString(),
-      },
-    );
+    await record_late_alarm_join_in_the_home_catalog(env, {
+      alarm_object_id,
+      alarm_object_name: String(state.id.name ?? ""),
+      alarm_fire_at_epoch_ms: alarm_after,
+      joined_to_recording_key: recording.recording_key_for_tier_1,
+      joined_to_attempt_number: recording.attempt_number_for_thing,
+      /* CL4: the moment the product called `setAlarm`, read on the real clock, so the
+         drawn line counts from the true set instant, not from this fetch's return. */
+      set_at: new Date(
+        read_the_set_alarm_moment_epoch_ms?.(alarm_after) ?? Date.now(),
+      ).toISOString(),
+      thing_name: recording.thing_name_for_home_row,
+    });
   } catch {
     // The join is workbench bookkeeping; its failure never reaches the product (DL4).
   }
@@ -216,13 +255,18 @@ async function claim_the_kept_run_of_this_alarm_if_joined(options: {
   env: LateAlarmEnv;
   scheduled_time_epoch_ms?: number;
 }): Promise<LateAlarmKeptRunClaim | undefined> {
-  const catalog = options.env.WORKBENCH_HOME_CATALOG;
-  if (!catalog || !options.env.DEV_LOG_SERVICE) {
+  const dev_log_service = options.env.DEV_LOG_SERVICE;
+  if (!dev_log_service) {
     return undefined;
   }
   try {
     return await claim_late_alarm_kept_run_in_the_home_catalog(
-      { WORKBENCH_HOME_CATALOG: catalog },
+      {
+        ...(options.env.WORKBENCH_HOME_CATALOG
+          ? { WORKBENCH_HOME_CATALOG: options.env.WORKBENCH_HOME_CATALOG }
+          : {}),
+        DEV_LOG_SERVICE: dev_log_service,
+      },
       {
         alarm_object_id: String(options.state.id.toString()),
         alarm_fire_at_epoch_ms: options.scheduled_time_epoch_ms ?? 0,
@@ -273,11 +317,12 @@ async function run_the_alarm_in_its_kept_run(
         { DEV_LOG_SERVICE: dev_log_service },
         wait_until,
       );
-      /* The alarm has no caller, so its program enters like a door crossing with no call above
-         it: under call 0 at position 1. Its call ids then carry that entry, never the plain
-         prefix another recording of this isolate also uses. */
+      /* The alarm has no caller, and the story recording's door-entered program already
+         starts under call 0 at position 1, so the alarm enters under call 0 at position 2.
+         Its call ids 0.2-<start id>-... then never share the story recording's 0.1-... ids,
+         while root calls still have called_by "0" (DL42 :282/:422, DL11 :262). */
       return with_call_tree_entered_through_recording_door(
-        { calling_call_id: "0", position_under_calling_call: 1 },
+        { calling_call_id: "0", position_under_calling_call: 2 },
         () =>
           run_inside_watched_recording_context(context, () =>
             run_with_secret_hiding_for_one_recording(

@@ -11,26 +11,15 @@ import {
   list_forever_kept_tier_1_attempt_rows_from_home_catalog,
   list_running_tier_1_attempt_rows_from_home_catalog,
 } from "./read_forever_kept_attempts_and_running_from_home_catalog";
-import type { LateAlarmJoinRow } from "./call_home_catalog_for_home_and_running_bar";
+import {
+  choose_the_late_alarm_join_for_a_claim,
+  late_alarm_join_from_row,
+  record_the_claimed_late_alarm_join,
+} from "./late_alarm_join_claim";
 
 /** The alarm's join when it rang: the run it got, and the instant it rang. */
 const LATE_ALARM_JOIN_COLUMNS = `join_id, alarm_object_id, alarm_object_name, alarm_fire_at_epoch_ms,
   joined_to_recording_key, joined_to_attempt_number, set_at, alarm_recording_key, rang_at, made_at`;
-
-function late_alarm_join_from_row(row: Record<string, unknown>): LateAlarmJoinRow {
-  return {
-    join_id: String(row.join_id ?? ""),
-    alarm_object_id: String(row.alarm_object_id ?? ""),
-    alarm_object_name: String(row.alarm_object_name ?? ""),
-    alarm_fire_at_epoch_ms: Number(row.alarm_fire_at_epoch_ms ?? 0),
-    joined_to_recording_key: String(row.joined_to_recording_key ?? ""),
-    joined_to_attempt_number: Number(row.joined_to_attempt_number ?? 0),
-    set_at: String(row.set_at ?? ""),
-    alarm_recording_key: String(row.alarm_recording_key ?? ""),
-    rang_at: String(row.rang_at ?? ""),
-    made_at: String(row.made_at ?? ""),
-  };
-}
 
 /** The join id of one alarm the platform holds: its object and the instant it is for. */
 function late_alarm_join_id(alarm_object_id: string, alarm_fire_at_epoch_ms: number): string {
@@ -333,42 +322,24 @@ export class WorkbenchHomeCatalogDurableObject {
           { status: 400 },
         );
       }
-      /* The alarm's own row: first the pending join for this object (for this instant when the
-         platform says it). A retried alarm - the platform rings the same instant again after a
-         throw - finds the run the first ring opened. A rung row of an older alarm is never
-         taken for a new one, so an alarm set outside a story stays temporary work. */
-      const pending_rows = sql
-        .exec(
-          `SELECT ${LATE_ALARM_JOIN_COLUMNS} FROM late_alarm_joins
-           WHERE alarm_object_id = ? AND alarm_recording_key = ''
-             ${alarm_fire_at_epoch_ms > 0 ? "AND alarm_fire_at_epoch_ms = ?" : ""}
-           ORDER BY made_at ASC LIMIT 1`,
-          ...(alarm_fire_at_epoch_ms > 0
-            ? [alarm_object_id, alarm_fire_at_epoch_ms]
-            : [alarm_object_id]),
-        )
-        .toArray();
-      const retried_rows =
-        pending_rows.length === 0 && alarm_fire_at_epoch_ms > 0
-          ? sql
-              .exec(
-                `SELECT ${LATE_ALARM_JOIN_COLUMNS} FROM late_alarm_joins
-                 WHERE alarm_object_id = ? AND alarm_fire_at_epoch_ms = ?
-                   AND alarm_recording_key != ''
-                 ORDER BY made_at DESC LIMIT 1`,
-                alarm_object_id,
-                alarm_fire_at_epoch_ms,
-              )
-              .toArray()
-          : [];
-      const join_rows = pending_rows.length > 0 ? pending_rows : retried_rows;
-      if (join_rows.length === 0) {
+      /* The alarm's own row: the shared claim choice (DL42, :422) - a pending join at this
+         instant (or any pending when the platform gives none), the object's pending join when
+         a re-armed alarm rings outside the story, or a row already rung at this instant for a
+         retried alarm. A rung row of an older alarm is never taken for a new one, so an alarm
+         set outside a story stays temporary work. */
+      const chosen = choose_the_late_alarm_join_for_a_claim(
+        sql,
+        LATE_ALARM_JOIN_COLUMNS,
+        alarm_object_id,
+        alarm_fire_at_epoch_ms,
+      );
+      if (!chosen) {
         return new Response(
           `No alarm join is kept for the object ${alarm_object_id}.`,
           { status: 404 },
         );
       }
-      let join = late_alarm_join_from_row(join_rows[0] as Record<string, unknown>);
+      let join = chosen.join;
       const attempt_of_a_kept_run = (recording_key: string) => {
         const rows = sql
           .exec(
@@ -418,14 +389,61 @@ export class WorkbenchHomeCatalogDurableObject {
         started_at: rang_at,
         how_started: "from_the_workbench",
       });
-      sql.exec(
-        `UPDATE late_alarm_joins SET alarm_recording_key = ?, rang_at = ? WHERE join_id = ?`,
+      join = record_the_claimed_late_alarm_join(
+        sql,
+        chosen,
+        alarm_fire_at_epoch_ms,
         alarm_recording_key,
         rang_at,
-        join.join_id,
       );
-      join = { ...join, alarm_recording_key, rang_at };
       return Response.json({ join, thing_name, attempt_number_for_thing });
+    }
+
+    /* Point E / 10.7: an alarm's kept run claimed through the dev-log join store has no
+       attempt row in the catalog yet. The poll ensures the row before reading the catalog, so
+       the Home and screens carry the alarm run's attempt metadata. Idempotent. */
+    if (body.operation === "ensure_alarm_kept_run_attempt_row") {
+      const recording_key = String(body.recording_key ?? "").trim();
+      const thing_name = String(body.thing_name ?? "").trim();
+      const started_at = String(body.started_at ?? "").trim();
+      if (!recording_key || !thing_name || !started_at) {
+        return new Response(
+          "Ensuring the alarm run's attempt row needs its recording key, its thing and when it started.",
+          { status: 400 },
+        );
+      }
+      const existing_rows = sql
+        .exec(
+          `SELECT attempt_number_for_thing FROM tier_1_attempt_metadata WHERE recording_key = ?`,
+          recording_key,
+        )
+        .toArray();
+      if (existing_rows.length > 0) {
+        return Response.json({
+          ensured: true,
+          already_existed: true,
+          attempt_number_for_thing: Number(
+            (existing_rows[0] as Record<string, unknown>).attempt_number_for_thing ?? 0,
+          ),
+        });
+      }
+      const attempt_number_for_thing = give_next_attempt_number_for_thing(
+        sql,
+        this.state.storage,
+        thing_name,
+      );
+      record_tier_1_attempt_metadata_from_starter(sql, {
+        thing_name,
+        attempt_number_for_thing,
+        recording_key,
+        started_at,
+        how_started: "from_the_workbench",
+      });
+      return Response.json({
+        ensured: true,
+        already_existed: false,
+        attempt_number_for_thing,
+      });
     }
 
     if (body.operation === "list_forever_kept_and_running_for_home_and_bar") {

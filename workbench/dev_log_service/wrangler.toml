@@ -15,6 +15,12 @@ class_name = "Tier1RunStoreDurableObject"
 name = "CODE_RECORD_OF_ONE_BUILD"
 class_name = "CodeOfOneBuildDurableObject"
 
+# The alarm's join (DL42, :422): the story sets an alarm, the story ends, the alarm rings.
+# A production-shaped Worker may bind only the dev-log service, so the join lives here too.
+[[durable_objects.bindings]]
+name = "LATE_ALARM_JOIN_STORE"
+class_name = "LateAlarmJoinStoreDurableObject"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Tier1RunStoreDurableObject"]
@@ -22,6 +28,10 @@ new_sqlite_classes = ["Tier1RunStoreDurableObject"]
 [[migrations]]
 tag = "v2-code-record-of-one-build"
 new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
+
+[[migrations]]
+tag = "v3-late-alarm-join-store"
+new_sqlite_classes = ["LateAlarmJoinStoreDurableObject"]
 
 [dev]
 port = 8788

@@ -29,6 +29,41 @@ const WORKBENCH_SCRATCH_OPERATIONS = new Set([
   "list_new_ephemeral_watch_keys_for_poll_since_generation",
 ]);
 
+const WORKBENCH_LATE_ALARM_JOIN_OPERATIONS = new Set([
+  "record_late_alarm_join",
+  "forget_late_alarm_join",
+  "claim_late_alarm_kept_run",
+  "list_late_alarm_joins",
+]);
+
+const LATE_ALARM_JOIN_STORE_SINGLETON = "workbench_late_alarm_join_store_singleton";
+
+/**
+ * The alarm's join operations (DL42, :422), stored in the dev-log service's own SQLite join
+ * store. A Worker without that binding (the gate environment, whose alarm joins live in the
+ * home catalog) lists no joins and refuses the writes it cannot keep.
+ */
+async function answer_one_late_alarm_join_operation(
+  env: DevLogServiceReceiveEnv,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const operation = String(body.operation ?? "");
+  const store = env.LATE_ALARM_JOIN_STORE;
+  if (!store) {
+    if (operation === "list_late_alarm_joins") {
+      return Response.json({ late_alarm_joins: [] });
+    }
+    return new Response("late alarm join store binding missing", { status: 503 });
+  }
+  const id = store.idFromName(LATE_ALARM_JOIN_STORE_SINGLETON);
+  const stub = store.get(id);
+  return stub.fetch("https://workbench-late-alarm-join-store/", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 function whether_the_body_is_a_workbench_operation(body: unknown): body is Record<string, unknown> {
   return Boolean(
     body &&
@@ -105,6 +140,12 @@ export class ReceiveDevLogLines extends WorkerEntrypoint<DevLogServiceReceiveEnv
       return new Response("invalid json", { status: 400 });
     }
     if (whether_the_body_is_a_workbench_operation(json)) {
+      if (
+        typeof json.operation === "string" &&
+        WORKBENCH_LATE_ALARM_JOIN_OPERATIONS.has(json.operation)
+      ) {
+        return answer_one_late_alarm_join_operation(this.env, json);
+      }
       return answer_one_workbench_scratch_operation(json);
     }
     if (!json || typeof json !== "object" || Array.isArray(json)) {
@@ -125,3 +166,4 @@ export default {
 
 export { Tier1RunStoreDurableObject } from "../run_store/tier_1_run_store_durable_object";
 export { CodeOfOneBuildDurableObject } from "../run_store/code_of_one_build_durable_object";
+export { LateAlarmJoinStoreDurableObject } from "./late_alarm_join_store_durable_object";

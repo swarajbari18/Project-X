@@ -21,7 +21,13 @@ import type {
   DevLogLineForLayout,
 } from "./build_call_tree_layout_from_dev_log_lines";
 import type { DevLogPlaceRow, DevLogValuePiece } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
-import { call_home_catalog_for_home_and_running_bar } from "./call_home_catalog_for_home_and_running_bar";
+import {
+  call_home_catalog_for_home_and_running_bar,
+  ensure_alarm_kept_run_attempt_row_in_home_catalog,
+  list_late_alarm_joins_through_dev_log_service,
+  type HomeCatalogQueryEnv,
+  type LateAlarmJoinRow,
+} from "./call_home_catalog_for_home_and_running_bar";
 import { fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service } from "./fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service";
 import { filter_dev_log_lines_for_whiteboard_view_depth } from "./filter_dev_log_lines_for_whiteboard_view_depth";
 import {
@@ -228,6 +234,78 @@ export function switch_the_poll_fault_for_one_gate_row(fault: PollFaultForOneGat
 const MOST_ENDED_ATTEMPT_ANSWERS_KEPT_ACROSS_POLLS = 16;
 const ended_attempt_answer_by_identity = new Map<string, WatchLinesReadResult>();
 
+function identity_of_a_late_alarm_join(join: LateAlarmJoinRow): string {
+  return [
+    join.join_id,
+    join.alarm_fire_at_epoch_ms,
+    join.alarm_recording_key,
+  ].join("\u0000");
+}
+
+function late_alarm_join_row_for_screens(join: LateAlarmJoinRow): LateAlarmJoinRow {
+  return {
+    join_id: join.join_id,
+    alarm_object_id: join.alarm_object_id,
+    alarm_object_name: join.alarm_object_name,
+    alarm_fire_at_epoch_ms: join.alarm_fire_at_epoch_ms,
+    joined_to_recording_key: join.joined_to_recording_key,
+    joined_to_attempt_number: join.joined_to_attempt_number,
+    set_at: join.set_at,
+    alarm_recording_key: join.alarm_recording_key,
+    rang_at: join.rang_at,
+    made_at: join.made_at,
+  };
+}
+
+/**
+ * DL42, :422: merges the home catalog's alarm joins with the dev-log service's join store.
+ * Catalog rows are kept; a dev-log row is added once, keyed by join id, fire instant and kept
+ * run's recording key. The dev-log row's extra `thing_name` is dropped for the screens' row
+ * shape.
+ */
+function merge_late_alarm_joins_from_catalog_and_dev_log(
+  catalog_rows: readonly LateAlarmJoinRow[],
+  dev_log_rows: readonly LateAlarmJoinRow[],
+): LateAlarmJoinRow[] {
+  const merged = catalog_rows.map(late_alarm_join_row_for_screens);
+  const seen = new Set(merged.map(identity_of_a_late_alarm_join));
+  for (const row of dev_log_rows) {
+    const identity = identity_of_a_late_alarm_join(row);
+    if (seen.has(identity)) {
+      continue;
+    }
+    seen.add(identity);
+    merged.push(late_alarm_join_row_for_screens(row));
+  }
+  return merged;
+}
+
+/**
+ * Reads the dev-log service's alarm joins and, for each join that rang, ensures the home catalog
+ * holds the alarm's kept-run attempt row before the catalog is read (point E, 10.7). A missing
+ * thing name or a refused write is swallowed: it never breaks the page.
+ */
+async function read_dev_log_alarm_joins_and_ensure_catalog_rows(
+  env: HomeCatalogQueryEnv & { DEV_LOG_SERVICE?: { fetch: typeof fetch } },
+): Promise<LateAlarmJoinRow[]> {
+  const dev_log_rows = await list_late_alarm_joins_through_dev_log_service(env);
+  for (const row of dev_log_rows) {
+    if (!row.alarm_recording_key) {
+      continue;
+    }
+    try {
+      await ensure_alarm_kept_run_attempt_row_in_home_catalog(env, {
+        recording_key: row.alarm_recording_key,
+        thing_name: (row as { thing_name?: string }).thing_name ?? "",
+        started_at: row.rang_at || row.set_at,
+      });
+    } catch {
+      // Ensuring the alarm's catalog attempt row is bookkeeping; the page still renders.
+    }
+  }
+  return dev_log_rows;
+}
+
 /** The name of one ended attempt's answer: its run, its attempt number and when it started. */
 function identity_of_an_ended_attempt(attempt: {
   recording_key: string;
@@ -242,6 +320,8 @@ export async function assemble_poll_tick_response_for_browser(
     WORKBENCH_ACTIVE_PROFILE?: string;
     /** The code record of one build each, read for the card only (:553, :1129). */
     CODE_RECORD_OF_ONE_BUILD?: DurableObjectNamespace;
+    WORKBENCH_HOME_CATALOG?: DurableObjectNamespace;
+    DEV_LOG_SERVICE?: { fetch: typeof fetch };
   },
   body: PollTickRequestBody,
   options?: { include_profile_flags?: boolean },
@@ -382,7 +462,14 @@ export async function assemble_poll_tick_response_for_browser(
   });
   const view_depth = profile.which_view_depth_on_whiteboard;
 
+  let dev_log_late_alarm_joins =
+    await read_dev_log_alarm_joins_and_ensure_catalog_rows(env);
   let catalog = await call_home_catalog_for_home_and_running_bar(env);
+  let late_alarm_joins_for_screens =
+    merge_late_alarm_joins_from_catalog_and_dev_log(
+      catalog.late_alarm_joins,
+      dev_log_late_alarm_joins,
+    );
   let forever_kept = catalog.forever_kept_attempts as ForeverKeptAttemptRowFromCatalog[];
   const still_running = new Set(
     forever_kept.filter((row) => row.outcome == null).map((row) => row.recording_key),
@@ -739,7 +826,14 @@ export async function assemble_poll_tick_response_for_browser(
     }
   }
   if (whether_a_run_ended_during_this_tick) {
+    dev_log_late_alarm_joins =
+      await read_dev_log_alarm_joins_and_ensure_catalog_rows(env);
     catalog = await call_home_catalog_for_home_and_running_bar(env);
+    late_alarm_joins_for_screens =
+      merge_late_alarm_joins_from_catalog_and_dev_log(
+        catalog.late_alarm_joins,
+        dev_log_late_alarm_joins,
+      );
     forever_kept = catalog.forever_kept_attempts as ForeverKeptAttemptRowFromCatalog[];
     if (home) {
       home = filter_home_rows_for_shown_calendar_day_and_row_filter(
@@ -760,7 +854,7 @@ export async function assemble_poll_tick_response_for_browser(
     home,
     lines_by_recording_key: whole_lines_by_key,
     all_attempts,
-    late_alarm_joins: catalog.late_alarm_joins,
+    late_alarm_joins: late_alarm_joins_for_screens,
     opened_tabs: (body.open_watch_tabs ?? []).map((tab) => {
       const tab_key =
         tab.which_watched_recording_tier === "tier_1"

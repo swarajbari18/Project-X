@@ -14,6 +14,8 @@ import {
 } from "./read_watched_recording_context";
 import { reserve_position_for_call_into_another_program } from "./maintain_call_tree_state_for_run";
 import type { WatchedRecordingContextSnapshot } from "./types_for_dev_log_line_and_envelope";
+import type { LateAlarmJoinTransportBindings } from "./watched_fetch_alarm_join_capture";
+import { read_the_watched_fetch_alarm_join_capture } from "./watched_fetch_alarm_join_capture";
 import {
   run_a_late_alarm_with_its_own_kept_run,
   run_the_product_fetch_and_note_any_late_alarm,
@@ -206,23 +208,72 @@ function whether_it_looks_like_a_durable_object_state(
  * is read from the real objects and every method is called on them, so the product's storage
  * behaves exactly as before.
  */
-function wrap_state_to_record_the_set_alarm_moment(state: {
-  id: object;
-  storage: object;
-}): object {
+function wrap_state_to_record_the_set_alarm_moment(
+  state: {
+    id: object;
+    storage: object;
+  },
+  env: unknown,
+): object {
   const wrapped_storage = new Proxy(state.storage, {
     get(target, property) {
       const value = Reflect.get(target, property, target);
       if (property === "setAlarm" && typeof value === "function") {
         return (...args: unknown[]) => {
           const fire_at_epoch_ms = Number(args[0]);
+          const called_at_epoch_ms = Date.now();
           if (Number.isFinite(fire_at_epoch_ms)) {
             let moments = set_alarm_moment_of_each_wrapped_storage.get(wrapped_storage);
             if (!moments) {
               moments = new Map();
               set_alarm_moment_of_each_wrapped_storage.set(wrapped_storage, moments);
             }
-            moments.set(fire_at_epoch_ms, Date.now());
+            /* CL4: read the real-clock moment the product called setAlarm before any await,
+               so set_at stays inside the object's own setAlarm window. */
+            moments.set(fire_at_epoch_ms, called_at_epoch_ms);
+          }
+          const capture = read_the_watched_fetch_alarm_join_capture();
+          const recording = read_watched_recording_context();
+          if (
+            capture &&
+            Number.isFinite(fire_at_epoch_ms) &&
+            fire_at_epoch_ms > 0 &&
+            recording &&
+            recording.which_watched_recording_tier === "tier_1" &&
+            recording.recording_key_for_tier_1 &&
+            recording.attempt_number_for_thing >= 1 &&
+            recording.thing_name_for_home_row
+          ) {
+            const alarm_object_id = String(
+              (state.id as { toString(): string }).toString(),
+            );
+            const alarm_object_name = String(
+              (state.id as { name?: unknown }).name ?? "",
+            );
+            /* DL42, :422: record the pending join BEFORE the real alarm is set, so an alarm
+               armed for "now" cannot ring before its join exists. The pre-record failure is
+               swallowed; the real setAlarm always runs (DL4). */
+            const pre_record_and_set_alarm = (async () => {
+              try {
+                await capture.record_pending_join_before_set_alarm(
+                  env as LateAlarmJoinTransportBindings | undefined,
+                  {
+                    alarm_object_id,
+                    alarm_object_name,
+                    alarm_fire_at_epoch_ms: fire_at_epoch_ms,
+                    joined_to_recording_key: recording.recording_key_for_tier_1,
+                    joined_to_attempt_number: recording.attempt_number_for_thing,
+                    set_at: new Date(called_at_epoch_ms).toISOString(),
+                    thing_name: recording.thing_name_for_home_row,
+                  },
+                );
+              } catch {
+                // A pre-record failure never changes the product's setAlarm (DL4).
+              }
+              return value.apply(target, args);
+            })();
+            capture.track(pre_record_and_set_alarm);
+            return pre_record_and_set_alarm;
           }
           return value.apply(target, args);
         };
@@ -280,7 +331,13 @@ export function wrap_a_class_for_the_recording_door<
       const [first_argument, ...later_arguments] = constructor_arguments;
       const arguments_for_the_product =
         whether_it_looks_like_a_durable_object_state(first_argument)
-          ? [wrap_state_to_record_the_set_alarm_moment(first_argument), ...later_arguments]
+          ? [
+              wrap_state_to_record_the_set_alarm_moment(
+                first_argument,
+                later_arguments[0],
+              ),
+              ...later_arguments,
+            ]
           : constructor_arguments;
       super(...arguments_for_the_product);
       constructor_arguments_of_each_wrapped_object.set(this, arguments_for_the_product);
