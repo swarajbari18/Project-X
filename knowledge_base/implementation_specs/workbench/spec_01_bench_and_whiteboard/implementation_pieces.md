@@ -32,6 +32,14 @@ These rules bind humans and `/code`:
 
 **Plan 1 gate runs on the laptop** (`npm run workbench-gate`), not on a build server (law non-goal). Live rows run from the scripts in `workbench/scripts/laptop_live_check/`. Piece 10.1 runs `npx tsx workbench/scripts/laptop_live_check/run_the_live_rows_for_the_curl_tab.ts` and `npx tsx workbench/scripts/laptop_live_check/run_the_page_checks_for_the_curl_tab_without_a_browser.ts`. Playwright is never used.
 
+**Live-row ports.** Live rows take their ports from `WORKBENCH_LIVE_CHECK_PORT_BASE` and the next three: default 18787 on the workbench side, 38787 for the registrar side's runs of the workbench gate and live rows, and 28787 to 28790 reserved for the registrar's own restart check. The scripts' port constants read from that variable, so nothing hard-codes these ports. The same variable gives each run its own wrangler dev registry folder (`WRANGLER_REGISTRY_PATH` under that run's scratch folder), because programs with the same names find each other through the registry: separate ports alone would still let one run's workbench dev log service bind to another's.
+
+**Live-run storage.** Each `wrangler dev` program of a live run gets its own `--persist-to` folder under that run's folder. Programs reach each other through ports and the registry, never through files.
+
+**A live row fails loudly on a port fault.** A `wrangler dev` program that logs `Address already in use`, or never prints its own ready line, fails the row loudly with that raw line.
+
+**A live row proves the answering program is its own** before it judges either half, so a shared port never lets the broken half pass. The false pass is made to happen first, by holding the registrar copy's live-check port with a stand-in program.
+
 ---
 
 ## Law, choreography, and where to read
@@ -602,7 +610,7 @@ Product and runtime:
 Gate and live checks:
 
 - `workbench/scripts/run_gate_moment_kinds_have_examples.ts` (new; replaces the old injector catalog script)
-- one spec per due row plus one helper of the same name where the row needs a fixture (the existing pattern, e.g. `read_after_display_number_returns_changed_then_came_out.spec.ts` and `.ts`). The 19 law rows: MK1, MK2, MK3, MK4, MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, MAP1, MAP2, MAP3, MAP4. The piece rows: 10.2-trigger, 10.2-boxes-only, 10.2-inside-not-resent, 10.2-pile, 10.2-flip-inside, 10.2-day, 10.2-drop-after-retry, 10.2-scratch-key-not-saved, 10.2-value-pieces, 10.2-level, 10.2-kind-folders, 10.2-method-on, 10.2-secret-names, 10.2-safe-name, 10.2-settings-into-copy, 10.2-coordinator-gone, 10.2-private-door, 10.2-toml-watched, 10.2-start-id-after-restart, 10.2-places-after-restart. T17 is due here too.
+- one spec per due row plus one helper of the same name where the row needs a fixture (the existing pattern, e.g. `read_after_display_number_returns_changed_then_came_out.spec.ts` and `.ts`). The 19 law rows: MK1, MK2, MK3, MK4, MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, MAP1, MAP2, MAP3, MAP4. The piece rows: 10.2-trigger, 10.2-boxes-only, 10.2-inside-not-resent, 10.2-dedupe-after-a-display-shift, 10.2-pile, 10.2-flip-inside, 10.2-day, 10.2-drop-after-retry, 10.2-scratch-key-not-saved, 10.2-value-pieces, 10.2-long-value-on-the-page, 10.2-long-value-the-whole-way, 10.2-came-out-the-whole-way, 10.2-error-the-whole-way, 10.2-text-before-its-line, 10.2-text-given-up, 10.2-level, 10.2-kind-folders, 10.2-this-method-is-watched, 10.2-method-on, 10.2-callback-name, 10.2-secret-names, 10.2-safe-name, 10.2-settings-into-copy, 10.2-coordinator-gone, 10.2-private-door, 10.2-private-fields, 10.2-toml-watched, 10.2-start-id-after-restart, 10.2-places-after-restart, 10.2-storage-folders, 10.2-nothing-left-running. T17 is due here too.
 
 **Files changed:**
 
@@ -779,30 +787,42 @@ The order is forced by the data: the types before every reader and writer; the c
 
 **Gate / machine:** `npm run workbench-gate` with this piece’s rows; live curl still opens a tab. LW1 becomes true on the new path, and LW5 is re-proved there. LW2, LW3, LW6 and LW14 stay true. LW4, LW7, LW8 and LW9 stay true. The harness `dist-bundle/worker.mjs` is regenerated before any scan reads it; it is gitignored and stale. The work happens in the main project folder, never a worktree or a second copy, and the repair-round files are not the base.
 
-**Tests due now:** MK1, MK2, MK3, MK4, MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, T17, MAP1, MAP2, MAP3, MAP4, and the piece rows in the table below. Each measures the stored row, the sent request, the built file, or the drawn page, and fails on its named broken version.
+**Tests due now:** MK1, MK2, MK3, MK4, MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, T17, MAP1, MAP2, MAP3, MAP4, and the piece rows in the table below. Each measures the stored row, the sent request, the built file, or the drawn page, and fails on its named broken version. In piece 10.2 the three offline check files `run_offline_checks_that_constructors_open_no_frame_and_this_arguments_new_target_and_default_parameters_behave_as_written.ts`, `run_offline_checks_that_a_generator_is_one_call_made_when_the_generator_function_is_called_and_finishes_when_the_generator_finishes.ts` and `run_offline_checks_that_a_call_finishes_when_its_work_has_settled_and_the_product_gets_back_the_same_promise.ts` check an error answer as one `function_came_out` with `left_by_error`, and hold no check of a later piece's kind.
 
 | ID | Kind | Check |
 |---|---|---|
 | 10.2-trigger | machine | Send the locked curl and open the scratch tab. The drawn tab and the drawn strip show `POST /situation/accept_write` in fixed-width type. Broken version: the tab or the strip still says `unknown trigger`. |
 | 10.2-boxes-only | machine | Open a run with nested calls. Read one poll answer: its map slice carries the boxes, and no line of the inside of a call that is not opened. Poll again with `call_id_whose_inside_is_open` set and `highest_display_line_number_page_holds_inside_the_open_call` 0: the map slice carries that call's lines only. Broken version: the poll carries every line inside every call. |
 | 10.2-inside-not-resent | machine | With a call open, poll twice: the first poll sends the highest number the page holds as 0; the second sends the highest number of the first answer. Read both answers: the second holds no line the first already sent. Broken version: the inside of the call is re-sent whole on every tick. |
+| 10.2-dedupe-after-a-display-shift | machine | The page holds some lines; a later delivery makes a DL11 correction that shifts their display numbers past the number the page last asked for; the page polls again and names the lines it holds in `client_known_line_identities` as `{ program, number }`. Read the answer: every line whose display number is above N and that the page does not hold is there, and no line it holds comes a second time. Broken version: the product sends a line the page already holds. |
 | 10.2-pile | machine | One caller calls one function twice. Read the drawn map: one pile holding both calls. Broken version: a pile needs more than 5 calls in a row. |
 | 10.2-flip-inside | machine | No test reads a file under `workbench/scripts/laptop_live_check/flip_check_copies/`; each flip check switches its broken version on inside the test, and the row fails then. Broken version: a test loads a saved copy, so switching the fault on changes nothing. |
 | 10.2-day | machine | Send a poll without `laptop_time_zone_for_civil_day`. Read the answer: 400, and no day is drawn. Broken version: a poll without the zone is answered with a day. |
 | 10.2-drop-after-retry | machine | Make the service fail twice for one delivery. Read the requests the service received: that delivery is sent exactly twice, then dropped, and the next delivery is still sent in order. Broken version: the failed delivery is sent a third time. |
 | 10.2-scratch-key-not-saved | machine | Send a scratch delivery and close its tab, with the check on its own `--persist-to` folder. Read the log service's persisted storage: the scratch tab's ephemeral watch key is in no saved state. Broken version: the scratch tab's ephemeral watch key is saved. |
-| 10.2-value-pieces | machine | A line holds a stored value (a text over 200 characters). Read the poll answer: the line's field holds `{"$stored_value": 7}`, not the text. Poll with that `{ program, value_number }` in `value_numbers_the_page_does_not_hold`: the answer holds every piece, and they join to the text byte for byte. Broken version: the line holds the text inline, or a piece is missing. |
+| 10.2-value-pieces | machine | A line holds a stored value (a text over 200 characters). Read the poll answer: the line's field holds `{"$stored_value": 7}`, not the text. Poll with that `{ program, value_number }` in `value_numbers_the_page_does_not_hold`: the answer holds every piece, and they join to the text byte for byte. A function name of 3 MB and a place of 3 MB: read the measured bytes of every delivery and the name and place read back. Every delivery is at most 2 MiB, and both read back equal, byte for byte. A value with a lone surrogate, and a value with a surrogate pair at a cut boundary: read the value back. It equals the original code unit for code unit. Broken version: the line holds the text inline, a piece is missing, the 3 MB name or place is pushed uncut, or the value is encoded through TextEncoder before the cut. |
+| 10.2-long-value-on-the-page | machine | For a kept run and a temporary run, open a box and a card of a call that was given a text over 200 characters. Read the drawn box and the drawn card before and after the poll answer that carries the text. Poll again with the line at or below N while the text is still not held: the next poll request asks for the value again. Two programs of the run each hold a value with the same number and different texts: each box and card shows its own. A product text and a product object that read like a mark are drawn as they are, one of them inside a long text. A long text inside another value is shown in its place. Broken versions, each alone: the workbench program does not read the top-level list; the mark is drawn as it came; only lines after N are searched for marks; the text is looked up by number without its program. |
+| 10.2-long-value-the-whole-way | machine | One really marked call is given a text over 200 characters. Follow that one text through the mark, the copy, the delivery, the store, the poll answer and the page's state to the words of the drawn card, every step made by the product and none by hand. Broken versions, one for each joint, each alone: the mark, the copy, the delivery, the store, the poll answer, the page's state, the card. |
+| 10.2-came-out-the-whole-way | machine | One really marked call answers a short value, another answers a text over 200 characters. Follow both through the copy, the delivery, the store, the poll answer and the page's state to the words of the drawn card and the drawn box, every step made by the product and none by hand. Broken versions, one for each joint, each alone: the short value's copy, the mark, the copy, the delivery, the store, the poll answer, the page's state, the box, the card. |
+| 10.2-error-the-whole-way | machine | One really marked call ends by an error: a watched function throws a SyntaxError with its message (MK5's case, for a watched function). Follow the error's name and message through the copy, the delivery, the store, the poll answer and the page's state to the words of the drawn card and the drawn box, every step made by the product and none by hand. Broken versions, one for each joint, each alone: the error's name, the error's message, the copy, the delivery, the store, the poll answer, the page's state, the box, the card. |
+| 10.2-text-before-its-line | machine | Make many lines with long texts, in several deliveries and in two pushes that overlap: the program starts its second push while the service has not yet answered a delivery of the first. Read the requests in the order the service received them: no line arrives before the last piece of its text. Broken version: lines first, texts after. |
+| 10.2-text-given-up | machine | Make the service refuse twice the delivery that carries a text. Read the stored rows, the box and the card: the line that points to the text is stored, the later lines are stored, and box and card say: `This text was not saved.` A second case: the answer that carries the text is slow, and the page says `…` until it has come, then shows the text. A third case: one piece of several is given up, and the text counts as not saved. Broken versions, each alone: the push stops at the delivery that was given up; the page goes on showing `…`; a text with a piece missing is shown as if it were whole. |
 | 10.2-level | machine | A function calls itself three deep, then a second function is called. Read the stored `function_went_in` rows: levels 1, 2 and 3 for the recursive function, and 1 for the second function. Broken version: no level, or a level counted across different functions. |
 | 10.2-kind-folders | machine | Read the moment kinds folder: one folder per entry in `list_of_moment_kinds.ts`, each with `what_this_kind_records.ts`, `mark_this_kind_in_source.ts`, `make_this_line.ts`, `example_and_check.ts`. `run_ended/` exists, its kind string is `run ended`, and its `mark_this_kind_in_source.ts` marks nothing and says so. `run_gate_moment_kinds_have_examples.ts` passes. Broken version: a kind has no folder, a folder has no example, or `run ended` has no folder. |
+| 10.2-this-method-is-watched | machine | A method of a watched class calls another method of the same class through `this`. Read the stored lines: the inner call is a `function_went_in` and a `function_came_out` of that method, under the caller, and no outside-call line stands for it. A call the compiler cannot resolve is stored as an outside call. Broken version: the product treats the call on `this` as outside code. |
 | 10.2-method-on | machine | A watched object method is called. Read the stored `function_went_in` row: `given` holds only the parameters, and `on` holds the receiver copied by table 1.3. A watched plain function's row has no `on`. Broken version: the receiver is in `given`, or `on` is missing for a method. |
+| 10.2-callback-name | machine | A watched call `orders.map((o) => ...)` and a watched call `retry(a, () => ..., () => ...)`. Read the stored place rows and the drawn boxes: `callback of orders.map`, `callback 2 of retry`, `callback 3 of retry`. Broken version: the product names the callback from its argument text. |
 | 10.2-secret-names | machine | Copy fields named `x-api-key`, `refresh_token` and `token_holder`. Read the stored rows: the first two values are hidden, and the third is not hidden by name. Read both profiles' key lists: the same list. Broken version: the two profiles differ, `x-api-key` is not hidden, or `token_holder` is hidden by name. |
 | 10.2-safe-name | machine | The registrar's `token` variable holds the NUL-joined row key. Read the stored line: its value is shown, because `situation_registrar/workbench.toml` lists `token` in `names_that_are_not_secrets`. Broken version: the value is hidden, or the safe list matches by suffix so another name ending in `_token` is shown. |
 | 10.2-settings-into-copy | machine | Build the registrar with each profile. Read the entry file of the copy: one literal settings object handed to `watch_a_program_entry` holds exactly `whether_all_moment_kinds_are_recorded`, `maximum_moment_lines_per_watched_call`, `maximum_loop_iterations_logged_per_loop`, `maximum_unsent_bytes_held_by_one_program`, `known_secret_field_names_for_redaction`, `names_that_are_not_secrets` and `paths_never_watched`, with that profile's values. It holds no view depth and no simulation control. Broken version: a setting is read at runtime instead, or a view depth enters the copy. |
 | 10.2-coordinator-gone | machine | Read the built tree and the wrangler files: no `DEV_LOG_COORDINATOR` binding, no `DevLogServiceCoordinator` class, no coordinator migration entry, and no `DL32-a` row in the gate. Send one delivery twice. Read the stored rows: each line once, decided by the store in the same transaction. Broken version: the coordinator class or binding is still there, or a saved ledger holds a temporary run's key. |
 | 10.2-private-door | machine | Read the five wrangler files that declare `DEV_LOG_SERVICE`: every binding sets `entrypoint = "ReceiveDevLogLines"`. Send a delivery through one binding: it is accepted. Broken version: one entrypoint line is missing, so the binding reaches the default export and the delivery quietly 404s. |
+| 10.2-private-fields | machine | Copy an object of a watched class with a `#private` field; one whose parent class has a `#private` field too; one of a watched class that extends a built-in map, set, list, date, error or promise and has its own fields, one of them `#private`; and a Proxy. Read the copied text: class, number, every field, private and inherited ones too, beside the built-in's own content; the Proxy shows its class name and number and none of its traps runs. Broken versions, each on its own: private fields left out; a built-in subclass's own fields left out; the Proxy copied as a plain object. A watched class's text is `ClassName #N{fields}`, a map `Map{key=>value}`, a set `Set{item}`, a list `[item,item]`, a date `Date(ISO text)`, an error `Name: message{fields}`, a promise `[promise #12]`, and a Proxy `ClassName #N`. |
 | 10.2-toml-watched | machine | With the registrar running, edit `situation_registrar/workbench.toml`. Read the rebuilds: exactly one, and the running program shows the edit. Broken version: no rebuild, because `workbench.toml` is not in `watch_dir`. |
 | 10.2-start-id-after-restart | machine | Run a watched program, restart its isolate mid-run, and let it make more lines whose numbers repeat the first isolate's. Read the stored rows: all are kept, and the two isolates' program prefixes differ by their start ids. Broken version: the prefix is the same after the restart, so the store's unique (`program`, `number`) drops the new lines as duplicates. |
-| 10.2-places-after-restart | machine | Run the Bloom story, restart the log service, then open the attempt. Read the drawn map: every box still shows its function and class name. Broken version: the names come only from the log service's memory, so the boxes are nameless after the restart. |
+| 10.2-places-after-restart | machine | Run the Bloom story, open the attempt and read the drawn map; restart the log service, then open the attempt again and read the drawn map. Read the drawn map: every box still shows its function name, and its class name when it has one; names are identical box by box before and after the restart. Broken version: the names come only from the log service's memory, so the boxes are nameless after the restart. |
+| 10.2-storage-folders | live | Start every program of one run in the same second, over at least 10 rounds. Read each round's own logs after its programs stopped: every round started, each program had its own `--persist-to` folder, and no round holds `SQLITE_BUSY`. Broken version (`all_programs_on_one_folder`): every program of the run shares one folder, and it must hit `SQLITE_BUSY` at least once in its rounds, or the row proves nothing. |
+| 10.2-nothing-left-running | live | End a run each way: a normal stop, a start that fails, a wait that times out, and Ctrl+C on a child live-row script. Read the real `ps` list after each: nothing the run started survives. Broken version (`leave_one_program_running`): one stop leaves its program's group running on purpose, and the exit proof must find it, kill it and print it from `ps`. A process of the real run left behind fails the command, and a command whose every row passed exits 0. |
 
 **EYE CHECK — 10.2:**
 
@@ -829,76 +849,118 @@ The order is forced by the data: the types before every reader and writer; the c
 
 **What the owner sees:** Two attempts of the Bloom story on Home, kept after a restart. His old saved runs still open with their maps. Run again on the story's Home row starts the same run again.
 
-**Files created:** `situation_registrar/registrar_story_entrypoint_for_workbench.ts` (the private story door).
+**Files created:**
+
+- `situation_registrar/registrar_story_entrypoint_for_workbench.ts` (the private story door).
+- `workbench/workbench_program/run_component_story_through_private_door.ts` (the story run's open, door call, answer wait and close).
+- `workbench/scripts/run_registrar_story_from_terminal.ts` (the sender behind `npm run registrar-story`).
+- `workbench/scripts/laptop_live_check/run_the_live_rows_for_stories_on_home.ts` (the live-check ports, its own `--persist-to` folder for each program and `WRANGLER_REGISTRY_PATH`, built from the 10.1 world helpers).
 
 **Files changed:**
 
-- `workbench/workbench_program/wrangler.toml` (`RUN_STORE` gets `script_name = "workbench-dev-log-service"`, and the story binding is added)
+- `workbench/workbench_program/wrangler.toml` (`RUN_STORE` gets `script_name = "workbench-dev-log-service"`; `OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM` is added with no `script_name`; the story binding is added)
 - `workbench/workbench_program/serve_workbench_program_worker.ts`
 - `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts`
 - `workbench/workbench_program/apply_run_ended_outcome_to_attempt_metadata.ts`
 - `workbench/workbench_program/read_tier_1_or_tier_2_watch_lines_for_page.ts`
 - `workbench/workbench_program/join_the_fragments_of_each_dev_log_line_into_one_line.ts` (kept for old runs only)
-- `workbench/workbench_program/run_component_story_through_private_door.ts`
 - `workbench/workbench_program/start_tier_1_thing_again_from_workbench.ts`
 - `workbench/workbench_program/things_the_workbench_can_run_again.ts`
 - `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts`
-- `workbench/tests/stories/harness/sample_watched_entry_for_hand_stories/sample_watched_business_handler.ts`
-- root `package.json` (`registrar-story`)
+- `workbench/dev_log_machinery/dev_log_transformer/wrap_what_the_entry_file_exports.ts` (the story door adapter export)
+- `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts`
+- `situation_registrar/workbench.toml` (`story_door_file = "registrar_story_entrypoint_for_workbench.ts"`)
+- root `package.json` (`registrar-story`, `registrar-story-checks`)
+
+**The story from the terminal.** `npm run registrar-story` runs `run_registrar_story_from_terminal.ts`. It mints a `terminal_start_id` (UUID version 7) and POSTs `{ component: "situation_registrar", story_id, terminal_start_id }` to `/workbench/run_component_story`. An optional story id follows `--` (default `bloom_write_story_checks_save_freshness_then_starts_delivery`); `--workbench-port` sets the port (default 8787; the live rows pass the workbench program's live-check port). It prints the answer's thing name, attempt number and outcome, and error message when there is one, and exits 0 only on `finished`. If the workbench program cannot be reached, it says so, names `npm run workbench-on-laptop`, and exits 1. The program stores `terminal_start_id` on the attempt row. The stop route, Ctrl+C handling and the `stopped · attempt N · waiting in <function>` print stay in piece 10.7: until then Ctrl+C ends only the terminal command, the attempt stays running, no clock ends it, and the S1 to S11 rows fail.
+
+**The seed.** A seed story attempt is ordinary watched code: its lines travel through `DEV_LOG_SERVICE` like any watched program's, and it never passes `stopped` to the starter. In this piece the seed makes attempt 1 of each seed story, ending `finished`. The waiting (`stopped`) seed shape belongs to piece 10.7 with S11.
 
 **Files forbidden:** the same registrar product files as piece 10.1, except the story entrypoint the law names; never delete `.wrangler/state`, seed data, or the old local run-store files.
 
-**Gate / machine:** LW10, LW11, LW12, LW13; T16; `npm run workbench-gate`; `npm run registrar-story` twice.
+**Gate / machine:** LW10, LW11, LW12, LW13; T16; `npm run workbench-gate`; `npm run registrar-story` twice; `npx tsx workbench/scripts/laptop_live_check/run_the_live_rows_for_stories_on_home.ts` (LW12 first on its fresh folder, then LW10, LW11, LW13, 10.3-run-again, 10.3-seed-runs-end and 10.3-story-keeps-every-call; it always stops what it started).
 
-**Tests due now:** LW10–LW13, T16, 10.3-run-store-down, 10.3-both-down, 10.3-seed-runs-end, 10.3-run-again and 10.3-files-filter.
+**Tests due now:** LW10–LW13, T16, 10.3-run-store-down, 10.3-both-down, 10.3-run-kept-in, 10.3-seed-runs-end, 10.3-run-again, 10.3-story-ids-match, 10.3-files-filter and 10.3-story-keeps-every-call.
 
 | ID | Kind | Check |
 |---|---|---|
-| 10.3-seed-runs-end | machine | Seed one attempt of each seed story, then open Home. Each attempt shows its ending word, never `running`, and the stored run's last line is `run ended` with the same outcome. Broken version: an attempt shows running forever, or the stored run has no ending. |
+| 10.3-seed-runs-end | machine | Seed attempt 1 of each seed story, then open Home. Each attempt shows its ending word, never `running`, and the stored run's last line is `run ended` with outcome `finished`. The seed's lines came through `DEV_LOG_SERVICE` as any watched program's do, and the starter was never given `stopped`. Broken version: an attempt shows running forever, the stored run has no ending, or the seed passes `stopped`. |
 | 10.3-run-store-down | machine | Run store only down: poll words exactly `The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.` Broken version: one shared “could not reach” sentence, or an empty screen that reads as “nothing ran”. |
 | 10.3-both-down | machine | Both down: poll words exactly `The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.` Broken version: one shared “could not reach” sentence, or an empty screen that reads as “nothing ran”. |
+| 10.3-run-kept-in | machine | Make one attempt row with `run_kept_in = "shared run store"` whose lines are in `RUN_STORE`, and one row without the mark whose lines are in `OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM`; poll each; each answer holds the lines of its own store only, and the marked row's first poll, before any line has arrived, reads no line from the old store. Broken version: the product is switched inside the test to read the old store for a marked row whose shared store answered empty. |
 | 10.3-run-again | machine | Run the Bloom story once. Press Run again on its Home row. Read Home and the catalog: a new running attempt appears, and it is attempt 2 with a new recording key. Broken version: Run again starts nothing, or reuses the first attempt's recording key. |
+| 10.3-story-ids-match | machine | Read the workbench's list for `situation_registrar` and the door's list; they hold the same ids. Broken version: the product's workbench list is switched inside the test to hold one id the door does not know, and the row fails. |
 | 10.3-files-filter | machine | Open Home. Read the filter line: exactly three choices, `what ran today`, `all stories` and `other tests`. Broken version: a `files` choice is drawn. |
+| 10.3-story-keeps-every-call | live | Run the Bloom write story through the real private door, `npm run registrar-story`. Read the stored lines of that attempt and its drawn map. Every crossing into another program hangs under an open watched call, never under call 0, except the workbench program's own call that starts the story. No two calls share a call id. The map draws one box, or a place in a pile, for every call in the store. Broken version: two calls of the story get one id, and the map draws one box for both. |
 
 T17, due in piece 10.2, opens a run saved before the new form and reads the same boxes. Broken version: the old table is not read, or a new run is read through the old-run join. `join_the_fragments_of_each_dev_log_line_into_one_line.ts` reads old runs only.
 
-**EYE CHECK — 10.3:** Run `npm run registrar-story`. Look at Home: a new attempt appears. Open it: the steps inside the registrar, including the save. Run it again: the full steps again. Restart the programs. Look at an old saved run: it still opens with its map.
+**EYE CHECK — 10.3:** Run `npm run registrar-story`. Look at Home: a new attempt appears. Open it: the steps inside the registrar, including the save. Run it again: a second attempt with the full steps again. Stop all three programs and start them again. Look at Home: both attempts are there, and both open with their maps. Open an attempt saved before piece 10.3 (the seed attempt `laptop_home_visual_seed_story`): it still opens with its map.
 
 **Tests due later:** MK28 → 10.4; change kinds → 10.5; other kinds → 10.6; Stop and alarms → 10.7.
 
-**What it must not build:** the code card; object kinds; Stop; alarms; deploy. Point E belongs here, not in 10.1.
+**What it must not build:** the code card; object kinds; Stop; the stop route; alarms; deploy; writing `no ending record`. Point E belongs here, not in 10.1.
 
 ---
 
 ### Piece 10.4 — The code beside it
 
+**Prerequisite:** the 10.3 story door, terminal sender and live runner exist.
+
 **Rule families (orientation):** DL38, WB21.
 
-**Law lines:** place record; `CodeOfOneBuildDurableObject`; screen §11 card code.
+**Law lines:** place record; `CodeOfOneBuildDurableObject`; DL15, DL30, DL38; the poll request and response fields for the card; the who-may-call-whom matrix; screen §11 card code.
 
 **What the owner sees:** Opening a box shows its code as it ran, with the lines that called and answered.
 
-**Files created:** `workbench/dev_log_machinery/dev_log_transformer/build_the_code_record.ts`, which writes the `CodeOfOneBuildDurableObject` code-record store.
+**Files created:**
 
-**Files changed:** `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts` (the code record is built before the copy is written); `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts` (card payload); `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (the card).
+- `workbench/dev_log_machinery/dev_log_transformer/build_the_code_record.ts`, which writes the code record into the copy as a generated module.
+- `workbench/run_store/code_of_one_build_durable_object.ts`, the SQLite code-record store that the dev log service Worker owns and exports.
+- `workbench/scripts/laptop_live_check/run_the_live_rows_for_the_code_card.ts`, the live-check ports, its own `--persist-to` folder for each program and `WRANGLER_REGISTRY_PATH`, built from the 10.1 world helpers.
 
-The code record keeps the places of each build beside its file texts and functions. The run store's copy of the places stays the source for the lines of a recording (Place, under table 1.2).
+**Files changed:**
+
+- `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts` (the build id is minted and written into the copy as `THE_BUILD_ID`; the code record is built before the copy is written)
+- `workbench/dev_log_machinery/dev_log_transformer/mark_every_moment_in_one_source_file.ts` (the start-up value call)
+- `workbench/dev_log_machinery/moment_kinds/function_went_in/mark_this_kind_in_source.ts` (`called_at_line`)
+- `workbench/dev_log_machinery/moment_kinds/function_came_out/mark_this_kind_in_source.ts` (`left_from_line`)
+- `workbench/dev_log_machinery/dev_log_runtime/push_dev_log_batch_to_dev_log_service.ts` (the code record's own deliveries)
+- `workbench/dev_log_service/wrangler.toml` (`CODE_RECORD_OF_ONE_BUILD` binding and `new_sqlite_classes` migration)
+- `workbench/workbench_program/wrangler.toml` (`CODE_RECORD_OF_ONE_BUILD` binding with `script_name = "workbench-dev-log-service"`)
+- `workbench/tests/gate/wrangler_for_gate_vitest.toml` (`CODE_RECORD_OF_ONE_BUILD` binding and migration)
+- `workbench/simulation_deploy/wrangler.simulation.dev_log_service.toml` (`CODE_RECORD_OF_ONE_BUILD` binding and migration)
+- `workbench/simulation_deploy/wrangler.simulation.workbench_program.toml` (`CODE_RECORD_OF_ONE_BUILD` binding with the simulation service's `script_name`)
+- `workbench/workbench_program/build_call_tree_layout_from_dev_log_lines.ts` (the card's code block and bands)
+- `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts` (card payload)
+- `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (the card)
+- `workbench/whiteboard/whiteboard_layout.css` (the card's code style)
+
+The code record keeps the places of each build beside its file texts, functions and start-up values. The run store's copy of the places stays the source for the lines of a recording (Place, under table 1.2).
 
 **Files forbidden:** registrar product files of piece 10.1.
 
-**Gate / machine:** MK28; card machine check that the drawn card holds the stored file text of that build.
+**Gate / machine:** `npm run workbench-gate`; MK28; 10.4-card; 10.4-card-no-record; `npx tsx workbench/scripts/laptop_live_check/run_the_live_rows_for_the_code_card.ts` (10.4-card-live).
 
-**Tests due now:** MK28.
+**Tests due now:** MK28 (its broken version switches the product's start-up value capture off inside the test), 10.4-card, 10.4-card-no-record and 10.4-card-live.
+
+| ID | Kind | Check |
+|---|---|---|
+| 10.4-card | machine | Given one kept attempt of the Bloom story from one build. When the card of box 1 is drawn from a poll with `call_id_whose_card_is_shown`. Then the drawn card's code block holds that build's stored file text for the function, every line numbered, and one band for each recorded moment of that call. Broken version: the product is switched inside the test to read the file text as it is now on disk instead of the stored build, and the row fails because the test edits the file after the build. |
+| 10.4-card-no-record | machine | Open the card of a box in a run saved before piece 10.4. The drawn card holds exactly `This attempt ran before the workbench kept its code.` and no code block. Broken version: the product is switched inside the test to show the "file has changed" sentence or an empty code block for such a run. |
+| 10.4-card-live | live | Run the Bloom story with the 10.3 terminal sender, then poll attempt 1 with box 1's card shown. The poll's `code_of_the_card_shown` holds the stored text of `handle_registrar_watched_request`'s file lines and at least one "◂ calls" band. The runner always stops what it started. |
 
 **EYE CHECK — 10.4:** Open a box. Look at the card: the code of that function, as it ran, and the marked lines.
 
 **Tests due later:** MK6–MK14, MK23, MK25, T22 → 10.5; MK15–MK22, MK26, T5, T6, T18 → 10.6; T9, T10, T13, T19, T20, T23, S1–S11 → 10.7; T1, T2, T21 → 10.8.
 
-**What it must not build:** object kinds; Stop; deploy.
+**What it must not build:** object kinds; Stop; deploy; an AI-call test.
 
 ---
 
 ### Piece 10.5 — What changed
+
+**Prerequisite:** piece 10.4's code record and card exist.
 
 **Rule families (orientation):** DL12, DL37; kinds of objects, fields, variables, getters, setters, saves, refusals.
 
@@ -906,23 +968,28 @@ The code record keeps the places of each build beside its file texts and functio
 
 **What the owner sees:** Old and new values on their lines. “Order #1” and “Order #2” told apart.
 
-**Files created:** one `moment_kinds/` folder per kind this piece adds.
+**Files created:** one `moment_kinds/` folder for each of the five kinds this piece adds: `constructor_born`, `getter_read`, `setter_write`, `field_changed`, `local_changed`; one gate spec plus its helper of the same name under `workbench/tests/gate/` for each of MK6–MK14, MK23 and MK25; `refuse_a_product_data_class_with_a_public_constructor.spec.ts` and its helper, holding the PR17 scan over every product data class and the fixture class with a public constructor that its broken version uses, for T22.
 
-**Files changed:** `workbench/dev_log_machinery/moment_kinds/list_of_moment_kinds.ts`; `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (card and box moments); `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts`; `workbench/tests/stories/harness/sample_watched_entry_for_hand_stories/sample_watched_business_handler.ts`.
+**Files changed:** `workbench/dev_log_machinery/moment_kinds/list_of_moment_kinds.ts`; `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (card and box moments); `workbench/workbench_program/build_call_tree_layout_from_dev_log_lines.ts` (the new kinds' box lines, card blocks and bands); `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts`.
 
 **Files forbidden:** registrar product files of piece 10.1.
 
-**Gate / machine:** MK6–MK14, MK23, MK25, T22.
+**Gate / machine:** MK6–MK14, MK23, MK25, T22. The rows are invoked from the runner the gate script already calls (`workbench/package.json`). Each new kind's broken version is made in memory as GT3 says; no test-only fault switch is built.
 
-**Tests due now:** those IDs, and 10.5-seed-watched.
+**Tests due now:** those IDs, and 10.5-seed-watched, 10.5-one-mark-per-record, 10.5-empty-change-entry-refused, 10.5-drawn-change-line, 10.5-changed-the-whole-way and 10.5-refused-the-whole-way. The offline check file `run_offline_checks_that_constructors_open_no_frame_and_this_arguments_new_target_and_default_parameters_behave_as_written.ts` gains its check that `constructor_born` is recorded for both constructors and attaches to the call that ran `new`: one line per object, written when the outermost constructor is done, carrying every constructor's arguments in chain order, in this piece, when the `constructor_born` kind exists. The gate specs also read: one syntax node is marked by exactly one kind; the drawn box line and the card block carry each new kind's `words_for_the_screen`; and a band's line number equals its moment's place row's line.
 
 | ID | Kind | Check |
 |---|---|---|
-| 10.5-seed-watched | machine | Run one attempt of each seed story. Every stored change and refusal is a table 1.4 kind with the new fields, and no moment is written by hand. Broken version: the seed still writes a moment by hand. |
+| 10.5-seed-watched | machine | The seed story's watched sample makes an object and changes it, so the row is not vacuous and its broken version can be switched on. Run one attempt of each seed story. Every stored change is a table 1.4 kind with the new fields, every refusal is a mark on its line, and no moment is written by hand. Broken version: the seed still writes a moment by hand. |
+| 10.5-one-mark-per-record | machine | A watched save returns `changes_saved`, and its caller returns the same answer on. Read the stored lines: exactly one `saved` mark, on the innermost function's `function_came_out` line. Broken version: the runtime forgets the records it has marked (the `WeakSet` is not consulted), so the caller's line gets a second `saved` mark. |
+| 10.5-empty-change-entry-refused | machine | A watched save returns `changes_saved` holding one entry with neither `old` nor `new`. Read the stored line and the drawn box: the stored mark's `reason_kind` is `change_entry_has_neither_old_nor_new`, and the drawn words are `a saved change had no old or new value`. Broken version: the entry is dropped silently. |
+| 10.5-drawn-change-line | machine | A watched save changes one row's `price` from 10 to 12, and the box of that call is drawn. The drawn box line for the change reads `price: 10 → 12`, the field, the old value, an arrow and the new value. Broken version: the box line shows only the new value (the old-value copy is switched off in the product). |
+| 10.5-changed-the-whole-way | machine | One watched save changes a field from an old value to a new one, one of them over 200 characters. Follow both values through the saved mark, the copy, the delivery, the store, the poll answer and the page's state to the words of the drawn card and the drawn box, every step made by the product and none by hand. Broken versions, one for each joint, each alone: the saved mark, the old value, the new value, the copy, the delivery, the store, the poll answer, the page's state, the box, the card. |
+| 10.5-refused-the-whole-way | machine | One watched call answers with a refusal. Follow the refusal kind through the refused mark, the copy, the delivery, the store, the poll answer and the page's state to the words of the drawn card and the drawn box, every step made by the product and none by hand. Broken versions, one for each joint, each alone: the refused mark, the refusal kind, the copy, the delivery, the store, the poll answer, the page's state, the box, the card. |
 
 **EYE CHECK — 10.5:** Open a run that changes an object. Look at the lines: old and new values; two objects of the same class carry two numbers.
 
-**Tests due later:** 10.6–10.8 rows.
+**Tests due later:** 10.6–10.8 rows; the live row that reads the real registrar save's change record, after registrar piece 6.2.
 
 **What it must not build:** branch, loop, wait and error kinds; Stop; deploy.
 
@@ -944,7 +1011,7 @@ The code record keeps the places of each build beside its file texts and functio
 
 **Gate / machine:** MK15–MK22, MK26, T5, T6, T18.
 
-**Tests due now:** those IDs.
+**Tests due now:** those IDs. The offline check files `run_offline_checks_that_a_generator_is_one_call_made_when_the_generator_function_is_called_and_finishes_when_the_generator_finishes.ts` and `run_offline_checks_that_a_call_finishes_when_its_work_has_settled_and_the_product_gets_back_the_same_promise.ts` gain, once each, a check that `threw` is recorded before `function_came_out`, in this piece, when the `threw` kind exists.
 
 **EYE CHECK — 10.6:** Walk a finished run. Look at a branch: the path taken. Look at a loop: the rounds. Look at an error: from the throw to the catch.
 
@@ -968,9 +1035,13 @@ The code record keeps the places of each build beside its file texts and functio
 
 **Files forbidden:** registrar product files of piece 10.1; a clock that writes `stopped`.
 
-**Gate / machine:** T9, T10, T13, T19, T20, T23, S1–S11.
+**Gate / machine:** T9, T10, T13, T19, T20, T23, S1–S11, 10.7-no-ending-record. The sending order T9 needs is built in piece 10.2, by 10.2-text-given-up.
 
-**Tests due now:** those IDs. S10 leaves a stuck story for 10 minutes and reads that it is still `running`. Broken version: a clock ends it. S11 restarts the workbench program while a story runs, presses Stop on the old run, and reads one `stopped` ending. Broken version: the restarted program cannot stop it, or a second run is opened. T23 reads the finished attempt unchanged and the alarm’s own kept run. Broken version: only `fetch` is wrapped, or the alarm’s lines are appended to the finished attempt.
+**Tests due now:** those IDs and 10.7-no-ending-record. S10 leaves a stuck story for 10 minutes and reads that it is still `running`. Broken version: a clock ends it. S11 restarts the workbench program while a story runs, presses Stop on the old run, and reads one `stopped` ending. Broken version: the restarted program cannot stop it, or a second run is opened. T23 reads the finished attempt unchanged and the alarm’s own kept run. Broken version: only `fetch` is wrapped, or the alarm’s lines are appended to the finished attempt.
+
+| ID | Kind | Check |
+|---|---|---|
+| 10.7-no-ending-record | machine | An attempt row whose recording key has no run-store object after the component's door has answered shows `no ending record`; an attempt whose workbench program restarted mid-run still shows `running`. Broken version: the product is switched inside the test to write `no ending record` at the program's start, and the restarted attempt shows it. |
 
 **EYE CHECK — 10.7:**
 
