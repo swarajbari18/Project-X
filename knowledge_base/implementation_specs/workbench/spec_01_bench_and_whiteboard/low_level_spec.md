@@ -93,9 +93,9 @@ Plan 1 is one plan file. The pieces below are translated in one pass, in this or
 ## How we will know it works
 
 **Each rule names its check.**
-- **Gate** means a locked test or machine check: a fixed starting state (Given), one action (When), and an exact expected result (Then).
+- **Gate** means a locked test or machine check: a fixed starting state (Given), one action (When), and an exact expected result (Then). Every test measures the effect itself: the stored row, the sent request, the drawn page, or the built file. It never believes a label the code reports about itself. Every test names the broken version it must fail on.
 - **Golden** means a named run is opened on the whiteboard, judged by looking, and written up in the run's note.
-- **Visual** means "The screens: what they do" must also say how it looks.
+- **Visual** means "The screens: what they do" must also say how it looks. No agent judges how a screen looks. A screen check is either a machine check on the page code and the poll answers, or an **EYE CHECK** line for the owner, saying the action and exactly what to look at.
 
 Green means the gate passes and the golden walkthroughs pass. Green on one and red on the other is broken.
 
@@ -122,18 +122,18 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | PR5 | Npm scripts at the repository root, named in product words: `workbench-on-laptop` (start the workbench program and the dev log service, each as its own `wrangler dev` program), `registrar-on-laptop` (start the Situation Registrar with `wrangler dev`), `registrar-story` (run one registrar story live and record it on Home), `workbench-gate` (run the gate), `workbench-story` (run one workbench story by hand). Each script calls Wrangler, `tsc`, Vitest, or one request to the running workbench program; there is no separate workbench-only CLI product. | Golden |
 | PR6 | `tsc --noEmit` must pass before the gate counts as green. `tsc` is TypeScript's own compiler. `--noEmit` means it checks the types and writes no files. | Gate |
 | PR7 | The JavaScript that runs is produced by esbuild, the bundler inside Wrangler. Nobody writes JavaScript by hand. Types do not exist once the code runs. | Gate |
-| PR8 | For a development-shaped Worker build, the consumer's `wrangler.toml` sets Wrangler's custom build command to the workbench package bin `run_workbench_compile_pipeline_before_wrangler` (PR18). That pipeline runs before Wrangler bundles. Production-shaped builds skip the pipeline and contain no dev log instrumentation runtime (DL8). | Gate |
+| PR8 | For a watched Worker build, the consumer's `wrangler.toml` sets Wrangler's custom build command to the workbench package bin `run_workbench_compile_pipeline_before_wrangler` (PR18). That pipeline runs before Wrangler bundles when DL31 says so. A beta or production build is made from the originals and contains no workbench file among its sources (DL8). | Gate |
 | PR8a | `tsc --noEmit` checks the original TypeScript sources on disk. The compile pipeline does not replace that check (PR6). The pipeline does not type-check the instrumented tree; esbuild bundles instrumented TypeScript without type-checking. | Gate |
 | PR8b | The compile pipeline does not require `main` to be named `worker.ts`. It instruments every `.ts` path in `ResolvedWatchPlan` (DL26, DL27), including files not reachable from `main`. Wrangler still bundles only modules reachable from the consumer's configured `main`. After the pipeline, modules on that import graph must resolve to the instrumented copies the pipeline wrote (DL31). The `main` path in `wrangler.toml` is unchanged between dev-shaped and production-shaped builds. | Gate |
 | PR9 | Each watched Worker keeps its own `wrangler.toml` and a Worker entry path named as `main` in that file. The entry file lives in the consumer project or test harness tree, not inside `dev_log_machinery/`. | Gate |
 | PR10 | Each watched Worker project keeps a `workbench.toml` beside its Worker files. Consumer root is that file's directory. Instrumentation discovers every `.ts` file under the root except built-in and configured ignores (DL26). Wrangler does not read `workbench.toml`. | Gate |
-| PR11 | Tend component modules must not import workbench. `went in` and `came out` are not hand-written (DL22, DL23). Only a consumer's Worker entry file and its private story door file may import workbench, and only to wrap the exported handler, wrap the exported Durable Object class, call a Durable Object through the recording door, and restore the recording for a story. Beta and production deploys of Tend use production-shaped builds with no instrumentation (DL8). | Gate |
-| PR12 | Day-to-day watching uses standard Cloudflare commands (`wrangler dev`, `wrangler deploy`). Instrumentation is triggered by Wrangler's custom build step (PR8), not by code in product `main` modules at runtime. | Gate |
+| PR11 | No file of a Tend component imports the workbench. The build step wraps, in the copy only, the default export and every exported class of the entry file, and adds the story door there only. Beta and production deploys of Tend are made from the originals with no instrumentation (DL8, DL31). | Gate |
+| PR12 | Day-to-day watching uses `wrangler dev`. A simulation deploy uses `wrangler deploy` with `WORKBENCH_STAGE=simulation` (DL31). Instrumentation is triggered by Wrangler's custom build step (PR8), not by code in product `main` modules at runtime. | Gate |
 | PR13 | Bloom and Bob live under `simulated_businesses/bloom/` and `simulated_businesses/bob/` at the repository root. Gate and story tests live inside each component's own folder (ST6). The published workbench package does not include simulated businesses or component gate tests. | Gate |
 | PR14 | Project-X dogfoods the workbench by building from `workbench/` in the same repository before the package is published. Workbench gate tests live under `workbench/tests/`. They use simulated businesses from the repository root. | Gate |
 | PR16 | Each top-level Tend component folder that has automated checks keeps its own `tests/gate/` and `tests/stories/`. The root repository gate command in PR5 runs the workbench gate for plan 1 and may grow to run per-component gates. | Gate |
 | PR15 | `workbench/future_workbench_product/` holds written scope only for workbench evolution **outside** plan 1: local evaluations as a secondary workbench use (path-to-function and thinking traces via reused dev log service and Durable Object SQLite, simpler workflow read surface), standalone product packaging beyond dogfooding, interactive line debugger with pause and step like an IDE, and branch predicates as a separate product experiment if ever re-opened. Plan 1 **does** ship the full instrumentation catalog (DL25), depth views (DL10, DL28), and whiteboard drill-in (WB21). | Gate |
-| PR17 | Tend data classes use `static create(...)` with runtime validation and a `private constructor`. Gate tests refuse new product data classes that expose a public constructor without `create`. Instrumentation still logs constructor entry so a bypass of `create` is visible on the whiteboard. | Gate |
+| PR17 | A class that only holds data has a private constructor and a `static create` that checks every input. Classes that hold state are not bound by this. Gate tests refuse a new product data class that exposes a public constructor without `create`. Instrumentation still logs the object birth so a bypass of `create` is visible on the whiteboard. | Gate |
 | PR18 | The published workbench package exposes one npm bin, `run_workbench_compile_pipeline_before_wrangler`, implemented by `compile_pipeline_command_entry.ts`. Each watched consumer sets `wrangler.toml` `[build].command` to that bin name and `[build].cwd` to the consumer root (PR10). Plan 1 passes no argv to the bin. | Gate |
 
 ### 2. The config (CFG)
@@ -144,7 +144,7 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | CFG2 | There are two profiles. The quiet laptop profile runs a subset. The full simulation profile runs everything, including the simulation controls of WB19. The full profile can be used on real Cloudflare, and on the laptop when Swaraj chooses. | Gate and Golden |
 | CFG3 | Plan 1 has no settings page. Readable config files, with comments in plain English and names in product words, are the source of truth. | Gate |
 | CFG4 | Changing profile needs a restart or a documented command. There is no hidden switch while running. | Golden |
-| CFG5 | The config keys for logging must match DL10. | Gate |
+| CFG5 | The recording keys of the profile match DL16, DL28 and DL29. The build step writes those recording settings into the watched copy. | Gate |
 | CFG6 | Profile `laptop_quiet` sets `whether_scratch_watches_are_allowed` to on. Profile `full_simulation` sets it to off. When off, tier 2 is forbidden (WR8). | Gate |
 
 **Config profile behaviour.** Laptop and simulation use the same code. Profiles turn parts on or off. There is no settings page in plan 1. Config keys use snake_case and product-purpose names.
@@ -158,13 +158,14 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | `whether_stories_auto_start_when_bench_starts` | Whether a story starts without a click | off | off, may be set on |
 | `whether_whiteboard_polls_run_store_during_live_run` | Whether the page asks for new lines during a live run | on | on |
 | `how_many_milliseconds_between_whiteboard_polls` | How often the page asks | 500 | 500 |
-| `which_stage_rules_apply_to_dev_log_depth` | Which stage's logging rules apply (DL10) | `development` | `simulation` |
-| `whether_all_moment_kinds_are_recorded` | When on, development and simulation record every injected moment (DL28). Gate and component tests use on. | on | on |
-| `which_view_depth_on_whiteboard` | Which moments the live page draws: `surface`, `detail_1`, or `detail_2` (DL28). Stored lines are unchanged; only the view filter changes. Simulation may stay on `surface` until drill-in is built; screen parts 6–12 describe the **detail** map. No extra on-map copy is required for `surface` in plan 1. | `detail_2` | `surface` |
-| `whether_detail_lines_are_stored_in_run_store` | Whether detail moments are kept in the run store | on | on |
-| `maximum_moment_lines_per_watched_call` | After this count for one call tree branch, machinery stops recording more moments for that call and emits `moment_cap_reached` (DL29). | a locked value in gate tests | same |
-| `maximum_loop_iterations_logged_per_loop` | Per loop per call, after this many `loop_iteration` lines, machinery emits `loop_iteration_capped` (DL29). | a locked value in gate tests | same |
+| `whether_all_moment_kinds_are_recorded` | The only recording switch (DL16). Off means no recording opens. Gate and component tests use on. | on | on |
+| `which_view_depth_on_whiteboard` | Which moments the live page draws: `surface`, `detail_1`, or `detail_2` (DL28). Stored lines are unchanged; only the view filter changes. Simulation may stay on `surface` until a component is opened; screen parts 6–12 describe the **detail** map. No extra on-map copy is required for `surface` in plan 1. | `detail_2` | `surface` |
+| `maximum_moment_lines_per_watched_call` | After 10,000 lines made directly by one call, that call records only its own ending and writes `moment_cap_reached` (DL29). | 10000 | 10000 |
+| `maximum_loop_iterations_logged_per_loop` | After 500 rounds of one loop in one call, nothing inside later rounds is recorded. Callbacks run by one outside call count as rounds (DL29). | 500 | 500 |
 | `whether_scratch_watches_are_allowed` | Whether tier 2 scratch watches may use the in-memory buffer (WR8) | on | off |
+| `known_secret_field_names_for_redaction` | Field names whose values are hidden while a copy is made (DL30). A program may also list names that are not secrets in its `workbench.toml`. | the same list in both profiles (DL30) | the same list in both profiles (DL30) |
+| `maximum_unsent_bytes_held_by_one_program` | If one program holds more than this of unsent lines, it records only call endings until a delivery is accepted, and writes `moment_cap_reached` (DL40). | 32 MiB | 32 MiB |
+| `maximum_temporary_line_bytes_kept_by_the_log_service` | The log service keeps at most this of temporary lines. When memory is full, new lines are refused and the page says so (WR11). | 64 MiB | 64 MiB |
 | `path_to_story_registry_markdown_file` | Where the stories are listed | `story_registry.md` | `story_registry.md` |
 | `which_story_id_to_run_when_i_trigger_manual_run` | The story the manual run starts | empty until chosen | empty until chosen |
 | `list_of_story_ids_allowed_on_this_profile` | Which stories may run. Empty means all | empty | empty |
@@ -173,10 +174,12 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | `whether_tests_use_movable_clocks_instead_of_wall_clock` | True on the laptop and in the simulation | true | true |
 | `default_clock_identifier_for_tests_that_omit_one` | Optional. A test should name its clock in its Given instead | not set | not set |
 
+**Two keys are not in a profile.** The profile holds neither `which_stage_rules_apply_to_dev_log_depth` nor `whether_detail_lines_are_stored_in_run_store`. Recording is one switch, `whether_all_moment_kinds_are_recorded` (DL16); the view depth changes only what is drawn (DL28) and never stops a detail line being stored.
+
 **Where the bench profile files live.**
 - `workbench/config/profiles/profile_for_laptop_with_quiet_simulation.jsonc` — profile id **`laptop_quiet`** (`which_simulation_profile_is_active` value).
 - `workbench/config/profiles/profile_for_full_simulation_on_laptop_or_cloud.jsonc` — profile id **`full_simulation`**.
-- The active profile is chosen by the environment variable **`WORKBENCH_ACTIVE_PROFILE`** set to `laptop_quiet` or `full_simulation`. Gate and `wrangler dev` document this variable; `workbench/config/which_profile_is_active.env` may duplicate it for local convenience but is not canonical.
+- The active profile is chosen by the environment variable **`WORKBENCH_ACTIVE_PROFILE`** set to `laptop_quiet` or `full_simulation`. The build step reads that variable and writes the recording settings of that profile into the watched copy. Gate and `wrangler dev` document this variable; `workbench/config/which_profile_is_active.env` may duplicate it for local convenience but is not canonical.
 - Config format is **`.jsonc`** with comments in plain English (CFG3).
 - Wrangler's own settings file holds Cloudflare connection settings only. Bench behaviour switches stay in workbench config files.
 
@@ -197,7 +200,7 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | CL1 | On the laptop and in the simulation, no code reads the real time for business logic. All time comes from named clocks that the workbench provides. | Gate |
 | CL2 | A test's Given may set one clock or several, each to its own instant, independently. | Gate |
 | CL3 | Several clocks may exist in one run. Moving clock A must not change clock B, unless the test also sets B. | Gate |
-| CL4 | Every alarm and timer says which clock it uses. It fires by that clock's current instant. | Gate |
+| CL4 | Every alarm and timer says which clock it uses. It fires by that clock's current instant. The exception is a Durable Object alarm, which uses real time (open item 5, piece 10.8 owner step). | Gate |
 | CL5 | Beta and production use the real time only. The gate does not move a clock there. | Gate |
 | CL6 | A clock must not move to an instant before its current instant. A test or story may move a clock backward only if its locked Given names that clock, says backward motion is allowed, and cites one story ID. Without that, the step is refused. | Gate |
 
@@ -208,9 +211,9 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 - `read_time(clock_identifier)`: the only way code under test asks the time.
 - `set_time_in_test(clock_identifier, instant)`: sets that one clock. Used in a Given, and by the story runner.
 - `advance_time_on_clock(clock_identifier, duration)`: moves that one clock forward, without moving another.
-- The backward step is refused unless the call carries `story_allows_backward_time_on_this_clock: true`, "or an equivalent long product flag tied to a named story id in the plan".
+- The backward step is refused unless the call carries `story_allows_backward_time_on_this_clock: true` and names the story id whose locked Given allows that backward step.
 
-**Alarms.** A Durable Object alarm uses real time. `runDurableObjectAlarm` runs an alarm at once in tests only. The deployed simulation needs a workbench-owned way to fire an alarm by a named clock. That mechanism is not locked in this plan.
+**Alarms.** A Durable Object alarm uses real time (open item 5, piece 10.8 owner step). `runDurableObjectAlarm` runs an alarm at once in tests only. The deployed simulation needs a workbench-owned way to fire an alarm by a named clock. That mechanism is not locked in this plan.
 
 ### 5. The gate (GT)
 
@@ -218,7 +221,7 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 |---|---|---|
 | GT1 | Tests come first. The implementing agent writes the test files from this plan's test tables. A manifest is made from them: one line per test, holding the test ID, the input and the expected result. | Gate |
 | GT2 | Test-ID audit: every test ID in the plan exists exactly once in the code. None is added, removed or renamed without a change to the plan. | Gate |
-| GT3 | Flip check: with an expected value deliberately made wrong, the test must fail. | Gate |
+| GT3 | Flip check: with an expected value deliberately made wrong, the test must fail. The broken version is switched on inside the test itself; no saved copy of old code is read. | Gate |
 | GT4 | Any difference between the manifest and the plan fails the gate. It is not negotiated. | Gate |
 | GT5 | Forbidden-call scan: where the plan says who may call whom, a machine checks it. Example: a component's code must not import the run store (RS3). | Gate |
 | GT6 | Tests run inside Cloudflare's test environment, which is Vitest with Cloudflare's Workers integration. They do not run in plain Node alone. | Gate |
@@ -226,7 +229,9 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | GT8 | The movable clocks are active for every gate run that touches time (CL1). | Gate |
 | GT9 | One documented command, run on the laptop, runs the whole workbench gate. | Golden |
 | GT10 | Before each gate test invokes product code, the test harness under that component's `tests/gate/` **calls** `workbench/starters/` (WR2, WR3, WR4, DL17, DL18): `begin_tier_1_watched_recording_for_thing` with thing name equal to that test's manifest id (WR4), product code inside the callback, then `end_tier_1_watched_recording_with_outcome` in a `finally` while tier 1 recording context is still active. The harness must not duplicate ceremony inline. | Gate |
-| GT11 | A development-shaped Worker bundle contains instrumentation for every function in the watched globs listed in that Worker's `workbench.toml` (PR10). Gate tests assert that those globs match what the plan manifest expects. A production-shaped bundle contains none. | Gate |
+| GT11 | A watched build has marks in every `.ts` file that DL26 lists. A beta or production build is made from the originals and has none (DL8). | Gate |
+
+**The gate's locked id list lives in three places at once:** `gate_test_manifest.tsv`, `locked_gate_manifest_correlation.ts` and the hardcoded `LAW_ROWS` in `run_gate_manifest_audit.ts`. All three change together, or GT2 and GT4 fail.
 
 The gate runs on the laptop only in plan 1, not on a build server.
 
