@@ -445,15 +445,16 @@ The data of a step is read from its own line (RS5).
 |---|---|---|
 | WR1 | Tier 1 watched recordings appear on the home screen as attempt tiles and are kept forever. Tier 2 scratch watches use the run page while open and never appear as attempt tiles on the home screen. | Gate |
 | WR2 | The workbench program assigns the next attempt number for a thing when a tier 1 starter begins. Attempt numbers never restart for that thing. | Gate |
-| WR3 | For each tier 1 attempt, the starter mints a new unique recording key with a time-ordered string generator (ULID or UUID version 7) before any watched product code runs. Two attempts never share a recording key. | Gate |
+| WR3 | For each tier 1 attempt, the starter mints a new unique recording key with UUID version 7 before any watched product code runs. Two attempts never share a recording key. | Gate |
 | WR4 | The gate test harness is a tier 1 starter for each gate test it runs. For each test, the thing name equals that test's test id from the plan manifest. One execution of that test is one new attempt on that test's row. | Gate |
 | WR5 | When the gate command runs many tests, each test receives its own recording key, its own attempt on its own row, and its own `run ended` line. | Gate |
-| WR6 | When tier 1 execution ends, the starter sends one `run ended` line (DL18). The workbench never marks a tier 1 run finished, error, or stopped without that line. | Gate |
-| WR7 | When code in a Durable Object runs in a different isolate from the Worker that opened the tier 1 recording, a workbench-owned logging door wrapper around that component's exported method entries restores the same recording context before the product method runs. Product method parameters stay unchanged. | Gate |
+| WR6 | When tier 1 execution ends, the starter sends one `run ended` line (DL18), except when a person stops the story: then the workbench program writes `run ended: stopped` itself (WR12). The workbench never marks a tier 1 run finished, error, or stopped without that line. | Gate |
+| WR7 | A call into another watched program carries the recording by itself. The mark on the outside call adds it. A door value that came from outside is always removed. Product method parameters stay unchanged. | Gate |
 | WR8 | With profile `laptop_quiet`, tier 2 scratch watches are allowed (CFG6). With profile `full_simulation`, tier 2 is not allowed; batches without recording context do not open a scratch watch and do not append to the run store. Profile `full_simulation` still runs tier 1 story and gate executions with full dev log: each story run or gate run is one new attempt with one new recording key and one run store object, same as on the laptop. | Gate |
 | WR9 | Stopping the dev log service process or redeploying it deletes every tier 2 in-memory buffer. Tier 2 scratch watches do not survive that restart. | Gate |
-| WR10 | Workbench machinery mints opaque unique strings with one time-ordered generator in `mint_time_ordered_unique_string.ts` (ULID or UUID version 7 — pick at translate time): tier 1 recording keys (WR3) and tier 2 ephemeral watch keys (DL34). Starters call through `mint_tier_1_recording_key`; the handler wrap calls the runtime file for tier 2 only. Rejected: duplicate generators outside that module. | Gate |
-| WR11 | Each watched HTTP invocation that opens tier 2 without a tier 1 starter mints a new ephemeral watch key. Re-running the same command or URL starts a new scratch watch. Tier 2 has no attempt number. The user may open multiple scratch tabs at once to compare watches. Scratch watching ends when the user closes the scratch tab: the workbench program deletes that buffer and stops polling. Tier 2 machinery must not emit `run ended`. The bar must not wait for `run ended` on tier 2. | Gate |
+| WR10 | Keys are UUID version 7. Workbench machinery mints them with one generator in `mint_time_ordered_unique_string.ts`: tier 1 recording keys (WR3) and tier 2 ephemeral watch keys (DL34). Starters call through `mint_tier_1_recording_key`; the handler wrap calls the runtime file for tier 2 only. Rejected: duplicate generators outside that module. | Gate |
+| WR11 | Each watched HTTP invocation that opens tier 2 without a tier 1 starter mints a new ephemeral watch key. Re-running the same command or URL starts a new scratch watch. Tier 2 has no attempt number. The user may open multiple scratch tabs at once to compare watches. The log service keeps at most 64 MiB of temporary lines. A temporary run stays until its tab is closed or the service stops. When memory is full, new lines are refused and the page says so. Scratch watching ends when the user closes the scratch tab: the workbench program deletes that buffer and stops polling. Tier 2 machinery must not emit `run ended`. The bar must not wait for `run ended` on tier 2. | Gate |
+| WR12 | A story can be stopped from the terminal and from the page. Both use `POST /workbench/stop_story_run`, with the recording key or the id the terminal made for this start. | Gate |
 
 ### 8. The whiteboard (WB)
 
@@ -466,10 +467,10 @@ These rules come from the requirements in `environments_simulation_and_whiteboar
 | WB5 | Nothing needs the terminal. | Golden |
 | WB6 | It shows which function called which, in this run, because the path differs from run to run. | Golden |
 | WB7 | Those links can be seen as the run happens. The page takes its lines from the run store or the ephemeral buffer (RS4). Calls appear as soon as their order is known. Inner calls may arrive before the calls that started them, and the page still shows tree order (DL11). Tier 2 uses the same run page layout as tier 1. | Golden |
-| WB8 | The full data of any step can be read after the run. | Golden |
+| WB8 | The data of a step is read from its own line. | Golden |
 | WB9 | In a simulation, agents appear as components too. | Golden |
-| WB10 | Tend product modules do not import workbench. A broken whiteboard cannot stop Tend. Tend may list the workbench package as a devDependency. The Worker entry file and the private story door file may import workbench as PR11 allows. | Gate |
-| WB21 | The run-page card shows TypeScript source as it was when the attempt ran. It highlights lines tied to recorded `moment_kind` values: nested calls, returns, `threw`, `await_suspended`, `yield_suspended`, `branch_taken`, getters, setters, and `local_changed` when view depth allows (DL28). Fold and pile controls keep detail 2 readable (WB20). The plan does not ship an IDE debugger with pause at arbitrary bytecode. | Gate and Visual |
+| WB10 | Tend product modules do not import workbench. A broken whiteboard cannot stop Tend. Tend may list the workbench package as a devDependency. The original Worker entry file and the original story files import nothing from the workbench. The build step wraps, in the copy only, the default export and every exported class of the entry file, and adds the story door there only. | Gate |
+| WB21 | The run-page card shows TypeScript source as it was when the attempt ran, from the code record of that build (DL38). It highlights lines tied to recorded kinds of table 1.4 when view depth allows (DL28): nested calls, returns, loops, object births, `caught`, field changes, `threw`, waits, branches, getters, setters, and `local_changed`. Fold and pile controls keep detail 2 readable (WB20). The plan does not ship an IDE debugger with pause at arbitrary bytecode. | Gate and Visual |
 | WB11 | It says what it does not know: a line missing, a call cut short, a step still running. | Golden |
 | WB13 | Pressing next changes the screen within a tenth of a second. **Gate check WB13-a** measures client apply-path latency in Vitest (no browser). A golden stopwatch walk is additional, not a substitute. | Gate |
 | WB18 | A word always carries the state, and colour only supports it. Red is used only for what failed. | Golden and Visual |
@@ -521,34 +522,35 @@ The repository layout is **product-driven**, not `backend/` or `frontend/`. The 
 | Whiteboard page (browser) | Workbench program HTTP routes on same origin only | Run store, dev log service, `ephemeral_scratch_buffer`, simulated businesses, Durable Object SQLite from product paths |
 | Workbench program | Run store (tier 1 reads), dev log service binding (tier 2 read/delete), catalog DO, starters binding ceremony routes | Append dev log batches (RS3); browser-exposed batch URLs |
 | Dev log service | Run store append path, `ephemeral_scratch_buffer/` | Whiteboard, starters, browser |
-| Watched Workers (runtime + `dev_log_call`) | Dev log machinery → `env.DEV_LOG_SERVICE.fetch` (DL35) | Run store (RS3); workbench whiteboard |
+| Watched Workers (runtime marks in the copy) | Dev log machinery → `env.DEV_LOG_SERVICE`. From piece 10.2 this is the private entrypoint `ReceiveDevLogLines` (DL35). Until piece 10.2 the copy still POSTs a batch to the open address. The test that fails until 10.2 is T14. | Run store (RS3); workbench whiteboard; importing workbench from product files |
 | Starters | Workbench program (attempt number, metadata), recording context machinery, watched code entry | Run store append, whiteboard, page |
 | Simulated businesses module | Its own storage only | Other components' stores except through explicit test APIs |
 | Files under a component's `tests/gate/` | Starters, simulated businesses, clocks, bench Workers as that component's tests name | Product code under test importing another business's store |
 | Files under a component's `tests/stories/` | Story runner, starters, simulated businesses, as each story test names | — |
-| Tend product components | Product APIs only | Run store, workbench program, whiteboard, dev log service internals (WB10) |
+| Tend product components | Product APIs only | Run store, workbench program, whiteboard, dev log service internals, any workbench import (WB10, PR11) |
 
-**Wrangler binding names (locked).** Use explicit `wrangler.toml` **service** and **durable_object** bindings (not public HTTP) unless a later gate test locks `ctx.exports` loopback for one Worker.
+**Wrangler binding names (locked).** Use explicit `wrangler.toml` **service** and **durable_object** bindings (not public HTTP). No gate test locks `ctx.exports` loopback for one Worker.
 
 | Binding name in `env` | Target | Used by |
 |---|---|---|
-| `DEV_LOG_SERVICE` | Dev log service Worker | Watched Workers batch append (DL35); workbench program tier 2 read/delete |
+| `DEV_LOG_SERVICE` | Dev log service Worker, entrypoint `ReceiveDevLogLines` (DL35) | Watched Workers batch append (DL35); workbench program tier 2 read/delete |
 | `RUN_STORE` | Run store Durable Object class | Dev log service tier 1 append; workbench program tier 1 read |
 | `WORKBENCH_HOME_CATALOG` | Home catalog Durable Object class | Workbench program files 2–6, 15 |
-| `DEV_LOG_COORDINATOR` | Dev log coordinator Durable Object class | Dev log service internal coordinator |
 | `WORKBENCH_PROGRAM` | Workbench program Worker | Gate harness and `workbench/starters/` ceremony (GT10); not the browser |
 | `SITUATION_REGISTRAR_STORIES` | Entrypoint `RegistrarStoryEntrypoint` of Worker `situation-registrar-watched-consumer` | Workbench program story run (`run_component_story_through_private_door.ts`); never bound in beta or production |
 
-**Durable Object singleton id strings (locked).** `workbench_home_catalog_singleton` for catalog; `dev_log_coordinator_singleton` for coordinator. Run store uses **`idFromName(recording_key)`** per attempt, not a singleton.
+**Durable Object singleton id strings (locked).** `workbench_home_catalog_singleton` for catalog. Run store uses **`idFromName(recording_key)`** per attempt, not a singleton.
+
+**The coordinator is removed (DL32).** The dev log coordinator is removed with its ledger. Nothing under `workbench/` or `situation_registrar/` names `DEV_LOG_COORDINATOR` or `DevLogServiceCoordinator`. The class file and its gate helper are deleted; the binding and its migration entry are removed from the wrangler files that declare it, and the simulation config gets a `deleted_classes` migration because the simulation deployed it. The gate's `DL32-a` row is removed: the store's own "already saved" is kept by RS6-a and T8 (DL32).
 
 **`wrangler.toml` binding sketch (plan 1, explicit names).** Each Worker names bindings exactly as the table above. Durable Object **classes** export from their module files; **service** bindings point at sibling Workers. Run-store stub access always uses `env.RUN_STORE.idFromName(recording_key)` — never a fixed singleton id.
 
 | Consumer Worker | `[[durable_objects.bindings]]` / `[[services]]` |
 |---|---|
-| Dev log service | `DEV_LOG_COORDINATOR` → coordinator class; `RUN_STORE` → run-store class; (no browser routes) |
-| Workbench program (laptop three-process) | `WORKBENCH_HOME_CATALOG` → catalog class; `RUN_STORE` → run-store class with **`script_name = "workbench-dev-log-service"`** (append and read share dev log service’s run-store namespace); `DEV_LOG_SERVICE` → dev log service Worker; **service binding to watched consumer WorkerEntrypoint** for Bloom story invoke (piece 10) |
+| Dev log service | `RUN_STORE` → run-store class; (no browser routes). |
+| Workbench program (laptop three-process) | `WORKBENCH_HOME_CATALOG` → catalog class; `DEV_LOG_SERVICE` → dev log service Worker. Until piece 10.3, `RUN_STORE` is the workbench program's own run-store class, with no `script_name`, so old saved runs stay readable. Piece 10.3 adds `script_name = "workbench-dev-log-service"` and keeps old runs readable by looking in the shared store first, then in the old one. The test that fails until 10.3 is LW10. Story invoke uses **service binding to watched consumer WorkerEntrypoint** from piece 10.3. |
 | Workbench program (Vitest pool / single-worker harness) | May use loopback `RUN_STORE` on the same Worker when `script_name` is not used; does not replace laptop three-process law |
-| Watched consumer | `DEV_LOG_SERVICE` → dev log service Worker only for batch append (DL35); **named `WorkerEntrypoint`** for story invoke from workbench program (piece 10) |
+| Watched consumer | `DEV_LOG_SERVICE` (entrypoint `ReceiveDevLogLines`, DL35) → dev log service Worker only for batch append; **named `WorkerEntrypoint`** for story invoke from workbench program, from piece 10.3 |
 
 `ctx.exports` auto-bindings (compatibility_date ≥ 2025-11-17) may supplement loopback in tests; **plan 1 ships the explicit table above** so gate fixtures do not depend on preview-only behaviour.
 
