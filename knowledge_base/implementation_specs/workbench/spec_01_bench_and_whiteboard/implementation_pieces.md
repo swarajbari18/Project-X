@@ -823,6 +823,197 @@ The order is forced by the data: the types before every reader and writer; the c
 
 ### Piece 10.3 — Stories on Home
 
+**Rule families (orientation):** RS1, RS7, RS8, RS9, RS10, WR1–WR6, WR10, DL18, GT10; Laptop live watch E, H; private door.
+
+**Law lines:** point E; story run H; LW10–LW13 word for word; RS9 old runs stay readable; screen §3.1, §3.36 and §3.42 (the filter line and Run again).
+
+**What the owner sees:** Two attempts of the Bloom story on Home, kept after a restart. His old saved runs still open with their maps. Run again on the story's Home row starts the same run again.
+
+**Files created:** `situation_registrar/registrar_story_entrypoint_for_workbench.ts` (the private story door).
+
+**Files changed:**
+
+- `workbench/workbench_program/wrangler.toml` (`RUN_STORE` gets `script_name = "workbench-dev-log-service"`, and the story binding is added)
+- `workbench/workbench_program/serve_workbench_program_worker.ts`
+- `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts`
+- `workbench/workbench_program/apply_run_ended_outcome_to_attempt_metadata.ts`
+- `workbench/workbench_program/read_tier_1_or_tier_2_watch_lines_for_page.ts`
+- `workbench/workbench_program/join_the_fragments_of_each_dev_log_line_into_one_line.ts` (kept for old runs only)
+- `workbench/workbench_program/run_component_story_through_private_door.ts`
+- `workbench/workbench_program/start_tier_1_thing_again_from_workbench.ts`
+- `workbench/workbench_program/things_the_workbench_can_run_again.ts`
+- `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts`
+- `workbench/tests/stories/harness/sample_watched_entry_for_hand_stories/sample_watched_business_handler.ts`
+- root `package.json` (`registrar-story`)
+
+**Files forbidden:** the same registrar product files as piece 10.1, except the story entrypoint the law names; never delete `.wrangler/state`, seed data, or the old local run-store files.
+
+**Gate / machine:** LW10, LW11, LW12, LW13; T16; `npm run workbench-gate`; `npm run registrar-story` twice.
+
+**Tests due now:** LW10–LW13, T16, 10.3-run-store-down, 10.3-both-down, 10.3-seed-runs-end, 10.3-run-again and 10.3-files-filter.
+
+| ID | Kind | Check |
+|---|---|---|
+| 10.3-seed-runs-end | machine | Seed one attempt of each seed story, then open Home. Each attempt shows its ending word, never `running`, and the stored run's last line is `run ended` with the same outcome. Broken version: an attempt shows running forever, or the stored run has no ending. |
+| 10.3-run-store-down | machine | Run store only down: poll words exactly `The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.` Broken version: one shared “could not reach” sentence, or an empty screen that reads as “nothing ran”. |
+| 10.3-both-down | machine | Both down: poll words exactly `The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.` Broken version: one shared “could not reach” sentence, or an empty screen that reads as “nothing ran”. |
+| 10.3-run-again | machine | Run the Bloom story once. Press Run again on its Home row. Read Home and the catalog: a new running attempt appears, and it is attempt 2 with a new recording key. Broken version: Run again starts nothing, or reuses the first attempt's recording key. |
+| 10.3-files-filter | machine | Open Home. Read the filter line: exactly three choices, `what ran today`, `all stories` and `other tests`. Broken version: a `files` choice is drawn. |
+
+T17, due in piece 10.2, opens a run saved before the new form and reads the same boxes. Broken version: the old table is not read, or a new run is read through the old-run join. `join_the_fragments_of_each_dev_log_line_into_one_line.ts` reads old runs only.
+
+**EYE CHECK — 10.3:** Run `npm run registrar-story`. Look at Home: a new attempt appears. Open it: the steps inside the registrar, including the save. Run it again: the full steps again. Restart the programs. Look at an old saved run: it still opens with its map.
+
+**Tests due later:** MK28 → 10.4; change kinds → 10.5; other kinds → 10.6; Stop and alarms → 10.7.
+
+**What it must not build:** the code card; object kinds; Stop; alarms; deploy. Point E belongs here, not in 10.1.
+
+---
+
+### Piece 10.4 — The code beside it
+
+**Rule families (orientation):** DL38, WB21.
+
+**Law lines:** place record; `CodeOfOneBuildDurableObject`; screen §11 card code.
+
+**What the owner sees:** Opening a box shows its code as it ran, with the lines that called and answered.
+
+**Files created:** `workbench/dev_log_machinery/dev_log_transformer/build_the_code_record.ts`, which writes the `CodeOfOneBuildDurableObject` code-record store.
+
+**Files changed:** `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts` (the code record is built before the copy is written); `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts` (card payload); `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (the card).
+
+The code record keeps the places of each build beside its file texts and functions. The run store's copy of the places stays the source for the lines of a recording (Place, under table 1.2).
+
+**Files forbidden:** registrar product files of piece 10.1.
+
+**Gate / machine:** MK28; card machine check that the drawn card holds the stored file text of that build.
+
+**Tests due now:** MK28.
+
+**EYE CHECK — 10.4:** Open a box. Look at the card: the code of that function, as it ran, and the marked lines.
+
+**Tests due later:** MK6–MK14, MK23, MK25, T22 → 10.5; MK15–MK22, MK26, T5, T6, T18 → 10.6; T9, T10, T13, T19, T20, T23, S1–S11 → 10.7; T1, T2, T21 → 10.8.
+
+**What it must not build:** object kinds; Stop; deploy.
+
+---
+
+### Piece 10.5 — What changed
+
+**Rule families (orientation):** DL12, DL37; kinds of objects, fields, variables, getters, setters, saves, refusals.
+
+**Law lines:** table 1.4 for those kinds; table 1.3 object copy; PR17 `create` for data-only classes.
+
+**What the owner sees:** Old and new values on their lines. “Order #1” and “Order #2” told apart.
+
+**Files created:** one `moment_kinds/` folder per kind this piece adds.
+
+**Files changed:** `workbench/dev_log_machinery/moment_kinds/list_of_moment_kinds.ts`; `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (card and box moments); `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts`; `workbench/tests/stories/harness/sample_watched_entry_for_hand_stories/sample_watched_business_handler.ts`.
+
+**Files forbidden:** registrar product files of piece 10.1.
+
+**Gate / machine:** MK6–MK14, MK23, MK25, T22.
+
+**Tests due now:** those IDs, and 10.5-seed-watched.
+
+| ID | Kind | Check |
+|---|---|---|
+| 10.5-seed-watched | machine | Run one attempt of each seed story. Every stored change and refusal is a table 1.4 kind with the new fields, and no moment is written by hand. Broken version: the seed still writes a moment by hand. |
+
+**EYE CHECK — 10.5:** Open a run that changes an object. Look at the lines: old and new values; two objects of the same class carry two numbers.
+
+**Tests due later:** 10.6–10.8 rows.
+
+**What it must not build:** branch, loop, wait and error kinds; Stop; deploy.
+
+---
+
+### Piece 10.6 — How it decided, repeated, waited and failed
+
+**Rule families (orientation):** DL25, DL29; remaining kinds; limits.
+
+**Law lines:** table 1.4 remaining kinds; DL29 limits; screen §10 step is every recorded moment.
+
+**What the owner sees:** The path taken, rounds of a loop, waits, an error from where it was thrown to where it was caught.
+
+**Files created:** one `moment_kinds/` folder per remaining kind; `workbench/dev_log_machinery/dev_log_runtime/keep_within_the_limits.ts`.
+
+**Files changed:** `workbench/dev_log_machinery/moment_kinds/list_of_moment_kinds.ts`; `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (walk steps); `workbench/whiteboard/handle_walk_and_map_keyboard.ts`.
+
+**Files forbidden:** registrar product files of piece 10.1.
+
+**Gate / machine:** MK15–MK22, MK26, T5, T6, T18.
+
+**Tests due now:** those IDs.
+
+**EYE CHECK — 10.6:** Walk a finished run. Look at a branch: the path taken. Look at a loop: the rounds. Look at an error: from the throw to the catch.
+
+**Tests due later:** 10.7 and 10.8 rows.
+
+**What it must not build:** Stop; alarms; deploy.
+
+---
+
+### Piece 10.7 — When something goes wrong
+
+**Rule families (orientation):** DL18, DL39, DL40, DL42, DL43, WR11, WR12, RS10.
+
+**Law lines:** stop text and cases; send while running; missing-line words; memory full; alarm option that gives the late alarm its own kept run joined to the story; T23.
+
+**What the owner sees:** He stops the log service during a story, and the page says how many lines are missing. A stuck story stops from the terminal or from Stop on the page. No clock stops it. An alarm that rings after its story has ended is its own kept run.
+
+**Files created:** none beyond the modules the law names.
+
+**Files changed:** `workbench/workbench_program/serve_workbench_program_worker.ts` (the stop route); `workbench/dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope.ts` (the alarm join fields); `workbench/dev_log_machinery/dev_log_runtime/hold_dev_log_lines_until_send.ts` and `push_dev_log_batch_to_dev_log_service.ts` (DL43); `workbench/run_store/tier_1_run_store_durable_object.ts` (RS10); `workbench/whiteboard/render_run_strip_from_tick_payload.ts` (the Stop button); `workbench/whiteboard/apply_poll_tick_json_to_screen.ts` (page words for missing lines and full memory).
+
+**Files forbidden:** registrar product files of piece 10.1; a clock that writes `stopped`.
+
+**Gate / machine:** T9, T10, T13, T19, T20, T23, S1–S11.
+
+**Tests due now:** those IDs. S10 leaves a stuck story for 10 minutes and reads that it is still `running`. Broken version: a clock ends it. S11 restarts the workbench program while a story runs, presses Stop on the old run, and reads one `stopped` ending. Broken version: the restarted program cannot stop it, or a second run is opened. T23 reads the finished attempt unchanged and the alarm’s own kept run. Broken version: only `fetch` is wrapped, or the alarm’s lines are appended to the finished attempt.
+
+**EYE CHECK — 10.7:**
+
+- Start a story that waits. Look at the strip: Stop is left of Notes. Press Stop. Look at the page: “Stopping…”, then “stopped”, and the open call shows “never came out”.
+- Let a story set an alarm and end. Look at the finished attempt: it shows `set an alarm · it rang 30 s later · open`. Open that line. Look at the alarm run: it says `set by attempt 3`. Look back at the finished attempt: its map has not grown.
+- Stop the log service during a story. Look at the page: it names how many lines are missing.
+
+**Tests due later:** T1, T2, T21 → 10.8.
+
+**What it must not build:** simulation deploy; a clock that stops a story; putting a late alarm’s lines into the finished attempt.
+
+---
+
+### Piece 10.8 — Simulation and production
+
+**Rule families (orientation):** DL8, DL31, SD1–SD5.
+
+**Law lines:** DL8, DL31; T1, T2, T21; SD rows.
+
+**What the owner sees, laptop part:** A production dry-run of the registrar holds 0 workbench files. A deploy with no stage uses no copy. A deploy with `WORKBENCH_STAGE=simulation` uses the copy. A deploy with `beta` fails the build.
+
+**What the owner sees, last step:** A story recorded on real Cloudflare. Only the owner starts that deploy.
+
+**Files created:** none new; the production check grows.
+
+**Files changed:** `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts` (DL31 stage handling); `workbench/scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts` (T1, T2); `workbench/scripts/deploy_workbench_to_simulation.mjs`; `workbench/tests/gate/gate_test_manifest.tsv` (T1, T2, T21).
+
+**Files forbidden:** a production deploy made from the instrumented copy; the agent starting the real Cloudflare deploy.
+
+**Gate / machine, laptop part:** T1, T2, T21; dry-run builds; `npm run workbench-gate`. Everything in this piece that can be proved on the laptop belongs to this part.
+
+**Gate / machine, owner step:** real simulation deploy and SD rows that need real Cloudflare. The agent does not start it.
+
+**Tests due now, laptop part:** T1, T2, T21.
+
+**EYE CHECK — 10.8 laptop part:** none required beyond the built files the tests read.
+
+**EYE CHECK — 10.8 owner step, after the owner has deployed:** Run one story on the simulation whiteboard. Look at Home and the run page: the steps are there.
+
+**Tests due later:** SD3 alarm evidence on real Cloudflare remains open item 5, and belongs to the owner step.
+
+**What it must not build:** beta or production watching; load measurement; a deploy the owner did not start.
+
 ---
 
 ## Records
