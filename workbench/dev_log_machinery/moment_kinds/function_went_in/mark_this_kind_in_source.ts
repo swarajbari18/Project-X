@@ -1,6 +1,7 @@
 import type ts from "typescript";
 
 import type { MarkingOneSourceFile } from "../list_of_moment_kinds";
+import { mark_an_outside_call_that_went_in } from "../outside_call_went_in/mark_this_kind_in_source";
 
 /**
  * The fault a gate row switches on to prove its check: the naming is the real one, with one law
@@ -38,6 +39,10 @@ export function mark_a_function_that_went_in(
 ): ts.Node | undefined {
   const ts_ = context.typescript;
   const factory = context.factory;
+
+  if (ts_.isCallExpression(node)) {
+    return mark_the_line_of_a_call_being_made(node, context);
+  }
 
   if (ts_.isClassDeclaration(node) || ts_.isClassExpression(node)) {
     let members = node.members.flatMap((member) => {
@@ -126,6 +131,89 @@ export function mark_a_function_that_went_in(
     return factory.updateFunctionExpression(node, node.modifiers, node.asteriskToken, node.name, node.typeParameters, node.parameters, node.type, wrapped_body);
   }
   return undefined;
+}
+
+/**
+ * The line of a call expression in the caller's file (table 1.4, `called_at_line`): the marked
+ * caller notes it just before making a call to watched code, and the call takes it when it
+ * opens. A call from outside watched code notes nothing, so the first call of a recording has
+ * none.
+ *
+ * The call itself stays the call the outside-call kind writes (its receiver, callee and
+ * arguments read once, in the written order); the note is put in front of it, so nothing else
+ * changes.
+ */
+function mark_the_line_of_a_call_being_made(
+  node: ts.CallExpression,
+  context: MarkingOneSourceFile,
+): ts.Node | undefined {
+  const ts_ = context.typescript;
+  const factory = context.factory;
+  const parsed = ts_.getOriginalNode(node);
+  if (parsed.pos < 0) {
+    // The mark step made this call; it is marked as the node it was made from, never here.
+    return undefined;
+  }
+  if (node.expression.kind === ts_.SyntaxKind.SuperKeyword) {
+    // A constructor call opens no call of its own (table 1.4), so it has no line to note.
+    return undefined;
+  }
+  if (is_part_of_an_optional_chain(node, ts_)) {
+    // The outside-call kind rewrites an optional chain whole; a note inside it could be left
+    // behind when the chain short-circuits, so no note is put there.
+    return undefined;
+  }
+  if (!context.whether_a_callee_is_watched_code(node.expression)) {
+    return undefined;
+  }
+  const the_call = mark_an_outside_call_that_went_in(node, context);
+  if (the_call === undefined || !ts_.isExpression(the_call)) {
+    return undefined;
+  }
+  context.helper_names_used.add("run_call_inside_its_frame");
+  return factory.createParenthesizedExpression(
+    factory.createBinaryExpression(
+      factory.createCallExpression(
+        factory.createPropertyAccessExpression(
+          factory.createIdentifier("run_call_inside_its_frame"),
+          "note_the_line_of_a_call_being_made",
+        ),
+        undefined,
+        [factory.createNumericLiteral(Number(context.where_line_of(parsed)))],
+      ),
+      factory.createToken(ts_.SyntaxKind.CommaToken),
+      the_call,
+    ),
+  );
+}
+
+/** Whether this node is a link of an optional chain (`a?.b`, `a.b?.()`, `f?.()`), above or below it. */
+function is_part_of_an_optional_chain(node: ts.Node, ts_: typeof ts): boolean {
+  const is_a_chain_link = (one: ts.Node | undefined): one is ts.CallExpression | ts.PropertyAccessExpression | ts.ElementAccessExpression =>
+    one !== undefined &&
+    (ts_.isCallExpression(one) || ts_.isPropertyAccessExpression(one) || ts_.isElementAccessExpression(one));
+  let current: ts.Node | undefined = node;
+  while (current) {
+    if (is_a_chain_link(current) && current.questionDotToken) {
+      return true;
+    }
+    const parent: ts.Node | undefined = current.parent;
+    if (!is_a_chain_link(parent) || parent.expression !== current) {
+      break;
+    }
+    current = parent;
+  }
+  let callee: ts.Node | undefined = ts_.isCallExpression(node) ? node.expression : undefined;
+  while (callee) {
+    if (is_a_chain_link(callee) && callee.questionDotToken) {
+      return true;
+    }
+    callee =
+      ts_.isPropertyAccessExpression(callee) || ts_.isElementAccessExpression(callee) || ts_.isCallExpression(callee)
+        ? callee.expression
+        : undefined;
+  }
+  return false;
 }
 
 function without_the_async_modifier(
@@ -337,6 +425,49 @@ function build_the_wrapped_body(
   );
   const redeclared = parameter_names_the_body_redeclares_with_var(parameters, original_statements, ts_);
 
+  /*
+   * The line the call left from (table 1.4, `left_from_line`): the line of the return or throw
+   * that ran, or the function's last line when it ran off its end. The body's own return and
+   * throw statements set it; the closure reads it when the came-out line is written.
+   */
+  const left_from_line_name = "__wb_left_from_line";
+  const last_line_of_the_function = last_line_of_the_node(node, context, Number(where_line));
+  const statements_that_note_their_line = statements_with_their_return_and_throw_lines(
+    original_statements,
+    context,
+    left_from_line_name,
+    Number(where_line),
+  );
+  const left_from_line_getter = factory.createArrowFunction(
+    undefined,
+    undefined,
+    [],
+    undefined,
+    factory.createToken(ts_.SyntaxKind.EqualsGreaterThanToken),
+    factory.createIdentifier(left_from_line_name),
+  );
+  const block_that_returns = (call: ts.Expression): ts.Block =>
+    factory.createBlock(
+      [
+        factory.createVariableStatement(
+          undefined,
+          factory.createVariableDeclarationList(
+            [
+              factory.createVariableDeclaration(
+                left_from_line_name,
+                undefined,
+                undefined,
+                factory.createNumericLiteral(last_line_of_the_function),
+              ),
+            ],
+            ts_.NodeFlags.Let,
+          ),
+        ),
+        factory.createReturnStatement(call),
+      ],
+      true,
+    );
+
   context.helper_names_used.add("run_call_inside_its_frame");
 
   const arguments_for_the_helper: ts.Expression[] = [
@@ -416,17 +547,15 @@ function build_the_wrapped_body(
           call_the_inner_method,
         ),
       );
-      return factory.createBlock(
-        [
-          factory.createReturnStatement(
-            factory.createCallExpression(
-              factory.createIdentifier("run_generator_call_inside_its_frame"),
-              undefined,
-              arguments_for_the_helper,
-            ),
-          ),
-        ],
-        true,
+      // The body stays in the added method, which cannot set this block's line: it keeps the
+      // function's last line.
+      arguments_for_the_helper.push(left_from_line_getter);
+      return block_that_returns(
+        factory.createCallExpression(
+          factory.createIdentifier("run_generator_call_inside_its_frame"),
+          undefined,
+          arguments_for_the_helper,
+        ),
       );
     }
     const inner_generator = factory.createFunctionExpression(
@@ -436,7 +565,7 @@ function build_the_wrapped_body(
       undefined,
       redeclared.map((name) => factory.createParameterDeclaration(undefined, undefined, name)),
       undefined,
-      factory.createBlock([...original_statements], true),
+      factory.createBlock([...statements_that_note_their_line], true),
     );
     const make_the_generator_object = factory.createArrowFunction(
       undefined,
@@ -464,13 +593,9 @@ function build_the_wrapped_body(
       // The generator object stays `instanceof` the function it was made by (DL22).
       arguments_for_the_helper.push(the_generator_function_itself);
     }
-    return factory.createBlock(
-      [
-        factory.createReturnStatement(
-          factory.createCallExpression(factory.createIdentifier("run_generator_call_inside_its_frame"), undefined, arguments_for_the_helper),
-        ),
-      ],
-      true,
+    arguments_for_the_helper.push(left_from_line_getter);
+    return block_that_returns(
+      factory.createCallExpression(factory.createIdentifier("run_generator_call_inside_its_frame"), undefined, arguments_for_the_helper),
     );
   }
 
@@ -480,7 +605,7 @@ function build_the_wrapped_body(
     redeclared.map((name) => factory.createParameterDeclaration(undefined, undefined, name)),
     undefined,
     factory.createToken(ts_.SyntaxKind.EqualsGreaterThanToken),
-    factory.createBlock([...original_statements], true),
+    factory.createBlock([...statements_that_note_their_line], true),
   );
   const closure =
     redeclared.length === 0
@@ -498,13 +623,9 @@ function build_the_wrapped_body(
           ),
         );
   arguments_for_the_helper.push(closure);
-  return factory.createBlock(
-    [
-      factory.createReturnStatement(
-        factory.createCallExpression(factory.createIdentifier("run_call_inside_its_frame"), undefined, arguments_for_the_helper),
-      ),
-    ],
-    true,
+  arguments_for_the_helper.push(left_from_line_getter);
+  return block_that_returns(
+    factory.createCallExpression(factory.createIdentifier("run_call_inside_its_frame"), undefined, arguments_for_the_helper),
   );
 }
 
@@ -668,4 +789,86 @@ function statements_use_super(
     look(statement);
   }
   return found;
+}
+
+/** The last line of a function's text: where the call ends when it runs off its end (table 1.4). */
+function last_line_of_the_node(node: ts.Node, context: MarkingOneSourceFile, line_of_the_node: number): number {
+  const parsed = context.typescript.getOriginalNode(node);
+  if (parsed.pos < 0 || parsed.end < 0) {
+    return line_of_the_node;
+  }
+  return context.source_file.getLineAndCharacterOfPosition(parsed.end).line + 1;
+}
+
+/**
+ * The body's own `return` and `throw` statements, each first setting the line it ran on, so the
+ * came-out line says where the call left from (table 1.4, `left_from_line`). A return inside a
+ * function or class written in the body is that function's, not this call's, and is left alone.
+ * `line_of_the_function` is used for a statement the mark step itself made (an arrow's expression
+ * body becomes a return), which has no written line of its own.
+ */
+function statements_with_their_return_and_throw_lines(
+  statements: readonly ts.Statement[],
+  context: MarkingOneSourceFile,
+  left_from_line_name: string,
+  line_of_the_function: number,
+): ts.Statement[] {
+  const ts_ = context.typescript;
+  const factory = context.factory;
+  const line_of_the_statement = (node: ts.ReturnStatement | ts.ThrowStatement): number => {
+    const parsed = ts_.getOriginalNode(node);
+    if (parsed.pos >= 0) {
+      return Number(context.where_line_of(parsed));
+    }
+    // The mark step made this statement (an arrow's expression body becomes a return); its
+    // expression may itself be a node the mark step made, with no written line.
+    const expression = node.expression ? ts_.getOriginalNode(node.expression) : undefined;
+    if (expression && expression.pos >= 0) {
+      return Number(context.where_line_of(expression));
+    }
+    return line_of_the_function;
+  };
+  const note_the_line = (line: number, value: ts.Expression): ts.Expression =>
+    factory.createParenthesizedExpression(
+      factory.createBinaryExpression(
+        factory.createAssignment(
+          factory.createIdentifier(left_from_line_name),
+          factory.createNumericLiteral(line),
+        ),
+        factory.createToken(ts_.SyntaxKind.CommaToken),
+        value,
+      ),
+    );
+  const visit_inside_one_body =
+    (transformation: ts.TransformationContext) =>
+    (node: ts.Node): ts.Node => {
+      if (ts_.isFunctionLike(node) || ts_.isClassLike(node)) {
+        return node;
+      }
+      if (ts_.isReturnStatement(node)) {
+        return factory.updateReturnStatement(
+          node,
+          note_the_line(
+            line_of_the_statement(node),
+            node.expression ?? factory.createIdentifier("undefined"),
+          ),
+        );
+      }
+      if (ts_.isThrowStatement(node)) {
+        return factory.updateThrowStatement(
+          node,
+          note_the_line(line_of_the_statement(node), node.expression),
+        );
+      }
+      return ts_.visitEachChild(node, visit_inside_one_body(transformation), transformation);
+    };
+  return statements.map((statement) => {
+    const transformed = ts_.transform(statement, [
+      (transformation) => (root: ts.Statement) =>
+        visit_inside_one_body(transformation)(root) as ts.Statement,
+    ]);
+    const one = transformed.transformed[0] as ts.Statement;
+    transformed.dispose();
+    return one;
+  });
 }

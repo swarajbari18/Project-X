@@ -1,6 +1,7 @@
 import {
   close_the_frame_of_a_call,
   open_a_call_in_this_flow,
+  read_current_frame_of_this_flow,
   run_inside_the_frame_of_a_call,
   type CallFrame,
 } from "./maintain_call_tree_state_for_run";
@@ -49,8 +50,10 @@ export function switch_the_frame_fault_for_one_gate_row(fault: FrameFaultForOneG
  *   body returned a native promise, when that promise was fulfilled or rejected. Only a native
  *   promise is watched; a promise-like object or a subclass is returned untouched.
  * - `given` is asked once, at entry, for the inputs by name.
+ * - `left_from_line` says, when the call is written with it, the line of the return or throw that
+ *   ran, or the function's last line when it ran off its end (table 1.4).
  */
-export function run_call_inside_its_frame<T>(
+function run_one_call_inside_its_frame<T>(
   kinds: KindsOfOneCall,
   place: number,
   function_name: string,
@@ -58,6 +61,7 @@ export function run_call_inside_its_frame<T>(
   whether_it_is_a_method: boolean,
   given: () => ReadonlyArray<readonly [string, unknown]>,
   body: () => T,
+  left_from_line?: () => number,
 ): T {
   const frame = open_the_call_and_write_its_went_in_line({
     kinds,
@@ -75,6 +79,9 @@ export function run_call_inside_its_frame<T>(
   });
   if (!frame) {
     return body();
+  }
+  if (left_from_line) {
+    left_from_line_by_call.set(frame.call_id, left_from_line);
   }
   let result: T;
   try {
@@ -95,6 +102,50 @@ export function run_call_inside_its_frame<T>(
   write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { answer: result });
   return result;
 }
+
+/* ---------- the line a call came from, and the line it called from ---------- */
+
+/**
+ * The line of each call expression about to be made, one stack for each caller, noted by the
+ * marked caller's code just before the call and taken by the call it makes. Keyed by the
+ * caller's call id, so a call made in another flow never takes it.
+ */
+const call_lines_waiting_by_caller = new Map<string, number[]>();
+
+/**
+ * Notes the line of a call expression being made (table 1.4, `called_at_line`): the marked
+ * caller's own line, taken by the call it is about to make. A call from outside watched code
+ * notes nothing, so the first call of a recording has no `called_at_line`.
+ */
+export function note_the_line_of_a_call_being_made(line: number): void {
+  const caller = read_current_frame_of_this_flow();
+  if (!caller) {
+    return;
+  }
+  const waiting = call_lines_waiting_by_caller.get(caller.call_id) ?? [];
+  waiting.push(line);
+  call_lines_waiting_by_caller.set(caller.call_id, waiting);
+}
+
+function take_the_line_of_the_call_being_made(caller_call_id: string): number | undefined {
+  const waiting = call_lines_waiting_by_caller.get(caller_call_id);
+  const line = waiting?.pop();
+  if (waiting && waiting.length === 0) {
+    call_lines_waiting_by_caller.delete(caller_call_id);
+  }
+  return line;
+}
+
+/** The line each open call's answer will have left from, until its came-out line is written. */
+const left_from_line_by_call = new Map<string, () => number>();
+
+/**
+ * The frame helper with its call-line note beside it. Marked code imports the helper by name
+ * and nothing else, so the note hangs on the helper it already imports.
+ */
+export const run_call_inside_its_frame = Object.assign(run_one_call_inside_its_frame, {
+  note_the_line_of_a_call_being_made,
+});
 
 /**
  * The same for a call of watched code into code that is not watched. The call is one call of
@@ -163,6 +214,7 @@ export function run_generator_call_inside_its_frame<G extends object>(
   given: () => ReadonlyArray<readonly [string, unknown]>,
   make_the_generator_object: () => G,
   the_generator_function?: Function,
+  left_from_line?: () => number,
 ): G {
   const frame = open_the_call_and_write_its_went_in_line({
     kinds,
@@ -181,6 +233,9 @@ export function run_generator_call_inside_its_frame<G extends object>(
   });
   if (!frame) {
     return make_the_generator_object();
+  }
+  if (left_from_line) {
+    left_from_line_by_call.set(frame.call_id, left_from_line);
   }
   let generator: G;
   try {
@@ -223,6 +278,13 @@ function open_the_call_and_write_its_went_in_line(options: {
   counts_as_open_work?: boolean;
   whether_an_outside_call?: boolean;
 }): CallFrame | undefined {
+  /* The note of the call being made belongs to a watched call only: an outside call must not
+     take it, or the watched call it stands beside (in an argument, say) would lose its line. */
+  const caller_frame = read_current_frame_of_this_flow();
+  const called_at_line =
+    options.kinds.went_in_kind === "function_went_in" && caller_frame
+      ? take_the_line_of_the_call_being_made(caller_frame.call_id)
+      : undefined;
   if (!read_watched_recording_context()) {
     return undefined;
   }
@@ -233,13 +295,19 @@ function open_the_call_and_write_its_went_in_line(options: {
     options.whether_an_outside_call ?? false,
   );
   try {
+    const data = options.make_the_data(frame);
+    if (options.kinds.went_in_kind === "function_went_in" && called_at_line !== undefined) {
+      // The line of the call expression in the caller's file, absent for the first call of a
+      // recording (no caller) (table 1.4).
+      data.called_at_line = called_at_line;
+    }
     const written = make_one_line({
       moment: options.kinds.went_in_kind,
       place: options.place,
       call: frame.call_id,
       called_by: frame.called_by,
       position: frame.position,
-      data: options.make_the_data(frame),
+      data,
     });
     if (!written) {
       close_the_frame_of_a_call(frame);
@@ -262,6 +330,8 @@ function write_that_the_call_came_out_and_close_it(
   settled_with: { answer: unknown } | { left_by_error: unknown },
   whether_an_outside_call = false,
 ): void {
+  const left_from_line = left_from_line_by_call.get(frame.call_id);
+  left_from_line_by_call.delete(frame.call_id);
   try {
     if (frame.closed) {
       return;
@@ -281,6 +351,13 @@ function write_that_the_call_came_out_and_close_it(
           whether_it_is_a_method,
           receiver,
         });
+    if (left_from_line && !whether_an_outside_call) {
+      const line = left_from_line();
+      if (typeof line === "number" && Number.isFinite(line)) {
+        // The line of the return or throw that ran, or the function's last line (table 1.4).
+        data.left_from_line = line;
+      }
+    }
     make_one_line({
       moment: kinds.came_out_kind,
       place,
