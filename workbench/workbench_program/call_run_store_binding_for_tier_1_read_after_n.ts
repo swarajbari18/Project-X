@@ -1,4 +1,5 @@
 import type {
+  Tier1EndingStateAnswer,
   Tier1ReadAnswer,
   Tier1ReadQuestion,
 } from "../run_store/read_tier_1_lines_after_display_number";
@@ -44,5 +45,45 @@ export async function call_run_store_binding_for_tier_1_read_after_n(
       body.build_by_program && typeof body.build_by_program === "object"
         ? (body.build_by_program as Record<string, string>)
         : {},
+    // A store that did not say is never read as "nothing kept": only its own false shows the word.
+    whether_any_line_of_the_run_is_kept: body.whether_any_line_of_the_run_is_kept !== false,
+    // The gaps the store counted over the whole run (DL39). A store that did not say is 0.
+    how_many_lines_of_the_run_were_not_saved:
+      typeof body.how_many_lines_of_the_run_were_not_saved === "number"
+        ? body.how_many_lines_of_the_run_were_not_saved
+        : 0,
+    // The later lines the store counted after the ending (RS10). A store that did not say is 0,
+    // and the page then draws no note.
+    how_many_later_lines_were_not_kept:
+      typeof body.how_many_later_lines_were_not_kept === "number"
+        ? body.how_many_later_lines_were_not_kept
+        : 0,
+  };
+}
+
+/**
+ * The ending state of one kept run, through the same binding: its `run ended` rows, whether the
+ * store holds any line of it (DL18), and the later-lines count (RS10). It never asks for the run's
+ * whole record, so a poll watching many runs pays almost nothing for the ones still running.
+ */
+export async function call_run_store_binding_for_the_ending_state(
+  run_store_binding: DurableObjectNamespace,
+  recording_key: string,
+): Promise<Tier1EndingStateAnswer> {
+  const id = run_store_binding.idFromName(recording_key);
+  const stub = run_store_binding.get(id);
+  const response = await stub.fetch("https://run-store/read_the_ending_state", { method: "POST" });
+  if (!response.ok) {
+    throw new Error(`Run store ending state failed for recording key ${recording_key}.`);
+  }
+  const body = (await response.json()) as Partial<Tier1EndingStateAnswer>;
+  return {
+    ending_lines: Array.isArray(body.ending_lines) ? body.ending_lines : [],
+    // A store that did not say is never read as "nothing kept": only its own false shows the word.
+    whether_any_line_of_the_run_is_kept: body.whether_any_line_of_the_run_is_kept !== false,
+    how_many_later_lines_were_not_kept:
+      typeof body.how_many_later_lines_were_not_kept === "number"
+        ? body.how_many_later_lines_were_not_kept
+        : 0,
   };
 }

@@ -5,8 +5,11 @@ import {
 } from "./initialize_run_store_sqlite_schema";
 import {
   read_old_saved_run_lines_after_display_number,
+  read_the_ending_state_of_an_old_saved_run,
+  read_the_ending_state_of_one_run_from_the_new_form,
   read_tier_1_lines_after_display_number_from_the_new_form,
   switch_the_run_store_read_fault_for_one_gate_row,
+  whether_the_old_saved_run_kept_any_line,
   type Tier1ReadQuestion,
 } from "./read_tier_1_lines_after_display_number";
 
@@ -80,9 +83,27 @@ export class Tier1RunStoreDurableObject {
           sql,
           Number(body.display_number_n ?? 0),
         );
-        return Response.json({ lines, places: [], values: [] });
+        return Response.json({
+          lines,
+          places: [],
+          values: [],
+          whether_any_line_of_the_run_is_kept: whether_the_old_saved_run_kept_any_line(sql),
+          // The old rows carry no per-program numbers, so the gaps cannot be counted: 0.
+          how_many_lines_of_the_run_were_not_saved: 0,
+          // The old form counted no later lines: nothing was kept after an ending in it.
+          how_many_later_lines_were_not_kept: 0,
+        });
       }
       return Response.json(read_tier_1_lines_after_display_number_from_the_new_form(sql, body));
+    }
+
+    if (request.method === "POST" && url.pathname.endsWith("/read_the_ending_state")) {
+      /* The small question a poll asks about a run it does not draw: did it end, and what does
+         its store say about kept lines and later lines. The run's whole record is not read. */
+      if (schema_version === 1) {
+        return Response.json(read_the_ending_state_of_an_old_saved_run(sql));
+      }
+      return Response.json(read_the_ending_state_of_one_run_from_the_new_form(sql));
     }
 
     return new Response("run store route not found", { status: 404 });

@@ -1,4 +1,5 @@
 import {
+  call_run_store_binding_for_the_ending_state,
   call_run_store_binding_for_tier_1_read_after_n,
   type RunStoreReadEnv,
 } from "./call_run_store_binding_for_tier_1_read_after_n";
@@ -167,6 +168,24 @@ export type WatchLinesReadResult = {
   build: string;
   /** The build of each line's own program, by program prefix: a call's card names its own program's build. */
   build_by_program: Record<string, string>;
+  /**
+   * Whether the run store holds any line of this run at all (DL18): false only when nothing
+   * of it was ever kept. Null when no run store answered (a temporary run, or a store that
+   * could not be reached), so a missing answer never reads as "nothing kept".
+   */
+  whether_any_line_of_the_run_is_kept: boolean | null;
+  /**
+   * How many lines of this run were never saved (DL39), counted by the run store over the
+   * whole run. Null when no run store answered (a temporary run, or a store that could not
+   * be reached), so a missing answer never reads as "none missing".
+   */
+  how_many_lines_of_the_run_were_not_saved: number | null;
+  /**
+   * How many lines arrived after this run's ending and were not kept (RS10), counted by the
+   * run store over the whole run. Null when no run store answered (a temporary run, or a store
+   * that could not be reached), so a missing answer never reads as "none came".
+   */
+  how_many_later_lines_were_not_kept: number | null;
 };
 
 export async function read_tier_1_or_tier_2_watch_lines_for_page(
@@ -185,6 +204,9 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
   let part = "";
   let build = "";
   let build_by_program: Record<string, string> = {};
+  let whether_any_line_of_the_run_is_kept: boolean | null = null;
+  let how_many_lines_of_the_run_were_not_saved: number | null = null;
+  let how_many_later_lines_were_not_kept: number | null = null;
   let run_store_reachable = true;
   let dev_log_service_reachable = true;
   /** RS9: the old-form join is for the old store's runs only. */
@@ -223,6 +245,12 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
             values = answer.values;
             build = answer.build;
             build_by_program = answer.build_by_program;
+            whether_any_line_of_the_run_is_kept =
+              answer.whether_any_line_of_the_run_is_kept;
+            how_many_lines_of_the_run_were_not_saved =
+              answer.how_many_lines_of_the_run_were_not_saved;
+            how_many_later_lines_were_not_kept =
+              answer.how_many_later_lines_were_not_kept;
             lines_came_from_the_old_run_store =
               which_store === "old run store in the workbench program";
             if (
@@ -240,6 +268,12 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
               raw = from_the_old_store.lines as WatchLineRowForPage[];
               places = from_the_old_store.places;
               values = from_the_old_store.values;
+              whether_any_line_of_the_run_is_kept =
+                from_the_old_store.whether_any_line_of_the_run_is_kept;
+              how_many_lines_of_the_run_were_not_saved =
+                from_the_old_store.how_many_lines_of_the_run_were_not_saved;
+              how_many_later_lines_were_not_kept =
+                from_the_old_store.how_many_later_lines_were_not_kept;
             }
           } catch {
             /* A failure of the chosen store is never a reason to read the other (point E). */
@@ -346,7 +380,118 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
     part,
     build,
     build_by_program,
+    whether_any_line_of_the_run_is_kept,
+    how_many_lines_of_the_run_were_not_saved,
+    how_many_later_lines_were_not_kept,
   };
+}
+
+export type EndingStateReadResult = {
+  /** Whether the run already stored its ending (the rows were applied to the catalog, DL18). */
+  whether_a_run_ended: boolean;
+  whether_any_line_of_the_run_is_kept: boolean | null;
+  how_many_later_lines_were_not_kept: number | null;
+  run_store_reachable: boolean;
+};
+
+/**
+ * The ending state of one kept run, for a poll that only needs to know whether it ended: the
+ * run store answers its `run ended` rows (applied to the catalog as a whole read does, DL18),
+ * whether it holds any line of the run (DL18) and its later-lines count (RS10). The run's whole
+ * record is never read, so watching many runs does not pay for each one's lines.
+ */
+export async function read_the_ending_state_for_one_attempt(
+  env: WatchLinesReadEnv,
+  recording_key: string,
+): Promise<EndingStateReadResult> {
+  const which_store = await which_run_store_keeps_the_attempt(env, recording_key);
+  if (which_store === "the catalog cannot be read") {
+    return {
+      whether_a_run_ended: false,
+      whether_any_line_of_the_run_is_kept: null,
+      how_many_later_lines_were_not_kept: null,
+      run_store_reachable: false,
+    };
+  }
+  const chosen_run_store =
+    which_store === "shared run store" ? env.RUN_STORE : env.OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM;
+  if (!chosen_run_store) {
+    return {
+      whether_a_run_ended: false,
+      whether_any_line_of_the_run_is_kept: null,
+      how_many_later_lines_were_not_kept: null,
+      run_store_reachable: false,
+    };
+  }
+  try {
+    const answer = await call_run_store_binding_for_the_ending_state(chosen_run_store, recording_key);
+    for (const row of answer.ending_lines) {
+      await apply_run_ended_via_catalog(
+        env,
+        recording_key,
+        String(row.data.outcome ?? row.outcome ?? ""),
+        error_message_on_run_ended_row(row),
+      );
+    }
+    return {
+      whether_a_run_ended: answer.ending_lines.length > 0,
+      whether_any_line_of_the_run_is_kept: answer.whether_any_line_of_the_run_is_kept,
+      how_many_later_lines_were_not_kept: answer.how_many_later_lines_were_not_kept,
+      run_store_reachable: true,
+    };
+  } catch {
+    return {
+      whether_a_run_ended: false,
+      whether_any_line_of_the_run_is_kept: null,
+      how_many_later_lines_were_not_kept: null,
+      run_store_reachable: false,
+    };
+  }
+}
+
+/**
+ * The page's batch from one whole-record answer (RS4): the lines after the tab's cursor **N**,
+ * deduped by (`program`, `number`) against the lines the page already holds (RS4b), in display
+ * order; and the highest display number it carries, never past a line that has not fully
+ * arrived. The cursor **N** limits only these new lines: nothing the map draws depends on it,
+ * so one whole-record read serves both the map and the batch.
+ */
+export function the_batch_after_the_cursor_from_one_whole_record(
+  whole_record_answer: WatchLinesReadResult,
+  display_line_number_after_which_to_read: number,
+  client_known_line_identities: readonly WatchLineIdentity[],
+): Pick<
+  WatchLinesReadResult,
+  "new_dev_log_lines" | "lines_still_arriving" | "highest_display_line_number_in_batch"
+> {
+  const after = Number(display_line_number_after_which_to_read ?? 0);
+  const lines_still_arriving = whole_record_answer.lines_still_arriving.filter(
+    (row) => Number(row.display_line_number ?? 0) > after,
+  );
+  const new_dev_log_lines = dedupe_watch_line_fragments_after_display_shift(
+    whole_record_answer.new_dev_log_lines.filter(
+      (row) => Number(row.display_line_number ?? 0) > after,
+    ) as Array<WatchLineIdentity & Record<string, unknown>>,
+    client_known_line_identities,
+  ).sort(
+    (left, right) => Number(left.display_line_number ?? 0) - Number(right.display_line_number ?? 0),
+  ) as WatchLineRowForPage[];
+  let highest: number | undefined;
+  for (const row of new_dev_log_lines) {
+    const n = Number(row.display_line_number ?? 0);
+    if (highest === undefined || n > highest) {
+      highest = n;
+    }
+  }
+  if (highest !== undefined && lines_still_arriving.length > 0) {
+    const number_just_before_the_first_line_still_arriving =
+      Math.min(...lines_still_arriving.map((row) => Number(row.display_line_number ?? 0))) - 1;
+    highest = Math.min(highest, number_just_before_the_first_line_still_arriving);
+  }
+  if (highest !== undefined && highest <= after) {
+    highest = undefined;
+  }
+  return { new_dev_log_lines, lines_still_arriving, highest_display_line_number_in_batch: highest };
 }
 
 /** Exported for catalog DO wiring - SQL path used inside the DO. */
