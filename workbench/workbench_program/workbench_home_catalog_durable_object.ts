@@ -31,6 +31,7 @@ export class WorkbenchHomeCatalogDurableObject {
       recording_key?: string;
       started_at?: string;
       how_started?: string;
+      terminal_start_id?: string;
       outcome?: string;
       outcome_error_message?: string | null;
       note_plain_text?: string;
@@ -53,6 +54,10 @@ export class WorkbenchHomeCatalogDurableObject {
           recording_key: String(body.recording_key ?? ""),
           started_at: String(body.started_at ?? new Date().toISOString()),
           how_started: String(body.how_started ?? ""),
+          terminal_start_id:
+            typeof body.terminal_start_id === "string"
+              ? body.terminal_start_id
+              : undefined,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -61,10 +66,83 @@ export class WorkbenchHomeCatalogDurableObject {
       return Response.json({ recorded: true });
     }
 
+    if (body.operation === "store_terminal_start_id_for_attempt") {
+      const recording_key = String(body.recording_key ?? "").trim();
+      const terminal_start_id = String(body.terminal_start_id ?? "").trim();
+      if (!recording_key || !terminal_start_id) {
+        return new Response(
+          "Storing a terminal start id needs the attempt's recording key and the terminal start id.",
+          { status: 400 },
+        );
+      }
+      const existing = sql.exec(
+        `SELECT recording_key FROM tier_1_attempt_metadata WHERE recording_key = ?`,
+        recording_key,
+      );
+      const existing_rows =
+        typeof existing.toArray === "function" ? existing.toArray() : [];
+      if (existing_rows.length === 0) {
+        return new Response(
+          `The attempt row ${recording_key} is not in the home catalog, so the terminal start id was not stored.`,
+          { status: 404 },
+        );
+      }
+      sql.exec(
+        `UPDATE tier_1_attempt_metadata SET terminal_start_id = ? WHERE recording_key = ?`,
+        terminal_start_id,
+        recording_key,
+      );
+      return Response.json({ stored: true });
+    }
+
+    if (body.operation === "read_attempt_row_for_recording_key") {
+      const recording_key = String(body.recording_key ?? "").trim();
+      if (!recording_key) {
+        return new Response("Reading one attempt row needs its recording key.", {
+          status: 400,
+        });
+      }
+      const attempt = sql.exec(
+        `SELECT recording_key, thing_name, attempt_number_for_thing, started_at,
+                how_started, terminal_start_id, run_kept_in, outcome,
+                outcome_error_message, note_plain_text
+         FROM tier_1_attempt_metadata
+         WHERE recording_key = ?`,
+        recording_key,
+      );
+      const attempt_rows =
+        typeof attempt.toArray === "function" ? attempt.toArray() : [];
+      if (attempt_rows.length === 0) {
+        return new Response(
+          `The attempt row ${recording_key} is not in the home catalog.`,
+          { status: 404 },
+        );
+      }
+      const row = attempt_rows[0] as Record<string, unknown>;
+      return Response.json({
+        recording_key: String(row.recording_key ?? ""),
+        thing_name: String(row.thing_name ?? ""),
+        attempt_number_for_thing: Number(row.attempt_number_for_thing ?? 0),
+        started_at: String(row.started_at ?? ""),
+        how_started: row.how_started == null ? null : String(row.how_started),
+        terminal_start_id:
+          row.terminal_start_id == null ? "" : String(row.terminal_start_id),
+        run_kept_in: row.run_kept_in == null ? "" : String(row.run_kept_in),
+        outcome: row.outcome == null ? null : String(row.outcome),
+        outcome_error_message:
+          row.outcome_error_message == null
+            ? null
+            : String(row.outcome_error_message),
+        note_plain_text: String(row.note_plain_text ?? ""),
+      });
+    }
+
     if (body.operation === "apply_run_ended_outcome_to_attempt_metadata") {
       const result = apply_run_ended_outcome_to_attempt_metadata(sql, {
         recording_key: String(body.recording_key ?? ""),
-        outcome: String(body.outcome ?? "finished"),
+        /* The outcome as the line carried it. No default guesses an ending: a line with no
+           outcome is an unknown ending, shown as `ending not known` (DL18). */
+        outcome: String(body.outcome ?? ""),
         outcome_error_message: body.outcome_error_message,
       });
       return Response.json(result);

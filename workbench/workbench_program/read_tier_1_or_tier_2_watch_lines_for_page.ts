@@ -12,6 +12,8 @@ import {
 } from "./dedupe_watch_line_fragments_after_display_shift";
 import { apply_run_ended_outcome_to_attempt_metadata } from "./apply_run_ended_outcome_to_attempt_metadata";
 import { join_the_fragments_of_each_dev_log_line_into_one_line } from "./join_the_fragments_of_each_dev_log_line_into_one_line";
+import { call_home_catalog_for_one_attempt_row_by_recording_key } from "./call_home_catalog_for_home_and_running_bar";
+import { RUN_KEPT_IN_SHARED_RUN_STORE } from "./initialize_workbench_home_catalog_sqlite_schema";
 import type { DevLogPlaceRow, DevLogValuePiece } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 
 /**
@@ -46,6 +48,52 @@ export type WatchLineRowForPage = Record<string, unknown> & {
 };
 
 const HOME_CATALOG_SINGLETON = "workbench_home_catalog_singleton";
+
+/**
+ * The fault a gate row switches on to prove its check: a marked attempt's shared store answers
+ * empty, and the old store is read anyway. Only a gate row calls this.
+ */
+export type RunStoreChoiceFaultForOneGateRow =
+  | "none"
+  | "read_the_old_store_when_the_shared_store_is_empty";
+
+let run_store_choice_fault_for_one_gate_row: RunStoreChoiceFaultForOneGateRow = "none";
+
+export function switch_the_run_store_choice_fault_for_one_gate_row(
+  fault: RunStoreChoiceFaultForOneGateRow,
+): void {
+  run_store_choice_fault_for_one_gate_row = fault;
+}
+
+type WhichRunStoreKeepsTheAttempt =
+  | "shared run store"
+  | "old run store in the workbench program"
+  | "the catalog cannot be read";
+
+/**
+ * Point E and RS9: the attempt row's `run_kept_in` mark decides the store, never an empty
+ * answer. `shared run store` reads only the shared store; a row without the mark (and a missing
+ * row, which counts as no mark) reads only the program's old store. A catalog that cannot be
+ * read is not a missing row: no store is guessed, and the failure is shown.
+ */
+async function which_run_store_keeps_the_attempt(
+  env: WatchLinesReadEnv,
+  recording_key: string,
+): Promise<WhichRunStoreKeepsTheAttempt> {
+  let attempt_row;
+  try {
+    attempt_row = await call_home_catalog_for_one_attempt_row_by_recording_key(
+      env,
+      recording_key,
+    );
+  } catch {
+    return "the catalog cannot be read";
+  }
+  if (attempt_row === null || attempt_row.run_kept_in !== RUN_KEPT_IN_SHARED_RUN_STORE) {
+    return "old run store in the workbench program";
+  }
+  return "shared run store";
+}
 
 async function apply_run_ended_via_catalog(
   env: WatchLinesReadEnv,
@@ -133,19 +181,65 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
   let part = "";
   let run_store_reachable = true;
   let dev_log_service_reachable = true;
+  /** RS9: the old-form join is for the old store's runs only. */
+  let lines_came_from_the_old_run_store = false;
+
+  const read_question = {
+    display_number_n: after,
+    call_id_whose_inside_is_open: tab.call_id_whose_inside_is_open,
+    highest_display_line_number_page_holds_inside_the_open_call:
+      tab.highest_display_line_number_page_holds_inside_the_open_call,
+    value_numbers_the_page_does_not_hold: tab.value_numbers_the_page_does_not_hold,
+  };
 
   try {
     if (tab.which_watched_recording_tier === "tier_1") {
-      const answer = await call_run_store_binding_for_tier_1_read_after_n(env, watch_key, {
-        display_number_n: after,
-        call_id_whose_inside_is_open: tab.call_id_whose_inside_is_open,
-        highest_display_line_number_page_holds_inside_the_open_call:
-          tab.highest_display_line_number_page_holds_inside_the_open_call,
-        value_numbers_the_page_does_not_hold: tab.value_numbers_the_page_does_not_hold,
-      });
-      raw = answer.lines as WatchLineRowForPage[];
-      places = answer.places;
-      values = answer.values;
+      const which_store = await which_run_store_keeps_the_attempt(env, watch_key);
+      if (which_store === "the catalog cannot be read") {
+        /* Not a missing row: no store is guessed, and the failure is shown (RS9, point E). */
+        run_store_reachable = false;
+      } else {
+        const chosen_run_store =
+          which_store === "shared run store"
+            ? env.RUN_STORE
+            : env.OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM;
+        if (!chosen_run_store) {
+          run_store_reachable = false;
+        } else {
+          try {
+            const answer = await call_run_store_binding_for_tier_1_read_after_n(
+              chosen_run_store,
+              watch_key,
+              read_question,
+            );
+            raw = answer.lines as WatchLineRowForPage[];
+            places = answer.places;
+            values = answer.values;
+            lines_came_from_the_old_run_store =
+              which_store === "old run store in the workbench program";
+            if (
+              which_store === "shared run store" &&
+              run_store_choice_fault_for_one_gate_row ===
+                "read_the_old_store_when_the_shared_store_is_empty" &&
+              raw.length === 0 &&
+              env.OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM
+            ) {
+              const from_the_old_store = await call_run_store_binding_for_tier_1_read_after_n(
+                env.OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM,
+                watch_key,
+                read_question,
+              );
+              raw = from_the_old_store.lines as WatchLineRowForPage[];
+              places = from_the_old_store.places;
+              values = from_the_old_store.values;
+            }
+          } catch {
+            /* A failure of the chosen store is never a reason to read the other (point E). */
+            run_store_reachable = false;
+            raw = [];
+          }
+        }
+      }
     } else {
       const answer = await call_dev_log_service_scratch_read_lines_after_display_number(
         env,
@@ -177,7 +271,7 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
      which never reads a run in the new form (RS9, T17). */
   let lines_still_arriving: WatchLineRowForPage[] = [];
   let whole_lines: WatchLineRowForPage[];
-  if (raw.some(is_an_old_form_row)) {
+  if (lines_came_from_the_old_run_store && raw.some(is_an_old_form_row)) {
     const joined = join_the_fragments_of_each_dev_log_line_into_one_line(raw as never);
     lines_still_arriving = joined.lines_still_arriving as WatchLineRowForPage[];
     const seen_old_lines = new Set<string>();
@@ -202,10 +296,12 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
     for (const row of new_dev_log_lines) {
       if (is_run_ended_row(row)) {
         const data = (row.data ?? {}) as Record<string, unknown>;
+        /* The outcome on the line, never a guess: a line with none is stored as an unknown
+           ending, which shows `ending not known` (DL18), not as finished. */
         await apply_run_ended_via_catalog(
           env,
           watch_key,
-          String(data.outcome ?? row.outcome ?? "finished"),
+          String(data.outcome ?? row.outcome ?? ""),
           error_message_on_run_ended_row(row),
         );
       }

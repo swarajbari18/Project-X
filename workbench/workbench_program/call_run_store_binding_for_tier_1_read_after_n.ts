@@ -5,22 +5,25 @@ import type {
 
 export type RunStoreReadEnv = {
   RUN_STORE: DurableObjectNamespace;
+  /** This program's own run-store class, for an attempt saved before the shared store (point E). */
+  OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM?: DurableObjectNamespace;
 };
 
 /**
- * Binding adapter to the tier-1 run-store Durable Object (RS1, ST5). Given a recording key and
- * the question (display number N, the call whose inside is open and the highest number the page
- * holds for it, the value numbers the page asks for), it invokes the store's read path and
- * returns the lines, the places of their build, and the value pieces. Rejected: browser HTTP to
- * the run store; SQL opened from product code.
+ * Binding adapter to the tier-1 run-store Durable Object (RS1, ST5). Given the run-store
+ * namespace the attempt row chose, a recording key and the question (display number N, the
+ * call whose inside is open and the highest number the page holds for it, the value numbers
+ * the page asks for), it invokes the store's read path and returns the lines, the places of
+ * their build, and the value pieces. Rejected: browser HTTP to the run store; SQL opened from
+ * product code; resolving the namespace here instead of from the attempt row's mark.
  */
 export async function call_run_store_binding_for_tier_1_read_after_n(
-  env: RunStoreReadEnv,
+  run_store_binding: DurableObjectNamespace,
   recording_key: string,
   question: Tier1ReadQuestion,
 ): Promise<Tier1ReadAnswer> {
-  const id = env.RUN_STORE.idFromName(recording_key);
-  const stub = env.RUN_STORE.get(id);
+  const id = run_store_binding.idFromName(recording_key);
+  const stub = run_store_binding.get(id);
   const response = await stub.fetch("https://run-store/read_after_display_number", {
     method: "POST",
     headers: { "content-type": "application/json" },
