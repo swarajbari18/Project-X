@@ -64,6 +64,7 @@ A story is used because people new to something understand faster from one examp
 
 ## 6. Words and facts
 
+- **A product page, not a résumé or service page:** every line is about the reader's problem and the benefit he gets from solving it, never how the solution is built (AI, durable objects, Cloudflare, agents, the harness); no defensive labels such as "Tend is software". A fact the reader needs in order to decide stays, said as a benefit or plainly. Swaraj, 11 December 2026: "Why must the end user who are my customers care about AI or durable objects, Cloudflare, the technologies and stuff? … That is something we put on resume."
 - **The words come from the buyer:** his own messages, his bad days, his objections. Never from the internal design.
 - **Start from real voices:** customers' messages, owners' complaints, competitors' own words, and what people report after trying a competitor.
 - **A concrete scene beats a summary line:** who wrote what, on which app, and what happened next. Longer is fine when it is clearer. An abstract line lets each reader imagine a different product. Swaraj, 24 November 2026: "I don't mind if something is verbose as long as it is providing clarity."
