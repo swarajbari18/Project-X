@@ -23,7 +23,7 @@ Swaraj, 8 December 2026 (naming chapter): research has two parts — **getting**
 
 - Show him stage 1 and stage 2 in the conversation (the map and the source list, with why each source is trusted) before or alongside stage 3 findings for **web** work.
 - The lead reads and correlates web material. Crawl-only subagents get exact URLs or queries and an extract schema; no synthesis.
-- Reflection and repo extract/audit modes: [[feedback-subagent-usage]], [[feedback-stage2-phase-e-orchestration]].
+- Reflection and repo extract/audit modes: [[feedback-subagent-usage]].
 - Research is still research, never experiment code ([[feedback-research-not-experiments]]).
 
-Related: [[feedback-explain-method-and-mechanism]], [[feedback-consultant-not-assistant]], [[feedback-subagent-usage]], [[feedback-stage2-phase-e-orchestration]].
+Related: [[feedback-explain-method-and-mechanism]], [[feedback-consultant-not-assistant]], [[feedback-subagent-usage]].

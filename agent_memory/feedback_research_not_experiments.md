@@ -15,10 +15,10 @@ Then: "We have so much of knowledge on our knowledge base. Audit your fucking an
 **What happened:** asked for a Level 3 analysis of Vite, the assistant built a test project, showed its logs without first saying what question it answered, left TypeScript's own compiler out of the options, read his "seamless" Laravel remark as wanting auto-reload (he meant one port), so picked Vite before the analysis and shaped the analysis to fit. Then it justified a repository-wide tool from the whiteboard alone.
 
 **How to apply:**
-- Never write experiment code or files. Research the sources, quote them, and explain with worked examples on paper. This replaces "run it" in older notes.
+- Never write experiment code or files. Research the sources, quote them, and explain with worked examples on paper. Code written only to teach is deleted once its result is in the lesson, and no file points to a script that does not exist.
 - Start every explanation with the problem and the concepts it is built from, then the mechanism, then the answer. Connect it to what he already learned (for example, `tsc`).
 - A technology choice gets the three-level framework's Level 3: requirements from Levels 1 and 2 and his decisions, every option including the obvious one, trade-offs, decision, rejected options, operations.
 - A choice that covers the repository is judged against every component the knowledge base describes, not the component in hand.
 - Form the verdict after the analysis, never before.
 
-Related: [[feedback-recall-not-revisit]], [[feedback-explain-method-and-mechanism]], [[feedback-delete-teaching-code]], [[feedback-teach-from-first-principles]].
+Related: [[feedback-recall-not-revisit]], [[feedback-explain-method-and-mechanism]], [[feedback-teach-from-first-principles]].

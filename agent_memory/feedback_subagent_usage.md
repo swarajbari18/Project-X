@@ -45,6 +45,6 @@ Swaraj, 11 December 2026: when Phase E (or similar) exceeds one lead turn, **par
 
 **Module mechanism audit (mode 2):** During `/code`, after each law module / named algorithm — see `feedback_implement_mid_module_mechanism_audit.md`. Reply reflection does not replace it.
 
-**Phase E orchestration (mode 3):** See `feedback_stage2_phase_e_orchestration.md` and root `stage2_phase_e_subagent_handoff_template.md`. Anti-pattern: “easy batch / hard batch” of Exact.
+**Phase E orchestration (mode 3):** See factory Stage 2 **Phase E** and root `stage2_phase_e_subagent_handoff_template.md`. Anti-pattern: “easy batch / hard batch” of Exact.
 
-Related: [[feedback-web-research-method]], [[feedback-stage2-phase-e-orchestration]], [[feedback-consultant-not-assistant]], [[feedback-handoff-prompts]], [[feedback-kb-write-audit-sequence]], [[feedback-implement-mid-module-mechanism-audit]], [[feedback-call-dynamic-tool-task-arguments]].
+Related: [[feedback-web-research-method]], [[feedback-consultant-not-assistant]], [[feedback-implement-mid-module-mechanism-audit]], [[feedback-call-dynamic-tool-task-arguments]].
