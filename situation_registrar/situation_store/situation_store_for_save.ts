@@ -1,10 +1,20 @@
 import type { PendingNoticeRow } from "../shapes/pending_notice_row";
 import {
+  create_pending_notice_row,
   pending_notice_row_uniqueness_key,
 } from "../shapes/pending_notice_row";
 import {
   pending_notice_uniqueness_key_string,
 } from "../shapes/pending_notice_uniqueness_contract";
+import { HEARER_SITUATION_WORKER } from "../situation_save/change_kind_hearer_map";
+import type { AnOwedArrivalNoticeKind } from "./store_an_owed_arrival";
+import type { CountASendAgainstTheBudgetOutcome } from "./count_a_send_against_the_budget";
+import {
+  the_most_sends_between_one_pair_in_a_day,
+  the_send_budget_window_in_milliseconds,
+} from "./count_a_send_against_the_budget";
+import { create_refused_write_result_with_rule_id } from "../shapes/refuse_and_fault_result";
+import type { RefusedOrFaultWriteResult } from "../shapes/refuse_and_fault_result";
 import type { SituationVersionRow } from "../shapes/version_row_contract";
 import type { SituationWaitRow } from "../shapes/situation_wait_row";
 import type { StoredOpenedFor, WhereTheWorkStands } from "../shapes/situation_write_request";
@@ -39,7 +49,14 @@ export type SituationSaveTransaction = {
   append_version_row: (row: SituationVersionRow) => void;
   upsert_wait_row: (row: SituationWaitRow) => void;
   insert_pending_notice_row: (row: PendingNoticeRow) => void;
-  commit: () => SavedChangeRecord;
+  /**
+   * Commits the staging (R16): `count_the_send_before_the_rows` runs first;
+   * when it answers a refusal, nothing staged is applied and only its stored
+   * refusal row stays.
+   */
+  commit: (
+    count_the_send_before_the_rows?: () => RefusedOrFaultWriteResult | undefined,
+  ) => SavedChangeRecord;
   rollback: () => void;
   /** Crash-before-commit fixture: drop staging without commit. */
   abandon_without_commit: () => void;
@@ -82,11 +99,46 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
   list_undelivered_pending_notice_rows: (
     situation_id: string,
   ) => PendingNoticeRow[];
+  /** R104: the undelivered rows with their last-try fields, or a typed cannot-read. */
+  read_undelivered_notice_rows: (situation_id: string) =>
+    | { ok: true; rows: PendingNoticeRow[] }
+    | { ok: false; reason: "cannot_read"; detail: string };
+  /**
+   * R80: the double keeps the old counting the gate names as its broken
+   * version: a try is counted only when it succeeds, by the mark.
+   */
+  count_the_failed_try_on_a_pending_notice: (input: {
+    situation_id: string;
+    version_number: number;
+    hearer: string;
+    notice_kind: string;
+    from_situation_id?: string;
+    tried_at: string;
+    failure_reason: string;
+  }) => { ok: true; attempt_count: number } | { ok: false };
+  keep_the_next_delivery_try_time: (input: {
+    situation_id: string;
+    next_try_time: string;
+  }) => void;
+  clear_the_next_delivery_try_time: (situation_id: string) => void;
+  count_a_send_against_the_budget: (input: {
+    receiving_situation_id: string;
+    sending_situation_id: string;
+    sent_at: string;
+  }) => CountASendAgainstTheBudgetOutcome;
+  store_an_owed_arrival: (input: {
+    situation_id: string;
+    from_situation_id: string;
+    version_number: number;
+    notice_kind: AnOwedArrivalNoticeKind;
+  }) => { ok: true; already_stored: boolean };
   mark_pending_notice_delivered: (input: {
     situation_id: string;
     version_number: number;
     hearer: string;
     notice_kind: string;
+    /** The fifth part of the row’s identity (R85); absent is the empty string. */
+    from_situation_id?: string;
   }) => { ok: true; already_marked: boolean } | { ok: false };
   has_open_situation_save_transaction: () => boolean;
   /** Gate / crash fixtures. */
@@ -125,6 +177,12 @@ export function create_in_memory_situation_store_for_save(options?: {
   tips_by_situation_id?: Record<string, TipSnapshot>;
 }): SituationStoreForSaveDoor {
   const situations = new Map<string, CommittedSituation>();
+  const sends: {
+    situation_id: string;
+    from_situation_id: string;
+    sent_at: string;
+    outcome: string;
+  }[] = [];
   let unavailable = options?.unavailable === true;
   let save_calls = 0;
   let notice_delivers = 0;
@@ -339,6 +397,96 @@ export function create_in_memory_situation_store_for_save(options?: {
         .list_pending_notice_rows(situation_id)
         .filter((row) => row.delivered === false);
     },
+    read_undelivered_notice_rows(situation_id) {
+      return {
+        ok: true,
+        rows: door.list_undelivered_pending_notice_rows(situation_id),
+      };
+    },
+    count_the_failed_try_on_a_pending_notice(input) {
+      // The double keeps the old counting the gate names as its broken
+      // version: a failed try is not counted; only a successful mark counts.
+      const row = ensure_situation(input.situation_id).pending.find(
+        (pending) =>
+          pending.version_number === input.version_number &&
+          pending.hearer === input.hearer &&
+          pending.notice_kind === input.notice_kind &&
+          (pending.from_situation_id ?? "") ===
+            (input.from_situation_id ?? ""),
+      );
+      if (row === undefined) return { ok: false };
+      return { ok: true, attempt_count: row.attempt_count };
+    },
+    keep_the_next_delivery_try_time(input) {
+      for (const row of ensure_situation(input.situation_id).pending) {
+        if (!row.delivered) row.next_delivery_try_time = input.next_try_time;
+      }
+    },
+    clear_the_next_delivery_try_time(situation_id) {
+      for (const row of ensure_situation(situation_id).pending) {
+        if (!row.delivered) delete row.next_delivery_try_time;
+      }
+    },
+    count_a_send_against_the_budget(input) {
+      const cutoff =
+        Date.parse(input.sent_at) - the_send_budget_window_in_milliseconds;
+      const counted_in_the_window = sends.filter(
+        (send) =>
+          send.situation_id === input.receiving_situation_id &&
+          send.from_situation_id === input.sending_situation_id &&
+          send.outcome === "counted" &&
+          Date.parse(send.sent_at) >= cutoff &&
+          Date.parse(send.sent_at) <= Date.parse(input.sent_at),
+      );
+      if (
+        counted_in_the_window.length >=
+        the_most_sends_between_one_pair_in_a_day
+      ) {
+        sends.push({
+          situation_id: input.receiving_situation_id,
+          from_situation_id: input.sending_situation_id,
+          sent_at: input.sent_at,
+          outcome: "refused_send_budget_spent",
+        });
+        return create_refused_write_result_with_rule_id(
+          "send_budget_spent",
+          "R16",
+          `Situation ${input.sending_situation_id} already sent ${the_most_sends_between_one_pair_in_a_day} times to ${input.receiving_situation_id} in the 24 hours before ${input.sent_at}; this send is refused and stored as a refusal.`,
+        );
+      }
+      sends.push({
+        situation_id: input.receiving_situation_id,
+        from_situation_id: input.sending_situation_id,
+        sent_at: input.sent_at,
+        outcome: "counted",
+      });
+      return { ok: true, counted: true };
+    },
+    store_an_owed_arrival(input) {
+      const destination = ensure_situation(input.situation_id);
+      const exists = destination.pending.some(
+        (row) =>
+          row.version_number === input.version_number &&
+          row.hearer === HEARER_SITUATION_WORKER &&
+          row.notice_kind === input.notice_kind &&
+          (row.from_situation_id ?? "") === input.from_situation_id,
+      );
+      if (exists) {
+        return { ok: true, already_stored: true };
+      }
+      destination.pending.push(
+        create_pending_notice_row({
+          situation_id: input.situation_id,
+          version_number: input.version_number,
+          hearer: HEARER_SITUATION_WORKER,
+          notice_kind: input.notice_kind,
+          from_situation_id: input.from_situation_id,
+          delivered: false,
+          attempt_count: 0,
+        }),
+      );
+      return { ok: true, already_stored: false };
+    },
     mark_pending_notice_delivered(input) {
       const current = situations.get(input.situation_id);
       if (current === undefined) {
@@ -348,7 +496,10 @@ export function create_in_memory_situation_store_for_save(options?: {
         (pending) =>
           pending.version_number === input.version_number &&
           pending.hearer === input.hearer &&
-          pending.notice_kind === input.notice_kind,
+          pending.notice_kind === input.notice_kind &&
+          // The fifth part of the row’s identity (R85): an owed arrival is
+          // marked apart from another that differs only in origin.
+          (pending.from_situation_id ?? "") === (input.from_situation_id ?? ""),
       );
       if (row === undefined) {
         return { ok: false };
@@ -468,8 +619,19 @@ export function create_in_memory_situation_store_for_save(options?: {
           }
           staged_pending.push({ ...row });
         },
-        commit(): SavedChangeRecord {
+        commit(count_the_send_before_the_rows?): SavedChangeRecord {
           assert_active();
+          if (count_the_send_before_the_rows !== undefined) {
+            const refusal = count_the_send_before_the_rows();
+            if (refusal !== undefined) {
+              // R16: the count refused (its refusal row is already in this
+              // store’s send rows); nothing staged is applied.
+              note_save_step("commit");
+              active = false;
+              open_tx = null;
+              return create_saved_change_record([]);
+            }
+          }
           const record: SavedChangeEntry[] = [];
           for (const [number, row] of staged_versions) {
             for (const [field, value] of Object.entries(row as Record<string, unknown>)) {

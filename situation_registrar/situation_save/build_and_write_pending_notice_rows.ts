@@ -1,4 +1,6 @@
 import { create_pending_notice_row } from "../shapes/pending_notice_row";
+import type { PendingNoticeRow } from "../shapes/pending_notice_row";
+import type { SituationWaitRow } from "../shapes/situation_wait_row";
 import type { SituationWriteRequest } from "../shapes/situation_write_request";
 import type { SituationSaveTransaction } from "../situation_store/situation_store_sqlite";
 import {
@@ -10,6 +12,7 @@ import {
   NOTICE_KIND_REGISTER_CREATED_ROW,
   NOTICE_KIND_REGISTER_LINK_ROW,
   NOTICE_KIND_REGISTER_NUMBER_FRESHNESS,
+  PARTNER_WAIT_CANCEL_SET,
 } from "./change_kind_hearer_map";
 
 export type BuildPendingNoticeRowsInput = {
@@ -45,6 +48,20 @@ export type BuildPendingNoticeRowsInput = {
   ) => string[] | null;
   /** The situation’s stored opened-for reason (fixed at version 1), for H9. */
   stored_opened_for_reason?: string;
+  /**
+   * The waits this situation held before the save, read through the store
+   * door. A wait cancel ends one early, and that save owes a withdrawn
+   * arrival to the situation it waited on (R17).
+   */
+  read_wait_rows?: () => SituationWaitRow[];
+  /**
+   * The pending rows already on this situation, read through the store door.
+   * A save that ends the situation answers the situations it still holds an
+   * owed arrival from with a return arrival (R17).
+   */
+  read_pending_rows?: () => PendingNoticeRow[];
+  /** The where-the-work-stands this save lands; “completed” ends the situation. */
+  where_the_work_stands_after?: string;
 };
 
 /** The link rows a save makes, from its partners. */
@@ -209,4 +226,82 @@ export function build_and_write_pending_notice_rows(
       }),
     );
   }
+
+  // The owed arrivals this save owes (R17): an owed write in this situation's
+  // ONE pending table, hearer `situation_store:<destination>`, notice kind
+  // withdrawn or return, from_situation_id the sender, with the version that
+  // owes it. The alarm delivers it to the destination's own store.
+  for (const owed of owed_arrivals_for_this_save(input)) {
+    input.transaction.insert_pending_notice_row(
+      create_pending_notice_row({
+        situation_id: write.situation_id,
+        version_number,
+        hearer: `situation_store:${owed.destination_situation_id}`,
+        notice_kind: owed.notice_kind,
+        from_situation_id: write.situation_id,
+        delivered: false,
+        attempt_count: 0,
+      }),
+    );
+  }
+}
+
+type OneOwedArrival = {
+  destination_situation_id: string;
+  notice_kind: "withdrawn_arrival" | "return_arrival";
+};
+
+/**
+ * The owed arrivals of this save (R17), one per destination and kind:
+ * - a withdrawal for each wait this save ends early, owed to the situation
+ *   that wait was on;
+ * - a return for each situation this situation still holds an owed arrival
+ *   from, when this save ends it: the asker gets the answer back by itself.
+ */
+function owed_arrivals_for_this_save(
+  input: BuildPendingNoticeRowsInput,
+): OneOwedArrival[] {
+  const owed = new Map<string, OneOwedArrival>();
+  const owe = (destination_situation_id: string, notice_kind: OneOwedArrival["notice_kind"]): void => {
+    if (
+      destination_situation_id.length === 0 ||
+      destination_situation_id === input.checked_write.situation_id
+    ) {
+      return;
+    }
+    owed.set(`${destination_situation_id}\0${notice_kind}`, {
+      destination_situation_id,
+      notice_kind,
+    });
+  };
+
+  const cancels = input.checked_write.partners[PARTNER_WAIT_CANCEL_SET];
+  if (Array.isArray(cancels) && input.read_wait_rows !== undefined) {
+    const open_waits = new Map(
+      input.read_wait_rows()
+        .filter((row) => row.open_or_ended === "open")
+        .map((row) => [row.wait_id, row]),
+    );
+    for (const wait_id of cancels) {
+      if (typeof wait_id !== "string") continue;
+      const ended_early = open_waits.get(wait_id);
+      if (ended_early === undefined) continue;
+      owe(ended_early.what_it_waits_on, "withdrawn_arrival");
+    }
+  }
+
+  const this_save_ends_the_situation =
+    input.checked_write.change_kind === "completed" ||
+    input.checked_write.partners.outcome === "continues_in" ||
+    input.where_the_work_stands_after === "completed";
+  if (this_save_ends_the_situation && input.read_pending_rows !== undefined) {
+    for (const row of input.read_pending_rows()) {
+      if (row.delivered) continue;
+      const from_situation_id = row.from_situation_id ?? "";
+      if (from_situation_id.length === 0) continue;
+      owe(from_situation_id, "return_arrival");
+    }
+  }
+
+  return [...owed.values()];
 }

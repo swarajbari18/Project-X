@@ -1,4 +1,5 @@
 import type { PendingNoticeRow } from "../shapes/pending_notice_row";
+import type { RefusedOrFaultWriteResult } from "../shapes/refuse_and_fault_result";
 import type { SituationWaitRow } from "../shapes/situation_wait_row";
 import type { NumberFirstRecorded, StoredOpenedFor, WhereTheWorkStands } from "../shapes/situation_write_request";
 import type { SituationVersionRow } from "../shapes/version_row_contract";
@@ -19,6 +20,14 @@ import {
   type SavedChangeEntry,
   type SavedChangeRecord,
 } from "../shapes/saved_change_record";
+import {
+  count_a_send_against_the_budget,
+  type CountASendAgainstTheBudgetOutcome,
+} from "./count_a_send_against_the_budget";
+import {
+  store_an_owed_arrival,
+  type AnOwedArrivalNoticeKind,
+} from "./store_an_owed_arrival";
 
 /** The columns one version row writes, as the record names them. */
 function version_row_sql_values(row: SituationVersionRow): Record<string, unknown> {
@@ -63,8 +72,12 @@ function pending_row_sql_values(row: PendingNoticeRow): Record<string, unknown> 
     version_number: row.version_number,
     hearer: row.hearer,
     notice_kind: row.notice_kind,
+    from_situation_id: row.from_situation_id ?? "",
     delivered: row.delivered ? 1 : 0,
     attempt_count: row.attempt_count,
+    last_try_time: row.last_try_time ?? "",
+    last_failure_reason: row.last_failure_reason ?? "",
+    next_delivery_try_time: row.next_delivery_try_time ?? "",
   };
 }
 
@@ -132,8 +145,15 @@ export type SituationSaveTransaction = {
   append_version_row: (row: SituationVersionRow) => void;
   upsert_wait_row: (row: SituationWaitRow) => void;
   insert_pending_notice_row: (row: PendingNoticeRow) => void;
-  /** Commits every staged row in one transaction and answers the change record. */
-  commit: () => SavedChangeRecord;
+  /**
+   * Commits every staged row in one transaction and answers the change record.
+   * `count_the_send_before_the_rows` runs first inside that same transaction
+   * (R16): when it answers a refusal, only the refusal row it stored is kept
+   * and no staged row is written; a fault rolls everything back.
+   */
+  commit: (
+    count_the_send_before_the_rows?: () => RefusedOrFaultWriteResult | undefined,
+  ) => SavedChangeRecord;
   rollback: () => void;
 };
 
@@ -141,6 +161,25 @@ export type SituationSaveTransaction = {
  * The product door other folders may call on the Situation store.
  * The test-only hooks of the old in-memory double are not here.
  */
+
+/** One undelivered notice row as `read_undelivered_notice_rows` lists it (R104). */
+export type AnUndeliveredNoticeRow = {
+  situation_id: string;
+  version_number: number;
+  hearer: string;
+  notice_kind: string;
+  from_situation_id?: string;
+  attempt_count: number;
+  last_try_time?: string;
+  last_failure_reason?: string;
+  next_delivery_try_time?: string;
+};
+
+/** R37: the read answers the rows, or a typed cannot-read, never an empty list as an error. */
+export type ReadUndeliveredNoticeRowsOutcome =
+  | { ok: true; rows: AnUndeliveredNoticeRow[] }
+  | { ok: false; reason: "cannot_read"; detail: string };
+
 export type TheSituationStoreDoor = {
   read_tip_snapshot_for_situation: (situation_id: string) => TipReadOutcome;
   /** Open wait ids on this situation, for the wait parts check (R50). */
@@ -169,11 +208,54 @@ export type TheSituationStoreDoor = {
   list_undelivered_pending_notice_rows: (
     situation_id: string,
   ) => PendingNoticeRow[];
+  /**
+   * R104: each undelivered notice row with its hearer, attempt_count, last try
+   * time, last failure reason and next try time; a typed cannot-read when the
+   * store cannot answer, never an empty list as an error.
+   */
+  read_undelivered_notice_rows: (
+    situation_id: string,
+  ) => ReadUndeliveredNoticeRowsOutcome;
+  /**
+   * R80: count one try that did not deliver, keeping when it ran and why it
+   * failed beside attempt_count. A successful try is counted by its mark.
+   */
+  count_the_failed_try_on_a_pending_notice: (input: {
+    situation_id: string;
+    version_number: number;
+    hearer: string;
+    notice_kind: string;
+    from_situation_id?: string;
+    tried_at: string;
+    failure_reason: string;
+  }) => { ok: true; attempt_count: number } | { ok: false };
+  /** R80: keep the next-try time on every undelivered row of this situation. */
+  keep_the_next_delivery_try_time: (input: {
+    situation_id: string;
+    next_try_time: string;
+  }) => void;
+  /** R75: clear the stored next-try time when nothing remains. */
+  clear_the_next_delivery_try_time: (situation_id: string) => void;
+  /** R16: count one send from another situation, or refuse the fourth and store the refusal. */
+  count_a_send_against_the_budget: (input: {
+    receiving_situation_id: string;
+    sending_situation_id: string;
+    sent_at: string;
+  }) => CountASendAgainstTheBudgetOutcome;
+  /** R17: store an owed arrival for this destination’s worker; a repeat is a no-op. */
+  store_an_owed_arrival: (input: {
+    situation_id: string;
+    from_situation_id: string;
+    version_number: number;
+    notice_kind: AnOwedArrivalNoticeKind;
+  }) => { ok: true; already_stored: boolean };
   mark_pending_notice_delivered: (input: {
     situation_id: string;
     version_number: number;
     hearer: string;
     notice_kind: string;
+    /** The fifth part of the row’s identity (R85); absent is the empty string. */
+    from_situation_id?: string;
   }) => { ok: true; already_marked: boolean } | { ok: false };
   has_open_situation_save_transaction: () => boolean;
   read_current_understanding: (situation_id: string) => string;
@@ -232,8 +314,12 @@ type PendingRowSql = {
   version_number: number;
   hearer: string;
   notice_kind: string;
+  from_situation_id: string;
   delivered: number;
   attempt_count: number;
+  last_try_time: string;
+  last_failure_reason: string;
+  next_delivery_try_time: string;
 };
 
 type SituationStateSql = {
@@ -306,9 +392,13 @@ export function create_the_situation_store_tables(
        version_number INTEGER NOT NULL,
        hearer TEXT NOT NULL,
        notice_kind TEXT NOT NULL,
+       from_situation_id TEXT NOT NULL DEFAULT '',
        delivered INTEGER NOT NULL DEFAULT 0,
        attempt_count INTEGER NOT NULL DEFAULT 0,
-       PRIMARY KEY (situation_id, version_number, hearer, notice_kind)
+       last_try_time TEXT NOT NULL DEFAULT '',
+       last_failure_reason TEXT NOT NULL DEFAULT '',
+       next_delivery_try_time TEXT NOT NULL DEFAULT '',
+       PRIMARY KEY (situation_id, version_number, hearer, notice_kind, from_situation_id)
      )`,
   );
   executor.run(
@@ -354,8 +444,12 @@ const REQUIRED_SITUATION_TABLES: Record<string, string[]> = {
     "version_number",
     "hearer",
     "notice_kind",
+    "from_situation_id",
     "delivered",
     "attempt_count",
+    "last_try_time",
+    "last_failure_reason",
+    "next_delivery_try_time",
   ],
   send_rows: [
     "send_number",
@@ -471,7 +565,7 @@ function wait_row_from_sql(row: WaitRowSql): SituationWaitRow {
 }
 
 function pending_row_from_sql(row: PendingRowSql): PendingNoticeRow {
-  return {
+  const pending: PendingNoticeRow = {
     situation_id: row.situation_id,
     version_number: row.version_number,
     hearer: row.hearer,
@@ -479,6 +573,19 @@ function pending_row_from_sql(row: PendingRowSql): PendingNoticeRow {
     delivered: row.delivered === 1,
     attempt_count: row.attempt_count,
   };
+  if (row.from_situation_id.length > 0) {
+    pending.from_situation_id = row.from_situation_id;
+  }
+  if (row.last_try_time.length > 0) {
+    pending.last_try_time = row.last_try_time;
+  }
+  if (row.last_failure_reason.length > 0) {
+    pending.last_failure_reason = row.last_failure_reason;
+  }
+  if (row.next_delivery_try_time.length > 0) {
+    pending.next_delivery_try_time = row.next_delivery_try_time;
+  }
+  return pending;
 }
 
 function read_situation_state(
@@ -737,15 +844,112 @@ export function create_the_situation_store_door(
         )
         .map(pending_row_from_sql);
     },
+    read_undelivered_notice_rows(situation_id) {
+      try {
+        return {
+          ok: true,
+          rows: executor
+            .read_all<PendingRowSql>(
+              `SELECT * FROM pending_notice_rows
+                WHERE situation_id = ? AND delivered = 0
+                ORDER BY version_number, hearer, notice_kind, from_situation_id`,
+              situation_id,
+            )
+            .map(pending_row_from_sql),
+        };
+      } catch (error) {
+        // R37: a store that cannot answer says so; it never answers an empty
+        // list as if the situation had no undelivered rows.
+        return {
+          ok: false,
+          reason: "cannot_read",
+          detail: `The Situation store could not read the undelivered notice rows of ${situation_id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        };
+      }
+    },
+    count_the_failed_try_on_a_pending_notice(input) {
+      try {
+        return executor.with_one_transaction(() => {
+          const row = executor.read_one<{ attempt_count: number }>(
+            `SELECT attempt_count FROM pending_notice_rows
+              WHERE situation_id = ? AND version_number = ? AND hearer = ?
+                AND notice_kind = ? AND from_situation_id = ? AND delivered = 0`,
+            input.situation_id,
+            input.version_number,
+            input.hearer,
+            input.notice_kind,
+            input.from_situation_id ?? "",
+          );
+          if (row === undefined) {
+            return { ok: false as const };
+          }
+          executor.run(
+            `UPDATE pending_notice_rows
+                SET attempt_count = attempt_count + 1,
+                    last_try_time = ?,
+                    last_failure_reason = ?
+              WHERE situation_id = ? AND version_number = ? AND hearer = ?
+                AND notice_kind = ? AND from_situation_id = ? AND delivered = 0`,
+            input.tried_at,
+            input.failure_reason,
+            input.situation_id,
+            input.version_number,
+            input.hearer,
+            input.notice_kind,
+            input.from_situation_id ?? "",
+          );
+          return { ok: true as const, attempt_count: row.attempt_count + 1 };
+        });
+      } catch {
+        return { ok: false };
+      }
+    },
+    keep_the_next_delivery_try_time(input) {
+      executor.run(
+        `UPDATE pending_notice_rows SET next_delivery_try_time = ?
+          WHERE situation_id = ? AND delivered = 0`,
+        input.next_try_time,
+        input.situation_id,
+      );
+    },
+    clear_the_next_delivery_try_time(situation_id) {
+      executor.run(
+        `UPDATE pending_notice_rows SET next_delivery_try_time = ''
+          WHERE situation_id = ? AND delivered = 0`,
+        situation_id,
+      );
+    },
+    count_a_send_against_the_budget(input) {
+      return count_a_send_against_the_budget({
+        executor,
+        receiving_situation_id: input.receiving_situation_id,
+        sending_situation_id: input.sending_situation_id,
+        sent_at: input.sent_at,
+      });
+    },
+    store_an_owed_arrival(input) {
+      return store_an_owed_arrival({
+        executor,
+        situation_id: input.situation_id,
+        from_situation_id: input.from_situation_id,
+        version_number: input.version_number,
+        notice_kind: input.notice_kind,
+      });
+    },
     mark_pending_notice_delivered(input) {
       try {
+        // The row is the one the five-part key names (R85), so two owed
+        // arrivals of one version, differing only in origin, mark apart.
         const row = executor.read_one<{ delivered: number; attempt_count: number }>(
           `SELECT delivered, attempt_count FROM pending_notice_rows
-            WHERE situation_id = ? AND version_number = ? AND hearer = ? AND notice_kind = ?`,
+            WHERE situation_id = ? AND version_number = ? AND hearer = ? AND notice_kind = ? AND from_situation_id = ?`,
           input.situation_id,
           input.version_number,
           input.hearer,
           input.notice_kind,
+          input.from_situation_id ?? "",
         );
         if (row === undefined) {
           return { ok: false };
@@ -755,11 +959,12 @@ export function create_the_situation_store_door(
         }
         executor.run(
           `UPDATE pending_notice_rows SET delivered = 1, attempt_count = attempt_count + 1
-            WHERE situation_id = ? AND version_number = ? AND hearer = ? AND notice_kind = ?`,
+            WHERE situation_id = ? AND version_number = ? AND hearer = ? AND notice_kind = ? AND from_situation_id = ?`,
           input.situation_id,
           input.version_number,
           input.hearer,
           input.notice_kind,
+          input.from_situation_id ?? "",
         );
         return { ok: true, already_marked: false };
       } catch {
@@ -877,7 +1082,7 @@ export function create_the_situation_store_door(
           }
           staged_pending.push(row);
         },
-        commit(): SavedChangeRecord {
+        commit(count_the_send_before_the_rows?): SavedChangeRecord {
           if (!active) {
             throw new Error(
               `Situation save transaction for ${situation_id} is no longer open.`,
@@ -886,6 +1091,14 @@ export function create_the_situation_store_door(
           const record: SavedChangeEntry[] = [];
           try {
             executor.with_one_transaction(() => {
+            if (count_the_send_before_the_rows !== undefined) {
+              const refusal = count_the_send_before_the_rows();
+              if (refusal !== undefined) {
+                // R16: the count refused and stored its refusal row. The save
+                // writes nothing, and this transaction keeps only that row.
+                return;
+              }
+            }
             for (const row of staged_versions) {
               const key = `${row.situation_id}:${row.version_number}`;
               for (const [field, value] of Object.entries(version_row_sql_values(row))) {
@@ -958,7 +1171,13 @@ export function create_the_situation_store_door(
               );
             }
             for (const pending of staged_pending) {
-              const key = `${pending.situation_id}:${pending.version_number}:${pending.hearer}:${pending.notice_kind}`;
+              // The row’s identity (R85): the fifth part, the origin, is named
+              // only when the row has one, so an ordinary row keeps its label
+              // and two owed arrivals of one version are two rows.
+              const from_situation_id = pending.from_situation_id ?? "";
+              const key = `${pending.situation_id}:${pending.version_number}:${pending.hearer}:${pending.notice_kind}${
+                from_situation_id.length > 0 ? `:${from_situation_id}` : ""
+              }`;
               for (const [field, value] of Object.entries(pending_row_sql_values(pending))) {
                 record.push(
                   create_saved_change_entry({
@@ -971,14 +1190,20 @@ export function create_the_situation_store_door(
               }
               executor.run(
                 `INSERT INTO pending_notice_rows
-                   (situation_id, version_number, hearer, notice_kind, delivered, attempt_count)
-                 VALUES (?, ?, ?, ?, ?, ?)`,
+                   (situation_id, version_number, hearer, notice_kind,
+                    from_situation_id, delivered, attempt_count, last_try_time,
+                    last_failure_reason, next_delivery_try_time)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 pending.situation_id,
                 pending.version_number,
                 pending.hearer,
                 pending.notice_kind,
+                pending.from_situation_id ?? "",
                 pending.delivered ? 1 : 0,
                 pending.attempt_count,
+                pending.last_try_time ?? "",
+                pending.last_failure_reason ?? "",
+                pending.next_delivery_try_time ?? "",
               );
             }
             for (const row of staged_versions) {
