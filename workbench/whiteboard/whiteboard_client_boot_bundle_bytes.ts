@@ -3,17 +3,43 @@
  * Do not edit by hand — PR7 requires esbuild-produced JavaScript for the page.
  */
 export const WHITEBOARD_CLIENT_BOOT_BUNDLE_JAVASCRIPT = `// workbench_program/home_day_line_for_poll_and_home_screen.ts
+var laptop_time_zone_for_civil_day;
+function pad_two(value) {
+  return String(value).padStart(2, "0");
+}
+function civil_day_key_in_time_zone(date, time_zone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: time_zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return \`\${year}-\${month}-\${day}\`;
+}
+function civil_day_key_from_year_month_day(year, month_1_to_12, day) {
+  return \`\${year}-\${pad_two(month_1_to_12)}-\${pad_two(day)}\`;
+}
 function calendar_day_key_from_instant(instant) {
   const date = typeof instant === "string" ? new Date(instant) : new Date(instant.getTime());
   if (Number.isNaN(date.getTime())) {
     return "";
   }
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return \`\${y}-\${m}-\${d}\`;
+  if (laptop_time_zone_for_civil_day) {
+    try {
+      return civil_day_key_in_time_zone(date, laptop_time_zone_for_civil_day);
+    } catch {
+    }
+  }
+  return civil_day_key_from_year_month_day(
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate()
+  );
 }
-function utc_calendar_day_key_for_today() {
+function laptop_local_calendar_day_key_for_today() {
   return calendar_day_key_from_instant(/* @__PURE__ */ new Date());
 }
 function calendar_month_key_from_day_key(day_key) {
@@ -23,7 +49,7 @@ function calendar_month_key_from_day_key(day_key) {
 // whiteboard/hold_open_tabs_and_poll_cursor_state.ts
 var OPENED_TABS_STORAGE_KEY = "workbench_whiteboard_opened_tabs";
 function default_home_day_line() {
-  const today = utc_calendar_day_key_for_today();
+  const today = laptop_local_calendar_day_key_for_today();
   return {
     which_home_row_filter_is_on: "what_ran_this_day",
     calendar_day_key_being_shown: today,
@@ -46,9 +72,16 @@ function create_empty_whiteboard_client_session() {
     compare_selection: null,
     compare_flip_index: 0,
     compare_choosing_picked_keys: [],
-    home_day_line: default_home_day_line()
+    home_day_line: default_home_day_line(),
+    ephemeral_watch_keys_closed_by_user_this_session: [],
+    last_poll_generation_seen_for_scratch_discovery: void 0,
+    last_dev_log_service_start_id_seen: void 0,
+    ephemeral_watch_keys_whose_lines_are_gone: []
   };
   return session;
+}
+function remember_scratch_keys_whose_lines_are_gone(keys) {
+  get_whiteboard_client_session().ephemeral_watch_keys_whose_lines_are_gone = [...keys];
 }
 function get_whiteboard_client_session() {
   if (!session) {
@@ -160,6 +193,21 @@ function open_tier_2_scratch_watch_as_tab_on_whiteboard_session(ephemeral_watch_
   s.current_tab_key = key;
   save_opened_tabs();
 }
+function add_striped_tab_for_new_temporary_run_without_switching_screen(ephemeral_watch_key) {
+  const key = ephemeral_watch_key.trim();
+  const s = get_whiteboard_client_session();
+  if (!key || s.ephemeral_watch_keys_closed_by_user_this_session.includes(key) || s.opened_tabs_in_bar.some((tab) => tab.tab_key === key)) {
+    return false;
+  }
+  add_opened_tab({ tab_kind: "tier_2_scratch", tab_key: key });
+  save_opened_tabs();
+  return true;
+}
+function remember_scratch_discovery_numbers_of_the_applied_answer(generation, start_id) {
+  const s = get_whiteboard_client_session();
+  s.last_poll_generation_seen_for_scratch_discovery = generation;
+  s.last_dev_log_service_start_id_seen = start_id;
+}
 function replace_run_tab_with_new_attempt_on_whiteboard_session(old_key, new_key) {
   const s = get_whiteboard_client_session();
   s.opened_tabs_in_bar = s.opened_tabs_in_bar.map(
@@ -217,6 +265,9 @@ function close_opened_tab_on_whiteboard_session(tab_key) {
     s.open_watch_tabs = s.open_watch_tabs.filter((t) => t.recording_key_for_tier_1 !== tab_key);
   } else if (tab.tab_kind === "tier_2_scratch") {
     s.open_watch_tabs = s.open_watch_tabs.filter((t) => t.ephemeral_watch_key_for_tier_2 !== tab_key);
+    if (!s.ephemeral_watch_keys_closed_by_user_this_session.includes(tab_key)) {
+      s.ephemeral_watch_keys_closed_by_user_this_session = [...s.ephemeral_watch_keys_closed_by_user_this_session, tab_key];
+    }
   }
   if (s.current_tab_key === tab_key) {
     show_home_screen_on_whiteboard_session();
@@ -241,19 +292,40 @@ function cancel_compare_choosing_on_whiteboard_session() {
   s.compare_choosing_picked_keys = [];
   s.which_screen_is_visible = "home";
 }
+function key_of_watch_tab(tab) {
+  return tab.which_watched_recording_tier === "tier_1" ? tab.recording_key_for_tier_1 : tab.ephemeral_watch_key_for_tier_2;
+}
 function snapshot_for_poll_request() {
   const s = get_whiteboard_client_session();
   const current = s.current_tab_key;
+  const gone = new Set(s.ephemeral_watch_keys_whose_lines_are_gone);
   const watch_tabs = [
-    ...s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 === current),
-    ...s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 !== current)
-  ];
+    ...s.open_watch_tabs.filter((tab) => key_of_watch_tab(tab) === current),
+    ...s.open_watch_tabs.filter((tab) => key_of_watch_tab(tab) !== current)
+  ].map((tab) => {
+    const key = tab.ephemeral_watch_key_for_tier_2;
+    if (tab.which_watched_recording_tier === "tier_2" && key && gone.has(key)) {
+      return {
+        ...tab,
+        display_line_number_after_which_to_read: 0,
+        client_known_logical_line_fragment_pairs: []
+      };
+    }
+    return tab;
+  });
   const body = {
     poll_client_request_version: 1,
     which_screen_is_visible: s.which_screen_is_visible,
     whether_home_rows_are_frozen: s.whether_home_rows_are_frozen,
-    open_watch_tabs: watch_tabs
+    open_watch_tabs: watch_tabs,
+    ephemeral_watch_keys_closed_by_user_this_session: [...s.ephemeral_watch_keys_closed_by_user_this_session]
   };
+  if (s.last_poll_generation_seen_for_scratch_discovery !== void 0) {
+    body.last_poll_generation_seen_for_scratch_discovery = s.last_poll_generation_seen_for_scratch_discovery;
+  }
+  if (s.last_dev_log_service_start_id_seen !== void 0) {
+    body.last_dev_log_service_start_id_seen = s.last_dev_log_service_start_id_seen;
+  }
   if (s.compare_selection && s.which_screen_is_visible === "compare_tab") {
     body.compare_selection_when_visible = s.compare_selection;
   }
@@ -265,6 +337,10 @@ function snapshot_for_poll_request() {
   }
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
     body.home_day_line_when_visible = { ...s.home_day_line };
+  }
+  try {
+    body.laptop_time_zone_for_civil_day = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
   }
   return body;
 }
@@ -428,11 +504,22 @@ function patch_whiteboard_region_in_place_from_html(mount, html) {
 
 // whiteboard/render_top_bar_from_tick_payload.ts
 var whether_more_list_is_open = false;
+var tab_key_the_opened_group_must_keep_showing = null;
+var the_looked_at_tab_must_be_shown_after_the_page_opens = false;
 function set_more_running_list_open(open) {
   whether_more_list_is_open = open;
 }
 function whether_more_running_list_is_open() {
   return whether_more_list_is_open;
+}
+function remember_tab_to_bring_into_the_opened_group(tab_key) {
+  tab_key_the_opened_group_must_keep_showing = tab_key;
+}
+function the_opened_group_has_finished_bringing_the_remembered_tab() {
+  tab_key_the_opened_group_must_keep_showing = null;
+}
+function remember_that_the_looked_at_tab_must_be_shown() {
+  the_looked_at_tab_must_be_shown_after_the_page_opens = true;
 }
 var last_bar_slice = null;
 function close_html(tab_key) {
@@ -441,29 +528,32 @@ function close_html(tab_key) {
 function running_facts_html(tab) {
   return \`<span class="mono tab-thing">\${escape_html(tab.thing_name)}</span> <span class="tab-facts">\${escape_html(tab.facts_words)}</span>\`;
 }
+function opened_tab_html(tab, current, words_by_key) {
+  const is_current = current === tab.tab_key ? " is-current" : "";
+  const key = escape_html(tab.tab_key);
+  if (tab.tab_kind === "compare") {
+    return \`<span class="opened-tab\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="tab-thing">compare</span><span class="tab-facts">\${tab.recording_keys_in_order_picked.length} attempts</span>\${close_html(tab.tab_key)}</span>\`;
+  }
+  const words = words_by_key.get(tab.tab_key);
+  if (tab.tab_kind === "tier_2_scratch") {
+    const trigger = words?.scratch_trigger_words ?? "unknown trigger";
+    return \`<span class="opened-tab is-scratch\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="scratch-word">scratch</span><span class="mono">\${escape_html(trigger)}</span>\${close_html(tab.tab_key)}</span>\`;
+  }
+  const thing = words?.thing_name ?? "";
+  const attempt = words?.attempt_number_for_thing;
+  const ended = words?.ended_word ? \`<span class="state-word is-outlined">\${escape_html(words.ended_word)}</span>\` : "";
+  return \`<span class="opened-tab\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="tab-thing mono">\${escape_html(thing)}</span><span class="tab-facts">\${attempt != null ? \`attempt \${attempt}\` : ""}</span>\${ended}\${close_html(tab.tab_key)}</span>\`;
+}
 function top_bar_html(slice) {
   const s = get_whiteboard_client_session();
   const current = s.current_tab_key;
   const words_by_key = new Map((slice?.opened_tabs ?? []).map((tab) => [tab.tab_key, tab]));
   let html = \`<button class="home-tab\${current === "home" ? " is-current" : ""}" type="button" data-key="home" data-bar-act="home">\\u2302 Home</button>\`;
+  html += \`<span class="opened-tabs-group" data-key="opened-tabs-group">\`;
   for (const tab of s.opened_tabs_in_bar) {
-    const is_current = current === tab.tab_key ? " is-current" : "";
-    const key = escape_html(tab.tab_key);
-    if (tab.tab_kind === "compare") {
-      html += \`<span class="opened-tab\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="tab-thing">compare</span><span class="tab-facts">\${tab.recording_keys_in_order_picked.length} attempts</span>\${close_html(tab.tab_key)}</span>\`;
-      continue;
-    }
-    const words = words_by_key.get(tab.tab_key);
-    if (tab.tab_kind === "tier_2_scratch") {
-      const trigger = words?.scratch_trigger_words ?? "unknown trigger";
-      html += \`<span class="opened-tab is-scratch\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="scratch-word">scratch</span><span class="mono">\${escape_html(trigger)}</span>\${close_html(tab.tab_key)}</span>\`;
-      continue;
-    }
-    const thing = words?.thing_name ?? "";
-    const attempt = words?.attempt_number_for_thing;
-    const ended = words?.ended_word ? \`<span class="state-word is-outlined">\${escape_html(words.ended_word)}</span>\` : "";
-    html += \`<span class="opened-tab\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="tab-thing mono">\${escape_html(thing)}</span><span class="tab-facts">\${attempt != null ? \`attempt \${attempt}\` : ""}</span>\${ended}\${close_html(tab.tab_key)}</span>\`;
+    html += opened_tab_html(tab, current, words_by_key);
   }
+  html += \`</span>\`;
   const running = slice?.running;
   let right = running && running.count > 0 ? \`<span class="running-count">\${running.count} running</span>\` : \`<span class="nothing-running">nothing running</span>\`;
   for (const tab of running?.visible_tabs ?? []) {
@@ -481,6 +571,73 @@ function top_bar_html(slice) {
   html += \`<span class="running-group" data-key="running-group">\${right}</span>\`;
   return html;
 }
+function tab_sits_wholly_outside_the_opened_group(tab_box, group_box) {
+  return tab_box.right <= group_box.left || tab_box.left >= group_box.right;
+}
+function scroll_the_opened_group_so_the_tab_is_visible(group, tab) {
+  const group_box = group.getBoundingClientRect();
+  const tab_box = tab.getBoundingClientRect();
+  if (tab_box.left < group_box.left) {
+    group.scrollLeft -= group_box.left - tab_box.left;
+  } else if (tab_box.right > group_box.right) {
+    group.scrollLeft += tab_box.right - group_box.right;
+  }
+}
+function bring_the_tab_that_must_be_seen_into_the_opened_group(mount) {
+  if (typeof mount.querySelector !== "function") {
+    return;
+  }
+  const group = mount.querySelector(".opened-tabs-group");
+  if (!group || typeof group.getBoundingClientRect !== "function") {
+    return;
+  }
+  const must_keep_showing = tab_key_the_opened_group_must_keep_showing;
+  const current = get_whiteboard_client_session().current_tab_key;
+  if (must_keep_showing) {
+    bring_named_tab_into_the_opened_group(mount, group, must_keep_showing, true);
+    return;
+  }
+  if (the_looked_at_tab_must_be_shown_after_the_page_opens) {
+    if (current === "home") {
+      the_looked_at_tab_must_be_shown_after_the_page_opens = false;
+    } else if (bring_named_tab_into_the_opened_group(mount, group, current, false)) {
+      the_looked_at_tab_must_be_shown_after_the_page_opens = false;
+    }
+    keep_the_page_from_sliding_sideways();
+    return;
+  }
+  keep_the_page_from_sliding_sideways();
+}
+function bring_named_tab_into_the_opened_group(mount, group, key, even_when_only_partly_hidden) {
+  if (typeof mount.querySelector !== "function" || typeof group.getBoundingClientRect !== "function") {
+    keep_the_page_from_sliding_sideways();
+    return false;
+  }
+  const tab = mount.querySelector(\`[data-tab-key="\${key}"]\`);
+  if (!tab || typeof tab.getBoundingClientRect !== "function") {
+    keep_the_page_from_sliding_sideways();
+    return false;
+  }
+  const group_box = group.getBoundingClientRect();
+  const tab_box = tab.getBoundingClientRect();
+  if (even_when_only_partly_hidden || tab_sits_wholly_outside_the_opened_group(tab_box, group_box)) {
+    scroll_the_opened_group_so_the_tab_is_visible(
+      group,
+      tab
+    );
+  }
+  keep_the_page_from_sliding_sideways();
+  return true;
+}
+function keep_the_page_from_sliding_sideways() {
+  const page = globalThis.document;
+  if (page?.documentElement) {
+    page.documentElement.scrollLeft = 0;
+  }
+  if (page?.body) {
+    page.body.scrollLeft = 0;
+  }
+}
 function render_top_bar_from_tick_payload(doc, slice) {
   if (slice) {
     last_bar_slice = slice;
@@ -490,6 +647,7 @@ function render_top_bar_from_tick_payload(doc, slice) {
     return;
   }
   patch_whiteboard_region_in_place_from_html(mount, top_bar_html(slice ?? last_bar_slice));
+  bring_the_tab_that_must_be_seen_into_the_opened_group(mount);
 }
 
 // whiteboard/render_home_rows_from_tick_payload.ts
@@ -746,13 +904,37 @@ function state_word_html(word) {
   }
   return \`<span class="state-word is-outlined">\${escape_html(word)}</span>\`;
 }
-function run_strip_html(slice, step_words) {
+function walk_controls_html(total, step, step_words) {
+  const first = step <= 0;
+  const last = step >= total - 1;
+  return \`<span class="walk"><button class="small-button\${first ? " is-off" : ""}" type="button" data-strip-act="walk-previous">\\u25C2 previous</button><span class="step-counter" id="whiteboard-walk-step">step \${step + 1} of \${total}</span><button class="small-button\${last ? " is-off" : ""}" type="button" data-strip-act="walk-next">next \\u25B8</button><button class="small-button\${last ? " is-off" : ""}" type="button" data-strip-act="walk-to-end">to the end \\u25B8\\u25B8</button></span><span class="step-says">\${escape_html(step_words)}</span>\`;
+}
+function temporary_run_strip_html(slice, step_words) {
+  if (slice.whether_temporary_run_lines_are_gone) {
+    return \`<span class="strip-thing">This temporary run's lines are gone. Close the tab.</span>\`;
+  }
   const s = get_whiteboard_client_session();
   const live = slice.state_word === "running";
   const total = slice.total_walk_step_count;
   const step = Math.min(s.walk_step_index, Math.max(0, total - 1));
-  const first = step <= 0;
-  const last = step >= total - 1;
+  let html = state_word_html(live ? "running" : "finished");
+  html += \`<span class="strip-thing"><span class="scratch-word">scratch</span> <span class="mono">\${escape_html(slice.scratch_trigger_words ?? "unknown trigger")}</span></span>\`;
+  if (!live && total > 0) {
+    html += walk_controls_html(total, step, step_words);
+  }
+  if (live && slice.last_record_words) {
+    html += \`<span class="last-record">\${escape_html(slice.last_record_words)}</span>\`;
+  }
+  return html;
+}
+function run_strip_html(slice, step_words) {
+  if (slice.whether_temporary_run) {
+    return temporary_run_strip_html(slice, step_words);
+  }
+  const s = get_whiteboard_client_session();
+  const live = slice.state_word === "running";
+  const total = slice.total_walk_step_count;
+  const step = Math.min(s.walk_step_index, Math.max(0, total - 1));
   const prev_attempt = slice.previous_attempt_recording_key;
   const next_attempt = slice.next_attempt_recording_key;
   let html = state_word_html(slice.state_word);
@@ -762,7 +944,7 @@ function run_strip_html(slice, step_words) {
   html += \`<span class="strip-thing"><strong>\${escape_html(slice.thing_kind_words)}</strong> <span class="mono">\${escape_html(slice.thing_name)}</span>\${slice.plain_words ? \` \\u2014 \${escape_html(slice.plain_words)}\` : ""}</span>\`;
   html += \`<span class="attempt-steps"><button class="small-button\${prev_attempt ? "" : " is-off"}" type="button" data-strip-act="previous-attempt"\${prev_attempt ? "" : " disabled"}>\\u25C2</button> attempt \${slice.attempt_number_for_thing} <button class="small-button\${next_attempt ? "" : " is-off"}" type="button" data-strip-act="next-attempt"\${next_attempt ? "" : " disabled"}>\\u25B8</button></span>\`;
   if (!live && total > 0) {
-    html += \`<span class="walk"><button class="small-button\${first ? " is-off" : ""}" type="button" data-strip-act="walk-previous">\\u25C2 previous</button><span class="step-counter" id="whiteboard-walk-step">step \${step + 1} of \${total}</span><button class="small-button\${last ? " is-off" : ""}" type="button" data-strip-act="walk-next">next \\u25B8</button><button class="small-button\${last ? " is-off" : ""}" type="button" data-strip-act="walk-to-end">to the end \\u25B8\\u25B8</button></span><span class="step-says">\${escape_html(step_words)}</span>\`;
+    html += walk_controls_html(total, step, step_words);
   }
   if (live && slice.last_record_words) {
     html += \`<span class="last-record">\${escape_html(slice.last_record_words)}</span>\`;
@@ -1045,6 +1227,9 @@ function editable_input_html(c) {
     <p class="io-message" aria-live="polite">Nothing changed yet, so there is nothing new to run.</p>
   </div>\`;
 }
+function input_card_body_html(c) {
+  return c.whether_temporary_run ? io_block_html("input", c) : editable_input_html(c);
+}
 function pinned_card_html(inst, c) {
   const close = \`<button class="small-button" type="button" data-map-act="close-card">\\xD7 close (Esc)</button>\`;
   const pinned = inst.pinned;
@@ -1052,7 +1237,7 @@ function pinned_card_html(inst, c) {
     return "";
   }
   if (pinned.kind === "input") {
-    return \`<p class="card-top"><span class="pinned-tag">pinned</span>\${close}</p>\${editable_input_html(c)}\`;
+    return \`<p class="card-top"><span class="pinned-tag">pinned</span>\${close}</p>\${input_card_body_html(c)}\`;
   }
   if (pinned.kind === "output") {
     return \`<p class="card-top"><span class="pinned-tag">pinned</span>\${close}</p>\${io_block_html("output", c)}\`;
@@ -1115,11 +1300,21 @@ function zoom_at(inst, new_scale, at_x, at_y) {
   inst.scale = s;
   apply_view(inst);
 }
+function scale_of_the_whole_run_fit_with_no_eighteen_percent_floor(world_width, world_height, window_width, window_height) {
+  if (!(world_width > 0) || !(world_height > 0) || !(window_width > 0) || !(window_height > 0)) {
+    return 1;
+  }
+  const fitted = Math.min(window_width / world_width, window_height / world_height) * 0.95;
+  return Math.min(fitted, MAX_SCALE);
+}
 function whole_run_view(inst) {
   const { w, h } = world_size(inst);
   const width = usable_width(inst);
   const height = inst.viewport.clientHeight;
-  const s = clamp(Math.min(width / w, height / h) * 0.95, MIN_SCALE, MAX_SCALE);
+  const s = scale_of_the_whole_run_fit_with_no_eighteen_percent_floor(w, h, width, height);
+  if (s === 1 && (!(w > 0) || !(h > 0) || !(width > 0) || !(height > 0))) {
+    return { s: 1, x: 20, y: 20 };
+  }
   return { s, x: (width - w * s) / 2, y: (height - h * s) / 2 };
 }
 function show_whole_run(inst, instantly) {
@@ -1227,13 +1422,23 @@ function place_card_beside(inst, anchor) {
   inst.hover_card.style.left = \`\${left}px\`;
   inst.hover_card.style.top = \`\${top}px\`;
 }
+function pin_words_when_the_pointer_rests_on_an_input_or_output_node(target, whether_temporary_run) {
+  if (target === "input" && !whether_temporary_run) {
+    return "Click the node to pin this and change it.";
+  }
+  return "Click the node to pin this.";
+}
 function open_hover(inst, target, anchor) {
   const c = inst.contents;
   if (!c) {
     return;
   }
   if (target === "input" || target === "output") {
-    inst.hover_card.innerHTML = \`\${io_block_html(target, c)}<p class="card-hint">Click the node to pin this\${target === "input" ? " and change it" : ""}.</p>\`;
+    const pin_words = pin_words_when_the_pointer_rests_on_an_input_or_output_node(
+      target,
+      c.whether_temporary_run === true
+    );
+    inst.hover_card.innerHTML = \`\${io_block_html(target, c)}<p class="card-hint">\${pin_words}</p>\`;
   } else {
     const box = c.layout.boxes.find((b) => b.box_id === target);
     if (!box) {
@@ -1377,7 +1582,8 @@ function create_instance(name, host) {
     hover_target: null,
     drag: null,
     minimap_dragging: false,
-    last_follow_box_id: null
+    last_follow_box_id: null,
+    last_walk_step_index: null
   };
   wire_instance(inst);
   return inst;
@@ -1459,6 +1665,9 @@ function wire_instance(inst) {
   });
   minimap.addEventListener("pointerup", () => {
     inst.minimap_dragging = false;
+  });
+  minimap.addEventListener("click", (event) => {
+    jump_from_minimap(inst, event);
   });
   world.addEventListener("pointerover", (event) => {
     const anchor = event.target.closest(".map-box, .io-node");
@@ -1647,12 +1856,19 @@ function paint_map_into_host(name, host, contents, callbacks) {
       apply_view(inst);
     } else {
       show_whole_run(inst, true);
+      inst.following = false;
+      inst.follow_button.hidden = false;
     }
   } else if (was_live && !contents.whether_live) {
     apply_view(inst);
   } else {
     draw_minimap(inst);
   }
+  if (!contents.whether_live && !contents.whether_at_rest && inst.last_walk_step_index !== contents.step_index) {
+    inst.following = true;
+    inst.follow_button.hidden = true;
+  }
+  inst.last_walk_step_index = contents.step_index;
   follow_now(inst);
 }
 function active_instance() {
@@ -1972,8 +2188,34 @@ function request_immediate_whiteboard_poll_tick(doc, fetch_impl) {
 var last_run_strip = null;
 var last_run_map = null;
 var last_reachability = "";
+var last_close_did_not_finish_words = "";
+function remember_that_scratch_close_did_not_finish() {
+  last_close_did_not_finish_words = "The close did not finish.";
+}
+function clear_scratch_close_did_not_finish_words() {
+  last_close_did_not_finish_words = "";
+}
+function read_scratch_close_did_not_finish_words() {
+  return last_close_did_not_finish_words;
+}
 function read_last_run_slices() {
   return { strip: last_run_strip, map: last_run_map };
+}
+function build_map_paint_contents_for_the_run_page(strip, map) {
+  const s = get_whiteboard_client_session();
+  return {
+    identity: map.recording_key,
+    layout: map.layout,
+    whether_live: map.whether_run_is_live,
+    step_index: s.walk_step_index,
+    whether_at_rest: s.whether_walk_is_at_rest,
+    compare_boxes: null,
+    compare_io: null,
+    attempt_number: strip.attempt_number_for_thing,
+    thing_name: strip.thing_name,
+    next_attempt_number: strip.next_attempt_number_for_thing,
+    whether_temporary_run: map.whether_temporary_run === true
+  };
 }
 function paint_run_page(doc) {
   const s = get_whiteboard_client_session();
@@ -1987,18 +2229,7 @@ function paint_run_page(doc) {
   set_walk_totals(steps.length);
   const step_words = steps[s.walk_step_index]?.words ?? "";
   render_run_strip_from_tick_payload(doc, strip, step_words);
-  const contents = {
-    identity: map.recording_key,
-    layout: map.layout,
-    whether_live: map.whether_run_is_live,
-    step_index: s.walk_step_index,
-    whether_at_rest: s.whether_walk_is_at_rest,
-    compare_boxes: null,
-    compare_io: null,
-    attempt_number: strip.attempt_number_for_thing,
-    thing_name: strip.thing_name,
-    next_attempt_number: strip.next_attempt_number_for_thing
-  };
+  const contents = build_map_paint_contents_for_the_run_page(strip, map);
   paint_map_into_host("run", doc.getElementById("whiteboard-map"), contents, {
     go_to_step(index) {
       set_walk_step(index);
@@ -2026,7 +2257,7 @@ function repaint_whiteboard_from_last_tick(doc) {
   show_or_hide_whiteboard_screen_regions(doc);
   const reach = doc.getElementById("whiteboard-reachability");
   if (reach) {
-    reach.textContent = last_reachability;
+    reach.textContent = last_close_did_not_finish_words || last_reachability;
   }
   render_top_bar_from_tick_payload(doc, null);
   const s = get_whiteboard_client_session();
@@ -2037,7 +2268,17 @@ function repaint_whiteboard_from_last_tick(doc) {
   render_compare_flip_from_tick_payload(doc, null);
 }
 function apply_poll_tick_json_to_screen(doc, tick) {
+  last_close_did_not_finish_words = "";
   last_reachability = tick.reachability?.reachability_message_for_page ?? "";
+  let newest_added_scratch_key;
+  for (const key of tick.new_ephemeral_watch_keys_to_open_tabs_for ?? []) {
+    if (add_striped_tab_for_new_temporary_run_without_switching_screen(key)) {
+      newest_added_scratch_key = key;
+    }
+  }
+  if (newest_added_scratch_key) {
+    remember_tab_to_bring_into_the_opened_group(newest_added_scratch_key);
+  }
   if (tick.profile_flags_slice) {
     render_simulation_controls_from_profile_flags(doc, tick.profile_flags_slice);
   }
@@ -2050,6 +2291,13 @@ function apply_poll_tick_json_to_screen(doc, tick) {
   if (tick.run_strip_screen_slice && tick.run_map_layout_slice) {
     last_run_strip = tick.run_strip_screen_slice;
     last_run_map = tick.run_map_layout_slice;
+    const gone = new Set(get_whiteboard_client_session().ephemeral_watch_keys_whose_lines_are_gone);
+    if (tick.run_strip_screen_slice.whether_temporary_run_lines_are_gone) {
+      gone.add(tick.run_strip_screen_slice.recording_key);
+    } else {
+      gone.delete(tick.run_strip_screen_slice.recording_key);
+    }
+    remember_scratch_keys_whose_lines_are_gone([...gone]);
   }
   if (tick.compare_flip_screen_slice) {
     render_compare_flip_from_tick_payload(doc, tick.compare_flip_screen_slice);
@@ -2064,6 +2312,10 @@ function apply_poll_tick_json_to_screen(doc, tick) {
       update_poll_cursor_after_draw(watch_key, batch.highest_display_line_number_in_batch, pairs);
     }
   }
+  if (typeof tick.poll_generation_for_scratch_discovery === "number" && typeof tick.dev_log_service_start_id === "string") {
+    remember_scratch_discovery_numbers_of_the_applied_answer(tick.poll_generation_for_scratch_discovery, tick.dev_log_service_start_id);
+  }
+  the_opened_group_has_finished_bringing_the_remembered_tab();
 }
 
 // whiteboard/run_poll_loop_against_workbench_program.ts
@@ -2074,7 +2326,8 @@ var last_tick_number_painted = 0;
 function say_unreachable(doc) {
   const reach = doc.getElementById("whiteboard-reachability");
   if (reach) {
-    reach.textContent = UNREACHABLE_WORDS;
+    const close_words = read_scratch_close_did_not_finish_words();
+    reach.textContent = close_words ? \`\${close_words} \${UNREACHABLE_WORDS}\` : UNREACHABLE_WORDS;
   }
 }
 async function run_one_poll_tick_against_workbench_program(doc, fetch_impl = fetch) {
@@ -2189,15 +2442,16 @@ function register_walk_and_map_keyboard_from_boot(doc) {
 // whiteboard/send_scratch_tab_close_to_workbench_program.ts
 var WORKBENCH_SCRATCH_DELETE_PATH = "/workbench/scratch_delete_bucket";
 async function send_scratch_tab_close_to_workbench_program(ephemeral_watch_key_for_tier_2, fetch_impl = fetch) {
-  await fetch_impl(WORKBENCH_SCRATCH_DELETE_PATH, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ephemeral_watch_key_for_tier_2 })
-  });
-  const session2 = get_whiteboard_client_session();
-  session2.open_watch_tabs = session2.open_watch_tabs.filter(
-    (tab) => tab.ephemeral_watch_key_for_tier_2 !== ephemeral_watch_key_for_tier_2
-  );
+  try {
+    const response = await fetch_impl(WORKBENCH_SCRATCH_DELETE_PATH, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ephemeral_watch_key_for_tier_2 })
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 // whiteboard/boot_whiteboard_client_on_first_load.ts
@@ -2296,7 +2550,20 @@ function wire_page_clicks(doc, fetch_impl) {
         event.stopPropagation();
         const tab = s.opened_tabs_in_bar.find((t) => t.tab_key === tab_key);
         if (tab?.tab_kind === "tier_2_scratch") {
-          void send_scratch_tab_close_to_workbench_program(tab_key, fetch_impl);
+          void send_scratch_tab_close_to_workbench_program(tab_key, fetch_impl).then((whether_delete_finished) => {
+            const reach = doc.getElementById("whiteboard-reachability");
+            if (!whether_delete_finished) {
+              remember_that_scratch_close_did_not_finish();
+              if (reach) {
+                reach.textContent = "The close did not finish.";
+              }
+              return;
+            }
+            clear_scratch_close_did_not_finish_words();
+            close_opened_tab_on_whiteboard_session(tab_key);
+            after_change(doc, fetch_impl);
+          });
+          return;
         }
         close_opened_tab_on_whiteboard_session(tab_key);
       } else if (act === "open") {
@@ -2308,9 +2575,18 @@ function wire_page_clicks(doc, fetch_impl) {
         } else if (tab?.tab_kind === "compare") {
           show_compare_tab_on_whiteboard_session(tab_key);
         }
+        remember_tab_to_bring_into_the_opened_group(tab_key);
+        after_change(doc, fetch_impl);
+        the_opened_group_has_finished_bringing_the_remembered_tab();
+        return;
       } else if (act === "open-running") {
         set_more_running_list_open(false);
-        open_tier_1_attempt_as_run_tab_on_whiteboard_session(bar.dataset.recordingKey ?? "");
+        const recording_key = bar.dataset.recordingKey ?? "";
+        open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key);
+        remember_tab_to_bring_into_the_opened_group(recording_key);
+        after_change(doc, fetch_impl);
+        the_opened_group_has_finished_bringing_the_remembered_tab();
+        return;
       } else if (act === "more") {
         set_more_running_list_open(!whether_more_running_list_is_open());
       }
@@ -2414,6 +2690,7 @@ function wire_page_clicks(doc, fetch_impl) {
   });
   globalThis.addEventListener?.("hashchange", () => {
     follow_address();
+    remember_that_the_looked_at_tab_must_be_shown();
     repaint_whiteboard_from_last_tick(doc);
     request_immediate_whiteboard_poll_tick(doc, fetch_impl);
   });
@@ -2432,6 +2709,7 @@ async function boot_whiteboard_client_on_first_load(doc, fetch_impl = fetch) {
   restore_opened_tabs_after_reload();
   follow_address();
   wire_page_clicks(doc, fetch_impl);
+  remember_that_the_looked_at_tab_must_be_shown();
   repaint_whiteboard_from_last_tick(doc);
   void run_one_poll_tick_against_workbench_program(doc, fetch_impl);
   const loop = start_poll_loop_against_workbench_program(doc, fetch_impl);
