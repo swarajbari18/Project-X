@@ -72,18 +72,17 @@ import {
   type ThePrivateDoorSettings,
   type ThePrivateDoorSettingsOutcome,
 } from "./the_private_doors_settings";
-import { create_person_file_door_calling_a_durable_object } from "./save_path_freshness/person_file_door";import { create_business_register_door_calling_a_durable_object } from "./save_path_freshness/business_register_door";
-import type { PersonFileDoor } from "./save_path_freshness/person_file_door";
-import type { BusinessRegisterDoor } from "./save_path_freshness/business_register_door";
+import type {
+  BusinessRegisterDoor,
+  BusinessRegisterObjectStub,
+} from "./save_path_freshness/business_register_door";
+import type { PersonFileObjectStub } from "./save_path_freshness/person_file_door";
 import { run_deliver_pending_notices } from "./notice_delivery/run_deliver_pending_notices";
-import { create_in_memory_hearer_door_registry } from "./notice_delivery/hearer_door";
-import { create_in_memory_delivery_retry_alarm_door } from "./notice_delivery/delivery_retry_alarm_door";
-import { create_product_review_recorder } from "./review_evidence/product_review_recorder";
 import { HEARER_PERSON_FILE, HEARER_REGISTER } from "./situation_save/change_kind_hearer_map";
 import {
-  wire_situation_doors_as_named_doubles_for_watched_consumer,
-  type WatchedConsumerSituationDoors,
-} from "./packaging/wire_situation_doors_as_named_doubles_for_watched_consumer";
+  wire_situation_doors_for_running_consumer,
+  type RunningConsumerSituationDoors,
+} from "./packaging/wire_situation_doors_for_running_consumer";
 
 export type RegistrarStoreBindings = {
   SITUATION_STORE?: DurableObjectNamespace;
@@ -114,6 +113,49 @@ export function store_executor_from_durable_object_storage(
       return storage.transactionSync(work);
     },
   };
+}
+
+/** The Person file object of one person in this shop, from the env binding. */
+function person_file_object_from_env(
+  env: RegistrarStoreBindings,
+  shop: string,
+  person_id: string,
+): PersonFileObjectStub {
+  const created = create_person_file_store_object({ shop, person_id });
+  if (!created.ok) {
+    throw new Error(String(created.detail ?? created.reason_kind));
+  }
+  const namespace = env.PERSON_FILE_STORE;
+  if (namespace === undefined) {
+    throw new Error(
+      "The PERSON_FILE_STORE binding is missing; the person file cannot be reached.",
+    );
+  }
+  return namespace.get(namespace.idFromName(created.value.object_name));
+}
+
+/** The one Business register object of this shop, from the env binding. */
+function register_object_from_env(
+  env: RegistrarStoreBindings,
+  shop: string,
+): BusinessRegisterObjectStub {
+  const created = create_business_register_store_object({ shop });
+  if (!created.ok) {
+    throw new Error(String(created.detail ?? created.reason_kind));
+  }
+  const namespace = env.BUSINESS_REGISTER_STORE;
+  if (namespace === undefined) {
+    throw new Error(
+      "The BUSINESS_REGISTER_STORE binding is missing; the register cannot be reached.",
+    );
+  }
+  return namespace.get(namespace.idFromName(created.value.object_name));
+}
+
+/** The shop this object belongs to, read from its own name `<shop>:<id>`. */
+function shop_part_of_own_object_name(object_name: string): string {
+  const split = split_a_store_object_name(object_name);
+  return "ok" in split && split.ok === true ? split.shop : "";
 }
 
 export type ObjectNameCheckOutcome =
@@ -353,10 +395,12 @@ export class SituationStoreDurableObject {
     }
 
     const door = create_the_situation_store_door(executor);
+    // One wiring for this object’s neighbour doors: the person file and the
+    // register are the real Durable Object classes, and the hearer doors and
+    // the delivery-retry alarm are named stand-ins until piece 6.3.
+    const neighbour_doors = this.running_consumer_doors(checked.shop);
 
     if (request.method === "POST" && url.pathname === "/accept_write") {
-      const person_file_door = this.person_file_door(checked.shop);
-      const register_door = this.register_door(checked.shop);
       const outer_chain_steps: OuterChainStepName[] = [];
       // Delivery finds a per-person conversation manager door by asking for a
       // situation's present person afresh. This object answers for its own
@@ -377,22 +421,23 @@ export class SituationStoreDurableObject {
         {
           tip_store: door,
           situation_store: store_reaching_other_situations,
-          person_file: person_file_door,
-          register: register_door,
-          register_created_row_writer: created_row_writer_for(register_door),
-          register_link_row_writer: link_row_writer_for(register_door),
-          hearer_doors: create_in_memory_hearer_door_registry(),
-          delivery_retry_alarm: create_in_memory_delivery_retry_alarm_door(),
-          review: create_product_review_recorder({
-            stage: "local",
-            level_b_recording: true,
-          }),
+          person_file: neighbour_doors.person_file,
+          register: neighbour_doors.register,
+          register_created_row_writer: created_row_writer_for(
+            neighbour_doors.register,
+          ),
+          register_link_row_writer: link_row_writer_for(
+            neighbour_doors.register,
+          ),
+          hearer_doors: neighbour_doors.hearer_doors,
+          delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+          review: neighbour_doors.review,
           author_from_settings: checked.settings.author,
           parts_reads: await this.parts_reads_for(
-            checked.shop,
             checked.situation_id,
             door,
             body.raw_write,
+            neighbour_doors.register,
           ),
           clock: the_registrar_clock_reading_the_platform,
           record_outer_chain_step: (step) => outer_chain_steps.push(step),        },
@@ -441,10 +486,10 @@ export class SituationStoreDurableObject {
               settings: checked.settings,
             }),
         },
-        hearer_doors: create_in_memory_hearer_door_registry(),
-        delivery_retry_alarm: create_in_memory_delivery_retry_alarm_door(),
-        person_file: this.person_file_door(checked.shop),
-        register: this.register_door(checked.shop),
+        hearer_doors: neighbour_doors.hearer_doors,
+        delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+        person_file: neighbour_doors.person_file,
+        register: neighbour_doors.register,
       });
       return Response.json({ drain });
     }
@@ -606,7 +651,7 @@ export class SituationStoreDurableObject {
         current_understanding: string;
       }).current_understanding;
       const other_newest = other_versions[other_versions.length - 1];
-      const register_door = this.register_door(checked.shop);
+      const register_door = neighbour_doors.register;
       const my_numbers = await register_door.read_a_situation_for_a_look({
         situation_id: checked.situation_id,
         numbers_tied_to_this_person_only: true,
@@ -667,33 +712,20 @@ export class SituationStoreDurableObject {
     );
   }
 
-  private person_file_door(shop: string): PersonFileDoor {
-    return create_person_file_door_calling_a_durable_object({
-      person_file_object_for: (person_id) => {
-        const created = create_person_file_store_object({ shop, person_id });
-        if (!created.ok) {
-          throw new Error(String(created.detail ?? created.reason_kind));
-        }
-        const id = this.env.PERSON_FILE_STORE!.idFromName(
-          created.value.object_name,
-        );
-        return this.env.PERSON_FILE_STORE!.get(id);
-      },
-    });
-  }
-
-  private register_door(shop: string): BusinessRegisterDoor {
-    return create_business_register_door_calling_a_durable_object({
-      register_object: () => {
-        const created = create_business_register_store_object({ shop });
-        if (!created.ok) {
-          throw new Error(String(created.detail ?? created.reason_kind));
-        }
-        const id = this.env.BUSINESS_REGISTER_STORE!.idFromName(
-          created.value.object_name,
-        );
-        return this.env.BUSINESS_REGISTER_STORE!.get(id);
-      },
+  /**
+   * The running consumer’s neighbour doors for this shop: the person file and
+   * the register are the real Durable Object classes, reached through this
+   * object’s env bindings; the hearer doors and the delivery-retry alarm are
+   * the named stand-ins until piece 6.3, and the review recorder is real.
+   */
+  private running_consumer_doors(
+    shop: string,
+  ): RunningConsumerSituationDoors {
+    return wire_situation_doors_for_running_consumer({
+      shop,
+      person_file_object_for: (person_id) =>
+        person_file_object_from_env(this.env, shop, person_id),
+      register_object: () => register_object_from_env(this.env, shop),
     });
   }
 
@@ -704,15 +736,18 @@ export class SituationStoreDurableObject {
    * parts check runs before the body is trusted).
    */
   private async parts_reads_for(
-    shop: string,
     situation_id: string,
     door: TheSituationStoreDoor,
     raw_write: unknown,
+    register_door: BusinessRegisterDoor,
   ): Promise<CheckPartsSavedTogetherReads> {
     const asking_ids = opened_for_asking_ids_in_the_raw_write(raw_write);
     const listed = new Map<string, boolean>();
     for (const asking of asking_ids) {
-      listed.set(asking, await this.situation_is_listed_in_the_register(shop, asking));
+      listed.set(
+        asking,
+        await this.situation_is_listed_in_the_register(register_door, asking),
+      );
     }
     return {
       situation_is_listed_in_the_register: (asking) => listed.get(asking) ?? false,
@@ -730,12 +765,11 @@ export class SituationStoreDurableObject {
    * opened-for write refuses rather than assuming the asking situation exists.
    */
   private async situation_is_listed_in_the_register(
-    shop: string,
+    register_door: BusinessRegisterDoor,
     situation_id: string,
   ): Promise<boolean> {
-    const answered = await this.register_door(shop).situation_is_listed_in_the_created_rows(
-      situation_id,
-    );
+    const answered =
+      await register_door.situation_is_listed_in_the_created_rows(situation_id);
     return answered.ok && answered.listed;
   }
 
@@ -1139,16 +1173,41 @@ export type SituationWriteHttpResponse = {
 
 /**
  * The old single-class object kept for the shared packaging files.
- * It is replaced by the four classes above.
+ * It is replaced by the four classes above, but it is neither deleted nor
+ * renamed. Its routes and its behaviour stay as they were: it takes the id
+ * from the address and does not check its own name against it, which is the
+ * old-object fault the gate rows use. Its neighbour doors are the real ones:
+ * its own SQLite situation store from its state, the person file and the
+ * register from the env bindings, the named stand-ins for the hearers and the
+ * delivery-retry alarm until piece 6.3, and the review recorder.
  */
 export class SituationDurableObject {
-  private doors: WatchedConsumerSituationDoors;
+  private readonly situation_store: TheSituationStoreDoor;
+  private readonly doors: RunningConsumerSituationDoors;
 
-  constructor(_state: DurableObjectState, _env: unknown) {
-    this.doors = wire_situation_doors_as_named_doubles_for_watched_consumer();
+  constructor(
+    private readonly state: DurableObjectState,
+    private readonly env: RegistrarStoreBindings,
+  ) {
+    this.situation_store = create_the_situation_store_door(
+      store_executor_from_durable_object_storage(this.state.storage),
+    );
+    const shop = shop_part_of_own_object_name(this.state.id.name ?? "");
+    this.doors = wire_situation_doors_for_running_consumer({
+      shop,
+      person_file_object_for: (person_id) =>
+        person_file_object_from_env(this.env, shop, person_id),
+      register_object: () => register_object_from_env(this.env, shop),
+    });
   }
 
   async fetch(request: Request): Promise<Response> {
+    const wake = check_the_situation_store_tables_on_wake(
+      store_executor_from_durable_object_storage(this.state.storage),
+    );
+    if (!wake.ok) {
+      return typed_read_failure(wake.detail);
+    }
     const url = new URL(request.url);
 
     if (request.method === "POST" && url.pathname.endsWith("/accept_write")) {
@@ -1181,14 +1240,14 @@ export class SituationDurableObject {
     const body = raw_body as SituationWriteHttpBody;
     const outer_chain_steps: OuterChainStepName[] = [];
     const result = await accept_situation_write(body.raw_write, {
-      tip_store: this.doors.situation_store_double,
-      situation_store: this.doors.situation_store_double,
-      person_file: this.doors.person_file_double,
-      register: this.doors.register_double,
-      register_created_row_writer: created_row_writer_for(this.doors.register_double),
-      register_link_row_writer: link_row_writer_for(this.doors.register_double),
-      hearer_doors: this.doors.hearer_doors_double,
-      delivery_retry_alarm: this.doors.delivery_retry_alarm_double,
+      tip_store: this.situation_store,
+      situation_store: this.situation_store,
+      person_file: this.doors.person_file,
+      register: this.doors.register,
+      register_created_row_writer: created_row_writer_for(this.doors.register),
+      register_link_row_writer: link_row_writer_for(this.doors.register),
+      hearer_doors: this.doors.hearer_doors,
+      delivery_retry_alarm: this.doors.delivery_retry_alarm,
       review: this.doors.review,
       clock: the_registrar_clock_reading_the_platform,
       record_outer_chain_step: (step) => outer_chain_steps.push(step),
@@ -1208,14 +1267,14 @@ export class SituationDurableObject {
 
     const pending_acting =
       version_number !== undefined && situation_id
-        ? this.doors.situation_store_double.list_pending_acting_hearers_for_version(
+        ? this.situation_store.list_pending_acting_hearers_for_version(
             situation_id,
             version_number,
           )
         : [];
     const pending_freshness =
       version_number !== undefined && situation_id
-        ? this.doors.situation_store_double.list_pending_freshness_hearers_for_version(
+        ? this.situation_store.list_pending_freshness_hearers_for_version(
             situation_id,
             version_number,
           )
@@ -1223,12 +1282,12 @@ export class SituationDurableObject {
 
     const tip =
       situation_id.length > 0
-        ? this.doors.situation_store_double.read_tip_snapshot_for_situation(situation_id)
+        ? this.situation_store.read_tip_snapshot_for_situation(situation_id)
         : null;
 
     const held_answer =
       situation_id && tip && tip.ok && tip.tip.belongs_to_person_id
-        ? await this.doors.person_file_double.version_held_for_situation(
+        ? await this.doors.person_file.version_held_for_situation(
             tip.tip.belongs_to_person_id,
             situation_id,
           )
@@ -1244,7 +1303,7 @@ export class SituationDurableObject {
       pending_acting_hearers_after_write: pending_acting,
       pending_freshness_hearers_after_write: pending_freshness,
       delivery_retry_alarm_armed:
-        this.doors.delivery_retry_alarm_double.delivery_retry_wake_is_armed(),
+        this.doors.delivery_retry_alarm.delivery_retry_wake_is_armed(),
       tip_newest_version: tip && tip.ok ? tip.tip.newest_version : null,
       person_file_version_held,
     };
@@ -1263,22 +1322,20 @@ export class SituationDurableObject {
     }
     const drain = await run_deliver_pending_notices({
       situation_id,
-      situation_store: this.doors.situation_store_double,
-      person_file: this.doors.person_file_double,
-      register: this.doors.register_double,
-      hearer_doors: this.doors.hearer_doors_double,
-      delivery_retry_alarm: this.doors.delivery_retry_alarm_double,
+      situation_store: this.situation_store,
+      person_file: this.doors.person_file,
+      register: this.doors.register,
+      hearer_doors: this.doors.hearer_doors,
+      delivery_retry_alarm: this.doors.delivery_retry_alarm,
       review: this.doors.review,
     });
     const undelivered =
-      this.doors.situation_store_double.list_undelivered_pending_notice_rows(
-        situation_id,
-      );
+      this.situation_store.list_undelivered_pending_notice_rows(situation_id);
     const freshness_hearers = new Set([HEARER_PERSON_FILE, HEARER_REGISTER]);
     return Response.json({
       drain,
       delivery_retry_alarm_armed:
-        this.doors.delivery_retry_alarm_double.delivery_retry_wake_is_armed(),
+        this.doors.delivery_retry_alarm.delivery_retry_wake_is_armed(),
       undelivered_pending_count: undelivered.length,
       leftover_acting_hearers: [
         ...new Set(
@@ -1294,7 +1351,7 @@ export class SituationDurableObject {
             .map((row) => row.hearer),
         ),
       ],
-      note: "Drain shows pending hearer leftovers and retry arming — packaging doubles only; no customer outbound mail.",
+      note: "Drain shows pending hearer leftovers and retry arming — the hearer doors and the alarm are named stand-ins until piece 6.3; no customer outbound mail.",
     });
   }
 
@@ -1304,9 +1361,7 @@ export class SituationDurableObject {
       return new Response("Read tip needs situation_id.", { status: 400 });
     }
     const tip =
-      this.doors.situation_store_double.read_tip_snapshot_for_situation(
-        situation_id,
-      );
+      this.situation_store.read_tip_snapshot_for_situation(situation_id);
     return Response.json({ tip });
   }
 
@@ -1320,7 +1375,7 @@ export class SituationDurableObject {
       );
     }
     const version_held =
-      await this.doors.person_file_double.version_held_for_situation(
+      await this.doors.person_file.version_held_for_situation(
         person_id,
         situation_id,
       );
@@ -1331,7 +1386,7 @@ export class SituationDurableObject {
       person_id,
       situation_id,
       version_held,
-      note: "person_file_double — Spec-shaped packaging double, not a finished person-file Durable Object",
+      note: "Read through the Person file Durable Object door; the person file is a real store class.",
     });
   }
 }

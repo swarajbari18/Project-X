@@ -2,10 +2,12 @@
  * The packaging wiring for the running consumer, on the four real stores.
  *
  * The person file and the business register are reached through their real
- * Durable Object classes. The hearer doors and the delivery-retry alarm are
- * still stand-ins until piece 6.3 builds the hearer stand-in program and the
- * object’s own alarm; they are named as stand-ins here, never as finished
- * neighbours.
+ * Durable Object classes: the caller supplies the object stub for one person
+ * or for the one register, and this file wraps it in its door.
+ *
+ * The hearer doors and the delivery-retry alarm are STAND-INS until piece 6.3
+ * builds the hearer stand-in program and the object’s own alarm. They are
+ * named as stand-ins here, never as finished neighbours.
  */
 
 import {

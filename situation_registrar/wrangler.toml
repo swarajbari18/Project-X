@@ -16,6 +16,7 @@ cwd = "."
 watch_dir = [
   "accept_situation_write.ts",
   "registrar_watched_worker_entry.ts",
+  "registrar_story_entrypoint_for_workbench.ts",
   "workbench.toml",
   "situation_durable_object.ts",
   "the_private_doors_settings.ts",
@@ -38,12 +39,28 @@ watch_dir = [
 ]
 
 [[durable_objects.bindings]]
-name = "SITUATION"
-class_name = "SituationDurableObject"
+name = "SITUATION_STORE"
+class_name = "SituationStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "PERSON_FILE_STORE"
+class_name = "PersonFileStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "ADDRESS_ENTRY_STORE"
+class_name = "AddressEntryStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "BUSINESS_REGISTER_STORE"
+class_name = "BusinessRegisterStoreDurableObject"
 
 [[migrations]]
-tag = "v1-situation-durable-object"
-new_classes = ["SituationDurableObject"]
+tag = "v2-four-sqlite-stores"
+new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObject", "AddressEntryStoreDurableObject", "BusinessRegisterStoreDurableObject" ]
+
+[vars]
+TEND_SHOP = "bloom"
+TEND_AUTHOR = "conversation_manager"
 
 # Dev-log batches go only through this service binding (workbench DL35 pattern).
 # Start workbench/dev_log_service under wrangler dev on the laptop alongside this consumer.
