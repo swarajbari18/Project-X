@@ -1,7 +1,7 @@
-# Situation Registrar — versions and notices
+# Situation Registrar — four stores, versions and notices
 
 **Component:** the Situation Registrar.  
-**This Spec:** the versions-and-notices path as one Spec. <!-- SR-SPEC-SCOPE; feedback_one_spec_many_implementation_pieces -->
+**This Spec:** the four stores and the versions-and-notices path as one Spec. <!-- SR-SPEC-SCOPE -->
 
 This file is law for the coding agent. <!-- feedback_plan_file_is_for_the_coding_agent; feedback_files_requirements_not_history -->
 
@@ -10,31 +10,51 @@ This file is law for the coding agent. <!-- feedback_plan_file_is_for_the_coding
 ## Words used here
 
 - **Tend** is the product. It helps a business handle customer problems on channels such as WhatsApp, Telegram, email, and website chat.
-- A **situation** is one business problem Tend is handling, such as Meera’s late parcel.
-- The **Situation Registrar** keeps each situation’s official history, checks that a write is in the right form (never whether it is wise), and tells other parts of Tend when something changed. It decides nothing about the business.
+- A **situation** is one business problem Tend is handling for one person, such as Meera’s late parcel. It belongs to exactly one person.
+- The **Situation Registrar** keeps each situation’s official history, checks that a write is in the right form (never whether it is wise), keeps the four stores, and tells other parts of Tend when something changed. It decides nothing about the business.
 - A **version** is one saved snapshot of a situation after a change. An old version never changes. A correction is a new version. Each version can be read on its own.
 - A **notice** is a short internal signal that a new version happened. People never see notices.
-- An **arrival** is anything that comes in from outside: a person’s message, or an outside system’s answer.
+- An **arrival** is anything that comes in from outside: a person’s message, or an outside system’s answer. Between situations, an owed arrival is a withdrawal or a return.
 - A **Durable Object** is a small Cloudflare program with its own private store. One class can have many objects; each object has its own name and its own data, and answers one request at a time.
+- **SQLite** is the small database inside a Durable Object. Each object’s SQLite is its own; no object reads another’s.
+- A **transaction** is a group of writes to one store that all land, or none do.
+- An **alarm** is a wake-up the Durable Object sets for itself with `setAlarm`, which runs its `alarm()` handler at that time. One alarm exists per object.
+- A **tip** is the newest saved state of one situation: its newest version number, its where-the-work-stands, its recent finished keys, and its unfinished owed writes.
+- A **pending row** (also **owed write**) is a row saved with a version that says what still must be finished: a hearer still to be told, or a store copy still to be written.
+- A **hearer** is a Tend part that is told about a version.
+- **Freshness** means a copy is up to date for the part that asks next: a person’s file holds the version before their work ends, and a new number is in the register before the save counts as done.
+- **Save-done** is the answer that a save is finished: the version, its waits, and every required copy have landed.
+- **Saved, not finished** is the answer that the version is saved but a required copy still is owed. It names the version and what is missing.
+- An **idempotency key** is the unique string a writer sends with one write intent. A retry with the same key never appends a second version.
+- The **person this situation belongs to** is the one person whose file holds this situation and whose conversation manager hears for it.
+- What **caused a version** is recorded separately: a person, an outside system, a time, a rule, or a claim from another situation. An outside system’s event has no causing person.
+- An **opened-for situation** is a situation opened for another one: by a tool run, an approval, or a handoff. Its id is worked out from the asking situation and the request id, so a repeat finds the same one.
+- A **central situation** is the one situation of an outreach that every person’s own situation in it updates, automatically. It belongs to the person who gave the instruction.
+- A **link** is a recorded connection between two situations. It lives in the business register. It never changes either situation’s versions and never wakes a part that acts.
+- A **number row** in the register says which situation carries an order or incident number, and where that number came from.
+- A **send budget** is the cap on sends between two situations. Its starting value is three sends per pair in 24 hours.
 - The **front door program** (a Cloudflare Worker) is the small Cloudflare program that receives each business’s channel webhook.
 - The **conversation manager** is one Durable Object per person. It owns that person’s arrivals. It holds intake, its arrival and update loops, and the communication layer. The situation worker is a separate part, outside the conversation manager.
 - **Intake** is the conversation manager’s first fixed step: save the arrival, drop a repeat, fix business and sender from what can be checked.
 - The **situation worker** reasons about one situation and writes what Tend concludes. One pass is a **run**.
-- **Memory and knowledge** hands each reasoning step a **package** (context to use, or an explicit empty answer). It keeps search copies across the business. It does not decide the next business step.
-- The **communication layer** checks and sends messages. It sits **inside** the conversation manager. It does not contain the conversation manager.
+- **Memory and knowledge** hands each reasoning step a **package** (context to use, or an explicit empty answer). It sees the whole business through the register and the links. It does not decide the next business step.
+- The **communication layer** checks and sends messages. It sits **inside** the conversation manager.
 - The **status-check service** waits on a slow outside system for waits that outlast a run.
 - The **owner view** builds the screens the business owner opens.
 - The **tool layer** is the only way Tend calls an outside system.
-- A **person file** holds one person’s record and a copy of each situation that person is on.
+- A **person file** holds one person’s record and that person’s **own** situations, open and closed, each with the version it holds and its current understanding. It holds no other person’s situations.
 - An **address entry** says which person owns one phone number or email address.
-- The **business register** holds links between situations, every situation and person ever created, and which situations carry each order or incident number.
-- A **link** is a recorded connection between two situations. It never changes either situation’s versions and never wakes a part that acts.
-- A **wait** is a pause until one named thing happens. Waits that may outlast a run are saved with the situation’s version. The business-wide list of waits is a **copy** kept later by memory and knowledge. Co-saving wait rows with a version is part of this Spec’s save path. The full business-wide waits lookup module is outside this Spec.
-- A **platform rule** is a channel platform’s standing rule that Tend must obey (for example a messaging window). When such a rule changes, the conversation manager writes one version into each situation that has a step pending on that channel.
-- An **owner alert** is a change the owner view may surface at once. Which concrete alert kinds count are fixed elsewhere; this Spec only requires that alert-shaped saves notify the owner view.
-- **Bloom** is a made-up shop used in walks and tests. **Meera** is a made-up customer.
+- The **business register** holds every link, every situation and person ever created, and which situations carry each order or incident number.
+- A **wait** is a pause until one named thing happens. Waits that may outlast a run are saved with the situation’s version. A wait on another situation names that situation and the request.
+- A **platform rule** is a channel platform’s standing rule that Tend must obey. When such a rule changes, the conversation manager writes one version into each situation that has a step pending on that channel.
+- An **owner alert** is a change the owner view may surface at once.
+- A **stand-in** is a temporary replacement for a part that does not exist yet. Product code names it as a stand-in, and a named piece replaces it.
+- The **gate** is the set of automated checks (`npm run registrar-gate`) that prove this Spec’s Exact rows.
+- An **Exact** row is one locked test: Given, When, Then.
+- An **open item** (OI) is a point this Spec deliberately leaves unlocked. Module law still holds around it.
+- **Bloom** is a made-up shop used in walks and tests. **Bob** is a second made-up shop. **Meera** and **Kabir** are made-up people.
 
-<!-- Words: build_view/situation_registrar.md; build_view/conversation_manager.md; decision 42 CM per person; decision 43 classes; PL-1 product loop -->
+<!-- Words: build_view/situation_registrar.md; build_view/conversation_manager.md; decisions 43–47 -->
 
 ---
 
@@ -42,56 +62,90 @@ This file is law for the coding agent. <!-- feedback_plan_file_is_for_the_coding
 
 This Spec is the law for how the Situation Registrar:
 
-1. accepts a write to a situation;
-2. saves a new **version**, any **wait rows** that belong with that save, and the **notice rows** the hearer table names, **together**;
-3. delivers each notice, retries until delivered, and makes a second delivery do nothing;
-4. meets the freshness rules that sit on the same save path (person file for the causer before work ends; new number into the register before the save counts as done).
+1. accepts a write to a situation through one door;
+2. saves a new **version**, any **wait rows** that belong with that save, and the **pending rows** (hearer notices and owed writes), **together**;
+3. finishes the owed writes to the person file and the business register before it answers save-done;
+4. delivers each notice, retries with a real alarm, and makes a second delivery do nothing;
+5. keeps the four stores: **Situation** (one object per situation), **Person file** (one per person), **Address entry** (one per address), **Business register** (one per business).
 
-It does not own workbench tooling. It does not re-decide where situation, person, or register stores live. It does not judge business merit. It never calls an AI on the save path. Co-save of notice rows with a version, and delivery, retry, and second-copy-harmless, all live in this Spec — not in a second Spec that owns only delivery. <!-- SR-SPEC-PURPOSE; decision 43–47; feedback_one_spec_many_implementation_pieces -->
+It does not own workbench tooling. It does not judge business merit. It never calls an AI on the save path. It is the one writer of all four stores, and no other part writes them. <!-- decide 43 -->
 
-**Out of scope for this Spec:** the full business-wide book-of-waits copy and lookup module; the full register-and-people module. Freshness meeting points that sit on the version save path remain rules here. <!-- Spec 03/04 estimate folders are not law seams -->
+**Out of scope for this Spec:** the business-wide book-of-waits copy and lookup, which memory and knowledge’s indexer keeps; joining two person records into one; erasure and ageing; the full replay. Address entries in this Spec serve the front door’s lookup and the person-creation owed writes. <!-- later slices keep their own Spec files -->
 
 ---
 
 ## Structure
 
-Top-level folders under the Situation Registrar component for this Spec. Folders follow the save call chain. They are not a versions Spec versus a notices Spec. <!-- ST-FOLDER-MAP; feedback_one_spec_many_implementation_pieces -->
+Top-level folders under the Situation Registrar component. The four path folders follow the save call chain. The four store folders hold the four classes of the data model, each with its own SQLite. <!-- ST-FOLDER-MAP -->
 
 | Folder | Product job |
 |---|---|
-| `write_checks/` | Before anything is saved: shape, author, parts saved together, state move, and base version — fixed tables only |
-| `situation_save/` | Save version + wait rows for this save + notice rows together on the situation’s store |
-| `save_path_freshness/` | On this save path only: causer’s person file before work ends; new number into the register before the save counts as done |
-| `notice_delivery/` | Deliver pending notices, retry until delivered, second delivery does nothing; uses the hearer table |
+| `write_checks/` | Before anything is saved: shape, parts saved together, author, person, state move, and base version — fixed tables only |
+| `situation_save/` | Save version + wait rows for this save + pending rows (hearer notices and owed writes) together on the situation’s store |
+| `save_path_freshness/` | On this save path: finish the owed writes (person file copy, created row, number row, link row) before save-done |
+| `notice_delivery/` | Deliver pending notices, retry with the object’s alarm, second delivery does nothing; uses the hearer table |
+| `situation_store/` | The Situation class: one object per situation, one per shop-named id; versions, waits, pending rows, its own person, state |
+| `person_file_store/` | The Person file class: one object per person; the person’s record and that person’s own situations |
+| `address_entry_store/` | The Address entry class: one object per phone number or email address; which person owns it |
+| `business_register_store/` | The Business register class: one object per business; created list, number rows, link rows |
+| `shapes/` | Shared runtime shapes, create doors and fixed tables; holds no data |
+| `review_evidence/` | The code that records and reads Level A product evidence and Level B builder lines |
+| `stop_switches/` | The two stop switches: stop saving; pause notice delivery |
+| `neighbour_stand_ins/` | Stand-in programs for neighbours that are not built; each binding into it is listed by the ready-for-a-real-business check as a stand-in with the neighbour that replaces it |
 
-**Outer door.** Writers call one door on this situation’s Durable Object: `accept_situation_write`. That door alone chains `write_checks` → `situation_save` → `save_path_freshness` → start of `notice_delivery`. Callers do not stitch the four folders themselves. <!-- ST-OUTER-DOOR -->
+**Named door per folder.** Each top folder's door file (R102).
+
+| Folder | Named door |
+|---|---|
+| `write_checks/` | `run_write_checks.ts` |
+| `situation_save/` | `run_situation_save.ts` |
+| `save_path_freshness/` | `run_save_path_freshness.ts` |
+| `notice_delivery/` | `run_deliver_pending_notices.ts` |
+| `situation_store/` | `situation_store_sqlite.ts` |
+| `person_file_store/` | `person_file_store_sqlite.ts` |
+| `address_entry_store/` | `address_entry_store_sqlite.ts` |
+| `business_register_store/` | `business_register_store_sqlite.ts` |
+| `shapes/` | `shapes_door.ts` (re-exports every shared shape and create door) |
+| `review_evidence/` | `product_review_recorder.ts` |
+| `stop_switches/` | `the_two_stop_switches.ts` |
+| `neighbour_stand_ins/` | none; each program is bound, never imported |
+
+**Outer door.** Writers call one door on this situation’s Durable Object: `accept_situation_write`. That door alone chains `write_checks` → `situation_save` → `save_path_freshness` → start of `notice_delivery`. Callers do not stitch the folders themselves. <!-- ST-OUTER-DOOR -->
 
 **Call order for one successful write:** `accept_situation_write` → `write_checks` → `situation_save` → `save_path_freshness` → `notice_delivery`.
 
-**Writer success.** `{ ok: true, … }` returns after required save-path freshness has landed. Notice delivery may still be running or may retry later. Success does not wait for every hearer to finish.
+**Writer success.** `{ ok: true, outcome: "situation_write_save_done", … }` returns after required save-path freshness has landed. Notice delivery may still run or may retry later. Success does not wait for every hearer to finish.
 
-**Rejected as the top map.** A versions folder versus a notices folder (reopens co-save ownership fights). One folder per Durable Object class as the top map (pulls full person/register modules this Spec does not own). Callers stitching the four folder doors themselves.
+**Rejected as the top map.** A versions folder versus a notices folder. Store folders in place of the save call chain. Callers stitching the folder doors themselves.
 
 ---
 
 ## Module specification — `write_checks/`
 
-**Folder Given.** A Tend part (conversation manager, situation worker, or memory and knowledge’s link keeper or cleaner) has sent a write. Nothing is saved yet. Refusals use fixed tables only — never whether a step is wise, and never the meaning of a message. The registrar does not refuse a reply that fails to cancel the wait it answers. <!-- WC-GIVEN; registrar Q6 -->
+**Folder Given.** A Tend part (conversation manager, situation worker, or memory and knowledge’s link keeper) has sent a write through its private door. Nothing is saved yet. Refusals use fixed tables only — never whether a step is wise, and never the meaning of a message. The registrar does not refuse a reply that fails to cancel the wait it answers.
 
 **Refuse and early-success rows this folder covers.**
 
 | When | Handled by | Outcome |
 |---|---|---|
-| Shape wrong | `check_write_shape` | Refuse |
-| This author may not make this kind of change | `check_writer_allowed` | Refuse |
-| Something that must be saved together is missing | `check_parts_saved_together` | Refuse |
-| This retry key already committed successfully | `check_idempotency_replay` | Success with existing version; no save |
-| This move between states is not allowed | `check_state_move_allowed` | Refuse |
-| The save is built on an old version, or the base version does not exist | `check_base_version` | Refuse |
+| Shape wrong | `check_write_shape` | Refuse `shape_wrong` |
+| Shape version newer than this code knows | `check_write_shape` | Refuse `unknown_shape_version` |
+| This author may not make this kind of change | `check_writer_allowed` | Refuse `author_not_allowed` |
+| Something that must be saved together is missing | `check_parts_saved_together` | Refuse `parts_missing` |
+| This retry key already finished successfully | `check_idempotency_replay` | Success with existing version; no save |
+| This retry key is saved but unfinished | `check_idempotency_replay` | Hand to save-path freshness; no append |
+| Same key, different content | `check_idempotency_replay` | Refuse `idempotency_key_reused_with_different_content` |
+| The body names a different person than the situation belongs to | `check_person_allowed` | Refuse `person_mismatch` |
+| This move between states is not allowed | `check_state_move_allowed` | Refuse `state_move_not_allowed` |
+| The save is built on an old version | `check_base_version` | Refuse `built_on_old_version` |
+| The base version does not exist | `check_base_version` | Refuse `base_version_missing` |
+| A wait to cancel is unknown, or a wait id is reused, or a wait is malformed | `check_parts_saved_together` | Refuse `wait_unknown`, `wait_id_reused`, or `parts_missing` |
+| A number is recorded with no source | `check_parts_saved_together` | Refuse `number_source_missing` |
+| A link is made with no known reason | `check_parts_saved_together` | Refuse `link_reason_unknown` |
 
-**Check order inside the runner.** shape → writer allowed → parts saved together → one tip read through the situation store’s only door → idempotency replay → state move → base version. First refuse wins; later checks do not run. If idempotency finds a completed key, return success immediately and do not run state or base checks and do not call `situation_save`.
+**Check order inside the runner.** shape → parts → writer → one tip read through the situation store’s only door → idempotency replay → person → state move → base version. First refuse wins; later checks do not run. If idempotency finds a finished key, return success immediately and do not run person, state or base checks and do not append. If it finds an unfinished key, do not append either; finish its owed writes first.
 
-**Functions, not checker classes.** Each check is a plain function: write (and tip snapshot when needed) in, pass or refuse out. The runner is a plain function. No object in this folder keeps “last write” or “last refuse” across calls. Named TypeScript `type` shapes describe the write and the refuse; runtime shape is still checked in code because types disappear when the code runs. <!-- lesson 4; class vs function -->
+**Functions, not checker classes.** Each check is a plain function: write (and tip snapshot when needed) in, pass or refuse out. The runner is a plain function. No object in this folder keeps “last write” or “last refuse” across calls. Named TypeScript `type` shapes describe the write and the refuse; runtime shape is still checked in code because types disappear when the code runs.
 
 **Rejected in this folder.** One mega-function of all ifs. Strategy plug-ins per change kind (author and partners are fixed tables, not channel-style strategies). Adapter for an outside API. Object factory of checkers. Each check opening storage on its own. A `WriteChecker` class that carries mutable state across calls.
 
@@ -412,6 +466,80 @@ Top-level folders under the Situation Registrar component for this Spec. Folders
 | Algorithm | If undelivered rows remain, schedule a retry wake with backoff the Spec locks in Exact later; if none remain, do not leave a useless alarm. |
 | Does not | Set wait due-time signals for people/dates; replace check-in logic. |
 | On failure | Surface failure; pending rows still exist for a later wake or restart rebuild of alarms. |
+## The four stores
+
+Each store is a Durable Object class running Tend’s own code, with its own SQLite and one writer: the Situation Registrar. Each object records its shop at first use and refuses any other. <!-- decisions 43–47 -->
+
+### Situation store (`situation_store/`) — one object per situation
+
+**Truth.** Everything about one situation.
+
+| Field | Meaning |
+|---|---|
+| `shop`, `situation_id` | Kept once in the object’s one-row “belongs to” table, written at first use: the business, and this situation’s id. The object’s name is `<shop>:<situation_id>`; a request from another shop is refused. |
+| `belongs_to_person_id` | The one person it belongs to, or empty while unassigned. Set once; never changed in this Spec. |
+| `team` | The team that owns it while unassigned, or empty. Written from the first version; never changed in this Spec. |
+| `why_it_opened` | A message, a request, an event, or a time. |
+| `opened_for_another_situation` | When opened for one: asking situation and version, request id, question, what may be shown, deadline, part asked (inform, approve, do the work, and so on). |
+| `versions` | Every version row (below). |
+| `where_the_work_stands` | `running`, `waiting`, `blocked`, or `completed`. |
+| `outcome` | How it ended, when completed. |
+| `reopened_mark` | Present when it leaves `completed`. |
+| `pinned_policy_version`, `pinned_procedure` | The rules it keeps following. |
+| `current_understanding` | Two to five sentences: what the problem is. Never its status or waits. |
+| `waits` | Open and ended wait rows (below). |
+| `notices_and_writes_owed` | Pending rows (below). |
+| `next_delivery_try_time` | When the alarm must next run, kept in a row. |
+| `sends_between_situations` | The send budget’s rows: one per send attempt from another situation into this one, with the sending situation, the time, and whether it counted or was refused. |
+| `product_evidence_points` | Level A rows: each check outcome, each refusal with its rule id, each notice delivery status, each owed write landing; erased with the situation. |
+
+**Who writes it:** the registrar, on the checked save and on the finish of owed writes. **Who reads it:** the situation’s own worker, its person’s conversation manager, memory and knowledge, the communication layer, the owner view, the tool layer, the status-check service. **Failure:** a save keeps all of its change or none. **Retry:** the same key never makes a second version. **Restart:** it continues from its newest version. **Two writers:** the second is refused and reads again.
+
+### Person file store (`person_file_store/`) — one object per person
+
+**Truth:** the person’s record. **Copy:** that person’s own situations.
+
+| Field | Truth or copy | Meaning |
+|---|---|---|
+| `shop`, `person_id` | truth | In the one-row “belongs to” table, written at first use: the business, and this person. Object name `<shop>:person:<person_id>`. |
+| `name`, `language`, `preferences` | truth | From the record. |
+| `relationship` | truth | Starts “unknown”, set from evidence. |
+| `addresses` | copy | The addresses that point here; so an erasure can find them all. |
+| `per_situation[]` | copy | One row per situation this person belongs to, open or closed: situation id, version held, kind of last change, status, last movement time, numbers, waits, questions asked of this person, current understanding (the situation’s stored value). |
+| `version_held` | copy | The highest version this file has taken in for each situation. |
+
+**Who writes it:** the registrar only, through `write_version_into_person_file`. **Who reads it:** memory and knowledge at every message; the communication layer’s send check. **Failure:** the save is not done; the row stays owed. **Retry and restart:** the owed row is on disk and repeated until it lands. **Two writers:** two situations write separate rows, one line at a time. A late older version never lowers a held version.
+
+### Address entry store (`address_entry_store/`) — one object per address
+
+| Field | Meaning |
+|---|---|
+| `shop`, `address` | In the one-row “belongs to” table, written at first use: the business, and this phone number or email as it came. Object name `<shop>:address:<address>`. |
+| `person_id` | Who owns it. |
+| `since_when` | When it was bound. |
+| `previous_owner_person_id` | So an old message is not credited to a new owner. |
+
+**Who writes it:** the registrar, on intake’s request. **Who reads it:** the front door at every inbound message. **Failure:** the message is held at the door. **Retry and restart:** creating the person file and the register’s created row is saved as owed and finished later. **Two first messages at once:** one person, because one object handles one line.
+
+### Business register store (`business_register_store/`) — one object per business
+
+| Field | Meaning |
+|---|---|
+| `shop` | The business, in the one-row “belongs to” table written at first use. Object name `<shop>:register`. |
+| `created` | Every situation and person ever created: kind, id, created time. An unassigned situation’s row carries its team and the unassigned mark. A created situation row carries `opened_for_situation_id` (empty when it is not opened for another) and `open` (true at creation; false written by a completed save; true again by a reopened save). |
+| `numbers` | Number rows: number kind, number, situation id, source (`business_system`, `person_confirmed`, `typed_only`), who raised the source and when, marked wrong or not, by whom and when. |
+| `links` | Link rows: both situations, reason, signal, made by, made at, removed by, removed at, removal reason. |
+| `stop_switch_state` | One row per switch and scope: `stop_switch_state(switch_name, scope, is_on, thrown_by_person_id, thrown_by_role, second_person_id, thrown_at)`. Scope is `one_business` or `all_businesses`; the effective state is on when either scope’s row is on. |
+| `stop_switch_use_log` | Every throw: `stop_switch_use_log(use_number, switch_name, scope, turned_on, thrown_by_person_id, thrown_by_role, second_person_id, thrown_at)`. |
+
+**Who writes it:** the registrar, through its register door (the save path’s owed rows, and memory and knowledge’s link requests). **Who reads it:** the situation worker through memory and knowledge; the erasure; any rebuild. **Failure, retry, restart:** as the person file. **Two writers:** both situations are listed under a number, and each can see the other.
+
+### Create rules
+
+Each data-holding class has one create door: `create_situation_store_object` makes `<shop>:<situation_id>`; `create_person_file_store_object` makes `<shop>:person:<person_id>`; `create_address_entry_store_object` makes `<shop>:address:<address>`; `create_business_register_store_object` makes `<shop>:register`. The class names are `SituationStoreDurableObject`, `PersonFileStoreDurableObject`, `AddressEntryStoreDurableObject`, `BusinessRegisterStoreDurableObject`. A name or constructor not made by the door is refused `id_shape_wrong`. <!-- decide 5 -->
+
+---
+
 
 ---
 
