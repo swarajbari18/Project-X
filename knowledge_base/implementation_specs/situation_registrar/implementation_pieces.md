@@ -369,6 +369,216 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 ---
 
+### Piece 6.1 — Four real stores, with a restart proof
+
+**Rule families (orientation):** R1, R6–R7, R28–R30, R35, R37–R39, R63, R81–R82, R84, R97, R101.
+
+**What the owner sees:** Save a change on a situation, stop the program, start it again, and read the same situation back with its history, waits and unsent notices still there. Bloom’s saves are not visible through Bob’s door, and Bob cannot write into Bloom’s object. The locked workbench curl saves with the new write shape.
+
+**Law lines it must satisfy:** R1, R6, R7, R28, R29, R30, R35, R37, R38, R39, R63, R81, R82, R84, R97, R101. Exact: EX-R1, EX-R6–R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101.
+
+**Files created**
+
+- `situation_registrar/situation_store/situation_store_sqlite.ts` (the Situation class’s SQLite-backed door)
+- `situation_registrar/person_file_store/person_file_store_sqlite.ts`
+- `situation_registrar/address_entry_store/address_entry_store_sqlite.ts`
+- `situation_registrar/business_register_store/business_register_store_sqlite.ts`
+- `situation_registrar/packaging/wire_situation_doors_for_running_consumer.ts` (replaces the doubles wiring)
+- `situation_registrar/scripts/run_the_restart_check_for_four_stores.ts`
+- `situation_registrar/scripts/run_the_ready_for_a_real_business_check.ts`
+- `situation_registrar/tests/gate/four_stores_restart.spec.ts`
+- `situation_registrar/tests/gate/assert_four_stores_restart_exact_rows.ts`
+
+**Files changed**
+
+- `situation_registrar/wrangler.toml` (replace lines 36–42):
+
+  ```toml
+  [[durable_objects.bindings]]
+  name = "SITUATION_STORE"
+  class_name = "SituationStoreDurableObject"
+
+  [[durable_objects.bindings]]
+  name = "PERSON_FILE_STORE"
+  class_name = "PersonFileStoreDurableObject"
+
+  [[durable_objects.bindings]]
+  name = "ADDRESS_ENTRY_STORE"
+  class_name = "AddressEntryStoreDurableObject"
+
+  [[durable_objects.bindings]]
+  name = "BUSINESS_REGISTER_STORE"
+  class_name = "BusinessRegisterStoreDurableObject"
+
+  [[migrations]]
+  tag = "v2-four-sqlite-stores"
+  new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObject", "AddressEntryStoreDurableObject", "BusinessRegisterStoreDurableObject" ]
+  ```
+
+  The old class is neither deleted nor renamed, and `situation_registrar/.wrangler/state/` is not wiped: the new classes start their own storage in the same persist folder.
+- `situation_registrar/situation_durable_object.ts` — the constructor keeps `state` and `env`; routes for the four classes; the object name check
+- `situation_registrar/registrar_watched_worker_entry.ts` — exports the four classes; the object name comes from the calling program’s settings
+- `situation_registrar/situation_store/situation_store_for_save.ts` — test hooks leave product code
+- `situation_registrar/save_path_freshness/person_file_door.ts` and `business_register_door.ts` — doors to the real classes
+- `situation_registrar/shapes/situation_write_request.ts`, `write_shape_versions.ts` and `version_row_contract.ts` — the write body becomes shape 3 (previous 2): `belongs_to_person_id` and `caused_by`; a body carrying `causer_person_id` refuses `shape_wrong`
+- every file the grep for `causer_person_id` finds besides the shapes and the files already listed: `situation_registrar/situation_save/append_version_row.ts`; `situation_registrar/notice_delivery/deliver_one_pending_notice.ts`; `situation_registrar/save_path_freshness/run_save_path_freshness.ts`; `situation_registrar/tests/gate/assert_write_checks_piece_1_exact_rows.ts`; `situation_registrar/tests/gate/write_checks_and_shapes_piece_1.spec.ts`; `situation_registrar/tests/gate/assert_situation_save_piece_2_exact_rows.ts`; `situation_registrar/tests/gate/assert_save_path_freshness_piece_3_exact_rows.ts`; `situation_registrar/tests/gate/assert_notice_delivery_piece_4_exact_rows.ts`; `situation_registrar/tests/gate/build_fixture_situation_write_body.ts`; `situation_registrar/tests/stories/bloom_write_story_checks_save_freshness_then_starts_delivery.ts`; `situation_registrar/tests/stories/bloom_read_story_tip_and_person_file_hold_for_version.ts`
+- `situation_registrar/tests/stories/wrangler_for_registrar_stories.toml` (delete `v1-registrar-stories-situation` with `new_classes = ["SituationDurableObject"]`; add `[[migrations]] tag = "v2-four-sqlite-stores"` with the four classes under `new_sqlite_classes`; bindings `SITUATION_STORE`, `PERSON_FILE_STORE`, `ADDRESS_ENTRY_STORE`, `BUSINESS_REGISTER_STORE`)
+- `situation_registrar/tests/stories/registrar_stories_worker_entry.ts` (export the four classes; type the four bindings)
+- `situation_registrar/cloudflare_vitest_story_ambient_types.d.ts` (the four bindings)
+- `situation_registrar/scripts/run_piece_5_packaging_layout_checks.ts` (the old class name `SituationDurableObject` → the four new class names it must check)
+- `situation_registrar/scripts/run_registrar_structure_and_manifest_checks.ts` (`READY_EXACT_IDS` is exactly the manifest’s id set and the deferrals’ complement)
+- `situation_registrar/situation_store/tip_snapshot.ts`, `read_tip_snapshot_for_situation.ts` (`belongs_to_person_id` in the tip and its copy)
+- `situation_registrar/notice_delivery/hearer_door.ts` (`apply_pending_notice: (payload: TypedNoticePayload) => Promise<HearerApplyResult>`)
+- `situation_registrar/notice_delivery/run_deliver_pending_notices.ts` (awaits each delivery)
+- `situation_registrar/situation_save/change_kind_hearer_map.ts`
+- `situation_registrar/save_path_freshness/write_version_into_person_file.ts`, `write_new_number_into_register.ts` (the asynchronous store writes)
+- `workbench/scripts/laptop_live_check/send_the_locked_curl_to_the_registrar_copy.ts` (`LOCKED_CURL_TEXT` becomes, placeholders kept: `N=$(date +%s%N); curl -sS -X POST http://localhost:{PORT}/situation/accept_write -H 'content-type: application/json' {EXTRA_HEADER}-d '{"when":"t1","raw_write":{"shape_version":3,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","belongs_to_person_id":"person-bloom-meera","caused_by":{"kind":"person","person_id":"person-bloom-meera"},"numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'`)
+- `knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md` (the locked curl at `:1900` and the LW4 row at `:1968`, to shape 3)
+- `situation_registrar/tests/gate/gate_test_manifest.tsv`, `situation_registrar/tests/gate/gate_test_deferrals.tsv`
+
+**Files forbidden**
+
+- every path under `knowledge_base/` except the two workbench spec lines named under Files changed
+- `workbench/` except the locked curl text file named under Files changed
+- `situation_registrar/write_checks/` (piece 6.2)
+- `situation_registrar/situation_save/` except the files named under Files changed (its own piece is 6.2)
+- `situation_registrar/notice_delivery/` except `deliver_one_pending_notice.ts`, `run_deliver_pending_notices.ts` and `hearer_door.ts`
+- `situation_registrar/tests/stories/` except the two story files and the story harness toml and entry named under Files changed
+- `situation_registrar/accept_situation_write.ts` beyond what the real store doors need
+
+**Classes, bindings and create doors.** Classes: `SituationStoreDurableObject`, `PersonFileStoreDurableObject`, `AddressEntryStoreDurableObject`, `BusinessRegisterStoreDurableObject`. Bindings: `SITUATION_STORE`, `PERSON_FILE_STORE`, `ADDRESS_ENTRY_STORE`, `BUSINESS_REGISTER_STORE`. Create doors: `create_situation_store_object` makes `<shop>:<situation_id>`; `create_person_file_store_object` makes `<shop>:person:<person_id>`; `create_address_entry_store_object` makes `<shop>:address:<address>`; `create_business_register_store_object` makes `<shop>:register`. A name or constructor not made by the door is refused `id_shape_wrong`. Every refusal site it builds passes its rule id: the create doors’ `id_shape_wrong` (R30) and the object-name refusals (R35).
+
+**Read routes.** `/read_tip` returns the newest version, its state and the stored person id; `read_open_waits` returns waits; undelivered rows have no public route (only the drain’s `list_undelivered_pending_notice_rows`), which is why 6.3 proves them by the delivery effect.
+
+**Tests due now** (each with the broken version that proves it fails)
+
+1. **Restart proof (EX-R1, EX-R84b):** each of the four classes writes a row through its own door; save two versions and a wait on s-50 with its stored person id; stop `wrangler dev`; check the port is closed; start again with the same `--persist-to`; each row reads back from its own object, and the tip shows the newest version, its state, its waits and the stored person id. **Broken version:** today’s JS Map store — after restart the newest version is 0 and no row survives. The test must fail on it.
+2. **Quiet pause (EX-R84b):** save, wait quietly with no requests, read. **Broken version:** today’s object forgets after about 15 seconds. The test must fail on it.
+3. **Shops kept apart (EX-R6, EX-R7, EX-R35):** the same situation id in Bloom and Bob; Bob’s id through Bloom’s door; a forged shop in the body; a saved register row is read. **Broken version:** today’s object is named by situation id only and takes the id from the address, and a shop column sits on the row instead of the one-row “belongs to” table. The test must fail on it.
+4. **Highest version wins (EX-R63):** person file holds 7; write 6. **Broken version:** `person_file_door.ts:66` stores the last number. The test must fail on it.
+5. **Create doors (EX-R30):** each of the four classes is created through its named door; a raw constructor is refused. **Broken version:** the address entry class does not exist. The test must fail on it.
+6. **Wake check (EX-R28):** an object with saved tables wakes for a request; a request that needs an unreadable table gets a typed failure, not a wrong answer. **Broken version:** a store that answers from an unread cache. The test must fail on it.
+7. **Late version (EX-R29):** the person file holds 7 for s-50; a write of 6 arrives late. **Broken version:** a copy that takes the last version to arrive. The test must fail on it.
+8. **Read doors and half-save (EX-R37, EX-R38):** each read door answers after a restart; a read during a save shows the state before or after, never half. **Broken version:** reads from separate Maps that can be caught half-updated, and a down store that returns an empty list. The test must fail on it.
+9. **Address entry (EX-R39):** an inbound asks the address entry: an unknown address answers no person; one bind makes Meera the owner once and a second bind with Kabir answers Meera; a down lookup answers a typed cannot read, never unknown. **Broken version:** a lookup that answers unknown when the store is down (so the caller creates a second person), and a bind that takes the last person to arrive. The test must fail on it.
+
+   Deferral row: `EX-R39_webhook_half  front_door_part_not_built  The front door program is not built; R39's hold is its own Spec's. This Spec proves the address entry's answers.`
+10. **Doors answer late (EX-R97):** a store door and a hearer door each settle only after a delay (a promise settled by a later call); the caller has not continued before; the late answer is not treated as failed. `deliver_one_pending_notice` awaits the hearer door and the two store writes; `run_deliver_pending_notices` awaits each delivery; `accept_situation_write` awaits freshness and the delivery start. **Broken version:** a synchronous hearer door that returns `{ok:true}` before applying, so the notice is marked delivered while nothing was applied. The test must fail on it.
+11. **Wrangler declarations (EX-R101):** parse `situation_registrar/wrangler.toml`; refuse when a data class is missing from `new_sqlite_classes` or present in `new_classes`. **Broken version:** today’s file with `new_classes = ["SituationDurableObject"]`. The test must fail on it.
+12. **The write body is shape 3 (EX-R81, EX-R82, EX-R84b):** LW4 sends the locked curl; the answer is `situation_write_save_done`; restart; the stored version reads back its `belongs_to_person_id`. A body with every Write request field (including `team`, which `build_fixture_situation_write_body.ts` carries) is accepted with `shape_version` 3 and with 2, and the version row records the number sent; a body with `causer_person_id` refuses `shape_wrong` at both. `create_situation_write_request_as_old_code` reads `PREVIOUS_SITUATION_WRITE_SHAPE_VERSION` (2), not a local `PREVIOUS_FOR_OLD_CODE = 1`. **Broken version:** the shape-2 text (its answer is a refusal, not `situation_write_save_done`), and a body with `causer_person_id` accepted. The test must fail on it.
+13. **Story harness:** `npm run registrar-story` green after the doubles wiring file is deleted. **Broken version:** today’s story toml and entry after the doubles file is deleted. The test must fail on it.
+14. **Manifest ids:** `npx tsx situation_registrar/scripts/run_registrar_structure_and_manifest_checks.ts`. The manifest’s ids are the Spec’s ids: every row is renumbered to the Spec Exact id of the test it describes; rows that hold two ids are split (for example today’s EX-R2 holds EX-R22 and EX-R53); rows that hold one are merged (old EX-R1 and old EX-R37 both describe EX-R33). `READY_EXACT_IDS` is exactly the manifest’s id set and the deferrals’ complement: pieces 1–4’s Spec ids plus 6.1’s (EX-R1, EX-R6–R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101); every other Spec id is in `gate_test_deferrals.tsv` with its piece. Verified examples: manifest EX-R6 → EX-R25, EX-R1 → EX-R33, EX-R72 → EX-R81, EX-R73 → EX-R82. **Broken version:** today’s manifest, where EX-R6 describes EX-R25’s test and two tests share one Spec id. The test must fail on it.
+
+**Tests due later**
+
+- Link row written with the save → **piece 6.2**
+- Real alarm after restart → **piece 6.3**
+- Refusal read back with its rule number → **piece 6.4**
+- Every failure kind → **piece 6.5**
+
+**Ready for a real business check.** `npx tsx situation_registrar/scripts/run_the_ready_for_a_real_business_check.ts` reads every connection the registrar uses and lists each stand-in still in place with the piece that replaces it; every binding into `neighbour_stand_ins/` is listed as a stand-in with the neighbour that replaces it. It is red while any stand-in remains, and it is not part of `registrar-gate`.
+
+**What this piece must NOT build**
+
+- Notice delivery, the alarm, stop switches, evidence changes.
+- The person-join path, erasure, or the business-wide waits copy.
+- Workbench changes other than the two spec lines named under Files changed.
+- Any test switch in product code.
+- The person check on `belongs_to_person_id` (`person_mismatch` is 6.2’s): 6.1 stores the column, it does not check it.
+- A deploy to Cloudflare: 6.1 changes the laptop consumer only.
+- The front door program, the webhook, the hold, or person creation: those belong to the front door and the conversation manager. The person-file copy and the created Person row are owed writes of the first save (6.2).
+- A new persist folder, a wiped state folder, or a deleted or renamed old class.
+
+---
+
+### Piece 6.2 — The save as one flow
+
+**Rule families (orientation):** R2–R5, R8–R15, R18–R21, R24–R27, R34, R41–R52, R53–R62, R64–R69, R81–R84.
+
+**What the owner sees:** Meera’s second message a second later finds the first situation. Order 8830 shows both situations. A save whose register write fails answers “saved, not finished”, and retrying the same request finishes it and answers “done”.
+
+**Law lines it must satisfy:** R2, R3, R4, R5, R8–R15, R18–R21, R24–R27, R34, R41–R52, R53–R62, R64–R69, R81–R84. Exact: EX-R2–R5, EX-R3b, EX-R8–R15, EX-R12b, EX-R18–R20, EX-R21b, EX-R24–R27, EX-R34, EX-R43, EX-R46b, EX-R52, EX-R60.
+
+**Files created**
+
+- `situation_registrar/write_checks/check_person_allowed.ts`
+- `situation_registrar/situation_store/look_at_another_situation.ts` (internal to `situation_store/`; reached from outside only through `situation_store_sqlite.ts`)
+- `situation_registrar/situation_store/read_where_an_arrival_should_go.ts` (internal to `situation_store/`; reached from outside only through `situation_store_sqlite.ts`)
+- `situation_registrar/save_path_freshness/write_created_row_into_register.ts`
+- `situation_registrar/save_path_freshness/write_link_rows_into_register.ts`
+- `situation_registrar/business_register_store/link_door.ts` (the register’s link and unlink door)
+- `situation_registrar/scripts/run_the_save_flow_check.ts`
+- `situation_registrar/tests/gate/save_flow_check_entry.ts` (the live check’s own entry; product code imports nothing from it)
+- `situation_registrar/tests/gate/wrangler_for_save_flow_check.toml`
+- `situation_registrar/tests/gate/the_save_as_one_flow.spec.ts`
+- `situation_registrar/tests/gate/assert_the_save_as_one_flow_exact_rows.ts`
+
+**Files changed**
+
+- `situation_registrar/accept_situation_write.ts` (one flow; saved-not-finished; retry finishes first)
+- `situation_registrar/situation_save/run_situation_save.ts`, `append_version_row.ts`, `write_wait_rows_for_this_save.ts`, `build_and_write_pending_notice_rows.ts`, `change_kind_hearer_map.ts`
+- `situation_registrar/save_path_freshness/run_save_path_freshness.ts`, `write_version_into_person_file.ts`, `write_new_number_into_register.ts`
+- `situation_registrar/situation_store/situation_store_sqlite.ts` (on 6.1’s version), `read_tip_snapshot_for_situation.ts` (also the current-understanding and pass-on reads), `tip_snapshot.ts`
+- `situation_registrar/business_register_store/business_register_store_sqlite.ts` (the team’s unassigned read door; the number-with-source read; `count_open_problems`; on 6.1’s version)
+- `situation_registrar/situation_durable_object.ts` (the look route; the settings author; on 6.1’s version)
+- `situation_registrar/registrar_watched_worker_entry.ts` (passes the author props; on 6.1’s version)
+- `situation_registrar/write_checks/run_write_checks.ts`, `check_idempotency_replay.ts`, `check_parts_saved_together.ts`, `check_state_move_allowed.ts`, `check_base_version.ts`, `author_change_kind_allow_table.ts`, `partner_fields_required_table.ts`, `where_the_work_stands_move_table.ts`
+- `situation_registrar/shapes/situation_write_request.ts`, `version_row_contract.ts`, `situation_wait_row.ts`, `refuse_and_fault_result.ts`
+- `situation_registrar/tests/gate/gate_test_manifest.tsv`, `gate_test_deferrals.tsv`
+
+**Files forbidden**
+
+- every path under `knowledge_base/` and `workbench/`
+- `situation_registrar/notice_delivery/` (6.3)
+- `situation_registrar/review_evidence/` (6.4)
+- `situation_registrar/tests/stories/`
+
+Every refusal site it builds passes its rule id: the person check `person_mismatch` (R52), the opened-for checks (R46), the link reason (R9), the number source (R12), and the look refusal (R13).
+
+**Tests due now**
+
+1. **Second message finds the first (EX-R61):** two saves on one situation; the person file holds the newest before save-done. **Broken version:** each situation has its own private person-file double, so Meera’s second message opens a second situation. The test must fail on it.
+2. **Both situations under one number (EX-R69):** two situations record 8830 in the same second. **Broken version:** today’s register double is per situation; s-50 sees [s-50] and s-51 sees [s-51]. The test must fail on it.
+3. **Saved-not-finished, then the retry finishes (EX-R64, EX-R65):** make the register write fail once; the first answer is saved-not-finished with the version and the missing row; the same-key retry writes it and answers done. **Broken version:** today’s first answer is `store_unavailable` (“nothing saved”) and the retry answers `already_saved` while the number is still missing. The test must fail on it.
+4. **Finished key appends nothing (EX-R43):** retry a finished key. **Broken version:** the in-memory tip loses the key after restart. With 6.1’s store the test fails if the tip does not keep finished keys.
+5. **Cancelled wait keeps its description (EX-R56):** cancel a wait. **Broken version:** today’s cancel writes “cancelled_by_this_save” over the description and drops the due time. The test must fail on it.
+6. **Declared wait is saved (EX-R57):** a step started with an unknown refund. **Broken version:** today’s wait writer reads only `wait_add_set`, so the declared wait is dropped. The test must fail on it.
+7. **Wait refusals (EX-R50):** unknown cancel; reused id; malformed wait. **Broken version:** today an unknown cancel creates an ended row, a reused id silently replaces, and a malformed wait gives `store_unavailable`. The test must fail on it.
+8. **One version per person file (EX-R21):** a save writes exactly one person file. **Broken version:** today the pending builder writes a row for the person who caused the change, not for the person this situation belongs to, and no row for anyone else. The test asserts exactly one file holds it.
+9. **Links add no version (EX-R8):** the register link door writes a row; the situation’s version count does not change. **Broken version:** today a link save appends a version and makes the worker’s in-flight write stale. The test must fail on it.
+10. **Completed moves only by its author, reopened only with the mark (EX-R47):** **Broken version:** today a completed write with no state saves as running, and a worker reopens with a plain plan. The test must fail on it.
+11. **Person checks (EX-R2, EX-R52):** s-50 belongs to Meera; (a) a later version of s-50 omits `belongs_to_person_id` → it saves and the version row records Meera; (b) a later version names Kabir → `person_mismatch`; (c) an unassigned s-60 accepts Kabir, and his file copy lands before save-done. **Broken version:** no person check exists (`person_mismatch` is nowhere in `situation_registrar/`), a shape check that refuses (a) with `shape_wrong`, a version row that records the empty body value over the tip’s person, and an accept write that stores no person. The test must fail on it.
+12. **Person file and unassigned situations (EX-R4, EX-R5, EX-R21b):** Meera’s file holds only her own situations; s-60 with no person is created with team “Bloom support” on its first version, shows its team and “unassigned”, writes no person file, its created row marks it unassigned with its team, and the register read door lists it for the team; the accept writes Kabir’s copy with the stored current understanding; a first version with neither team nor person refuses `shape_wrong`, and a later version carrying a team refuses `shape_wrong`. **Broken version:** a file that holds every situation the person is “on”, a created row without the unassigned mark, a read door that lists every unassigned situation whatever its team, and a copy whose understanding is empty. The test must fail on it.
+13. **Continues-in reopens (EX-R3, EX-R3b):** s-58 closes as “continues in s-50”: its closing version records outcome continues_in s-50, every open wait of s-58 is ended in that version with description and due time kept, one “continues in” link row reads back, and the pass-on read answers s-50; a later arrival addressed to s-58 passes on; s-58 reopens; the pass-on read answers s-58, the outcome is empty, the arrival stays with s-58, and its waits are its own again. **Broken version:** a situation that stays a pass-on shell after reopening, a close that leaves waits open, and a pass-on read that ignores the reopen. The test must fail on it.
+14. **Links and numbers (EX-R8–R12, EX-R12b):** the register link door writes “opened for” and “same order”; the version count does not change; removing “same order” keeps “opened for”; a typed number lists but links nothing; a better source raises the row with who raised it and when, adds no version, adds no pending hearer row and invokes no hearer. **Broken version:** a link save that appends a version, a number write that passes no source so none can be raised, and a raise that adds a memory pending row. The test must fail on it.
+15. **The look rule (EX-R13):** a shared person, a shared tied number, and an opened-for pair each allow a look; a situation with none is refused; the allowed answer holds no free text, payload or current understanding. **Broken version:** a look rule that allows only a shared person, and a look that returns the other situation’s current understanding. The test must fail on it.
+16. **Arrivals and three paths (EX-R14, EX-R15):** only intake saves arrivals; only a worker ends its own waits; news crosses only by the three paths. **Broken version:** a link that carries a change, or another situation ending a wait. The test must fail on it.
+17. **Approvals, handoff, links with the save (EX-R18–R20):** an approval opens the approver’s own situation; a handoff opens one linked to both; the tool-call link is written with the save; the opened-for id is `of:<asking>:<request>` and repeats; the open-problem count skips opened-for situations, does not count a completed one and counts a reopened one. **Broken version:** an approval saved into the asking situation, an id from the request id alone (two asking situations collide), and a count that includes the opened-for situation. The test must fail on it.
+18. **Hearers (EX-R24–R26):** an answered-from-holds save wakes memory only; an update notice reaches Meera’s conversation manager, not Kabir’s; no merit refuse and no AI runs. **Broken version:** a map that wakes the situation worker for answered-from-holds and sends every update to memory. The test must fail on it.
+19. **Clock and settings (EX-R27, EX-R34):** a caller sends its own time and a claimed author; the saved time is Tend’s clock and the author and shop come from the door settings; a body author that differs from the settings is refused `author_not_allowed`. **Broken version:** a version that takes the caller’s time and the body’s author. The test must fail on it.
+20. **Owed writes stay (EX-R60):** a save with owed rows and slow stores; the stores come back; the rows are retried and a restart keeps them. **Broken version:** owed rows dropped when the first write fails. The test must fail on it.
+21. **Opened-for refusals (EX-R46b):** the asking situation is not in the register → `opened_for_situation_unknown`; it names itself → `opened_for_itself`. **Broken version:** no opened-for check exists in `write_checks/`. The test must fail on it.
+
+Deferral rows to record in `gate_test_deferrals.tsv`:
+
+- `EX-R3_pass_on_half  conversation_manager_part_not_built  The conversation manager’s intake is not built; R3’s pass-on is its own Spec’s. This Spec proves the close, the link row, the read door and the reopen.`
+- `EX-R3_send_what_it_holds_half  situation_worker_part_not_built  The situation worker is not built; R3’s send-what-it-holds is its own Spec’s. This Spec proves the close record it reads.`
+- `EX-R18_open_half  conversation_manager_part_not_built  The conversation manager’s approval and handoff opening is not built; its own Spec owns opening. This Spec proves the opened-for save, the link rows, the id and the count.`
+
+**Tests due later**
+
+- Alarm and retry after restart → **piece 6.3**
+- Refusal read back with its rule number → **piece 6.4**
+- Remaining failure kinds → **piece 6.5**
+
+**What this piece must NOT build**
+
+- The alarm, the stop switches, or Level A storage.
+- The send-budget counter and the withdrawn and return arrivals (6.3).
+- Address/person join, erasure, business-wide waits.
+
+---
+
 
 **Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so workbench **piece 10** can show registrar stories. Swaraj’s eye bar for Bloom write + curl is **workbench piece 10 DONE MEANS** only (agent does not Accept the eye layer).
 
