@@ -97,6 +97,7 @@ import {
 } from "../../notice_delivery/hearer_door";
 import type { HearerDoorRegistry } from "../../notice_delivery/hearer_door";
 import { create_in_memory_delivery_retry_alarm_door } from "../../notice_delivery/delivery_retry_alarm_door";
+import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
 import { readdirSync, readFileSync } from "node:fs";
 import {
   HEARER_CONVERSATION_MANAGER,
@@ -2742,6 +2743,17 @@ export async function assert_hearers_follow_the_map_and_no_ai_runs(
   if (!answered.ok) {
     fail("The answered-from-holds save must succeed.");
   }
+  // low_level_spec.md:439: “the write path calls arm_retry_alarm for the
+  // current time and returns; it never runs the drain inside the writer’s
+  // request”. Fire the alarm before reading the hearer result.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (hearers.invoke_count_for(HEARER_MEMORY_AND_KNOWLEDGE) < 1) {
     fail("Answered-from-holds wakes memory and knowledge.");
   }
@@ -2752,6 +2764,7 @@ export async function assert_hearers_follow_the_map_and_no_ai_runs(
   // An update notice reaches the person’s conversation manager, not another’s:
   // one registry holds two real per-person doors.
   const the_hearers = create_in_memory_hearer_door_registry();
+  const the_alarm = create_in_memory_delivery_retry_alarm_door();
   const one_person_store = create_in_memory_situation_store_for_save();
   // The situation exists first (version 1 is the conversation manager's, R51).
   const first_version = await save(
@@ -2787,12 +2800,22 @@ export async function assert_hearers_follow_the_map_and_no_ai_runs(
       clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
       tip_store: one_person_store,
       situation_store: one_person_store,
-      delivery_retry_alarm: create_in_memory_delivery_retry_alarm_door(),
+      delivery_retry_alarm: the_alarm,
       hearer_doors: the_hearers,
       person_file: create_in_memory_person_file_door(),
       register: create_in_memory_business_register_door(),
     },
   );
+  // The write path arms the alarm and returns (low_level_spec.md:439); fire it
+  // before reading what the conversation manager received.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: one_person_store,
+    hearer_doors: the_hearers,
+    delivery_retry_alarm: the_alarm,
+    person_file: create_in_memory_person_file_door(),
+    register: create_in_memory_business_register_door(),
+  });
   if (the_hearers.conversation_manager_invoke_count_for("person-meera") < 1) {
     fail("The update notice reaches the situation’s person’s conversation manager.");
   }

@@ -215,6 +215,16 @@ export async function assert_accept_chains_checks_save_freshness_then_starts_del
       `Call chain must be accept → write_checks → situation_save → save_path_freshness → start of notice_delivery; got ${steps.join(" → ")}.`,
     );
   }
+  // low_level_spec.md:439: the write path arms the alarm and returns; the
+  // delivery runs when the alarm fires. Fire it before reading the invoke.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (hearers.invoke_count_for(HEARER_SITUATION_WORKER) < 1) {
     fail(
       "Needs-work path must start delivery to the situation worker through the registrar, not a direct intake↔worker call.",
@@ -232,14 +242,17 @@ export async function assert_accept_is_only_write_door_and_full_chain_order(): P
     join(COMPONENT_ROOT, "accept_situation_write.ts"),
     "utf8",
   );
+  // low_level_spec.md:439: “the write path calls arm_retry_alarm for the
+  // current time and returns; it never runs the drain inside the writer’s
+  // request”. The start of delivery is the arm, not the drain.
   if (
     !accept_source.includes("run_write_checks") ||
     !accept_source.includes("run_situation_save") ||
     !accept_source.includes("run_save_path_freshness") ||
-    !accept_source.includes("run_deliver_pending_notices")
+    !accept_source.includes("arm_retry_alarm")
   ) {
     fail(
-      "accept_situation_write must chain write_checks, situation_save, save_path_freshness, and start of notice_delivery.",
+      "accept_situation_write must chain write_checks, situation_save, save_path_freshness, and start of notice_delivery by arming the retry alarm.",
     );
   }
   const roots = ["write_checks", "situation_save", "save_path_freshness"];
@@ -309,6 +322,16 @@ export async function assert_product_writer_path_supplies_freshness_doors_and_st
       `Product writer path with both freshness doors must return situation_write_save_done; got ${JSON.stringify(product)}.`,
     );
   }
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // before reading the delivery.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store2,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (hearers.total_invoke_count() < 1) {
     fail(
       "Product writer path must start notice delivery after freshness; a hearer must be invoked.",
@@ -381,6 +404,17 @@ export async function assert_deliver_once_then_again_marks_delivered_and_second_
   if (!saved.ok || !("version_number" in saved) || saved.version_number !== 6) {
     fail("Fixture must commit version 6 for second-copy delivery.");
   }
+  // low_level_spec.md:439: “the write path calls arm_retry_alarm for the
+  // current time and returns; it never runs the drain inside the writer’s
+  // request”. The delivery runs when the alarm fires; fire it before reading.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   const memory_row = store
     .list_pending_notice_rows("S-meera-1")
     .find(
@@ -503,6 +537,16 @@ export async function assert_drain_marks_successes_leaves_failures_pending_and_a
   if (!saved.ok) {
     fail("Fixture write for drain must succeed freshness even when worker fails.");
   }
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // so the drain runs before its result is read.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   const pending = store.list_pending_notice_rows("S-meera-1");
   const memory = pending.find(
     (row) => row.hearer === HEARER_MEMORY_AND_KNOWLEDGE && !row.delivered,
@@ -733,6 +777,16 @@ export async function assert_day_one_transport_is_direct_invoke_not_platform_que
       alarm,
     }),
   );
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // before reading the hearer’s payload.
+  await run_deliver_pending_notices({
+    situation_id: "S1",
+    situation_store: live,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   const payloads = hearers.payloads_for(HEARER_MEMORY_AND_KNOWLEDGE);
   if (payloads.length === 0) {
     fail("Day-one deliver must invoke the hearer directly with a typed payload.");
@@ -817,6 +871,9 @@ export async function assert_deliver_one_invokes_only_named_memory_hearer(): Pro
     version_number: 3,
     hearer: HEARER_MEMORY_AND_KNOWLEDGE,
     notice_kind: "K",
+    // R17/R85: the from-situation is part of a pending row’s identity; this
+    // notice is not an arrival from another situation.
+    from_situation_id: "",
     delivered: false,
     attempt_count: 0,
   };
@@ -924,6 +981,16 @@ export async function assert_needs_work_delivers_to_worker_and_memory(): Promise
       alarm,
     }),
   );
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // before reading the delivery result.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (hearers.invoke_count_for(HEARER_SITUATION_WORKER) < 1) {
     fail("Needs-work must deliver a notice to the situation worker.");
   }
@@ -953,6 +1020,16 @@ export async function assert_answered_from_holds_delivers_to_memory_only_not_wor
       alarm,
     }),
   );
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // before reading the delivery result.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (hearers.invoke_count_for(HEARER_MEMORY_AND_KNOWLEDGE) < 1) {
     fail("Answered-from-holds must deliver to memory and knowledge.");
   }
@@ -1097,6 +1174,7 @@ export async function assert_an_old_person_file_notice_kind_still_delivers(
         version_number: 1,
         hearer: HEARER_PERSON_FILE,
         notice_kind: "causer_person_file_freshness",
+        from_situation_id: "",
         delivered: false,
         attempt_count: 0,
       }),
@@ -1172,6 +1250,7 @@ export async function assert_an_old_person_file_notice_kind_still_delivers(
           version_number: 1,
           hearer: HEARER_PERSON_FILE,
           notice_kind: "causer_person_file_freshness",
+          from_situation_id: "",
           delivered: false,
           attempt_count: 0,
         }),
@@ -1375,6 +1454,17 @@ export async function assert_level_a_holds_version_refuse_and_notice_status(): P
       author_from_settings: "situation_worker",
     },
   );
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // so delivery records its A-notice before the points are read.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+    review,
+  });
   const a = review.level_a_points();
   if (!a.some((point) => point.kind === "A-version")) {
     fail("Level A must record A-version for a committed version.");
@@ -1533,6 +1623,17 @@ export async function assert_level_b_doors_refuse_changed_and_cross_when_recordi
       review,
     }),
   );
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // so notice_delivery’s B-door and B-cross are recorded in this run.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+    review,
+  });
   const b = review.level_b_points();
   for (const door of [
     "accept_situation_write",
@@ -1698,6 +1799,16 @@ export async function assert_overlay_additive_hearer_only_for_outside_system_wai
       author_from_settings: "situation_worker",
     },
   );
+  // low_level_spec.md:439: the write path arms the alarm and returns. Fire it
+  // before reading the hearer counts.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (hearers.invoke_count_for(HEARER_STATUS_CHECK_SERVICE) < 1) {
     fail(
       "Outside-system wait mark must add only the status-check service as the overlay hearer and deliver to it.",

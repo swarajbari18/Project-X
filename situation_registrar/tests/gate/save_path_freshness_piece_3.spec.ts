@@ -1,6 +1,7 @@
 import { describe, it } from "vitest";
 
 import {
+  assert_a_failed_freshness_write_arms_the_alarm_and_the_wake_delivers_the_owed_row,
   assert_business_isolation_from_object_binding_without_shop_column,
   assert_causer_freshness_uses_person_file_pending_retry_not_queue_or_lag_merge,
   assert_causer_person_file_holds_version_before_work_ends_and_told_before_send_sees_it,
@@ -70,6 +71,10 @@ describe("Situation Registrar piece 3 — save-path freshness", () => {
 
   it("register failure blocks save-done and leaves register freshness pending", async () => {
     await assert_register_failure_blocks_save_done_and_leaves_register_freshness_pending();
+  });
+
+  it("a failed freshness write arms the alarm for a time, and the wake delivers the owed row", async () => {
+    await assert_a_failed_freshness_write_arms_the_alarm_and_the_wake_delivers_the_owed_row();
   });
 
   it("second causer freshness apply is a no-op and the person file still shows the version once", async () => {

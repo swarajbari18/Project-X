@@ -11,6 +11,13 @@ import { accept_situation_write } from "../../accept_situation_write";
 import { create_in_memory_business_register_door } from "../../save_path_freshness/business_register_door";
 import { create_in_memory_person_file_door } from "../../save_path_freshness/person_file_door";
 import {
+  create_in_memory_delivery_retry_alarm_door,
+  create_the_objects_own_alarm_door,
+  type DeliveryRetryAlarmDoor,
+} from "../../notice_delivery/delivery_retry_alarm_door";
+import { create_in_memory_hearer_door_registry } from "../../notice_delivery/hearer_door";
+import { run_deliver_pending_notices } from "../../notice_delivery/run_deliver_pending_notices";
+import {
   run_save_path_freshness,
   type SavePathFreshnessStepName,
 } from "../../save_path_freshness/run_save_path_freshness";
@@ -780,6 +787,168 @@ export async function assert_public_door_write_new_number_into_register_exists()
   if (!(await register.situations_listed_under_number("order", "ORD-door")).includes("S-door")) {
     fail("Register door must list S-door under ORD-door.");
   }
+}
+
+/**
+ * The object’s own alarm door over a recording storage, so the row can say
+ * which time the alarm was set for.
+ */
+function a_recording_alarm_over_the_objects_own_door(): {
+  alarm: DeliveryRetryAlarmDoor;
+  the_time_it_is_armed_for: () => string | undefined;
+} {
+  let at: string | undefined;
+  return {
+    alarm: create_the_objects_own_alarm_door({
+      set_alarm: (when) => {
+        at = when;
+      },
+      read_alarm: () => at,
+      delete_alarm: () => {
+        at = undefined;
+      },
+    }),
+    the_time_it_is_armed_for: () => at,
+  };
+}
+
+/**
+ * EX-R60 with R75 and R71: a failed freshness write while undelivered rows
+ * remain arms the object’s alarm for a current or future time, and the wake
+ * that follows delivers the owed row.
+ *
+ * low_level_spec.md:439: “the write path calls arm_retry_alarm for the current
+ * time and returns; it never runs the drain inside the writer’s request”.
+ * R75: “Arm only when undelivered rows remain; leave no useless alarm.”
+ * R71: the drain arms the retry if any remain.
+ */
+async function run_the_failed_freshness_alarm_row(input: {
+  alarm: DeliveryRetryAlarmDoor;
+  the_time_it_is_armed_for: () => string | undefined;
+}): Promise<void> {
+  const store = create_in_memory_situation_store_for_save();
+  seed_tip_at_version(store, "S-meera-1", 8);
+  const person_file = create_in_memory_person_file_door();
+  const register = create_in_memory_business_register_door();
+  register.fail_next_write();
+  const save = await commit_version_with_pending(
+    store,
+    build_fixture_situation_write_body({
+      built_on_version: 8,
+      idempotency_key: "idem-alarm-after-freshness-fail",
+      belongs_to_person_id: "person-meera",
+      caused_by: { kind: "person", person_id: "person-meera" },
+      numbers_first_recorded: [
+        { number_kind: "order", number: "ORD-alarm", source: "business_system" },
+      ],
+    }),
+  );
+  if (save.version_number !== 9) {
+    fail("Fixture must commit version 9 for the failed-freshness alarm.");
+  }
+  // R27: the clock is the object’s door, handed in; the product may not
+  // default a platform clock below the object. The test reads the same clock
+  // it handed in, never the platform’s.
+  const the_clock = a_registrar_clock_fixed_at("2026-12-23T09:00:00.000Z");
+  const freshness = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
+    situation_id: "S-meera-1",
+    version_number: 9,
+    situation_store: store,
+    person_file,
+    register,
+    delivery_retry_alarm: input.alarm,
+    clock: the_clock,
+  });
+  if (freshness.ok || freshness.save_done !== false) {
+    fail(
+      "Save-done must not be reported when the required register write fails.",
+    );
+  }
+  if (store.list_undelivered_pending_notice_rows("S-meera-1").length === 0) {
+    fail("The fixture must leave undelivered rows for the retry.");
+  }
+  const armed_for = input.the_time_it_is_armed_for();
+  if (armed_for === undefined) {
+    fail(
+      "A failed freshness write with undelivered rows must arm the alarm for a current or future time (R75, R71; low_level_spec.md:439).",
+    );
+  }
+  if (Number.isNaN(Date.parse(armed_for))) {
+    fail(`The alarm must be set for a time, not ${armed_for}.`);
+  }
+  if (Date.parse(armed_for) < Date.parse(the_clock.now())) {
+    fail(
+      "The alarm must be armed for a current or future time relative to the clock the object was handed (R27): the write path arms it for now.",
+    );
+  }
+  // The wake drains: the register is back, and the owed row is delivered.
+  const hearers = create_in_memory_hearer_door_registry();
+  const drained = await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: input.alarm,
+    person_file,
+    register,
+  });
+  if (!drained.ok) {
+    fail("The wake after the failed freshness write must drain.");
+  }
+  const register_still_pending = store
+    .list_pending_notice_rows("S-meera-1")
+    .some(
+      (row) =>
+        row.hearer === "register" &&
+        row.notice_kind === "register_number_freshness" &&
+        !row.delivered,
+    );
+  if (register_still_pending) {
+    fail("The wake must deliver the owed register row.");
+  }
+  if (
+    !(await register.situations_listed_under_number("order", "ORD-alarm")).includes(
+      "S-meera-1",
+    )
+  ) {
+    fail("The wake must land the owed register write.");
+  }
+}
+
+/**
+ * EX-R60 (with R75 and R71): the failed-freshness alarm and the wake.
+ *
+ * Broken version: the in-memory Set door, a real product line still exported
+ * (`create_in_memory_delivery_retry_alarm_door`): it reports armed but keeps no
+ * time, so the alarm can never say when to wake. The row must fail on it.
+ */
+export async function assert_a_failed_freshness_write_arms_the_alarm_and_the_wake_delivers_the_owed_row(): Promise<void> {
+  let the_set_doors_failure: unknown;
+  try {
+    await run_the_failed_freshness_alarm_row({
+      alarm: create_in_memory_delivery_retry_alarm_door(),
+      // A Set in memory keeps no time.
+      the_time_it_is_armed_for: () => undefined,
+    });
+  } catch (error) {
+    the_set_doors_failure = error;
+  }
+  if (the_set_doors_failure === undefined) {
+    fail(
+      "The broken version (the in-memory Set door) stayed green, so this row checks nothing.",
+    );
+  }
+  const message =
+    the_set_doors_failure instanceof Error
+      ? the_set_doors_failure.message
+      : String(the_set_doors_failure);
+  if (!message.includes("must arm the alarm for a current or future time")) {
+    fail(
+      `The broken version failed for another reason; expected the alarm words, caught: ${message}`,
+    );
+  }
+  const real = a_recording_alarm_over_the_objects_own_door();
+  await run_the_failed_freshness_alarm_row(real);
 }
 
 /**

@@ -127,6 +127,24 @@ const READY_EXACT_IDS = [
   "EX-R15",
   "EX-R44",
   "EX-R51",
+  // Piece 6.3
+  "EX-R16",
+  "EX-R17",
+  "EX-R23",
+  "EX-R40",
+  "EX-R71",
+  "EX-R71b",
+  "EX-R72",
+  "EX-R73",
+  "EX-R74",
+  "EX-R75",
+  "EX-R76",
+  "EX-R77",
+  "EX-R78",
+  "EX-R79",
+  "EX-R80",
+  "EX-R80b",
+  "EX-R80c",
 ] as const;
 
 const REQUIRED_WRITE_CHECK_FILES = [

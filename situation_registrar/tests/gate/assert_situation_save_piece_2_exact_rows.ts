@@ -1044,7 +1044,7 @@ export async function assert_version_append_round_trip_leaves_prior_version_unch
   }
 }
 
-/** EX-R85: one pending row per (situation, version, hearer, notice kind); a repeat insert lands no second row. */
+/** EX-R85: one pending row per (situation, version, hearer, notice kind, from-situation), an absent from-situation being the empty string; a repeat insert lands no second row. */
 export async function assert_pending_notice_insert_preserves_four_tuple_uniqueness(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S1", 5);
@@ -1073,11 +1073,13 @@ export async function assert_pending_notice_insert_preserves_four_tuple_uniquene
         version_number: row.version_number,
         hearer: row.hearer,
         notice_kind: row.notice_kind,
+        from_situation_id:
+          (row as unknown as { from_situation_id?: string }).from_situation_id ?? "",
       }),
     );
   if (!pending_notice_keys_preserve_uniqueness(keys)) {
     fail(
-      "Pending notice store must preserve at most one row per (situation_id, version_number, hearer, notice_kind).",
+      "Pending notice store must preserve at most one row per (situation_id, version_number, hearer, notice_kind, from_situation_id), an absent from-situation being the empty string.",
     );
   }
   const worker_rows = keys.filter((key) => key.hearer === HEARER_SITUATION_WORKER);

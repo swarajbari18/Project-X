@@ -85,6 +85,25 @@ const THE_NAMED_STAND_INS: {
   },
 ];
 
+/**
+ * The stand-in programs under neighbour_stand_ins/ and the real hearer parts
+ * that replace each. The folder names the program; the description names what
+ * it answers as, so the reader knows what a real business would reach instead.
+ */
+const THE_NAMED_STAND_IN_PROGRAMS: {
+  folder: string;
+  what_it_is: string;
+  replaced_by: string;
+}[] = [
+  {
+    folder: "hearer_stand_in_program",
+    what_it_is:
+      "The hearer stand-in program (a second local Worker answering as the memory and knowledge hearer)",
+    replaced_by:
+      "Piece 6.3: the real hearer parts, the memory and knowledge hearer door and the per-person conversation manager door",
+  },
+];
+
 function the_stand_ins_in_place(): StandIn[] {
   const stand_ins: StandIn[] = [];
 
@@ -105,16 +124,16 @@ function the_stand_ins_in_place(): StandIn[] {
 
   // Stand-in programs bound into the registrar’s configuration.
   if (existsSync(join(COMPONENT_ROOT, "neighbour_stand_ins"))) {
-    const wrangler = existsSync(join(COMPONENT_ROOT, "wrangler.toml"))
-      ? readFileSync(join(COMPONENT_ROOT, "wrangler.toml"), "utf8")
-      : "";
     for (const file of every_product_file("neighbour_stand_ins", ".toml")) {
+      const named = THE_NAMED_STAND_IN_PROGRAMS.find((program) =>
+        file.startsWith(`neighbour_stand_ins/${program.folder}/`),
+      );
       stand_ins.push({
-        what_it_is: `A neighbour stand-in program declared by ${file}`,
+        what_it_is:
+          named?.what_it_is ?? `A neighbour stand-in program declared by ${file}`,
         where: file,
-        replaced_by: wrangler.includes("HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN")
-          ? "Piece 6.3: the real memory and knowledge hearer door"
-          : "The neighbour named by the binding that replaces it",
+        replaced_by:
+          named?.replaced_by ?? "The neighbour named by the binding that replaces it",
       });
     }
   }
