@@ -99,6 +99,121 @@ function seed_call(name: string, part: string, _where: string, inside?: () => vo
   );
 }
 
+/* ---------- the watched sample: a small class of the seed's own, made and changed ---------- */
+
+/**
+ * A small class of the seed's own, written as the mark step writes a watched class: its door is
+ * a static `create` that checks its input, with a private constructor (PR17, :136), the
+ * constructor's body is opened and closed by the runtime's constructor helpers, and the getter
+ * and the setter run inside the runtime's own read and write helpers. Every line about it is
+ * therefore made by the runtime, as marked code's are, and the seed writes no moment by hand.
+ */
+class SeedSituationRecord {
+  status = "new";
+
+  private constructor(status: string) {
+    const born = run_call_inside_its_frame.begin_a_constructor(
+      0,
+      [["status", status]],
+      new.target,
+      "SeedSituationRecord",
+    );
+    let left_by_error = false;
+    try {
+      run_call_inside_its_frame.note_a_field_write(
+        0,
+        this,
+        "status",
+        true,
+        false,
+        (receiver, field) => {
+          (receiver as Record<string, unknown>)[String(field)] = status;
+        },
+      );
+    } catch (error) {
+      left_by_error = true;
+      throw error;
+    } finally {
+      run_call_inside_its_frame.finish_a_constructor(born, left_by_error, () => this);
+    }
+  }
+
+  static create(status: string): SeedSituationRecord {
+    check_the_status_is_a_word(status);
+    return run_call_inside_its_frame.make_a_new_object(
+      "SeedSituationRecord.create",
+      "check_the_status_is_a_word",
+      () => new SeedSituationRecord(status),
+    );
+  }
+
+  get is_open(): boolean {
+    return run_call_inside_its_frame.note_a_getter_read(0, this, () => this.status === "open");
+  }
+
+  set status_word(word: string) {
+    run_call_inside_its_frame.note_a_setter_write(0, this, [["word", word]], () => {
+      run_call_inside_its_frame.note_a_field_write(
+        0,
+        this,
+        "status",
+        true,
+        false,
+        (receiver, field) => {
+          (receiver as Record<string, unknown>)[String(field)] = word;
+        },
+      );
+    });
+  }
+}
+
+/** The check the create runs before it makes the object: the status is a word. */
+function check_the_status_is_a_word(status: string): void {
+  if (typeof status !== "string" || status.trim() === "") {
+    throw new Error("A situation record needs a status that is not empty.");
+  }
+}
+
+/**
+ * The seed story's watched sample, inside the open call: one object of the seed's own class is
+ * made by its create door, its getter read, its setter written, one of its fields changed and
+ * one local changed. Each line is made by the runtime's own change helper, as marked code's
+ * would be, so the row is not vacuous and the seed writes no moment by hand.
+ */
+function seed_watched_sample_makes_an_object_and_changes_it(
+  declaring_call_name: string,
+): void {
+  const situation = SeedSituationRecord.create("open");
+  const whether_open = situation.is_open;
+  situation.status_word = whether_open ? "closed" : "open";
+  run_call_inside_its_frame.note_a_field_write(
+    0,
+    situation,
+    "status",
+    true,
+    false,
+    (receiver, field) => {
+      (receiver as Record<string, unknown>)[String(field)] = "done";
+    },
+  );
+  let changes = run_call_inside_its_frame.note_a_declared_local(
+    0,
+    "seed:changes",
+    "changes",
+    declaring_call_name,
+    0,
+  );
+  changes = run_call_inside_its_frame.note_a_local_write(
+    0,
+    "seed:changes",
+    "changes",
+    declaring_call_name,
+    () => changes + 1,
+    () => changes,
+  );
+  void changes;
+}
+
 /**
  * A made-up story run, recorded the way real code records it, with what the run page draws:
  * three parts of the workbench's own seed code; the story part entered a second time (a second
@@ -115,7 +230,9 @@ function record_seed_story_run(attempt_number_for_thing: number): void {
         seed_call("create_one_seed_customer", "seed businesses", "48");
       }
     });
-    seed_call("save_seed_situation", "seed records", "61");
+    seed_call("save_seed_situation", "seed records", "61", () => {
+      seed_watched_sample_makes_an_object_and_changes_it("save_seed_situation");
+    });
     seed_call("read_seed_situation", "seed records", "75");
     seed_call("check_situation_belongs_to_business", "seed story", "90");
   });
@@ -198,6 +315,7 @@ function* the_wait_that_is_never_resumed(): Generator<never, void, undefined> {
 function run_the_steps_of_the_tour_story(shape: number): void {
   const differs = shape === 2;
   seed_call("load_tour_businesses", "seed businesses", "22", () => {
+    seed_watched_sample_makes_an_object_and_changes_it("load_tour_businesses");
     const settings = differs ? 3 : 8;
     for (let index = 0; index < settings; index += 1) {
       seed_call("read_one_business_setting", "seed businesses", "31");
