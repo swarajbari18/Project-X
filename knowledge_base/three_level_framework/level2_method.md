@@ -66,8 +66,7 @@ Never jump from the question list straight to solving.
 
 ## 8. End of batch
 
-- Update `status_quo.md` at the project root so the next chat starts from the truth.
-- Write `handoff_prompt.md` at the project root with the undecided items and the next batch, so continuity survives a new chat.
+- Write a handoff by following `handoff_writing_instructions.md` at the project root. It carries the undecided items and the next batch, so the next chat starts from the truth.
 
 ## Level 3
 

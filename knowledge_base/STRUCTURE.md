@@ -265,9 +265,7 @@ knowledge_base/
     - **Level 3:** select the technology stack to implement the chosen concepts.
   - `level2_method.md` — the method we apply when working through a Level 2 category: establish the status quo first, mine the knowledge base before re-deriving, work with Swaraj's raw thought, and get an explicit readiness go before writing files.
   - A Level 3 method file will be added when we reach Level 3. Its contents are not yet known.
-- At the project root there are two **constitution files** alongside `conversation with swaraj.md`:
-  - `status_quo.md` — the method for establishing the standing state at the start of a chat (read the current knowledge base and reconstruct where things stand; it is a method, not a running snapshot).
-  - `handoff_prompt.md` — the method/template for writing handoffs at the end of a chat so continuity survives a new chat (it is a constitution, not a single handoff). Per-batch handoffs are written by applying it.
+- At the project root, alongside `conversation with swaraj.md`, `handoff_writing_instructions.md` is the method for writing a handoff and for starting a new chat from the current state of the files.
 - `STRUCTURE.md` describes how this knowledge base is organised.
 
 ### Level 1 — Problem framing
