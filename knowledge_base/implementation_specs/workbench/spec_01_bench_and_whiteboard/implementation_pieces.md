@@ -215,29 +215,30 @@ After **piece 5**:
 
 **Rule families (orientation):** PR1–PR18, ST1 (full PR table is **not** piece 1 done).
 
-**Law to read:** Words used here; **Structure inside `workbench/`**; **Structure at the repository root**; rules **PR1–PR7**, **PR13–PR18**, **ST1**; **Stack appendix** (npm workspaces); open item **9** (story stub).
+**Law lines:** Words used here; **Structure inside `workbench/`**; **Structure at the repository root**; **PR1–PR7**, **PR13–PR18**, **ST1**; **Stack appendix**.
 
-**Repo paths:** Repository root `package.json` (workspaces, PR5 scripts); `workbench/package.json`, `workbench/tsconfig.json`; locked top-level folders under `workbench/`; `workbench/future_workbench_product/` scope file (PR15); `simulated_businesses/{bloom,bob}/package.json` workspace stubs; `workbench/scripts/piece_1_gate_checks.mjs` (or successor with same ST1/folder checks).
+**Files created:** Repository root `package.json` workspaces and PR5 scripts; `workbench/package.json`, `workbench/tsconfig.json`; locked top-level folders under `workbench/`; `workbench/future_workbench_product/` scope file; `workbench/scripts/piece_1_gate_checks.mjs` (or successor with the same ST1 and folder checks); `simulated_businesses/{bloom,bob}/package.json` workspace stubs.
+
+**Files changed:** none outside those paths.
+
+**Files forbidden:** Bloom and Bob product code (piece 3); Tend component product files.
 
 **Gate / machine:**
 
-- `npm run workbench-gate` from repository root → `tsc --noEmit` (PR6) + ST1 (no `backend`, `frontend`, `src`, `lib` at `workbench/` root) + required folder table from law + root scripts `workbench-on-laptop`, `workbench-gate`, `workbench-story` (PR5) + workbench bin name `run_workbench_compile_pipeline_before_wrangler` (PR18).
-- Compile pipeline entry: **DL31 skip only** (exit 0 with stderr); full transform is piece 6.
+- `npm run workbench-gate` from repository root → `tsc --noEmit` (PR6) + ST1 + required folder table + root scripts of PR5 + workbench bin name `run_workbench_compile_pipeline_before_wrangler` (PR18).
+- Compile pipeline entry may skip transform until piece 6.
 
-**You see:**
+**What the owner sees:**
 
 - `workbench/` at repository root (PR1).
-- Bloom/Bob **not** inside `workbench/` (PR13; their code is piece 3).
+- Bloom/Bob **not** inside `workbench/` (PR13).
 - Three root npm scripts delegate to `@project-x/workbench`.
-- `workbench-on-laptop` and `workbench-story` may be stubs; they must exist and invoke Wrangler or Node as documented in piece reports.
 
-**Golden:** not yet.
+**Tests due now:** machine layout checks of this piece.
 
-**Not in scope for piece 1:** PR2 one working address; PR8–PR12 consumer `wrangler.toml` / `workbench.toml` wiring; PR4 profiles; Vitest manifest (GT1–GT4); working story runner; full instrumentation (piece 6).
+**Tests due later:** CFG2-a at piece 8; live rows at 10.1 and 10.3.
 
-**Blocks piece 1 “done”:** open item **9** (stub worker) — **not** required for piece 1 alone.
-
-**/code scope:** “Piece 1 done = `workbench-gate` green + ST1 layout + PR5 scripts + PR18 bin declared; stubs OK for on-laptop/story.”
+**What it must not build:** PR2 one working address; PR8–PR12 consumer wiring; PR4 profiles; Vitest manifest; working story runner; full instrumentation.
 
 ---
 
@@ -245,21 +246,27 @@ After **piece 5**:
 
 **Rule families (orientation):** CFG1–CFG6, PR4.
 
-**Law to read:** **The config (CFG)** including profile file paths, config key table, `WORKBENCH_ACTIVE_PROFILE`; DL10 keys in CFG5.
+**Law lines:** **The config (CFG)** including profile file paths, config key table, `WORKBENCH_ACTIVE_PROFILE`.
 
-**Repo paths:** `workbench/config/profiles/profile_for_laptop_with_quiet_simulation.jsonc` (`laptop_quiet`); `workbench/config/profiles/profile_for_full_simulation_on_laptop_or_cloud.jsonc` (`full_simulation`); loader module(s) under `workbench/config/` per module specs when written in law.
+**Files created:** `workbench/config/profiles/profile_for_laptop_with_quiet_simulation.jsonc`; `workbench/config/profiles/profile_for_full_simulation_on_laptop_or_cloud.jsonc`; loader module(s) under `workbench/config/`.
+
+**Files changed:** `workbench/config/` as the loaders need.
+
+**Files forbidden:** consumer `workbench.toml` of a Tend component, except as a fixture the loader tests name.
 
 **Gate / machine:**
 
 - Profiles load and validate; keys match the law table (CFG3, CFG5, CFG6).
 - `tsc --noEmit` still required via `npm run workbench-gate`.
-- **CFG2-a** is **not** required until piece 8 (whiteboard + WB19 visibility).
+- **CFG2-a** is **not** required until piece 8.
 
-**You see:** two `.jsonc` profile files under `workbench/config/profiles/` with comments (CFG3).
+**What the owner sees:** two `.jsonc` profile files under `workbench/config/profiles/` with comments (CFG3).
 
-**Questions for Swaraj:** any new key must match the CFG table in the spec; profile switch via `WORKBENCH_ACTIVE_PROFILE` documented for gate/dev.
+**Tests due now:** profile load and key checks.
 
-**Not in scope:** CFG2 golden on simulation controls; whiteboard profile API (piece 8).
+**Tests due later:** CFG2-a at piece 8. The recording settings of the new config table land with piece 10.2.
+
+**What it must not build:** CFG2 golden on simulation controls; whiteboard profile API (piece 8).
 
 ---
 
@@ -267,18 +274,26 @@ After **piece 5**:
 
 **Rule families (orientation):** TS1–TS5, ST2, PR13.
 
-**Law to read:** **The test businesses (TS)**; **Structure at the repository root** (ST2); TS4-a locked outcome.
+**Law lines:** **The test businesses (TS)**; **Structure at the repository root** (ST2); TS4-a.
 
-**Repo paths:** `simulated_businesses/bloom/`, `simulated_businesses/bob/` (not under `workbench/`).
+**Files created:** `simulated_businesses/bloom/`, `simulated_businesses/bob/`.
+
+**Files changed:** workspace wiring those folders need.
+
+**Files forbidden:** placing Bloom or Bob under `workbench/`.
 
 **Gate / machine:**
 
-- TS1 harness: gate run loads both businesses (piece 5 wires into every gate run; before piece 5, business-level tests in workspace).
-- **TS4-a** when cross-business read API exists (`Exact yet? = Yes`).
+- TS1 harness loads both businesses.
+- **TS4-a** when the cross-business read API exists.
 
-**You see:** Bloom and Bob beside workbench at repo root (ST2); no repository root `tests/` folder (ST2).
+**What the owner sees:** Bloom and Bob beside workbench at repo root (ST2); no repository root `tests/` folder (ST2).
 
-**Not in scope:** full refusal copy for all cases (open item 3); story NEW-13 end-to-end (Registrar).
+**Tests due now:** TS4-a.
+
+**Tests due later:** story NEW-13 when the Registrar exists.
+
+**What it must not build:** full refusal copy for all cases (open item 3).
 
 ---
 
@@ -286,18 +301,26 @@ After **piece 5**:
 
 **Rule families (orientation):** CL1–CL6.
 
-**Law to read:** **The clocks (CL)** including identifiers and helpers; CL3-a, CL6 open copy.
+**Law lines:** **The clocks (CL)** including identifiers and helpers; CL3-a.
 
-**Repo paths:** `workbench/clocks/`.
+**Files created:** `workbench/clocks/`.
+
+**Files changed:** none outside `workbench/clocks/` except tests that call the helpers.
+
+**Files forbidden:** business logic that reads the wall clock.
 
 **Gate / machine:**
 
-- **CL3-a** (`Exact yet? = Yes`).
-- Tests use movable clocks only (CL1); no wall clock in business logic under test.
+- **CL3-a**.
+- Tests use movable clocks only (CL1).
 
-**You see:** clock helpers used in tests; CL3-a green when present in gate.
+**What the owner sees:** clock helpers used in tests; CL3-a green when present in the gate.
 
-**Not in scope:** CL6-a exact refusal words (open item 3); SD3 alarm mechanism (piece 9 / open item 5).
+**Tests due now:** CL3-a.
+
+**Tests due later:** CL6-a exact refusal words (open item 3); SD3 alarm mechanism (open item 5).
+
+**What it must not build:** a wall-clock path in tests.
 
 ---
 
@@ -305,20 +328,26 @@ After **piece 5**:
 
 **Rule families (orientation):** GT1–GT11, ST3.
 
-**Law to read:** **The gate (GT)**; forbidden import matrix; **Tests the conversation holds**; manifest rules GT2–GT4.
+**Law lines:** **The gate (GT)**; forbidden import matrix; **The tests of this plan**; manifest rules GT2–GT4.
 
-**Repo paths:** `workbench/tests/gate/`, manifest tooling; rewire `workbench/package.json` `gate` script so root `npm run workbench-gate` is GT9.
+**Files created:** `workbench/tests/gate/`, manifest tooling.
+
+**Files changed:** `workbench/package.json` `gate` script so root `npm run workbench-gate` is GT9.
+
+**Files forbidden:** Playwright; a gate on a build server.
 
 **Gate / machine:**
 
 - Manifest audit, flip check, forbidden-folder/import scan, Vitest with Cloudflare Workers integration (GT6).
-- TS1 / CL1 hooks as law requires for runs that touch time/businesses.
+- TS1 / CL1 hooks as law requires.
 
-**You see:** one documented root command runs the whole workbench gate (GT9).
+**What the owner sees:** one documented root command runs the whole workbench gate (GT9).
 
-**Human:** confirm flip check fails when an expected value is wrong.
+**Tests due now:** GT1–GT11 machine checks that this piece owns.
 
-**Not in scope:** tests whose **Exact yet?** is still **No** unless Swaraj locks values and updates the spec.
+**Tests due later:** product test IDs of pieces 6–10.8.
+
+**What it must not build:** tests whose **Exact yet?** is still **No**.
 
 ---
 
