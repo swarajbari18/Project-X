@@ -12,6 +12,17 @@ import { make_the_data_of_a_function_that_went_in } from "../moment_kinds/functi
 import { make_the_data_of_a_function_that_came_out } from "../moment_kinds/function_came_out/make_this_line";
 import { make_the_data_of_an_outside_call_that_went_in } from "../moment_kinds/outside_call_went_in/make_this_line";
 import { make_the_data_of_an_outside_call_that_came_out } from "../moment_kinds/outside_call_came_out/make_this_line";
+import {
+  begin_a_constructor,
+  finish_a_constructor,
+  make_a_new_object,
+  note_a_declared_local,
+  note_a_field_write,
+  note_a_getter_read,
+  note_a_local_write,
+  note_a_setter_write,
+} from "./make_the_lines_of_what_changed";
+import { copy_a_value_for_a_line } from "./copy_a_value_for_a_line";
 import { write_the_recording_door_value } from "./recording_door";
 
 export type KindsOfOneCall = {
@@ -141,10 +152,20 @@ const left_from_line_by_call = new Map<string, () => number>();
 
 /**
  * The frame helper with its call-line note beside it. Marked code imports the helper by name
- * and nothing else, so the note hangs on the helper it already imports.
+ * and nothing else, so the note hangs on the helper it already imports. The five change kinds of
+ * piece 10.5 hang here too, for the same reason: a marked file imports this helper already, and
+ * no line of the mark step has to learn a new import for them.
  */
 export const run_call_inside_its_frame = Object.assign(run_one_call_inside_its_frame, {
   note_the_line_of_a_call_being_made,
+  begin_a_constructor,
+  finish_a_constructor,
+  make_a_new_object,
+  note_a_getter_read,
+  note_a_setter_write,
+  note_a_field_write,
+  note_a_declared_local,
+  note_a_local_write,
 });
 
 /**
@@ -182,18 +203,21 @@ export function run_an_outside_call_inside_its_frame<T>(
   if (!frame) {
     return call();
   }
+  // :371 - the receiver's text before the call, copied by the same copy code that copies it
+  // after, so a change in place (a map or set keeps its identity) is still seen.
+  const receiver_text_before = copy_a_value_for_a_line(receiver, "on");
   let result: T;
   try {
     result = run_inside_the_frame_of_a_call(frame, call);
   } catch (error) {
-    write_that_the_call_came_out_and_close_it(frame, kinds, place, undefined, false, { left_by_error: error }, true);
+    write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, false, { left_by_error: error }, true, receiver_text_before);
     throw error;
   }
   if (whether_value_is_a_native_promise(result)) {
-    watch_a_native_promise_until_it_settles(frame, kinds, place, undefined, false, result, true);
+    watch_a_native_promise_until_it_settles(frame, kinds, place, receiver, false, result, true, receiver_text_before);
     return result;
   }
-  write_that_the_call_came_out_and_close_it(frame, kinds, place, undefined, false, { answer: result }, true);
+  write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, false, { answer: result }, true, receiver_text_before);
   return result;
 }
 
@@ -320,6 +344,84 @@ function open_the_call_and_write_its_went_in_line(options: {
   }
 }
 
+/* ---------- the saved mark ---------- */
+
+/**
+ * The records whose `saved` mark was already written, keyed by the `changes_saved` list object
+ * (:379). A caller that passes the same answer on shows the record in its own copied answer but
+ * gets no second mark.
+ */
+const change_records_already_marked = new WeakSet<object>();
+
+/** The reason kind of an entry that carries neither old nor new (:381). */
+const REASON_KIND_OF_AN_EMPTY_CHANGE_ENTRY = "change_entry_has_neither_old_nor_new";
+
+/**
+ * The `saved` mark (:375-383): the answer is an object with a field `changes_saved`, a list of
+ * `{ table, row, field, old, new }`, read from the answer the runtime already holds, with no
+ * second read. `row`, `old` and `new` are copied by the value-text rule; `table` and `field` are
+ * plain text. One mark per record, on the innermost line only. An entry carrying neither old nor
+ * new is a fault, recorded as a refused mark with the law's reason kind, never silently.
+ */
+function add_the_saved_mark_of_the_answer(data: Record<string, unknown>, answer: unknown): void {
+  try {
+    if (!answer || typeof answer !== "object") {
+      return;
+    }
+    // Read the field itself, never through a getter: copying never runs a getter (DL4).
+    const descriptor = Object.getOwnPropertyDescriptor(answer, "changes_saved");
+    if (!descriptor || !("value" in descriptor)) {
+      return;
+    }
+    const changes_saved = descriptor.value;
+    if (!Array.isArray(changes_saved) || change_records_already_marked.has(changes_saved)) {
+      return;
+    }
+    change_records_already_marked.add(changes_saved);
+    const saved: Array<Record<string, unknown>> = [];
+    for (const entry of changes_saved) {
+      const record =
+        entry && typeof entry === "object" && !Array.isArray(entry)
+          ? (entry as Record<string, unknown>)
+          : null;
+      const whether_old_is_there = record
+        ? Object.prototype.hasOwnProperty.call(record, "old")
+        : false;
+      const whether_new_is_there = record
+        ? Object.prototype.hasOwnProperty.call(record, "new")
+        : false;
+      if (!record || (!whether_old_is_there && !whether_new_is_there)) {
+        note_the_empty_change_entry(data);
+        continue;
+      }
+      const one: Record<string, unknown> = {
+        table: String(record.table ?? ""),
+        row: copy_a_value_for_a_line(record.row, "row"),
+        field: String(record.field ?? ""),
+      };
+      if (whether_old_is_there) {
+        one.old = copy_a_value_for_a_line(record.old, "old");
+      }
+      if (whether_new_is_there) {
+        one.new = copy_a_value_for_a_line(record.new, "new");
+      }
+      saved.push(one);
+    }
+    if (saved.length > 0) {
+      data.saved = saved;
+    }
+  } catch {
+    // Logging never changes the product.
+  }
+}
+
+/** An entry with neither old nor new is a refused mark, never a silent drop (:381). */
+function note_the_empty_change_entry(data: Record<string, unknown>): void {
+  if (data.refused === undefined) {
+    data.refused = REASON_KIND_OF_AN_EMPTY_CHANGE_ENTRY;
+  }
+}
+
 /** The came-out line is written first and the call is closed after it, so a drain that wakes on the close finds the line. */
 function write_that_the_call_came_out_and_close_it(
   frame: CallFrame,
@@ -329,6 +431,7 @@ function write_that_the_call_came_out_and_close_it(
   whether_it_is_a_method: boolean,
   settled_with: { answer: unknown } | { left_by_error: unknown },
   whether_an_outside_call = false,
+  receiver_text_before?: string,
 ): void {
   const left_from_line = left_from_line_by_call.get(frame.call_id);
   left_from_line_by_call.delete(frame.call_id);
@@ -344,13 +447,23 @@ function write_that_the_call_came_out_and_close_it(
       frame_fault_for_the_gate_row === "drop_left_by_error" && "left_by_error" in settled_with
         ? { answer: undefined }
         : settled_with;
-    const data = whether_an_outside_call
-      ? make_the_data_of_an_outside_call_that_came_out({ settled_with: settled_with_for_the_line })
-      : make_the_data_of_a_function_that_came_out({
-          settled_with: settled_with_for_the_line,
-          whether_it_is_a_method,
-          receiver,
-        });
+    let data: Record<string, unknown>;
+    if (whether_an_outside_call) {
+      data = make_the_data_of_an_outside_call_that_came_out({
+        settled_with: settled_with_for_the_line,
+        receiver,
+        receiver_text_before,
+      });
+    } else {
+      data = make_the_data_of_a_function_that_came_out({
+        settled_with: settled_with_for_the_line,
+        whether_it_is_a_method,
+        receiver,
+      });
+      if ("answer" in settled_with_for_the_line) {
+        add_the_saved_mark_of_the_answer(data, settled_with_for_the_line.answer);
+      }
+    }
     if (left_from_line && !whether_an_outside_call) {
       const line = left_from_line();
       if (typeof line === "number" && Number.isFinite(line)) {
@@ -441,19 +554,20 @@ function watch_a_native_promise_until_it_settles(
   whether_it_is_a_method: boolean,
   promise: Promise<unknown>,
   whether_an_outside_call = false,
+  receiver_text_before?: string,
 ): void {
   try {
     Promise.prototype.then.call(
       promise,
       (answer: unknown) => {
-        write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { answer }, whether_an_outside_call);
+        write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { answer }, whether_an_outside_call, receiver_text_before);
       },
       (error: unknown) => {
-        write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { left_by_error: error }, whether_an_outside_call);
+        write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { left_by_error: error }, whether_an_outside_call, receiver_text_before);
       },
     );
   } catch {
-    write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { answer: undefined }, whether_an_outside_call);
+    write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { answer: undefined }, whether_an_outside_call, receiver_text_before);
   }
 }
 
