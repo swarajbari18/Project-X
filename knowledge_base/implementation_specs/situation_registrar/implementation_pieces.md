@@ -419,7 +419,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Test readiness:**
 
-- **Ready now (packaging Gate / stories):** Consumer layout checks; local `wrangler dev` + workbench-on-laptop path documented; Bloom **write** story (checks → save → freshness → start of delivery) watchable as tier 1 recording; Bloom **read** story (tip and/or person-file hold for that version) watchable; `npm run registrar-gate` still green for pieces 1–4 Exact.
+- **Ready now (packaging Gate / stories):** Consumer layout checks; local `wrangler dev` + workbench-on-laptop path documented; Bloom **write** story (checks → save → freshness → start of delivery) watchable as tier 1 recording; `npm run registrar-gate` still green for pieces 1–4 Exact.
 - **Deferred open:** EX-R71 / OI2–OI5 unchanged — never invent Then.
 - **Out of done bar:** Simulation Cloudflare deploy; `full_simulation` agents; beta/production; locking OI2 backoff numbers; Spec hearer/author prose write unless Swaraj separately says write Spec.
 
@@ -439,7 +439,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 - Packaging and stories are wired so workbench **piece 10** can be exercised: registrar consumer under instrumented `wrangler dev`, situation DO door, WorkerEntrypoint export, `DEV_LOG_SERVICE` append path.
 - **Watchability (Bloom write + curl)** is judged only by workbench piece 10 **DONE MEANS** with three `wrangler dev` programs — not by `registrar-gate` green and not by Vitest monolith pools.
 - After workbench piece 10 is done, Swaraj’s bar matches that DONE MEANS (story on Home with full registrar steps including save, repeat run full steps again; curl opens scratch tab by itself with same steps).
-- Bloom read story remains a packaging goal for later eye bar when locked; it is **not** a substitute for piece 10 DONE MEANS.
+- The Bloom read story (tip and/or person-file hold for that version) is a packaging goal for a later eye bar when locked. It is not watched in this piece, is not on Home, and is not a substitute for piece 10 DONE MEANS.
 - `registrar-gate` green alone is **not** described as whiteboard-ready.
 
 **Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so workbench **piece 10** can show registrar stories. Swaraj’s eye bar for Bloom write + curl is **workbench piece 10 DONE MEANS** only (agent does not Accept the eye layer).
@@ -448,7 +448,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Blocks piece 5 “done”:** pieces 1–4 not at checkpoint; workbench not runnable on the laptop for watching.
 
-**/code scope:** Situation Registrar piece 5 only — watched consumer packaging + Bloom write/read stories under local `wrangler dev`; keep `registrar-gate` green; stop; no invent of OI2–OI5 or Wrangler-vars Exact; do not start simulation deploy or agent wiring inside this `/code`.
+**/code scope:** Situation Registrar piece 5 only — watched consumer packaging + Bloom write story under local `wrangler dev`; keep `registrar-gate` green; stop; no invent of OI2–OI5 or Wrangler-vars Exact; do not start simulation deploy or agent wiring inside this `/code`.
 
 ---
 
