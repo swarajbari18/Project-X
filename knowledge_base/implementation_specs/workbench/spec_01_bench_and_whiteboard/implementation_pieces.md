@@ -867,6 +867,9 @@ The order is forced by the data: the types before every reader and writer; the c
 - `workbench/workbench_program/start_tier_1_thing_again_from_workbench.ts`
 - `workbench/workbench_program/things_the_workbench_can_run_again.ts`
 - `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts`
+- `workbench/workbench_program/initialize_workbench_home_catalog_sqlite_schema.ts` (the attempt row gains `terminal_start_id` and `run_kept_in`; an existing catalog is migrated in place, and no row and no state is deleted)
+- `workbench/workbench_program/record_tier_1_attempt_metadata_from_starter.ts` (writes both columns on a new attempt row)
+- `workbench/workbench_program/workbench_home_catalog_durable_object.ts` (passes them through its door, and stores the terminal id after the recording opens)
 - `workbench/dev_log_machinery/dev_log_transformer/wrap_what_the_entry_file_exports.ts` (the story door adapter export)
 - `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts`
 - `situation_registrar/workbench.toml` (`story_door_file = "registrar_story_entrypoint_for_workbench.ts"`)
