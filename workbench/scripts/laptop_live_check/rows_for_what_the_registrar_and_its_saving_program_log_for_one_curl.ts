@@ -80,8 +80,9 @@ function declared_function_names_of_folder(folder_name: string): string[] {
  * alarm step, and at least one function declared in each of write_checks, situation_save and
  * save_path_freshness.
  */
-export function list_the_write_path_functions_missing_from(lines: LineAsStoredByTheDevLogService[]): string[] {
-  const went_in = names_of_functions_that_went_in(lines);
+export function list_the_write_path_functions_missing_from_function_names(
+  went_in: ReadonlySet<string>,
+): string[] {
   const missing: string[] = [];
   for (const required of THE_WRITE_PATH_FUNCTIONS_THAT_MUST_APPEAR) {
     if (!went_in.has(required)) {
@@ -96,13 +97,26 @@ export function list_the_write_path_functions_missing_from(lines: LineAsStoredBy
   return missing;
 }
 
+export function list_the_write_path_functions_missing_from(lines: LineAsStoredByTheDevLogService[]): string[] {
+  return list_the_write_path_functions_missing_from_function_names(
+    names_of_functions_that_went_in(lines),
+  );
+}
+
+/**
+ * Whether these function names are a tier-2 alarm/delivery run the armed retry made by
+ * itself: the alarm function went in, and no request handler or accept_situation_write did.
+ */
+export function names_open_an_alarm_delivery_run(went_in: ReadonlySet<string>): boolean {
+  return went_in.has("alarm") && !went_in.has("handle_registrar_watched_request") && !went_in.has("accept_situation_write");
+}
+
 /**
  * Whether these lines are a tier-2 alarm/delivery run the armed retry made by itself: the alarm
  * function went in, and no request handler or accept_situation_write did.
  */
 export function lines_open_an_alarm_delivery_run(lines: LineAsStoredByTheDevLogService[]): boolean {
-  const went_in = names_of_functions_that_went_in(lines);
-  return went_in.has("alarm") && !went_in.has("handle_registrar_watched_request") && !went_in.has("accept_situation_write");
+  return names_open_an_alarm_delivery_run(names_of_functions_that_went_in(lines));
 }
 
 /** The scratch key of the batches the probe saw after `batches_before` batches, and how many different keys there were. */
