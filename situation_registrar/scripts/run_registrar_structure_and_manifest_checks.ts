@@ -71,6 +71,7 @@ const READY_EXACT_IDS = [
   // Piece 6.1
   "EX-R1",
   "EX-R6",
+  "EX-R6b",
   "EX-R7",
   "EX-R28",
   "EX-R29",
@@ -82,6 +83,8 @@ const READY_EXACT_IDS = [
   "EX-R63",
   "EX-R84b",
   "EX-R97",
+  "EX-R101",
+  "EX-R103",
   // Piece 6.2
   "EX-R2",
   "EX-R3",

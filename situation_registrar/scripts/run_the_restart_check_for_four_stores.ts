@@ -122,6 +122,9 @@ function start_the_registrar(): ChildProcess {
         WRANGLER_SEND_METRICS: "false",
       },
       stdio: ["ignore", "pipe", "pipe"],
+      // Its own program set: wrangler and workerd are its children, and the
+      // stop below ends the whole set this check started, never another program.
+      detached: true,
     },
   );
   child.stdout?.on("data", (chunk: Buffer) => {
@@ -145,7 +148,17 @@ function start_the_registrar(): ChildProcess {
 
 async function stop_the_registrar(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null) return;
-  child.kill("SIGTERM");
+  // The child leads its own program set (detached): signal the set, so the
+  // wrangler and workerd it started end too - and nothing outside it is touched.
+  const signal_the_set = (signal: NodeJS.Signals): void => {
+    try {
+      if (child.pid !== undefined) process.kill(-child.pid, signal);
+      else child.kill(signal);
+    } catch {
+      child.kill(signal);
+    }
+  };
+  signal_the_set("SIGTERM");
   const stopped = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), 10_000);
     child.once("exit", () => {
@@ -154,7 +167,7 @@ async function stop_the_registrar(child: ChildProcess): Promise<void> {
     });
   });
   if (!stopped) {
-    child.kill("SIGKILL");
+    signal_the_set("SIGKILL");
     await new Promise((resolve) => child.once("exit", resolve));
   }
   await wait_until(async () => !(await port_is_open(PORT)), 10_000, "the port to close");

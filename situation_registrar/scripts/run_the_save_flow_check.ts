@@ -3,7 +3,9 @@
  *
  * Starts the registrar under `wrangler dev` on a private port with its own
  * `--persist-to` folder and `WRANGLER_REGISTRY_PATH` (never the owner’s saved
- * state), then runs the four things the piece names:
+ * state), under this check’s own entry and wrangler file
+ * (tests/gate/save_flow_check_entry.ts, tests/gate/wrangler_for_save_flow_check.toml),
+ * then runs the four things the piece names:
  *   1. two situations record one order number, and the register lists both;
  *   2. a save whose register write fails answers “saved, not finished”;
  *   3. the same-key retry finishes it and answers “done”;
@@ -111,9 +113,9 @@ function start_the_registrar(): ChildProcess {
     [
       "wrangler",
       "dev",
-      ".workbench-instrumented/registrar_watched_worker_entry.ts",
+      "tests/gate/save_flow_check_entry.ts",
       "--config",
-      "wrangler.toml",
+      "tests/gate/wrangler_for_save_flow_check.toml",
       "--ip",
       "127.0.0.1",
       "--port",
@@ -129,6 +131,9 @@ function start_the_registrar(): ChildProcess {
         WRANGLER_SEND_METRICS: "false",
       },
       stdio: ["ignore", "pipe", "pipe"],
+      // Its own program set: wrangler and workerd are its children, and the
+      // stop below ends the whole set this check started, never another program.
+      detached: true,
     },
   );
   child.stdout?.on("data", (chunk: Buffer) => {
@@ -150,7 +155,17 @@ function start_the_registrar(): ChildProcess {
 
 async function stop_the_registrar(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null) return;
-  child.kill("SIGTERM");
+  // The child leads its own program set (detached): signal the set, so the
+  // wrangler and workerd it started end too - and nothing outside it is touched.
+  const signal_the_set = (signal: NodeJS.Signals): void => {
+    try {
+      if (child.pid !== undefined) process.kill(-child.pid, signal);
+      else child.kill(signal);
+    } catch {
+      child.kill(signal);
+    }
+  };
+  signal_the_set("SIGTERM");
   const stopped = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), 10_000);
     child.once("exit", () => {
@@ -159,7 +174,7 @@ async function stop_the_registrar(child: ChildProcess): Promise<void> {
     });
   });
   if (!stopped) {
-    child.kill("SIGKILL");
+    signal_the_set("SIGKILL");
     await new Promise((resolve) => child.once("exit", resolve));
   }
   await wait_until(async () => !(await port_is_open(PORT)), 10_000, "the port to close");

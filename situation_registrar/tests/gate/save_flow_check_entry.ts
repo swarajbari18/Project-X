@@ -1,11 +1,17 @@
 /**
  * The live save-flow check’s own entry (test code).
  *
- * It is the Worker the check runs under its own wrangler file. It exports the
- * registrar’s four store classes unchanged, and it wraps the business register
- * object’s fetch with one injected fault: the first number write for the
- * number the check names answers as a failed write. That is the one register
- * failure the check needs (R64 / R65), and it lives here, in test code.
+ * It is the Worker the check runs under its own wrangler file
+ * (tests/gate/wrangler_for_save_flow_check.toml). It exports the registrar’s
+ * four store classes - the business register as one subclass with a single
+ * injected fault: the first number write for the number the check names
+ * answers as a failed write. That is the one register failure the check needs
+ * (R64 / R65), and it lives here, in test code.
+ *
+ * Its default fetch forwards to the real watched consumer entry
+ * (handle_registrar_watched_request in registrar_watched_worker_entry.ts), so
+ * the check exercises the real routes, the real settings header and the real
+ * store addressing.
  *
  * Product code has no switch and imports nothing from this file (R96).
  */
@@ -16,6 +22,10 @@ import {
   AddressEntryStoreDurableObject,
   SituationStoreDurableObject,
 } from "../../situation_durable_object";
+import {
+  handle_registrar_watched_request,
+  type RegistrarWatchedWorkerEnv,
+} from "../../registrar_watched_worker_entry";
 
 export {
   SituationStoreDurableObject,
@@ -48,12 +58,11 @@ export class BusinessRegisterStoreDurableObjectWithOneInjectedFailure extends Bu
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
-    // The situation object is reached by binding; this Worker serves nothing.
-    void env;
-    void ctx;
-    return new Response(`The save-flow check entry has no route for ${new URL(request.url).pathname}.`, {
-      status: 404,
-    });
+  async fetch(
+    request: Request,
+    env: RegistrarWatchedWorkerEnv,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
+    return handle_registrar_watched_request(request, env, ctx);
   },
 };

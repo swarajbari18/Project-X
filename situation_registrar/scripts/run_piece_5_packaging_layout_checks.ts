@@ -1,7 +1,8 @@
 /**
  * Piece 5 packaging layout: consumer owns wrangler.toml + workbench.toml + main
- * outside the workbench package; situation Durable Object calls accept_situation_write;
- * doubles are named as doubles; no invent of publish-into-Wrangler Exact rows.
+ * outside the workbench package; the situation Durable Object calls
+ * accept_situation_write; the hearer and alarm stand-ins are named as
+ * stand-ins; no invent of publish-into-Wrangler Exact rows.
  */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -43,17 +44,29 @@ function assert_wrangler_build_and_bindings(): void {
   if (!text.includes('main = "registrar_watched_worker_entry.ts"')) {
     fail("Consumer wrangler.toml must name registrar_watched_worker_entry.ts as main.");
   }
-  if (!text.includes("SituationDurableObject")) {
-    fail("Consumer wrangler.toml must bind SituationDurableObject.");
+  for (const class_name of [
+    "SituationStoreDurableObject",
+    "PersonFileStoreDurableObject",
+    "AddressEntryStoreDurableObject",
+    "BusinessRegisterStoreDurableObject",
+  ]) {
+    if (!text.includes(class_name)) {
+      fail(`Consumer wrangler.toml must bind ${class_name}.`);
+    }
   }
   if (!text.includes("DEV_LOG_SERVICE")) {
     fail(
       "Consumer wrangler.toml must declare DEV_LOG_SERVICE service binding (workbench DL35 pattern).",
     );
   }
+  // The word scan reads settings, not comment prose: a comment that says the
+  // toml carries no publish-into-Wrangler Exact is not itself an invented row.
+  const setting_lines = text
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("#"));
   if (
     /vars\s*=|\[vars\]/.test(text) &&
-    /publish|allow.?list|safety.?margin/i.test(text)
+    setting_lines.some((line) => /publish|allow.?list|safety.?margin/i.test(line))
   ) {
     fail(
       "Do not invent publish-into-Wrangler-vars Exact in consumer wrangler.toml.",
@@ -78,8 +91,15 @@ function assert_entry_is_plain_product_code_and_product_folders_do_not_import_wo
       "Worker entry must be plain product code: the build step writes the marks into its copy, so the original imports nothing from the workbench (PR11).",
     );
   }
-  if (!entry.includes("SituationDurableObject")) {
-    fail("Worker entry must export SituationDurableObject for Wrangler.");
+  for (const class_name of [
+    "SituationStoreDurableObject",
+    "PersonFileStoreDurableObject",
+    "AddressEntryStoreDurableObject",
+    "BusinessRegisterStoreDurableObject",
+  ]) {
+    if (!entry.includes(class_name)) {
+      fail(`Worker entry must export ${class_name} for Wrangler.`);
+    }
   }
 
   for (const folder of [
@@ -125,16 +145,18 @@ function assert_durable_object_calls_accept_not_restitch(): void {
   }
 }
 
-function assert_doubles_are_named_as_doubles(): void {
+function assert_stand_ins_are_named_as_stand_ins(): void {
   const wire = readFileSync(
     join(
       COMPONENT_ROOT,
-      "packaging/wire_situation_doors_as_named_doubles_for_watched_consumer.ts",
+      "packaging/wire_situation_doors_for_running_consumer.ts",
     ),
     "utf8",
   );
-  if (!wire.includes("double")) {
-    fail("Packaging door wiring must name doubles as doubles.");
+  if (!wire.toLowerCase().includes("stand-in")) {
+    fail(
+      "Packaging door wiring must name the hearer doors and the delivery-retry alarm as stand-ins.",
+    );
   }
   if (!existsSync(join(COMPONENT_ROOT, "tests/stories"))) {
     fail("Piece 5 requires registrar stories under tests/stories/.");
@@ -146,7 +168,7 @@ assert_wrangler_build_and_bindings();
 assert_workbench_toml_is_instrumentation_only();
 assert_entry_is_plain_product_code_and_product_folders_do_not_import_workbench();
 assert_durable_object_calls_accept_not_restitch();
-assert_doubles_are_named_as_doubles();
+assert_stand_ins_are_named_as_stand_ins();
 console.log(
-  "Piece 5 packaging layout checks passed: consumer wrangler.toml + workbench.toml + main, SituationDurableObject calls accept_situation_write, doubles named as doubles, no Wrangler-vars Exact invent.",
+  "Piece 5 packaging layout checks passed: consumer wrangler.toml + workbench.toml + main, SituationDurableObject calls accept_situation_write, stand-ins named as stand-ins, no Wrangler-vars Exact invent.",
 );
