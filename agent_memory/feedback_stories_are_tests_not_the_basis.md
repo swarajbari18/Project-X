@@ -17,8 +17,8 @@ The same rule, earlier: 4 November, in `story_registry.md` (stories "do not insp
 **How to apply:**
 - Derive what the design must do from the Product Vision, Level 1 and Level 2 first, and from every neighbouring part's needs.
 - Propose at least two real options, each with a mechanism walk.
-- Choose stories that attack the options: from `story_registry.md`, the Level 2 test files, and any he brings. Walk every option through every story, step by step, and mark pass or fail with the reason. A walk passes on its process, not its result.
+- Choose stories that attack the options: from `story_registry.md`, the Level 2 test files, and any he brings. Walk every option through every story, step by step, and mark pass or fail with the reason. A walk passes on its process, not its result. At each step, check that Tend understood what the words mean in this business ("the Diwali sale") before it searched, routed, planned or acted. A right result without that understanding is a FAIL.
 - Refine the options where they break; only then build the decision matrix and recommend.
 - Propose his new stories for the story registry; write them only with his yes.
 
-Related: [[feedback-judge-a-part-by-its-neighbours]], [[feedback-level-3-before-open-items]], [[feedback-understanding-before-action]].
+Related: [[feedback-judge-a-part-by-its-neighbours]].

@@ -18,4 +18,4 @@ Swaraj, 9 December 2026, Situation Registrar Stage 2 chat: agents misread the so
 - Modules = code units inside the Spec. Pieces = verify slices. Specs ≠ pieces.
 - Registrar folder’s seven Spec skeletons are an old estimate, not a license to keep that cut if the product path is one.
 
-Related: [[feedback-stage2-spec-conversation-procedure]], [[feedback-spec-authoring-design-before-exact]], [[feedback-handoff-prompts]], [[feedback-implementation-prompt-chat-only]].
+Related: [[feedback-implementation-prompt-chat-only]].
