@@ -1,1 +1,3 @@
+component_name = "Glob Instrumentation Reference Consumer"
 whether_instrumentation_runs = true
+ignore_folders = ["tests"]
