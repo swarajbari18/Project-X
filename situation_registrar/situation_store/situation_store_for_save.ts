@@ -1,30 +1,34 @@
-import type { PendingNoticeRow } from "../shapes/pending_notice_row";
+import type { PendingNoticeRow } from "../shapes/shapes_door";
 import {
   create_pending_notice_row,
   pending_notice_row_uniqueness_key,
-} from "../shapes/pending_notice_row";
+} from "../shapes/shapes_door";
 import {
   pending_notice_uniqueness_key_string,
-} from "../shapes/pending_notice_uniqueness_contract";
-import { HEARER_SITUATION_WORKER } from "../situation_save/change_kind_hearer_map";
+} from "../shapes/shapes_door";
+import { HEARER_SITUATION_WORKER } from "../situation_save/run_situation_save";
 import type { AnOwedArrivalNoticeKind } from "./store_an_owed_arrival";
 import type { CountASendAgainstTheBudgetOutcome } from "./count_a_send_against_the_budget";
 import {
   the_most_sends_between_one_pair_in_a_day,
   the_send_budget_window_in_milliseconds,
 } from "./count_a_send_against_the_budget";
-import { create_refused_write_result_with_rule_id } from "../shapes/refuse_and_fault_result";
-import type { RefusedOrFaultWriteResult } from "../shapes/refuse_and_fault_result";
-import type { SituationVersionRow } from "../shapes/version_row_contract";
-import type { SituationWaitRow } from "../shapes/situation_wait_row";
-import type { StoredOpenedFor, WhereTheWorkStands } from "../shapes/situation_write_request";
+import { create_refused_write_result_with_rule_id } from "../shapes/shapes_door";
+import type { RefusedOrFaultWriteResult } from "../shapes/shapes_door";
+import type { SituationVersionRow } from "../shapes/shapes_door";
+import type { SituationWaitRow } from "../shapes/shapes_door";
+import type { StoredOpenedFor, WhereTheWorkStands } from "../shapes/shapes_door";
 import {
   create_saved_change_entry,
   create_saved_change_record,
   saved_change_value_text,
   type SavedChangeEntry,
   type SavedChangeRecord,
-} from "../shapes/saved_change_record";
+} from "../shapes/shapes_door";
+import type {
+  ProductEvidencePoint,
+  ProductEvidenceRecord,
+} from "../review_evidence/product_review_recorder";
 import type { TipReadOutcome, TipSnapshot } from "./tip_snapshot";
 import { where_an_arrival_for_this_situation_should_go } from "./read_where_an_arrival_should_go";
 import {
@@ -88,6 +92,13 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
   read_present_person_for_situation: (
     situation_id: string,
   ) => string | Promise<string>;
+  append_product_evidence_point: (
+    point: ProductEvidencePoint,
+    recorded_at: string,
+  ) => { sequence_number: number };
+  read_product_evidence_points: () =>
+    | { ok: true; rows: ProductEvidenceRecord[] }
+    | { ok: false; reason: "cannot_read"; detail: string };
   list_pending_acting_hearers_for_version: (
     situation_id: string,
     version_number: number,
@@ -183,6 +194,7 @@ export function create_in_memory_situation_store_for_save(options?: {
     sent_at: string;
     outcome: string;
   }[] = [];
+  const product_evidence: ProductEvidenceRecord[] = [];
   let unavailable = options?.unavailable === true;
   let save_calls = 0;
   let notice_delivers = 0;
@@ -366,6 +378,25 @@ export function create_in_memory_situation_store_for_save(options?: {
     },
     read_present_person_for_situation(situation_id) {
       return door.read_belongs_to_person_id(situation_id);
+    },
+    append_product_evidence_point(point, recorded_at) {
+      const record: ProductEvidenceRecord = {
+        sequence_number: product_evidence.length + 1,
+        point: JSON.parse(JSON.stringify(point)) as ProductEvidencePoint,
+        recorded_at,
+      };
+      product_evidence.push(record);
+      return { sequence_number: record.sequence_number };
+    },
+    read_product_evidence_points() {
+      return {
+        ok: true,
+        rows: product_evidence.map((record) => ({
+          sequence_number: record.sequence_number,
+          point: JSON.parse(JSON.stringify(record.point)) as ProductEvidencePoint,
+          recorded_at: record.recorded_at,
+        })),
+      };
     },
     list_pending_notice_rows(situation_id) {
       const current = situations.get(situation_id);

@@ -3,11 +3,15 @@ import {
   HEARER_REGISTER,
   NOTICE_KIND_REGISTER_CREATED_ROW,
   NOTICE_KIND_REGISTER_LINK_ROW,
-} from "../situation_save/change_kind_hearer_map";
-import type { DeliveryRetryAlarmDoor } from "../notice_delivery/delivery_retry_alarm_door";
-import { arm_retry_alarm } from "../notice_delivery/arm_retry_alarm";
-import type { RegistrarClock } from "../shapes/the_registrar_clock";
+  link_rows_of_the_appended_version,
+} from "../situation_save/run_situation_save";
+import {
+  arm_retry_alarm,
+  type DeliveryRetryAlarmDoor,
+} from "../notice_delivery/run_deliver_pending_notices";
+import type { PendingNoticeRow, RegistrarClock } from "../shapes/shapes_door";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
+import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
 import type { BusinessRegisterDoor } from "./business_register_door";
 import type { PersonFileDoor } from "./person_file_door";
 import { write_new_number_into_register } from "./write_new_number_into_register";
@@ -16,7 +20,6 @@ import type {
   WriteCreatedRowIntoRegister,
   WriteLinkRowsIntoRegister,
 } from "./write_created_row_into_register";
-import { link_rows_of_the_appended_version } from "../situation_save/run_situation_save";
 
 
 export type RunSavePathFreshnessInput = {
@@ -40,6 +43,10 @@ export type RunSavePathFreshnessInput = {
    */
   write_created_row_into_register: WriteCreatedRowIntoRegister;
   write_link_rows_into_register: WriteLinkRowsIntoRegister;
+  /** Level A evidence sink (R89): each owed write landing or still missing. */
+  review?: ProductReviewRecorder;
+  /** R94: while delivery is paused, no new alarm is armed. */
+  pause_notice_delivery_is_on?: boolean;
 };
 
 export type SavePathFreshnessSuccess = {
@@ -104,8 +111,26 @@ export async function run_save_path_freshness(
       delivery_retry_alarm: input.delivery_retry_alarm,
       situation_store: input.situation_store,
       ...(input.clock !== undefined ? { clock: input.clock } : {}),
+      ...(input.pause_notice_delivery_is_on === true
+        ? { pause_notice_delivery_is_on: true }
+        : {}),
     });
   }
+
+  const record_owed_write = (
+    store: "person_file" | "business_register",
+    version_number: number,
+    tries: number,
+    landed: boolean,
+  ): void => {
+    input.review?.record_level_a({
+      kind: "A-owed-write",
+      store,
+      version_number,
+      tries,
+      landed,
+    });
+  };
 
   const version = input.situation_store.read_version_row(
     input.situation_id,
@@ -138,6 +163,59 @@ export async function run_save_path_freshness(
   let register_written = false;
 
   const person_rows = owed_for(HEARER_PERSON_FILE);
+  const register_rows = owed_for(HEARER_REGISTER);
+
+  const count_failed_owed_write = (
+    row: PendingNoticeRow,
+    tried_at: string,
+    failure_reason: string,
+  ): number => {
+    const counted = input.situation_store.count_the_failed_try_on_a_pending_notice({
+      situation_id: row.situation_id,
+      version_number: row.version_number,
+      hearer: row.hearer,
+      notice_kind: row.notice_kind,
+      ...(row.from_situation_id !== undefined
+        ? { from_situation_id: row.from_situation_id }
+        : {}),
+      tried_at,
+      failure_reason,
+    });
+    // The real SQLite store answers the advanced count; a compat double that
+    // does not advance still has this try to report as 1.
+    return counted.ok
+      ? Math.max(1, counted.attempt_count)
+      : Math.max(1, row.attempt_count + 1);
+  };
+
+  const record_failed_register_row_and_the_rest = (
+    index: number,
+    row: PendingNoticeRow,
+    tried_at: string,
+    failure_reason: string,
+  ): void => {
+    const tries = count_failed_owed_write(row, tried_at, failure_reason);
+    record_owed_write(
+      "business_register",
+      row.version_number,
+      tries,
+      false,
+    );
+    for (
+      let remaining_index = index + 1;
+      remaining_index < register_rows.length;
+      remaining_index += 1
+    ) {
+      const remaining = register_rows[remaining_index]!;
+      record_owed_write(
+        "business_register",
+        remaining.version_number,
+        remaining.attempt_count,
+        false,
+      );
+    }
+  };
+
   if (person_rows.length > 0) {
     options?.record_step?.("write_causer_person_file");
     // The newest owed row decides which version the person’s file takes in.
@@ -164,6 +242,30 @@ export async function run_save_path_freshness(
         person_version.where_the_work_stands === "completed" ? "closed" : "open",
     });
     if (!person_result.ok) {
+      const tried_at = input.clock?.now() ?? person_version.when;
+      for (const row of person_rows) {
+        const tries = count_failed_owed_write(
+          row,
+          tried_at,
+          person_result.reason,
+        );
+        record_owed_write(
+          "person_file",
+          row.version_number,
+          tries,
+          false,
+        );
+      }
+      // The register rows of the same save are still missing even though the
+      // earlier person-file write failed; record each before returning.
+      for (const row of register_rows) {
+        record_owed_write(
+          "business_register",
+          row.version_number,
+          row.attempt_count,
+          false,
+        );
+      }
       arm_the_retry_wake();
       return {
         ok: false,
@@ -182,21 +284,32 @@ export async function run_save_path_freshness(
         hearer: row.hearer,
         notice_kind: row.notice_kind,
       });
+      record_owed_write(
+        "person_file",
+        row.version_number,
+        Math.max(1, row.attempt_count + 1),
+        true,
+      );
     }
   }
 
-  const register_rows = undelivered_owed.filter(
-    (row) => row.hearer === HEARER_REGISTER,
-  );
   if (register_rows.length > 0) {
     options?.record_step?.("write_register_if_required");
-    for (const register_row of register_rows) {
+    for (let index = 0; index < register_rows.length; index += 1) {
+      const register_row = register_rows[index]!;
+      const register_tries = Math.max(1, register_row.attempt_count + 1);
       const register_version = input.situation_store.read_version_row(
         input.situation_id,
         register_row.version_number,
       );
       if (register_version === undefined) {
-        // The version cannot be read; the row stays owed.
+        // The version cannot be read; the row and the rows after it stay owed.
+        record_failed_register_row_and_the_rest(
+          index,
+          register_row,
+          input.clock?.now() ?? version.when,
+          "version_row_missing",
+        );
         arm_the_retry_wake();
         return {
           ok: false,
@@ -215,6 +328,12 @@ export async function run_save_path_freshness(
             made_at: register_version.when,
           });
           if (!written.ok) {
+            record_failed_register_row_and_the_rest(
+              index,
+              register_row,
+              input.clock?.now() ?? register_version.when,
+              written.reason,
+            );
             arm_the_retry_wake();
             return {
               ok: false,
@@ -241,6 +360,12 @@ export async function run_save_path_freshness(
           open: register_version.where_the_work_stands !== "completed",
         });
         if (!written.ok) {
+          record_failed_register_row_and_the_rest(
+            index,
+            register_row,
+            input.clock?.now() ?? register_version.when,
+            written.reason,
+          );
           arm_the_retry_wake();
           return {
             ok: false,
@@ -260,6 +385,12 @@ export async function run_save_path_freshness(
           raised_at: register_version.when,
         });
         if (!register_result.ok) {
+          record_failed_register_row_and_the_rest(
+            index,
+            register_row,
+            input.clock?.now() ?? register_version.when,
+            register_result.reason,
+          );
           arm_the_retry_wake();
           return {
             ok: false,
@@ -278,6 +409,12 @@ export async function run_save_path_freshness(
         hearer: register_row.hearer,
         notice_kind: register_row.notice_kind,
       });
+      record_owed_write(
+        "business_register",
+        register_row.version_number,
+        register_tries,
+        true,
+      );
     }
     register_written = true;
   }
@@ -291,3 +428,10 @@ export async function run_save_path_freshness(
     register_written,
   };
 }
+
+export * from "./business_register_door";
+export * from "./person_file_door";
+export * from "./write_created_row_into_register";
+export * from "./write_link_rows_into_register";
+export * from "./write_new_number_into_register";
+export * from "./write_version_into_person_file";

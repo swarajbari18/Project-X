@@ -1,16 +1,22 @@
-import type { PendingNoticeRow } from "../shapes/pending_notice_row";
-import type { RefusedOrFaultWriteResult } from "../shapes/refuse_and_fault_result";
-import type { SituationWaitRow } from "../shapes/situation_wait_row";
-import type { NumberFirstRecorded, StoredOpenedFor, WhereTheWorkStands } from "../shapes/situation_write_request";
-import type { SituationVersionRow } from "../shapes/version_row_contract";
-import { the_content_of_a_version_row } from "../shapes/version_row_contract";
+import type { PendingNoticeRow } from "../shapes/shapes_door";
+import type { RefusedOrFaultWriteResult } from "../shapes/shapes_door";
+import type { SituationWaitRow } from "../shapes/shapes_door";
+import type { NumberFirstRecorded, StoredOpenedFor, WhereTheWorkStands } from "../shapes/shapes_door";
+import type { SituationVersionRow } from "../shapes/shapes_door";
+import { the_content_of_a_version_row } from "../shapes/shapes_door";
 import {
   ensure_the_one_row_belongs_to_table,
   the_store_object_has_been_used_before,
   type StoreBelongsToOutcome,
   type StoreReadOutcome,
   type StoreSqlExecutor,
-} from "../shapes/store_sql_executor";
+} from "../shapes/shapes_door";
+import {
+  append_product_evidence_point as append_a_product_evidence_point_row,
+  read_product_evidence_points as read_the_product_evidence_point_rows,
+  type ProductEvidencePoint,
+  type ProductEvidenceRecord,
+} from "../review_evidence/product_review_recorder";
 import type { TipReadOutcome, TipSnapshot } from "./tip_snapshot";
 import { where_an_arrival_for_this_situation_should_go } from "./read_where_an_arrival_should_go";
 import {
@@ -19,7 +25,7 @@ import {
   saved_change_value_text,
   type SavedChangeEntry,
   type SavedChangeRecord,
-} from "../shapes/saved_change_record";
+} from "../shapes/shapes_door";
 import {
   count_a_send_against_the_budget,
   type CountASendAgainstTheBudgetOutcome,
@@ -275,6 +281,15 @@ export type TheSituationStoreDoor = {
   read_present_person_for_situation: (
     situation_id: string,
   ) => string | Promise<string>;
+  /** R89: append one Level A point beside this situation’s rows. */
+  append_product_evidence_point: (
+    point: ProductEvidencePoint,
+    recorded_at: string,
+  ) => { sequence_number: number };
+  /** R89/R37: read Level A rows in append order, or a typed cannot-read. */
+  read_product_evidence_points: () =>
+    | { ok: true; rows: ProductEvidenceRecord[] }
+    | { ok: false; reason: "cannot_read"; detail: string };
 };
 
 const FRESHNESS_HEARERS = new Set(["person_file", "register"]);
@@ -410,6 +425,14 @@ export function create_the_situation_store_tables(
        outcome TEXT NOT NULL
      )`,
   );
+  executor.run(
+    `CREATE TABLE IF NOT EXISTS product_evidence_points (
+       sequence_number INTEGER PRIMARY KEY AUTOINCREMENT,
+       point_kind TEXT NOT NULL,
+       point_fields_json TEXT NOT NULL,
+       recorded_at TEXT NOT NULL
+     )`,
+  );
 }
 
 const REQUIRED_SITUATION_TABLES: Record<string, string[]> = {
@@ -457,6 +480,12 @@ const REQUIRED_SITUATION_TABLES: Record<string, string[]> = {
     "from_situation_id",
     "sent_at",
     "outcome",
+  ],
+  product_evidence_points: [
+    "sequence_number",
+    "point_kind",
+    "point_fields_json",
+    "recorded_at",
   ],
 };
 
@@ -1030,6 +1059,25 @@ export function create_the_situation_store_door(
     read_present_person_for_situation(situation_id) {
       return door.read_belongs_to_person_id(situation_id);
     },
+    append_product_evidence_point(point, recorded_at) {
+      return append_a_product_evidence_point_row(executor, point, recorded_at);
+    },
+    read_product_evidence_points() {
+      try {
+        return {
+          ok: true,
+          rows: read_the_product_evidence_point_rows(executor),
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          reason: "cannot_read",
+          detail: `The Situation store could not read its Level A rows: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        };
+      }
+    },
     begin_situation_save_transaction(situation_id) {
       if (open_transaction !== null) {
         throw new Error(
@@ -1243,3 +1291,25 @@ export function create_the_situation_store_door(
   };
   return door;
 }
+
+export {
+  read_tip_snapshot_for_situation,
+  copy_tip_snapshot,
+  create_in_memory_situation_tip_store,
+  type SituationTipStoreDoor,
+} from "./read_tip_snapshot_for_situation";
+export type { TipSnapshot, TipReadOutcome } from "./tip_snapshot";
+export {
+  create_in_memory_situation_store_for_save,
+  type SituationStoreForSaveDoor,
+} from "./situation_store_for_save";
+export * from "./look_at_another_situation";
+export { where_an_arrival_for_this_situation_should_go } from "./read_where_an_arrival_should_go";
+export type { AnOwedArrivalNoticeKind } from "./store_an_owed_arrival";
+export {
+  count_a_send_against_the_budget,
+  the_most_sends_between_one_pair_in_a_day,
+  the_send_budget_window_in_milliseconds,
+  type CountASendAgainstTheBudgetOutcome,
+  type CountASendAgainstTheBudgetInput,
+} from "./count_a_send_against_the_budget";
