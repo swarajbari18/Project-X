@@ -734,22 +734,77 @@ Deferral rows to record in `gate_test_deferrals.tsv`:
 
 ---
 
+### Piece 6.5 — All failures
 
-**Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so workbench **piece 10** can show registrar stories. Swaraj’s eye bar for Bloom write + curl is **workbench piece 10 DONE MEANS** only (agent does not Accept the eye layer).
+**Rule families (orientation):** R25, R34–R36, R41–R52, R70, R86, R91–R100.
 
-**Not in scope:** Simulation deploy; fake customer/staff agents; quiet-laptop multi-role impersonation UI; conversation manager outbound email; finished memory business-index module; inventing OI2–OI5 Then; inventing Exact for how configuration is published into Wrangler vars; reopening pieces 1–4 product modules; treating this piece as workbench Spec 01 “piece 5 — the gate.”
+**What the owner sees:** Every wrong request gets its rule number and nothing is half-saved. A broken body is refused, not a server error. No test switch sits in the product code. The register’s rows match what the situations say.
 
-**Blocks piece 5 “done”:** pieces 1–4 not at checkpoint; workbench not runnable on the laptop for watching.
+**Law lines it must satisfy:** every refusal in the Spec: R25, R34–R36, R41–R52, R86, R91–R96; and the checks R70, R98–R100. Exact: EX-R70, EX-R95–R96, EX-R98–R100.
 
-**/code scope:** Situation Registrar piece 5 only — watched consumer packaging + Bloom write story under local `wrangler dev`; keep `registrar-gate` green; stop; no invent of OI2–OI5 or Wrangler-vars Exact; do not start simulation deploy or agent wiring inside this `/code`.
+**Files created**
+
+- `situation_registrar/tests/gate/all_failures.spec.ts`
+- `situation_registrar/tests/gate/assert_all_failures_exact_rows.ts`
+- `situation_registrar/tests/gate/fixture_situation_store_with_test_controls.ts` (test-only)
+- `situation_registrar/scripts/run_the_no_test_switch_search.ts`
+
+**Files changed**
+
+- `situation_registrar/accept_situation_write.ts` (every refusal path carries `rule_id`)
+- `situation_registrar/write_checks/` files (the refuse rows of the Spec)
+- `situation_registrar/situation_save/` files (rollback rows)
+- `situation_registrar/situation_store/situation_store_sqlite.ts` (remove every remaining test hook: seed, set tip, fail next, fixed counters; on 6.4’s version)
+- `situation_registrar/shapes/refuse_and_fault_result.ts` (`rule_id` field; factories require it)
+- `situation_registrar/shapes/situation_write_request.ts` (shape refusals carry R36/R81/R82)
+- `situation_registrar/shapes/version_row_contract.ts` (EX-R100 deep copy)
+- `situation_registrar/situation_durable_object.ts` (the accept-write route: parse in a try/catch; a body that is not JSON, is `null`, or is not a plain object returns the normal write envelope with `result` = `create_refused_write_result("shape_wrong", "R36", "The request body is not JSON or is null.")`, `outer_chain_steps: []`, empty pending lists, `delivery_retry_alarm_armed: false`, `tip_newest_version: null`; HTTP 200, never 500, and no tip read or save; on 6.4’s version)
+- `situation_registrar/business_register_store/business_register_store_sqlite.ts` (the created-rows read door; on 6.4’s version)
+- `situation_registrar/tests/gate/assert_write_checks_piece_1_exact_rows.ts`
+- `situation_registrar/tests/gate/assert_situation_save_piece_2_exact_rows.ts`
+- `situation_registrar/tests/gate/assert_save_path_freshness_piece_3_exact_rows.ts`
+- `situation_registrar/tests/gate/assert_notice_delivery_piece_4_exact_rows.ts`
+- `situation_registrar/tests/gate/gate_test_manifest.tsv`, `gate_test_deferrals.tsv`
+
+**Files forbidden**
+
+- every path under `knowledge_base/` and `workbench/`
+- any new product folder
+
+**Tests due now**
+
+1. **Bad body (EX-R36):** not JSON, null. **Broken version:** today HTTP 500. The test must fail on it.
+2. **Every reason kind (EX-R86):** one request per refusal returns its `reason_kind` and rule id. `assert_all_failures_exact_rows.ts` holds a test-side table of reason_kind and site → rule id, written from the Spec’s table and not shared with product code, and asserts the exact value. **Broken version:** today several failures return `store_unavailable` or `shape_wrong` with no rule id, and a refusal carrying another site’s rule id (for example `stopped` carrying R91) passes a presence-only check. The test must fail on each.
+3. **No test switch in product code (EX-R96):** search product files for seed, tip set, fail next, and fixed counters. **Broken version:** today `situation_store_for_save.ts` has them. The test must fail on it.
+4. **Half-save never (EX-R22):** `fixture.fail_next_pending_notice_insert()`; `run_situation_save` runs; measure tip unchanged, no version row, no wait row, no pending row, staged pending count 0. **Broken version:** a rollback that does not clear the staged pending rows (staged pending count after the fault is not 0). The test must fail on it.
+5. **Arrival held while stopped (EX-R95):** throw stop saving for Bloom; send an arrival write; measure the answer (`stopped`, rule id R93, tip unchanged, no version, wait or pending row); unstop; send the same write with the same key; measure it saves. **Broken version:** no switch (the write saves while stopped). The test must fail on it.
+6. **The register matches the situations (EX-R70):** read every situation in the register’s created rows; derive its person-file copy and number rows from its versions, including the current understanding from the highest version carrying `payload.current_understanding`; compare with the live ones. **Broken version:** a number row left in the register after its situation’s version moved it, and a stale copy whose held version is one behind. The test must fail on it. This is a check, not a replay.
+7. **No delivered hearer listed as pending (EX-R98):** deliver a notice; read the save’s reply. **Broken version:** `situation_durable_object.ts:114-127` lists it, because `list_pending_acting_hearers_for_version` does not skip delivered rows. The test must fail on it.
+8. **A mark is present only when exactly true (EX-R99):** marks `true`, `"false"`, `0`, `null`, `""`, missing. **Broken version:** `partner_mark_is_present` (`change_kind_hearer_map.ts:113-128`) reads `"false"` and `0` as present. The test must fail on it.
+9. **The stored version is a deep copy (EX-R100):** save a write with nested partners and payload; change the caller’s nested objects. **Broken version:** `version_row_contract.ts:68-69` spreads only the top level, so the stored version changes. The test must fail on it.
+
+Deferral rows to record in `gate_test_deferrals.tsv`:
+
+- `EX-R95_front_door_half  front_door_part_not_built  The front door program and the conversation manager are not built; R95’s hold is their own Spec’s. This Spec proves the stopped refusal is typed, leaves nothing half-saved, and the same arrival saves after unstop.`
+- `EX-R70_understanding_half  open_item  OI3 leaves the payload map open; the copy’s questions asked of this person have no derivation from version rows.`
+
+**Tests due later**
+
+- None. Piece 6.5 is the last repair piece. A simulation-stage run is a separate package check when Swaraj names it.
+
+**What this piece must NOT build**
+
+- New rules, new fields, or new features beyond the Spec.
+- Workbench changes.
 
 ---
 
 ## What this choreography will not do
 
-1. Change Spec Exact Then values or reopen Structure / Phase D.
-2. Split this Spec into more Spec folders (versions vs notices).
+1. Change Spec Exact Then values or reopen Structure.
+2. Split this Spec into more Spec folders.
 3. Treat outcome-only Exact green as enough when a named algorithm or Rejected path is missing.
 4. Start piece N+1 inside the same `/code` without Swaraj naming it.
-5. Invent production backoff numbers, full enums, or display strings for open items.
+5. Invent production numbers, full enums, or display strings for open items.
 6. Invent Exact Then for publish-into-Wrangler-vars or treat `registrar-gate` green alone as whiteboard-ready.
+7. Accept a test that checks only a label or a name instead of the effect.
