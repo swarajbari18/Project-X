@@ -1995,12 +1995,12 @@ The live rows run from the scripts in `workbench/scripts/laptop_live_check/`. Th
 | LW2 | Run the compile pipeline three times | The file count is the same each time. No folder named `.workbench-instrumented` exists inside the output tree. |
 | LW3 | Edit one original source while the registrar runs | Exactly one rebuild, and the running program shows the edit. |
 | LW4 | Send the locked curl (shape 3) | The answer is `situation_write_save_done`. The next poll with no open tabs returns exactly one new scratch key. |
-| LW5 | Poll again with that key open | Lines include `function_went_in` for `handle_registrar_watched_request`, `accept_situation_write`, and at least one function from each of `write_checks`, `situation_save`, `save_path_freshness` and `notice_delivery`. |
+| LW5 | Poll again with that key open; then poll the alarm's own run joined to it | The curl's recording includes `function_went_in` for `handle_registrar_watched_request`, `accept_situation_write`, at least one function from each of `write_checks`, `situation_save` and `save_path_freshness`, and the step that stores the owed notice and sets the alarm; the alarm's joined run holds the `notice_delivery` functions. |
 | LW6 | Read the call ids from LW5 | Each call id has exactly one `function_went_in`. Every `called_by` other than `0` is the id of a call in the same recording. `accept_situation_write` is below `handle_registrar_watched_request`. |
 | LW7 | `GET /health` on the registrar | No new scratch key. |
 | LW8 | Poll with the LW4 key in the closed list; then delete its bucket and poll from generation 0 with an empty closed list | The key is not returned either time. |
 | LW9 | Restart the dev log service, send the curl again, poll with the old generation and start id | Exactly one new scratch key. |
-| LW10 | Run `npm run registrar-story` twice | Both exit 0. Home holds one row for the story with attempts 1 and 2 and two recording keys. Both attempts have `outcome` `finished` and contain the functions named in LW5. |
+| LW10 | Run `npm run registrar-story` twice | Both exit 0. Home holds one row for the story with attempts 1 and 2 and two recording keys. Both attempts have `outcome` `finished`; each contains the functions named in LW5's curl run, and its alarm's joined run holds the `notice_delivery` functions. |
 | LW11 | Read each LW10 attempt from the run store by `storage_insert_seq` | The line with the highest number is `run ended`. |
 | LW12 | Before any story has run | Home has no row for the story. |
 | LW13 | Stop the registrar, run `npm run registrar-story` | Exit code 1. The attempt ends as `error` and its message names `npm run registrar-on-laptop`. |
