@@ -16,6 +16,7 @@
     "workbench-deploy-simulation": "npm run deploy-simulation -w @project-x/workbench",
     "registrar-on-laptop": "npm run registrar-on-laptop -w @project-x/situation-registrar --",
     "registrar-gate": "npm run gate -w @project-x/situation-registrar",
-    "registrar-story": "npm run story -w @project-x/situation-registrar"
+    "registrar-story": "npx tsx workbench/scripts/run_registrar_story_from_terminal.ts",
+    "registrar-story-checks": "npm run story -w @project-x/situation-registrar"
   }
 }
