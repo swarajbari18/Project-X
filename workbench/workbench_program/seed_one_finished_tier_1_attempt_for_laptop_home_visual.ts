@@ -1,5 +1,8 @@
 import { append_tier_1_batch_to_run_store } from "../dev_log_service/append_tier_1_batch_to_run_store";
-import { record_dev_log_moment } from "../dev_log_machinery/dev_log_runtime/record_dev_log_moment";
+import {
+  run_call_inside_its_frame,
+  run_generator_call_inside_its_frame,
+} from "../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 import {
   log_field_changed_on_situation,
   log_rule_refused_for_request,
@@ -68,11 +71,15 @@ function run_store_append_dev_log_binding_for_laptop_visual_seed(
   };
 }
 
-/** One call: went in, the work inside it, came out — through the real runtime (call ids, callers, order). */
+/**
+ * One call: it goes in, the work inside it runs inside its frame, and it comes out. The call is
+ * opened and closed only by the frame helper, so call numbers, callers and order are the ones
+ * real watched code gets.
+ */
 function seed_call(name: string, part: string, where: string, inside?: () => void): void {
-  record_dev_log_moment("function_went_in", { name, part }, where);
-  inside?.();
-  record_dev_log_moment("function_came_out", { name, part }, where);
+  run_call_inside_its_frame("function_went_in", { name, part }, where, () => {
+    inside?.();
+  });
 }
 
 /**
@@ -119,16 +126,7 @@ export const WHITEBOARD_TOUR_SEED_THING_NAME = "whiteboard_tour_seed_story";
 
 type SeedRunEnding = { outcome: "finished" } | { outcome: "error"; error_message: string } | { outcome: "stopped" };
 
-const went_in = (name: string, part: string, where: string) =>
-  record_dev_log_moment("function_went_in", { name, part }, where);
-const came_out = (name: string, part: string, where: string) =>
-  record_dev_log_moment("function_came_out", { name, part }, where);
-/* An error leaving a call: the "threw" line, then the call's frame closes as real code's
-   finally block closes it; the map keeps the error (the came-out after a threw is not a second end). */
-const threw = (name: string, part: string, where: string) => {
-  record_dev_log_moment("threw", { name, part }, where);
-  came_out(name, part, where);
-};
+const THE_TOUR_ERROR_MESSAGE = "situation index is full: no room for situation S-7";
 
 /**
  * The whiteboard tour. Its attempts take turns at four shapes, by attempt number:
@@ -138,12 +136,47 @@ const threw = (name: string, part: string, where: string) => {
  *           different value; one call is not made; one call is made only here. Compare marks each.
  * 3, 7, 11… a call deep inside throws; the error leaves every call above it; the run ends in error.
  * 4, 8, 12… a call waits and never comes out; the run is stopped while it waits.
- * Everything goes through the real recorder (call numbers, callers, order) and the real ceremony.
+ * Every call is opened and closed by the frame helper, so call numbers, callers and order are the
+ * ones real watched code gets, and an error that leaves a call writes `threw` and then `came_out`
+ * for every call it leaves. A call that never comes out is a generator call that is never
+ * finished, which keeps no work open, so the run can be stopped while it waits.
  */
 function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedRunEnding {
   const shape = ((attempt_number_for_thing - 1) % 4) + 1;
+  if (shape === 4) {
+    const the_story_that_waits = run_generator_call_inside_its_frame(
+      "function_went_in",
+      { name: "run_tour_story", part: "seed story" },
+      "10",
+      () => the_tour_story_that_stops_while_it_waits(),
+    );
+    the_story_that_waits.next();
+    return { outcome: "stopped" };
+  }
+  try {
+    run_call_inside_its_frame("function_went_in", { name: "run_tour_story", part: "seed story" }, "10", () =>
+      run_the_steps_of_the_tour_story(shape),
+    );
+  } catch (error) {
+    return { outcome: "error", error_message: error instanceof Error ? error.message : String(error) };
+  }
+  return { outcome: "finished" };
+}
+
+/** The tour story of shape 4: it runs its steps, then waits for the owner and is never resumed. */
+function* the_tour_story_that_stops_while_it_waits(): Generator<string, void, undefined> {
+  run_the_steps_of_the_tour_story(4);
+  yield "waiting for the owner's reply";
+}
+
+/** A call that has gone in and is never resumed, so it never comes out. */
+function* the_wait_that_is_never_resumed(): Generator<never, void, undefined> {
+  // Nothing runs here: the generator is made, and never advanced.
+}
+
+/** What run_tour_story does, inside its own call. Shape 3 throws from the deepest call. */
+function run_the_steps_of_the_tour_story(shape: number): void {
   const differs = shape === 2;
-  went_in("run_tour_story", "seed story", "10");
   seed_call("load_tour_businesses", "seed businesses", "22", () => {
     const settings = differs ? 3 : 8;
     for (let index = 0; index < settings; index += 1) {
@@ -153,22 +186,18 @@ function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedR
       log_field_changed_on_situation("business_status", "closed", "open", "43");
     });
   });
-  went_in("open_tour_situation", "seed records", "55");
-  seed_call("create_situation_record", "seed records", "61", () => {
-    log_field_changed_on_situation("situation_status", "none", differs ? "waiting" : "open", "64");
+  seed_call("open_tour_situation", "seed records", "55", () => {
+    seed_call("create_situation_record", "seed records", "61", () => {
+      log_field_changed_on_situation("situation_status", "none", differs ? "waiting" : "open", "64");
+    });
+    seed_call("index_situation_for_search", "seed records", "72", () => {
+      seed_call("tell_story_the_situation_is_ready", "seed story", "80", () => {
+        if (shape === 3) {
+          throw new Error(THE_TOUR_ERROR_MESSAGE);
+        }
+      });
+    });
   });
-  went_in("index_situation_for_search", "seed records", "72");
-  went_in("tell_story_the_situation_is_ready", "seed story", "80");
-  if (shape === 3) {
-    threw("tell_story_the_situation_is_ready", "seed story", "80");
-    threw("index_situation_for_search", "seed records", "72");
-    threw("open_tour_situation", "seed records", "55");
-    threw("run_tour_story", "seed story", "10");
-    return { outcome: "error", error_message: "situation index is full: no room for situation S-7" };
-  }
-  came_out("tell_story_the_situation_is_ready", "seed story", "80");
-  came_out("index_situation_for_search", "seed records", "72");
-  came_out("open_tour_situation", "seed records", "55");
   if (differs) {
     seed_call("send_welcome_message", "seed story", "90");
   } else {
@@ -182,18 +211,21 @@ function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedR
     );
   });
   if (shape === 4) {
-    went_in("wait_for_owner_reply", "seed records", "112");
-    return { outcome: "stopped" };
+    run_generator_call_inside_its_frame(
+      "function_went_in",
+      { name: "wait_for_owner_reply", part: "seed records" },
+      "112",
+      () => the_wait_that_is_never_resumed(),
+    );
+    return;
   }
   seed_call("close_tour_situation", "seed records", "120", () => {
     log_field_changed_on_situation("situation_status", differs ? "waiting" : "open", "closed", "123");
   });
-  came_out("run_tour_story", "seed story", "10");
-  return { outcome: "finished" };
 }
 
 /** The seed stories, and how one attempt of each is recorded. */
-const SEED_STORY_RUNS: Record<string, (attempt_number_for_thing: number) => SeedRunEnding> = {
+export const SEED_STORY_RUNS: Record<string, (attempt_number_for_thing: number) => SeedRunEnding> = {
   [LAPTOP_HOME_VISUAL_SEED_THING_NAME]: (attempt_number_for_thing) => {
     record_seed_story_run(attempt_number_for_thing);
     return { outcome: "finished" };
