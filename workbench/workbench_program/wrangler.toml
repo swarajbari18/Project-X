@@ -14,3 +14,12 @@ class_name = "Tier1RunStoreDurableObject"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurableObject"]
+
+# Temporary runs (scratch watches) live in the dev log service. The program reads, deletes and
+# asks for new keys through this binding. Start the dev log service beside it (workbench-on-laptop does).
+[[services]]
+binding = "DEV_LOG_SERVICE"
+service = "workbench-dev-log-service"
+
+[dev]
+port = 8787
