@@ -7,6 +7,8 @@ compatibility_flags = [ "nodejs_compat" ]
 name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
+# Until piece 10.3 the workbench program binds its own run-store class with no script_name, so
+# old saved runs stay readable from its own store.
 [[durable_objects.bindings]]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
@@ -16,10 +18,12 @@ tag = "v1"
 new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurableObject"]
 
 # Temporary runs (scratch watches) live in the dev log service. The program reads, deletes and
-# asks for new keys through this binding. Start the dev log service beside it (workbench-on-laptop does).
+# asks for new keys through this binding, behind the named entrypoint. Start the dev log service
+# beside it (workbench-on-laptop does).
 [[services]]
 binding = "DEV_LOG_SERVICE"
 service = "workbench-dev-log-service"
+entrypoint = "ReceiveDevLogLines"
 
 [dev]
 port = 8787

@@ -1,4 +1,7 @@
-import { assemble_poll_tick_response_for_browser } from "./assemble_poll_tick_response_for_browser";
+import {
+  assemble_poll_tick_response_for_browser,
+  PollRefusedBecauseTheTimeZoneIsMissing,
+} from "./assemble_poll_tick_response_for_browser";
 import { expose_active_workbench_profile_to_page } from "./expose_active_workbench_profile_to_page";
 import { call_dev_log_service_scratch_delete_bucket } from "./call_dev_log_service_binding_for_tier_2_read_or_delete";
 import { seed_one_finished_tier_1_attempt_for_laptop_home_visual } from "./seed_one_finished_tier_1_attempt_for_laptop_home_visual";
@@ -107,11 +110,18 @@ export default {
             new Response("dev log service binding missing", { status: 503 }),
         },
       };
-      const tick = await assemble_poll_tick_response_for_browser(
-        envForPoll,
-        body,
-        { include_profile_flags: true },
-      );
+      let tick;
+      try {
+        tick = await assemble_poll_tick_response_for_browser(envForPoll, body, {
+          include_profile_flags: true,
+        });
+      } catch (error) {
+        if (error instanceof PollRefusedBecauseTheTimeZoneIsMissing) {
+          // Refused before anything is read or a day is drawn (10.2-day).
+          return new Response(error.message, { status: 400 });
+        }
+        throw error;
+      }
       return Response.json(tick);
     }
 

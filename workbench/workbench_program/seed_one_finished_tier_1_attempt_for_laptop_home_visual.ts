@@ -3,10 +3,6 @@ import {
   run_call_inside_its_frame,
   run_generator_call_inside_its_frame,
 } from "../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
-import {
-  log_field_changed_on_situation,
-  log_rule_refused_for_request,
-} from "../dev_log_machinery/dev_log_call";
 import type { DevLogBatchEnvelope } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 import {
   start_tier_1_thing_again_from_workbench,
@@ -47,19 +43,14 @@ function run_store_append_dev_log_binding_for_laptop_visual_seed(
       const request =
         input instanceof Request ? input : new Request(String(input), init);
       const envelope = (await request.json()) as DevLogBatchEnvelope;
-      const recording_key =
-        envelope.recording_context_snapshot.recording_key_for_tier_1;
+      const recording_key = envelope.recording.recording_key_for_tier_1;
       if (!recording_key) {
         return new Response(
           "Laptop visual seed flush needs a tier-1 recording key.",
           { status: 400 },
         );
       }
-      const append = await append_tier_1_batch_to_run_store(
-        env,
-        recording_key,
-        envelope.lines,
-      );
+      const append = await append_tier_1_batch_to_run_store(env, envelope);
       if (!append.ok) {
         return new Response(
           "Laptop visual seed could not append watched lines to the run store.",
@@ -76,18 +67,26 @@ function run_store_append_dev_log_binding_for_laptop_visual_seed(
  * opened and closed only by the frame helper, so call numbers, callers and order are the ones
  * real watched code gets.
  */
-function seed_call(name: string, part: string, where: string, inside?: () => void): void {
-  run_call_inside_its_frame("function_went_in", { name, part }, where, () => {
-    inside?.();
-  });
+function seed_call(name: string, part: string, _where: string, inside?: () => void): void {
+  run_call_inside_its_frame(
+    { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+    0,
+    name,
+    undefined,
+    false,
+    () => [["part", part]],
+    () => {
+      inside?.();
+    },
+  );
 }
 
 /**
  * A made-up story run, recorded the way real code records it, with what the run page draws:
  * three parts of the workbench's own seed code; the story part entered a second time (a second
  * area, screen §7.17); seven calls in a row to one function (a pile, §9.8) on odd attempts and
- * four separate calls on even ones; changes saved inside calls; and, on even attempts, a refusal.
- * The attempt number shapes the run, so two seeded attempts differ and compare has marks to show.
+ * four separate calls on even ones. The attempt number shapes the run, so two seeded attempts
+ * differ and compare has marks to show.
  */
 function record_seed_story_run(attempt_number_for_thing: number): void {
   const odd = attempt_number_for_thing % 2 === 1;
@@ -97,26 +96,10 @@ function record_seed_story_run(attempt_number_for_thing: number): void {
       for (let index = 0; index < customers; index += 1) {
         seed_call("create_one_seed_customer", "seed businesses", "48");
       }
-      log_field_changed_on_situation("businesses_loaded", [], ["bloom", "bob"], "41");
     });
-    seed_call("save_seed_situation", "seed records", "61", () => {
-      log_field_changed_on_situation(
-        "situation_status",
-        "new",
-        `open since attempt ${attempt_number_for_thing}`,
-        "66",
-      );
-    });
+    seed_call("save_seed_situation", "seed records", "61");
     seed_call("read_seed_situation", "seed records", "75");
-    seed_call("check_situation_belongs_to_business", "seed story", "90", () => {
-      if (!odd) {
-        log_rule_refused_for_request(
-          "seed_reads_only_its_own_business",
-          "Bloom cannot read Bob's situation.",
-          "94",
-        );
-      }
-    });
+    seed_call("check_situation_belongs_to_business", "seed story", "90");
   });
 }
 
@@ -131,9 +114,9 @@ const THE_TOUR_ERROR_MESSAGE = "situation index is full: no room for situation S
 /**
  * The whiteboard tour. Its attempts take turns at four shapes, by attempt number:
  * 1, 5, 9…  finishes: four columns deep; three parts; the story part entered again from inside
- *           "seed records" (a second area); eight calls in a row (a pile); changes; a refusal.
- * 2, 6, 10… finishes differently: three calls instead of eight (not a pile); one change saves a
- *           different value; one call is not made; one call is made only here. Compare marks each.
+ *           "seed records" (a second area); eight calls in a row (a pile).
+ * 2, 6, 10… finishes differently: three calls instead of eight (not a pile); one call is not
+ *           made; one call is made only here. Compare marks each.
  * 3, 7, 11… a call deep inside throws; the error leaves every call above it; the run ends in error.
  * 4, 8, 12… a call waits and never comes out; the run is stopped while it waits.
  * Every call is opened and closed by the frame helper, so call numbers, callers and order are the
@@ -145,17 +128,26 @@ function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedR
   const shape = ((attempt_number_for_thing - 1) % 4) + 1;
   if (shape === 4) {
     const the_story_that_waits = run_generator_call_inside_its_frame(
-      "function_went_in",
-      { name: "run_tour_story", part: "seed story" },
-      "10",
+      { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+      0,
+      "run_tour_story",
+      undefined,
+      false,
+      () => [["part", "seed story"]],
       () => the_tour_story_that_stops_while_it_waits(),
     );
     the_story_that_waits.next();
     return { outcome: "stopped" };
   }
   try {
-    run_call_inside_its_frame("function_went_in", { name: "run_tour_story", part: "seed story" }, "10", () =>
-      run_the_steps_of_the_tour_story(shape),
+    run_call_inside_its_frame(
+      { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+      0,
+      "run_tour_story",
+      undefined,
+      false,
+      () => [["part", "seed story"]],
+      () => run_the_steps_of_the_tour_story(shape),
     );
   } catch (error) {
     return { outcome: "error", error_message: error instanceof Error ? error.message : String(error) };
@@ -182,14 +174,10 @@ function run_the_steps_of_the_tour_story(shape: number): void {
     for (let index = 0; index < settings; index += 1) {
       seed_call("read_one_business_setting", "seed businesses", "31");
     }
-    seed_call("check_business_is_open", "seed businesses", "40", () => {
-      log_field_changed_on_situation("business_status", "closed", "open", "43");
-    });
+    seed_call("check_business_is_open", "seed businesses", "40");
   });
   seed_call("open_tour_situation", "seed records", "55", () => {
-    seed_call("create_situation_record", "seed records", "61", () => {
-      log_field_changed_on_situation("situation_status", "none", differs ? "waiting" : "open", "64");
-    });
+    seed_call("create_situation_record", "seed records", "61");
     seed_call("index_situation_for_search", "seed records", "72", () => {
       seed_call("tell_story_the_situation_is_ready", "seed story", "80", () => {
         if (shape === 3) {
@@ -203,25 +191,20 @@ function run_the_steps_of_the_tour_story(shape: number): void {
   } else {
     seed_call("notify_owner", "seed story", "94");
   }
-  seed_call("check_bloom_reads_only_bloom", "seed story", "101", () => {
-    log_rule_refused_for_request(
-      "seed_reads_only_its_own_business",
-      "Bloom cannot read Bob's situation.",
-      "104",
-    );
-  });
+  seed_call("check_bloom_reads_only_bloom", "seed story", "101");
   if (shape === 4) {
     run_generator_call_inside_its_frame(
-      "function_went_in",
-      { name: "wait_for_owner_reply", part: "seed records" },
-      "112",
+      { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+      0,
+      "wait_for_owner_reply",
+      undefined,
+      false,
+      () => [["part", "seed records"]],
       () => the_wait_that_is_never_resumed(),
     );
     return;
   }
-  seed_call("close_tour_situation", "seed records", "120", () => {
-    log_field_changed_on_situation("situation_status", differs ? "waiting" : "open", "closed", "123");
-  });
+  seed_call("close_tour_situation", "seed records", "120");
 }
 
 /** The seed stories, and how one attempt of each is recorded. */

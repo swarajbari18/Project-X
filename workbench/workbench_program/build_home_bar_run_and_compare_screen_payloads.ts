@@ -200,6 +200,12 @@ export type RunMapLayoutSlice = {
   recording_key: string;
   whether_run_is_live: boolean;
   layout: CallTreeLayoutModel;
+  /**
+   * The lines inside the call the person opened, after the highest number the page holds for it
+   * (RS4). Present only while a call is open; empty on the first poll after opening when it has
+   * no lines yet.
+   */
+  lines_inside_the_call_whose_inside_is_open?: DevLogLineForLayout[];
   /** True for a temporary run: its input card has no editor and no "Run with this input". */
   whether_temporary_run?: boolean;
 };
@@ -238,6 +244,7 @@ export type ScreenPayloadBuildInput = {
   opened_tabs: Array<{
     which_watched_recording_tier: "tier_1" | "tier_2";
     tab_key: string;
+    scratch_trigger_words?: string | null;
   }>;
   running_attempts: readonly AttemptFromCatalogForScreens[];
   active_run?: {
@@ -246,6 +253,9 @@ export type ScreenPayloadBuildInput = {
     which_watched_recording_tier?: "tier_1" | "tier_2";
     lines: readonly DevLogLineForLayout[];
     whether_temporary_run_lines_are_gone?: boolean;
+    trigger_words_for_temporary_run?: string;
+    /** The inside lines of the call the person opened, after the highest number the page holds. */
+    lines_inside_the_call_whose_inside_is_open?: readonly DevLogLineForLayout[];
   };
   compare?: {
     list_of_recording_keys_in_flip_order: string[];
@@ -454,7 +464,7 @@ export function build_home_bar_run_and_compare_screen_payloads(
           thing_name: "",
           attempt_number_for_thing: null,
           ended_word: null,
-          scratch_trigger_words: null,
+          scratch_trigger_words: tab.scratch_trigger_words ?? null,
         };
       }
       const meta = attempt_by_key.get(tab.tab_key);
@@ -538,13 +548,25 @@ export function build_home_bar_run_and_compare_screen_payloads(
         ? 0
         : same_thing.reduce((most, a) => Math.max(most, a.attempt_number_for_thing), 0) + 1,
       note_plain_text: meta?.note_plain_text ?? "",
-      ...(whether_temporary_run ? { whether_temporary_run: true, scratch_trigger_words: null } : {}),
+      ...(whether_temporary_run
+        ? {
+            whether_temporary_run: true,
+            scratch_trigger_words: input.active_run.trigger_words_for_temporary_run || null,
+          }
+        : {}),
       ...(whether_temporary_run_lines_are_gone ? { whether_temporary_run_lines_are_gone: true } : {}),
     };
     run_map_layout_slice = {
       recording_key: input.active_run.recording_key,
       whether_run_is_live: whether_live,
       layout,
+      ...(input.active_run.lines_inside_the_call_whose_inside_is_open !== undefined
+        ? {
+            lines_inside_the_call_whose_inside_is_open: [
+              ...input.active_run.lines_inside_the_call_whose_inside_is_open,
+            ],
+          }
+        : {}),
       ...(whether_temporary_run ? { whether_temporary_run: true } : {}),
     };
   }

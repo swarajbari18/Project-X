@@ -1,5 +1,18 @@
-import { derive_the_columns_kept_beside_a_line_payload } from "../dev_log_machinery/dev_log_runtime/derive_the_columns_kept_beside_a_line_payload";
-import { KEY_OF_THE_PIECE_OF_PAYLOAD_TEXT_IN_A_FRAGMENT } from "../dev_log_machinery/dev_log_runtime/sizes_one_dev_log_fragment_and_one_delivery_must_stay_within";
+/** The one key of a fragment's payload when the old path cut a line to fit. */
+const KEY_OF_THE_PIECE_OF_PAYLOAD_TEXT_IN_A_FRAGMENT = "piece_of_the_payload_text_of_a_long_line";
+
+/** The three columns the old table kept beside a line's payload, read from the whole payload. */
+function derive_the_columns_kept_beside_a_line_payload(payload: Record<string, unknown>): {
+  outcome: string | null;
+  changed_json: string | null;
+  full_data_pointer: string | null;
+} {
+  return {
+    outcome: typeof payload.outcome === "string" ? payload.outcome : null,
+    changed_json: payload.changed !== undefined ? JSON.stringify(payload.changed) : null,
+    full_data_pointer: typeof payload.full_data_pointer === "string" ? payload.full_data_pointer : null,
+  };
+}
 
 /**
  * The one place where the fragments of a line are put back together. Whoever reads stored lines

@@ -13,6 +13,7 @@ import {
   type WhiteboardProfileFlagsForPage,
 } from "./expose_active_workbench_profile_to_page";
 import type { DevLogLineForLayout } from "./build_call_tree_layout_from_dev_log_lines";
+import type { DevLogPlaceRow, DevLogValuePiece } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 import { call_home_catalog_for_home_and_running_bar } from "./call_home_catalog_for_home_and_running_bar";
 import { fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service } from "./fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service";
 import { filter_dev_log_lines_for_whiteboard_view_depth } from "./filter_dev_log_lines_for_whiteboard_view_depth";
@@ -34,6 +35,11 @@ export type PollTickRequestBody = {
   which_screen_is_visible: string;
   whether_home_rows_are_frozen: boolean;
   open_watch_tabs: OpenWatchTabReadRequest[];
+  /**
+   * The stored values the page asks for, as `{ program, value_number }` (DL36). It is a
+   * top-level field of the poll request; every tier read is given it from here.
+   */
+  value_numbers_the_page_does_not_hold?: Array<{ program: string; value_number: number }>;
   compare_selection_when_visible?: {
     list_of_recording_keys_in_flip_order: string[];
     which_recording_key_is_baseline: string;
@@ -70,8 +76,12 @@ export type PollTickResponseBody = {
       highest_display_line_number_in_batch?: number;
       /** Lines that were cut and have not fully arrived, each as one row whose payload says so in plain words. Never part of `new_dev_log_lines`. */
       lines_still_arriving?: Record<string, unknown>[];
+      /** A temporary run's trigger words: the method and path of the request that opened it. */
+      trigger_words_for_temporary_run?: string;
     }
   >;
+  /** The value pieces the page asked for, each once. */
+  value_pieces_for_page?: Array<{ program: string; value_number: number; piece: number; pieces: number; text: string }>;
   bar_screen_slice?: ScreenSlices["bar_screen_slice"];
   home_screen_slice?: ScreenSlices["home_screen_slice"];
   run_strip_screen_slice?: ScreenSlices["run_strip_screen_slice"];
@@ -102,7 +112,10 @@ function payload_object(row: Record<string, unknown>): Record<string, unknown> |
   return null;
 }
 
-function rows_as_layout_lines(rows: Record<string, unknown>[]): DevLogLineForLayout[] {
+function rows_as_layout_lines(
+  rows: Record<string, unknown>[],
+  places_by_number: Map<number, DevLogPlaceRow>,
+): DevLogLineForLayout[] {
   return rows.map((row) => ({
     call: String(row.call ?? ""),
     called_by: String(row.called_by ?? ""),
@@ -112,9 +125,13 @@ function rows_as_layout_lines(rows: Record<string, unknown>[]): DevLogLineForLay
     moment: String(row.moment ?? ""),
     display_line_number: Number(row.display_line_number ?? 0),
     logical_line_id: String(row.logical_line_id ?? ""),
+    program: String(row.program ?? ""),
     outcome: row.outcome == null ? null : String(row.outcome),
     outcome_error_message: error_message_on_run_ended_row(row),
     payload: payload_object(row),
+    data: (row.data as Record<string, unknown> | undefined) ?? null,
+    place_row: places_by_number.get(Number(row.place ?? 0)) ?? null,
+    time: typeof row.time === "number" ? row.time : undefined,
   }));
 }
 
@@ -131,17 +148,46 @@ function attempt_for_screens(row: ForeverKeptAttemptRowFromCatalog): AttemptFrom
   };
 }
 
+/** The poll carries no time zone: refused with 400 before anything is read or drawn. */
+export class PollRefusedBecauseTheTimeZoneIsMissing extends Error {
+  constructor() {
+    super("The poll must carry laptop_time_zone_for_civil_day, so no day can be shown as today by guesswork.");
+  }
+}
+
+/**
+ * The fault a gate row switches on to prove its check: the poll is the real one, with one law
+ * broken on purpose. Only a gate row calls the switch; a real poll never does.
+ */
+export type PollFaultForOneGateRow =
+  | "none"
+  | "answer_without_the_laptop_time_zone"
+  | "send_the_whole_run_as_the_inside"
+  | "resend_the_inside_whole";
+
+let poll_fault_for_the_gate_row: PollFaultForOneGateRow = "none";
+
+export function switch_the_poll_fault_for_one_gate_row(fault: PollFaultForOneGateRow): void {
+  poll_fault_for_the_gate_row = fault;
+}
+
 export async function assemble_poll_tick_response_for_browser(
   env: WatchLinesReadEnv & { WORKBENCH_ACTIVE_PROFILE?: string },
   body: PollTickRequestBody,
   options?: { include_profile_flags?: boolean },
 ): Promise<PollTickResponseBody> {
   const per_tab_new_watch_lines: PollTickResponseBody["per_tab_new_watch_lines"] = {};
+  const trigger_words_by_tab_key = new Map<string, string>();
+  const value_pieces_for_page: DevLogValuePiece[] = [];
   let run_store_ok = true;
   let dev_log_ok = true;
-  use_laptop_time_zone_for_civil_day(
-    typeof body.laptop_time_zone_for_civil_day === "string" ? body.laptop_time_zone_for_civil_day : undefined,
-  );
+  if (
+    (typeof body.laptop_time_zone_for_civil_day !== "string" || !body.laptop_time_zone_for_civil_day.trim()) &&
+    poll_fault_for_the_gate_row !== "answer_without_the_laptop_time_zone"
+  ) {
+    throw new PollRefusedBecauseTheTimeZoneIsMissing();
+  }
+  use_laptop_time_zone_for_civil_day(body.laptop_time_zone_for_civil_day);
 
   /* New temporary runs are asked about first, before anything works out whether the log service can
      be reached: when it cannot, this is the answer that says so, and the page's own numbers go back
@@ -161,7 +207,14 @@ export async function assemble_poll_tick_response_for_browser(
   }
 
   for (const tab of body.open_watch_tabs ?? []) {
-    const result = await read_tier_1_or_tier_2_watch_lines_for_page(env, tab);
+    /* The values the page asks for are a top-level field of the poll request (:1108); the
+       program reads them there and hands them to the tab's tier read, which returns their
+       pieces from whichever store that tier reads (RS4, DL36). */
+    const result = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
+      ...tab,
+      value_numbers_the_page_does_not_hold:
+        body.value_numbers_the_page_does_not_hold,
+    });
     if (!result.run_store_reachable) {
       run_store_ok = false;
     }
@@ -173,7 +226,14 @@ export async function assemble_poll_tick_response_for_browser(
         new_dev_log_lines: result.new_dev_log_lines,
         highest_display_line_number_in_batch: result.highest_display_line_number_in_batch,
         ...(result.lines_still_arriving.length > 0 ? { lines_still_arriving: result.lines_still_arriving } : {}),
+        ...(result.trigger_words_for_temporary_run
+          ? { trigger_words_for_temporary_run: result.trigger_words_for_temporary_run }
+          : {}),
       };
+      if (result.trigger_words_for_temporary_run) {
+        trigger_words_by_tab_key.set(result.watch_key, result.trigger_words_for_temporary_run);
+      }
+      value_pieces_for_page.push(...result.values);
     }
   }
 
@@ -211,15 +271,26 @@ export async function assemble_poll_tick_response_for_browser(
             which_watched_recording_tier,
             recording_key_for_tier_1: recording_key,
             display_line_number_after_which_to_read: 0,
-            client_known_logical_line_fragment_pairs: [],
+            client_known_line_identities: [],
           }
         : {
             which_watched_recording_tier,
             ephemeral_watch_key_for_tier_2: recording_key,
             display_line_number_after_which_to_read: 0,
-            client_known_logical_line_fragment_pairs: [],
+            client_known_line_identities: [],
           },
     );
+    const places_by_number = new Map(full.places.map((place) => [place.place_number, place]));
+    for (const line of full.new_dev_log_lines) {
+      // A temporary run's lines take the bucket's part. A kept run's lines already carry their
+      // program's part from the run store, so an empty answer here never overwrites it.
+      if (full.part) {
+        line.part = full.part;
+      }
+    }
+    if (full.trigger_words_for_temporary_run) {
+      trigger_words_by_tab_key.set(recording_key, full.trigger_words_for_temporary_run);
+    }
     if (!full.run_store_reachable) {
       run_store_ok = false;
     }
@@ -230,7 +301,7 @@ export async function assemble_poll_tick_response_for_browser(
        whole lines, so a half-arrived "came out" never ends a call and a half-arrived "changed" never
        draws a blank change. The words that it is still arriving travel in the tab's own answer
        (`lines_still_arriving`), and the line joins the map on the tick after its last piece is stored. */
-    const all_lines = rows_as_layout_lines(full.new_dev_log_lines);
+    const all_lines = rows_as_layout_lines(full.new_dev_log_lines, places_by_number);
     if (
       still_running.has(recording_key) &&
       all_lines.some((line) => line.moment === "run ended" || line.moment === "run_ended")
@@ -259,13 +330,52 @@ export async function assemble_poll_tick_response_for_browser(
     | undefined;
   if (tab_being_looked_at && active_key && body.which_screen_is_visible === "run_tab") {
     const lines = await read_whole_record(active_key, tab_being_looked_at.which_watched_recording_tier);
+    /* The inside of the call he opened, after the highest number the page holds for it (RS4):
+       read from the same store by call id, so it is never sent whole on every tick. */
+    let lines_inside_the_call_whose_inside_is_open: DevLogLineForLayout[] | undefined;
+    if (tab_being_looked_at.call_id_whose_inside_is_open) {
+      const tab_for_the_inside_read =
+        poll_fault_for_the_gate_row === "send_the_whole_run_as_the_inside"
+          ? {
+              ...tab_being_looked_at,
+              call_id_whose_inside_is_open: undefined,
+              highest_display_line_number_page_holds_inside_the_open_call: undefined,
+            }
+          : poll_fault_for_the_gate_row === "resend_the_inside_whole"
+            ? { ...tab_being_looked_at, highest_display_line_number_page_holds_inside_the_open_call: 0 }
+            : tab_being_looked_at;
+      const inside_answer = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
+        ...tab_for_the_inside_read,
+        // The inside has its own cursor (the highest number held for the call); the lines the
+        // page already knows belong to the whole-run read, and would drop inside lines here.
+        client_known_line_identities: [],
+      });
+      if (!inside_answer.run_store_reachable) {
+        run_store_ok = false;
+      }
+      if (!inside_answer.dev_log_service_reachable) {
+        dev_log_ok = false;
+      }
+      const places_by_number = new Map(
+        inside_answer.places.map((place) => [place.place_number, place]),
+      );
+      if (inside_answer.part) {
+        for (const line of inside_answer.new_dev_log_lines) {
+          line.part = inside_answer.part;
+        }
+      }
+      lines_inside_the_call_whose_inside_is_open = filter_dev_log_lines_for_whiteboard_view_depth(
+        rows_as_layout_lines(inside_answer.new_dev_log_lines, places_by_number),
+        view_depth,
+      );
+    }
     let whether_temporary_run_lines_are_gone = false;
     if (tab_being_looked_at.which_watched_recording_tier === "tier_2") {
       const whole_from_zero = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
         which_watched_recording_tier: "tier_2",
         ephemeral_watch_key_for_tier_2: active_key,
         display_line_number_after_which_to_read: 0,
-        client_known_logical_line_fragment_pairs: [],
+        client_known_line_identities: [],
       });
       if (!whole_from_zero.dev_log_service_reachable) {
         dev_log_ok = false;
@@ -279,7 +389,13 @@ export async function assemble_poll_tick_response_for_browser(
       recording_key: active_key,
       which_watched_recording_tier: tab_being_looked_at.which_watched_recording_tier,
       lines,
+      ...(lines_inside_the_call_whose_inside_is_open !== undefined
+        ? { lines_inside_the_call_whose_inside_is_open }
+        : {}),
       ...(whether_temporary_run_lines_are_gone ? { whether_temporary_run_lines_are_gone: true } : {}),
+      ...(trigger_words_by_tab_key.get(active_key)
+        ? { trigger_words_for_temporary_run: trigger_words_by_tab_key.get(active_key) }
+        : {}),
     };
   }
 
@@ -342,13 +458,17 @@ export async function assemble_poll_tick_response_for_browser(
     home,
     lines_by_recording_key: whole_lines_by_key,
     all_attempts,
-    opened_tabs: (body.open_watch_tabs ?? []).map((tab) => ({
-      which_watched_recording_tier: tab.which_watched_recording_tier,
-      tab_key:
+    opened_tabs: (body.open_watch_tabs ?? []).map((tab) => {
+      const tab_key =
         tab.which_watched_recording_tier === "tier_1"
           ? String(tab.recording_key_for_tier_1 ?? "")
-          : String(tab.ephemeral_watch_key_for_tier_2 ?? ""),
-    })),
+          : String(tab.ephemeral_watch_key_for_tier_2 ?? "");
+      return {
+        which_watched_recording_tier: tab.which_watched_recording_tier,
+        tab_key,
+        scratch_trigger_words: trigger_words_by_tab_key.get(tab_key) ?? null,
+      };
+    }),
     running_attempts: all_attempts.filter((attempt) => attempt.outcome === null),
     active_run,
     compare,
@@ -376,6 +496,19 @@ export async function assemble_poll_tick_response_for_browser(
       reachability_message_for_page: reachability_message,
     },
     per_tab_new_watch_lines,
+    ...(value_pieces_for_page.length > 0
+      ? {
+          // Each piece once: several tabs, or the whole-record read and the tab read, may ask for the same value.
+          value_pieces_for_page: [
+            ...new Map(
+              value_pieces_for_page.map((piece) => [
+                `${piece.program}\u0000${piece.value_number}\u0000${piece.piece}`,
+                piece,
+              ]),
+            ).values(),
+          ],
+        }
+      : {}),
     bar_screen_slice: screens.bar_screen_slice,
     home_screen_slice: screens.home_screen_slice,
     run_strip_screen_slice: screens.run_strip_screen_slice,
