@@ -22,4 +22,4 @@ Awaiting Swaraj: five calls (general answers by default; no reply to thanks; gre
 
 **Why:** he judges by fidelity to his words, Level 2, and the product view; loops drawn from technical patterns failed him twice.
 
-**How to apply:** design from product stages first (see [[feedback-loops-from-product-stages]]); list decided records before changing any; test at simple/harder/very-hard levels by process. Related: [[feedback-understanding-before-action]], [[feedback-working-files-location]], [[feedback-subagent-usage]]
+**How to apply:** design from product stages first (see `knowledge_base/Level 2/the_product_loop/`); list decided records before changing any; test at simple/harder/very-hard levels by process. Related: [[feedback-working-files-location]], [[feedback-subagent-usage]]

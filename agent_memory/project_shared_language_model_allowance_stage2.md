@@ -15,4 +15,4 @@ metadata:
 
 **Next:** consultation handoff → briefing → `/code` piece 1 only.
 
-Related: [[feedback-one-spec-many-implementation-pieces]], [[feedback-handoff-prompts]], [[feedback-implement-mid-module-mechanism-audit]].
+Related: [[feedback-one-spec-many-implementation-pieces]], [[feedback-implement-mid-module-mechanism-audit]].
