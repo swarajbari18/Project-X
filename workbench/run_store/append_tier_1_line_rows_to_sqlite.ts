@@ -2,6 +2,7 @@ import {
   assign_display_line_number_for_incoming_dev_log_rows,
   type WhichDisplayAssignmentPathRan,
 } from "../dev_log_machinery/dev_log_runtime/assign_display_line_number_for_incoming_dev_log_rows";
+import { derive_the_columns_kept_beside_a_line_payload } from "../dev_log_machinery/dev_log_runtime/derive_the_columns_kept_beside_a_line_payload";
 import type { DevLogLineRow } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 
 type SqlStorageLike = {
@@ -18,6 +19,12 @@ function row_key(logical_line_id: string, fragment_index: number): string {
   return `${logical_line_id}:${fragment_index}`;
 }
 
+/**
+ * The numberer and the duplicate check need where each stored row stands (its call, moment, place and
+ * number), never what it says. A stored row can hold a fragment of up to about 1 MiB, so the payload
+ * column is not read: reading every stored payload to store one more line would grow with the run
+ * until the Durable Object ran out of memory.
+ */
 function load_existing_rows_with_display(
   sql: SqlStorageLike,
 ): Array<DevLogLineRow & { display_line_number: number }> {
@@ -35,7 +42,6 @@ function load_existing_rows_with_display(
         part,
         "where" AS where_field,
         moment,
-        payload_json,
         display_line_number
       FROM tier_1_dev_log_lines
       ORDER BY display_line_number ASC
@@ -43,15 +49,7 @@ function load_existing_rows_with_display(
     )
     .toArray();
   return rows.map((row) => {
-    let payload: Record<string, unknown> = {};
-    try {
-      payload = JSON.parse(String(row.payload_json ?? "{}")) as Record<
-        string,
-        unknown
-      >;
-    } catch {
-      payload = {};
-    }
+    const payload: Record<string, unknown> = {};
     return {
       logical_line_id: String(row.logical_line_id),
       fragment_index: Number(row.fragment_index),
@@ -74,16 +72,8 @@ function insert_line_row(
   row: DevLogLineRow & { display_line_number: number },
   recording_key: string,
 ): void {
-  const outcome =
-    typeof row.payload.outcome === "string" ? row.payload.outcome : null;
-  const changed_json =
-    row.payload.changed !== undefined
-      ? JSON.stringify(row.payload.changed)
-      : null;
-  const full_data_pointer =
-    typeof row.payload.full_data_pointer === "string"
-      ? row.payload.full_data_pointer
-      : null;
+  const { outcome, changed_json, full_data_pointer } =
+    derive_the_columns_kept_beside_a_line_payload(row.payload);
   sql.exec(
     `
     INSERT INTO tier_1_dev_log_lines (
@@ -123,8 +113,11 @@ function insert_line_row(
 }
 
 /**
- * One transaction per batch: shared display numberer (fast / shift / thrash fallback),
- * then INSERT new fragments. Rejected: fallback as the only non-fast path (enforced in assigner).
+ * One transaction per batch. The shared display numberer decides the plan (fast tail append,
+ * shift on insert, or renumber of the rows that really change) and this function applies exactly
+ * that plan to the table: no UPDATE at all on the fast path; the two bulk statements per incoming
+ * row on the shift path; two phases over only the changed rows on the fallback.
+ * Rejected: updating every stored row on every batch.
  */
 export function append_tier_1_line_rows_to_sqlite(
   sql: SqlStorageLike,
@@ -159,49 +152,65 @@ export function append_tier_1_line_rows_to_sqlite(
     );
     which_assignment_path_ran = assignment.which_assignment_path_ran;
 
-    const incoming_keys = new Set(
-      deduped_incoming.map((row) =>
-        row_key(row.logical_line_id, row.fragment_index),
-      ),
-    );
-
-    const existing_after_assignment = assignment.all_rows_in_display_order.filter(
-      (row) => !incoming_keys.has(row_key(row.logical_line_id, row.fragment_index)),
-    );
-
-    // Two-phase update avoids UNIQUE(display_line_number) collisions while shifting.
-    for (const row of existing_after_assignment) {
-      sql.exec(
-        `
-        UPDATE tier_1_dev_log_lines
-        SET display_line_number = ?
-        WHERE logical_line_id = ? AND fragment_index = ?
-      `,
-        -1_000_000 - row.display_line_number,
-        row.logical_line_id,
-        row.fragment_index,
-      );
-    }
-    for (const row of existing_after_assignment) {
-      sql.exec(
-        `
-        UPDATE tier_1_dev_log_lines
-        SET display_line_number = ?
-        WHERE logical_line_id = ? AND fragment_index = ?
-      `,
-        row.display_line_number,
-        row.logical_line_id,
-        row.fragment_index,
-      );
-    }
-
-    for (const row of assignment.all_rows_in_display_order) {
-      const key = row_key(row.logical_line_id, row.fragment_index);
-      if (!incoming_keys.has(key)) {
-        continue;
+    const plan = assignment.plan_for_the_held_display_numbers;
+    if (plan.kind === "tail_append") {
+      // Every incoming row comes after every stored row: no stored row is touched.
+      for (const row of plan.incoming_rows_with_their_numbers) {
+        insert_line_row(sql, row, recording_key);
+        newly_stored_count += 1;
       }
-      insert_line_row(sql, row, recording_key);
-      newly_stored_count += 1;
+    } else if (plan.kind === "shift_on_insert") {
+      // For each incoming row, in ascending rank k: move every row numbered k or higher up by one
+      // (negative first, then flipped back, so UNIQUE(display_line_number) holds at every step),
+      // then store the row at k. Rows numbered below the smallest k are never touched.
+      for (const insertion of plan.insertions_in_ascending_rank_order) {
+        sql.exec(
+          `
+          UPDATE tier_1_dev_log_lines
+          SET display_line_number = -(display_line_number + 1)
+          WHERE display_line_number >= ?
+        `,
+          insertion.rank_k,
+        );
+        sql.exec(
+          `
+          UPDATE tier_1_dev_log_lines
+          SET display_line_number = -display_line_number
+          WHERE display_line_number < 0
+        `,
+        );
+        insert_line_row(sql, insertion.row, recording_key);
+        newly_stored_count += 1;
+      }
+    } else {
+      // The incoming rows change the order of rows already numbered, or shifting would touch more
+      // rows than the bucket holds. Only the rows whose number really changes are updated, in two
+      // phases: first to their final number made negative, then flipped to positive.
+      for (const change of plan.held_rows_whose_number_changes) {
+        sql.exec(
+          `
+          UPDATE tier_1_dev_log_lines
+          SET display_line_number = ?
+          WHERE logical_line_id = ? AND fragment_index = ?
+        `,
+          -change.number_after,
+          change.logical_line_id,
+          change.fragment_index,
+        );
+      }
+      if (plan.held_rows_whose_number_changes.length > 0) {
+        sql.exec(
+          `
+          UPDATE tier_1_dev_log_lines
+          SET display_line_number = -display_line_number
+          WHERE display_line_number < 0
+        `,
+        );
+      }
+      for (const row of plan.incoming_rows_with_their_numbers) {
+        insert_line_row(sql, row, recording_key);
+        newly_stored_count += 1;
+      }
     }
   });
 
