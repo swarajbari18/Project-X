@@ -32,6 +32,7 @@
 
 import { run_call_inside_its_frame } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 import type { LateAlarmJoinRow } from "../../workbench_program/call_home_catalog_for_home_and_running_bar";
+import type { HomeTileForPage } from "../../workbench_program/build_home_bar_run_and_compare_screen_payloads";
 import type { BrokenVersionOfThisRow } from "./long_value_the_whole_way";
 import type { PollAnswerForGate } from "./poll_boxes_and_trigger";
 
@@ -238,6 +239,63 @@ export type RunStripAlarmFieldsForTheRow = {
   set_by_words?: string;
 };
 
+/** One Home tile's alarm-run fields as the poll answers them (screen §3.23–24, LW10). */
+export type HomeTileSnapshotForTheLateAlarm = {
+  recording_key: string;
+  attempt_number_for_thing: number;
+  /** True when this tile is the row's latest/large tile; false for a small tile. */
+  whether_large_tile: boolean;
+  /** True when the poll's tile itself carries the field, even as null (contract). */
+  whether_field_is_present: boolean;
+  /** Runtime-safe read of the tile's alarm_run_of_attempt_number, null when absent. */
+  alarm_run_of_attempt_number: number | null;
+  /** The drawn HTML segment of this one tile, from its data-key to its closing div. */
+  drawn_tile_html: string;
+};
+
+/** Home after the late alarm rang, and after one later attempt was recorded. */
+export type HomeSnapshotForTheLateAlarm = {
+  thing_row_count: number;
+  alarm_run_tile: HomeTileSnapshotForTheLateAlarm | null;
+  story_attempt_tile: HomeTileSnapshotForTheLateAlarm | null;
+  later_attempt_tile: HomeTileSnapshotForTheLateAlarm | null;
+};
+
+/** Runtime-safe read of the tile's alarm-run marker field while the product may not carry it. */
+export function alarm_run_of_attempt_number_of_tile(
+  tile: HomeTileForPage,
+): number | null {
+  return (
+    (tile as HomeTileForPage & { alarm_run_of_attempt_number?: number | null })
+      .alarm_run_of_attempt_number ?? null
+  );
+}
+
+/** True when the poll's tile carries the alarm-run marker field itself, even as null. */
+export function whether_tile_carries_alarm_run_of_attempt_number_field(
+  tile: HomeTileForPage,
+): boolean {
+  return Object.prototype.hasOwnProperty.call(tile, "alarm_run_of_attempt_number");
+}
+
+/** The HTML segment of one drawn Home tile, found by its data-key attribute. */
+export function html_of_one_home_tile(
+  html: string,
+  recording_key: string,
+): string {
+  const marker = `data-key="tile-${recording_key}"`;
+  const at = html.indexOf(marker);
+  if (at === -1) {
+    return "";
+  }
+  const element_start = html.lastIndexOf("<div", at);
+  const element_end = html.indexOf("</div>", at);
+  if (element_start === -1 || element_end === -1) {
+    return "";
+  }
+  return html.slice(element_start, element_end + "</div>".length);
+}
+
 /** Everything the row read, before any of it is judged. */
 export type TraceOfTheLateAlarm = {
   story_recording_key: string;
@@ -266,6 +324,10 @@ export type TraceOfTheLateAlarm = {
   alarm_join_rows_after_ringing: LateAlarmJoinRow[];
   /** The object's real-clock window around its last `setAlarm` call (CL4). */
   window_of_the_last_alarm_set: AlarmSetWindowForTheRow | null;
+  /** Home after the alarm rang: the alarm's large tile and the story attempt's tile. */
+  home_after_ringing: HomeSnapshotForTheLateAlarm;
+  /** Home after one later attempt was recorded: the alarm run is now a small tile. */
+  home_after_later_attempt: HomeSnapshotForTheLateAlarm;
 };
 
 /** Everything the re-armed alarm scenario read, before any of it is judged. */
@@ -600,6 +662,110 @@ export function assert_the_late_alarm_kept_its_own_run(
       `The alarm run's set_at: the finished attempt draws ${the_seconds} s, so the two moments it counts from must give the same (CL4, :422); rang_at ${JSON.stringify(join.rang_at)} - set_at ${JSON.stringify(join.set_at)} is ${whole_seconds_from_the_two_moments} s.`,
     );
   }
+
+  /* 9. Home (§3.23–24, LW10): the alarm kept run's tile reads "alarm run of attempt 3" on
+     both its large latest tile after ringing and its small older tile after a later attempt;
+     the story attempt's tile reads no alarm-run marker, and neither does the later attempt. */
+  const story_attempt_number = trace.story_attempt_number;
+  const expected_marker_words = `alarm run of attempt ${story_attempt_number}`;
+  const require_home_tile = (
+    snapshot: HomeSnapshotForTheLateAlarm,
+    stage: string,
+    which: "alarm_run_tile" | "story_attempt_tile" | "later_attempt_tile",
+    expected_attempt_number: number,
+    expected_large_tile: boolean,
+    expected_marker: number | null,
+  ): HomeTileSnapshotForTheLateAlarm => {
+    if (snapshot.thing_row_count !== 1) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, Home must hold one row for ${THE_THING_THAT_SETS_THE_ALARM} (LW10); it holds ${snapshot.thing_row_count} row(s).`,
+      );
+    }
+    const tile = snapshot[which];
+    if (!tile) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, Home must show attempt ${expected_attempt_number} of ${THE_THING_THAT_SETS_THE_ALARM} in that row (screen §3.23–24, LW10); it is not among the row's tiles.`,
+      );
+    }
+    if (tile.attempt_number_for_thing !== expected_attempt_number) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, the tile must be attempt ${expected_attempt_number} (LW10); it is attempt ${tile.attempt_number_for_thing}.`,
+      );
+    }
+    if (tile.whether_large_tile !== expected_large_tile) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, attempt ${expected_attempt_number} must be drawn as ${expected_large_tile ? "the large latest tile" : "a small older tile"} (screen §3.22–24); it is ${tile.whether_large_tile ? "the large latest tile" : "a small tile"}.`,
+      );
+    }
+    if (!tile.whether_field_is_present) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, the Home poll must carry alarm_run_of_attempt_number on attempt ${expected_attempt_number}'s tile (contract, LW10); the field is absent.`,
+      );
+    }
+    if (tile.alarm_run_of_attempt_number !== expected_marker) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, attempt ${expected_attempt_number}'s alarm_run_of_attempt_number must be ${JSON.stringify(expected_marker)} (screen §3.23–24, LW10); it is ${JSON.stringify(tile.alarm_run_of_attempt_number)}.`,
+      );
+    }
+    if (tile.drawn_tile_html === "") {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, the drawn Home tile for attempt ${expected_attempt_number} was not found in the rendered page (screen §3.23–24); its HTML segment is empty.`,
+      );
+    }
+    if (expected_marker === null) {
+      if (tile.drawn_tile_html.includes("alarm run of attempt")) {
+        throw new Error(
+          `The alarm run's Home tile: ${stage}, attempt ${expected_attempt_number}'s drawn tile must show no alarm-run marker words (screen §3.23–24, LW10); its tile HTML holds ${JSON.stringify(tile.drawn_tile_html)}.`,
+        );
+      }
+    } else if (!tile.drawn_tile_html.includes(expected_marker_words)) {
+      throw new Error(
+        `The alarm run's Home tile: ${stage}, attempt ${expected_attempt_number}'s drawn tile must show the exact words ${JSON.stringify(expected_marker_words)} (screen §3.23–24, LW10); its tile HTML holds ${JSON.stringify(tile.drawn_tile_html)}.`,
+      );
+    }
+    return tile;
+  };
+
+  require_home_tile(
+    trace.home_after_ringing,
+    "after the alarm rang",
+    "alarm_run_tile",
+    story_attempt_number + 1,
+    true,
+    story_attempt_number,
+  );
+  require_home_tile(
+    trace.home_after_ringing,
+    "after the alarm rang",
+    "story_attempt_tile",
+    story_attempt_number,
+    false,
+    null,
+  );
+  require_home_tile(
+    trace.home_after_later_attempt,
+    "after one later attempt of the same thing",
+    "alarm_run_tile",
+    story_attempt_number + 1,
+    false,
+    story_attempt_number,
+  );
+  require_home_tile(
+    trace.home_after_later_attempt,
+    "after one later attempt of the same thing",
+    "story_attempt_tile",
+    story_attempt_number,
+    false,
+    null,
+  );
+  require_home_tile(
+    trace.home_after_later_attempt,
+    "after one later attempt of the same thing",
+    "later_attempt_tile",
+    story_attempt_number + 2,
+    true,
+    null,
+  );
 }
 
 /**
@@ -890,6 +1056,7 @@ export const joints_of_the_late_alarm_row_in_order = [
   "The alarm run's run ended:",
   "The alarm's join rows:",
   "The alarm run's set_at:",
+  "The alarm run's Home tile:",
 ];
 
 /**
@@ -936,5 +1103,15 @@ export const broken_versions_of_the_late_alarm_row: BrokenVersionOfThisRow[] = [
       piece: "expression",
     },
     the_words_the_row_fails_with: "The alarm's run holds only what the alarm did:",
+  },
+  {
+    name: "the alarm run's Home tile hides its alarm-run marker",
+    broken_version: {
+      file: "whiteboard/render_home_rows_from_tick_payload.ts",
+      text: "tile.alarm_run_of_attempt_number === null",
+      by: "true",
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The alarm run's Home tile:",
   },
 ];

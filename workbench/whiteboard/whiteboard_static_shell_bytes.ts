@@ -796,6 +796,15 @@ button.day:hover {
   color: #666;
 }
 
+.tile-alarm-run {
+  font-size: 11px;
+  color: #444;
+}
+
+.small-tile .tile-alarm-run {
+  font-size: 10px;
+}
+
 .older-tiles {
   display: flex;
   flex-wrap: nowrap;

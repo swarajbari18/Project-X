@@ -134,6 +134,8 @@ export type HomeTileForPage = HomeAttemptTileForPage & {
   facts_after_time_words: string;
   how_started_words: string | null;
   tiny_picture: HomeTinyPicture | null;
+  /** On an alarm's own kept run: the story attempt it is the alarm run of (§3, :422). */
+  alarm_run_of_attempt_number: number | null;
 };
 
 export type HomeRowForPage = {
@@ -344,6 +346,7 @@ function home_tile_for_page(
   tile: HomeAttemptTileForPage,
   attempt: AttemptFromCatalogForScreens | undefined,
   lines: readonly DevLogLineForLayout[] | undefined,
+  late_alarm_joins: readonly LateAlarmJoinForScreens[],
 ): HomeTileForPage {
   const run = lines ? read_recorded_run_from_dev_log_lines(lines) : null;
   const calls = run ? run.calls_in_tree_order.length : 0;
@@ -361,12 +364,20 @@ function home_tile_for_page(
       ? `${plural(calls, "call", "calls")} · ${seconds}`
       : plural(calls, "call", "calls");
   }
+  const alarm_join = late_alarm_joins.find(
+    (join) =>
+      join.alarm_recording_key === tile.recording_key &&
+      Number(join.joined_to_attempt_number) > 0,
+  );
   return {
     ...tile,
     facts_after_time_words,
     how_started_words: how_started_words_for_attempt(attempt?.how_started),
     tiny_picture: lines
       ? build_home_tiny_picture_from_dev_log_lines(lines, tile.whether_running)
+      : null,
+    alarm_run_of_attempt_number: alarm_join
+      ? Number(alarm_join.joined_to_attempt_number)
       : null,
   };
 }
@@ -423,7 +434,12 @@ function home_screen_slice_from(
     const small = older.slice(0, HOME_ROW_MOST_SMALL_TILES);
     const gathered = older.slice(HOME_ROW_MOST_SMALL_TILES);
     const tile = (t: HomeAttemptTileForPage) =>
-      home_tile_for_page(t, attempt_by_key.get(t.recording_key), input.lines_by_recording_key[t.recording_key]);
+      home_tile_for_page(
+        t,
+        attempt_by_key.get(t.recording_key),
+        input.lines_by_recording_key[t.recording_key],
+        input.late_alarm_joins ?? [],
+      );
     return {
       thing_kind: row.thing_kind,
       thing_name: row.thing_name,

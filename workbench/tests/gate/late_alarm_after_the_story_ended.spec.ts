@@ -39,12 +39,15 @@ import {
   call_home_catalog_for_home_and_running_bar,
   type LateAlarmJoinRow,
 } from "../../workbench_program/call_home_catalog_for_home_and_running_bar";
+import type { HomeScreenSlice } from "../../workbench_program/build_home_bar_run_and_compare_screen_payloads";
 import { read_lines_after, record_a_marked_attempt_row } from "./harness_for_run_store_rows";
 import {
+  alarm_run_of_attempt_number_of_tile,
   assert_the_alarm_kept_run_shares_no_call_ids_with_the_story,
   assert_the_late_alarm_kept_its_own_run,
   assert_the_rearmed_late_alarm_kept_its_own_run,
   FORTY_FIVE_SECONDS_IN_MILLISECONDS,
+  html_of_one_home_tile,
   NINETY_SECONDS_IN_MILLISECONDS,
   SET_THE_ALARM_AGAIN_FUNCTION_NAME,
   SET_THE_ALARM_FUNCTION_NAME,
@@ -60,6 +63,9 @@ import {
   THE_STORY_WORK_FUNCTION_NAME,
   THE_THING_THAT_SETS_THE_ALARM,
   THIRTY_SECONDS_IN_MILLISECONDS,
+  whether_tile_carries_alarm_run_of_attempt_number_field,
+  type HomeSnapshotForTheLateAlarm,
+  type HomeTileSnapshotForTheLateAlarm,
   type LateAlarmStoryDurableObjectBeforeWrapping,
   type RunStripAlarmFieldsForTheRow,
   type TraceOfTheDoorEnteredLateAlarm,
@@ -67,6 +73,7 @@ import {
   type TraceOfTheRearmedLateAlarm,
 } from "./late_alarm_after_the_story_ended";
 import { one_open_tab, poll_the_workbench_program, type PollAnswerForGate } from "./poll_boxes_and_trigger";
+import { draw_home_html, record_an_attempt_row } from "./story_on_home_rows";
 import {
   ENV_NAME_OF_THE_ONE_BROKEN_VERSION,
   run_one_row_with_its_broken_version,
@@ -88,9 +95,10 @@ type GateEnvForTheLateAlarm = {
 
 const gate_env = env as unknown as GateEnvForTheLateAlarm;
 
-/** The poll answer with the strip fields this row reads (:422, :1684). */
+/** The poll answer with the strip fields this row reads (:422, :1684) and the Home slice. */
 type PollAnswerForTheLateAlarm = PollAnswerForGate & {
   run_strip_screen_slice?: RunStripAlarmFieldsForTheRow;
+  home_screen_slice?: HomeScreenSlice;
 };
 
 /** One real poll of one run tab, through the workbench program's own handler. */
@@ -102,6 +110,67 @@ async function poll_the_run(recording_key: string): Promise<PollAnswerForTheLate
     throw new Error(`The poll of ${recording_key} failed with status ${poll.status}.`);
   }
   return poll.answer as PollAnswerForTheLateAlarm;
+}
+
+/**
+ * One real Home poll with no open tab, then the poll's Home slice drawn through the real
+ * renderer, with each checked attempt's tile read from the Home answer and its drawn HTML.
+ */
+async function poll_the_home_snapshot_for_the_late_alarm(args: {
+  story_recording_key: string;
+  alarm_recording_key: string;
+  later_attempt_recording_key?: string;
+}): Promise<HomeSnapshotForTheLateAlarm> {
+  const poll = await poll_the_workbench_program(gate_env, {
+    which_screen_is_visible: "home",
+    open_watch_tabs: [],
+  });
+  if (poll.status !== 200 || !poll.answer) {
+    throw new Error(`The Home poll failed with status ${poll.status}.`);
+  }
+  const slice = (poll.answer as PollAnswerForTheLateAlarm).home_screen_slice;
+  if (!slice) {
+    throw new Error("The Home poll answer has no home_screen_slice.");
+  }
+  const drawn_home_html = draw_home_html(
+    slice,
+    slice.shown_day_key,
+    "what_ran_this_day",
+  );
+  const rows = slice.rows.filter(
+    (row) => row.thing_name === THE_THING_THAT_SETS_THE_ALARM,
+  );
+  const row = rows[0];
+  const latest_tile = row?.latest_tile ?? null;
+  const tiles = row
+    ? [...(row.latest_tile ? [row.latest_tile] : []), ...row.small_tiles]
+    : [];
+  const snapshot_of_tile = (
+    recording_key: string,
+  ): HomeTileSnapshotForTheLateAlarm | null => {
+    const tile = tiles.find((candidate) => candidate.recording_key === recording_key);
+    if (!tile) {
+      return null;
+    }
+    return {
+      recording_key,
+      attempt_number_for_thing: tile.attempt_number_for_thing,
+      whether_large_tile:
+        latest_tile !== null && latest_tile.recording_key === recording_key,
+      whether_field_is_present:
+        whether_tile_carries_alarm_run_of_attempt_number_field(tile),
+      alarm_run_of_attempt_number: alarm_run_of_attempt_number_of_tile(tile),
+      drawn_tile_html: html_of_one_home_tile(drawn_home_html, recording_key),
+    };
+  };
+  return {
+    thing_row_count: rows.length,
+    alarm_run_tile: snapshot_of_tile(args.alarm_recording_key),
+    story_attempt_tile: snapshot_of_tile(args.story_recording_key),
+    later_attempt_tile: args.later_attempt_recording_key
+      ? snapshot_of_tile(args.later_attempt_recording_key)
+      : null,
+  };
 }
 
 /**
@@ -300,6 +369,26 @@ async function follow_the_late_alarm_through_the_product(): Promise<TraceOfTheLa
       ).lines
     : [];
 
+  const the_home_after_ringing =
+    await poll_the_home_snapshot_for_the_late_alarm({
+      story_recording_key,
+      alarm_recording_key: the_alarms_recording_key,
+    });
+  // One later attempt of the same thing on the same day makes the alarm kept run a small
+  // older tile; the Home snapshot after it proves both the small tile and the new latest tile.
+  const the_later_attempt_recording_key = "later-attempt-after-the-late-alarm";
+  await record_an_attempt_row(gate_env, {
+    thing_name: THE_THING_THAT_SETS_THE_ALARM,
+    recording_key: the_later_attempt_recording_key,
+    started_at: new Date().toISOString(),
+  });
+  const the_home_after_later_attempt =
+    await poll_the_home_snapshot_for_the_late_alarm({
+      story_recording_key,
+      alarm_recording_key: the_alarms_recording_key,
+      later_attempt_recording_key: the_later_attempt_recording_key,
+    });
+
   return {
     story_recording_key,
     story_attempt_number,
@@ -320,6 +409,8 @@ async function follow_the_late_alarm_through_the_product(): Promise<TraceOfTheLa
     alarm_join_rows_after_ringing: the_join_rows_after_ringing,
     window_of_the_last_alarm_set:
       the_alarm_objects_facts.window_of_the_last_alarm_set,
+    home_after_ringing: the_home_after_ringing,
+    home_after_later_attempt: the_home_after_later_attempt,
   };
 }
 

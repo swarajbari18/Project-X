@@ -832,6 +832,12 @@ function outcome_word_html(tile) {
   }
   return \`<span class="state-word is-outlined">\${escape_html(word === "no_ending_record" ? "no ending record" : word)}</span>\`;
 }
+function alarm_run_marker_html(tile) {
+  if (tile.alarm_run_of_attempt_number === null) {
+    return "";
+  }
+  return \`<p class="tile-alarm-run">alarm run of attempt \${tile.alarm_run_of_attempt_number}</p>\`;
+}
 function tiny_picture_html(picture) {
   if (!picture) {
     return \`<svg class="tiny-picture" viewBox="0 0 60 46" preserveAspectRatio="xMinYMin meet" aria-hidden="true"></svg>\`;
@@ -863,13 +869,13 @@ function latest_tile_html(tile) {
   const facts = \`\${clock_words(tile.started_at)} \\xB7 \${tile.facts_after_time_words}\`;
   return \`<div class="\${tile_classes(tile, "latest-tile")}" data-key="tile-\${key}" data-home-act="open-attempt" data-recording-key="\${key}">\${choice_mark_html(tile.recording_key)}\${tiny_picture_html(tile.tiny_picture)}
     <p class="tile-head"><span class="tile-number">attempt \${tile.attempt_number_for_thing}</span> \${outcome_word_html(tile)}\${tile.whether_note_exists ? \`<span class="note-mark">\\u270E note</span>\` : ""}</p>
-    <p class="tile-facts">\${escape_html(facts)}</p>\${tile.how_started_words ? \`<p class="tile-how">\${escape_html(tile.how_started_words)}</p>\` : ""}</div>\`;
+    <p class="tile-facts">\${escape_html(facts)}</p>\${tile.how_started_words ? \`<p class="tile-how">\${escape_html(tile.how_started_words)}</p>\` : ""}\${alarm_run_marker_html(tile)}</div>\`;
 }
 function small_tile_html(tile) {
   const key = escape_html(tile.recording_key);
   return \`<div class="\${tile_classes(tile, "small-tile")}" data-key="tile-\${key}" data-home-act="open-attempt" data-recording-key="\${key}">\${choice_mark_html(tile.recording_key)}\${tiny_picture_html(tile.tiny_picture)}
     <p class="tile-head"><span class="tile-number">attempt \${tile.attempt_number_for_thing}</span> \${outcome_word_html(tile)}</p>
-    <p class="tile-facts">\${escape_html(clock_words(tile.started_at))}</p></div>\`;
+    <p class="tile-facts">\${escape_html(clock_words(tile.started_at))}</p>\${alarm_run_marker_html(tile)}</div>\`;
 }
 function row_html(row, choosing) {
   const name = escape_html(row.thing_name);
