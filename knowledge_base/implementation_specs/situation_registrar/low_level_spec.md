@@ -1034,41 +1034,68 @@ Throws are not used for the refuse kinds above.
 
 | Door | In | Out |
 |---|---|---|
-| `accept_situation_write` | Write request | Refuse, fault, already-saved success, or success after required freshness (delivery may still run) |
-| `run_write_checks` | Write request (from outer door) | Refuse, already-saved success, or checked write handed to save |
-| `run_situation_save` | Checked write | Commit version+waits+pending notices, or fault; then freshness |
-| `run_save_path_freshness` | After commit | Causer person file + register number when required; then delivery |
-| `run_deliver_pending_notices` | After freshness or retry alarm | Pending rows delivered / marked / alarm armed |
-| `write_version_into_person_file` | Person id + version | Person file updated (save path or told-before-send) |
+| `accept_situation_write` | Write request | Refuse, fault, already-saved success, saved-not-finished, or save-done after required writes (delivery may still run) |
+| `run_write_checks` | Write request (from outer door) | Refuse, already-saved success, unfinished-key hand-off, or checked write handed to save |
+| `run_situation_save` | Checked write | Commit version+waits+pending rows, or fault; then freshness |
+| `run_save_path_freshness` | After commit | Person file + register rows; save-done or saved-not-finished; then delivery |
+| `run_deliver_pending_notices` | After freshness or the alarm | Pending rows delivered / marked / alarm re-armed |
+| `write_version_into_person_file` | Person id + version + copy fields | Person file updated (save path or told-before-send) |
+| `write_new_number_into_register` | Number entries + situation id | Number rows written |
+| `write_created_row_into_register` | Object kind + id | Created row written |
+| `write_link_rows_into_register` | Link rows | Link rows written; no version, no wake |
+| `read_tip_snapshot_for_situation` | Situation id | Tip, or store unavailable |
+| `read_version_row` / `read_full_history` / `read_open_waits` | Situation id (+ version) | The asked rows, or a typed “cannot read” |
+| `read_person_file` | Person id | That person’s record and own situation copies |
+| `look_up_person_for_address` | Address | Person id, no person, or a typed “cannot read” |
+| `bind_address_to_person` | Address + person id | The stored owner, first bind wins |
+| `read_situations_under_number` | Number kind + number | Every situation listed, or a typed “cannot read” |
+| `read_unassigned_situations_for_team` | Team | Every unassigned situation of that team, or a typed “cannot read” |
+| `read_created_rows_in_register` | none | Every created row (kind, id, created time, team, unassigned mark), or a typed “cannot read” |
+| `read_current_understanding_for_situation` | Situation id | The stored understanding, or empty |
+| `look_at_another_situation_typed_fields` | Asking situation id + situation to look at (from the worker’s door settings) | Typed fields only, or refuse `look_not_allowed` |
+| `where_an_arrival_for_this_situation_should_go` | Situation id | The continues-in target while this situation is completed with that outcome, else this situation’s own id |
+| `count_a_send_against_the_budget` | Receiving situation id + sending situation id + time | One send row written (counted or refused); the answer is refuse `send_budget_spent` when over budget |
 
 ---
 
-## Logging and review
+## Logging, evidence and stopping
 
-**Level A** is Tend’s permanent product evidence of what it did (versions, check outcomes, and related structured events). **Level B** is the temporary builder microscope (went in / came out / changed / refused) for laptop and simulation via the workbench dev log — never the business’s product database, off in beta/production builds.
+**Level A** is Tend’s permanent product evidence of what it did: versions, check outcomes, notice delivery status, and refusals with their rule ids. It lives beside the situation and is erased with it. It is rows in the situation’s own SQLite, in the object that holds its versions, waits and pending rows. `product_evidence_store.ts` appends one row per point and reads the rows in append order, only through the Situation store’s door (`append_product_evidence_point`, `read_product_evidence_points`). The object serves them on `GET /read_product_evidence`, so a restarted object reads its evidence from disk. The rows are `product_evidence_points(sequence_number INTEGER PRIMARY KEY AUTOINCREMENT, point_kind TEXT NOT NULL, point_fields_json TEXT NOT NULL, recorded_at TEXT NOT NULL)`. **Level B** is the builder microscope (went in / came out / changed / refused) for laptop and simulation, never the business’s product database, off in beta and production builds.
 
-Workbench config (stage + depth) chooses how much Level B is **recorded and shown** (surface / detail). This Spec names **what** must be emit-able; it does not replace workbench DL rules.
+Workbench config (stage + depth) chooses how much Level B is recorded and shown. This Spec names what must be emit-able; it does not replace workbench rules.
 
 ### Level A (this Spec)
 
 | Point | What |
 |---|---|
 | A-version | Each committed version (who, why, when, change_kind, version_number) — the ledger itself is Level A |
-| A-refuse | Each refuse with `reason_kind` returned to the writer (check outcome with reason) |
+| A-refuse | Each refuse with `reason_kind` and rule id returned to the writer; the point holds `{ kind, reason_kind, rule_id }` |
 | A-notice | Notice delivery success / still-pending after tries (structured, no secrets) |
+| A-owed-write | Each owed write landing or still missing (store, version, count of tries): `{ kind: "A-owed-write", store: "person_file" | "business_register", version_number, tries, landed }` |
 
-No new Level A kinds beyond product ledger + check outcomes + notice delivery status. Modules return structured results; they do not invent a parallel free-text A log.
-
-### Level B (this Spec, when workbench recording is on)
+### Level B (this Spec, when builder recording is on)
 
 | Point | What |
 |---|---|
-| B-door | Entry/exit of `accept_situation_write`, `run_write_checks`, `run_situation_save`, `run_save_path_freshness`, `run_deliver_pending_notices` with locked inputs/results |
-| B-refuse | Each refuse with `reason_kind` and rule id |
-| B-changed | Version append; wait row add/end; pending notice insert; notice marked delivered; person-file version taken in; register number row |
-| B-cross | Crossing from registrar to a hearer on deliver |
+| Builder door | Entry/exit of `accept_situation_write`, `run_write_checks`, `run_situation_save`, `run_save_path_freshness`, `run_deliver_pending_notices` with locked inputs/results |
+| Builder refusal | Each refuse with `reason_kind` and rule id |
+| Builder change | Version append; wait row add/end; pending row insert; notice marked delivered; person-file version taken in; register number row; link row |
+| Builder crossing | Crossing from the registrar to a hearer on deliver |
 
-Private helpers inside a folder need no B line. Golden narrative Exact later locks one story string for a named walkthrough (e.g. Priya race / lost notice).
+The stage is the run-time variable `TEND_STAGE` from the running configuration, one of `local`, `simulation`, `beta`, `production`. It is not the workbench’s build-time stage, which product code never reads. A missing or unknown value is treated as `production`: Level B never turns on from it. It is never a fixed value in code. Private helpers inside a folder need no Level B line.
+
+### The two stop switches
+
+| Switch | Stops | Does not stop |
+|---|---|---|
+| Stop saving | New writes at `accept_situation_write` (refuse `stopped`) | Reads; delivery of notices already saved |
+| Pause notice delivery | New delivery and new alarm arming | Saving; reads; the pending rows stay |
+
+A save already past the switch finishes. While writes are stopped or unreachable, arrivals are held where they came in.
+
+**The switch door.** There are two stop switches, `stop_saving` and `pause_notice_delivery`; there is no third, and any other switch name refuses `shape_wrong`. Their state and every use live in the Business register object’s SQLite, written by `business_register_store_sqlite.ts` and served by the register object on `POST /throw_stop_switch` and `GET /read_stop_switches`. A throw’s settings name the business, the thrower’s person id and role, and for all businesses the second person; the body names only the switch, the scope (`one_business` or `all_businesses`) and whether it is turned on or off. One business may be thrown by its owner or configurator; all businesses only by the product team with a second, different product-team person: a wrong role refuses `author_not_allowed`, and a missing or same second person refuses `parts_missing`. There is no central list of businesses: the configuration surface carries an all-businesses throw to each business’s register, and each register accepts it only from the product team with that second person and records it. Each throw appends one use row (who, role, second person, switch, scope, time). The save entry and the delivery start read the state once; an unreadable switch is never off: at a save it is a fault `store_unavailable` with nothing saved, and at delivery it delivers nothing and arms nothing.
+
+**Arming while paused.** `arm_retry_alarm` is the only function that calls `setAlarm`. When `pause_notice_delivery` is on, it arms nothing and keeps the stored next-try time; the save path’s arm step and the drain both go through it. After the pause is lifted, a drain arms again if rows remain; the surface that lifts it drains the business’s situations.
 
 ---
 
