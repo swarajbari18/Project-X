@@ -1,0 +1,113 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import type { WorkbenchTomlReadResult } from "./read_workbench_toml_for_watch_globs";
+
+/**
+ * What the compile step instruments: the consumer root, the `.ts` files it holds apart from the
+ * ignores, whether instrumentation runs, and the part name every call of this program carries.
+ * Built only by `create`, which checks its parts.
+ */
+export class ResolvedWatchPlan {
+  private constructor(
+    readonly consumer_root_absolute: string,
+    readonly relative_ts_paths_sorted: string[],
+    readonly whether_instrumentation_runs: boolean,
+    readonly component_name: string,
+  ) {}
+
+  static create(parts: {
+    consumer_root_absolute: string;
+    relative_ts_paths_sorted: string[];
+    whether_instrumentation_runs: boolean;
+    component_name: string;
+  }): ResolvedWatchPlan {
+    if (!path.isAbsolute(parts.consumer_root_absolute)) {
+      throw new Error(`ResolvedWatchPlan needs an absolute consumer root, got ${parts.consumer_root_absolute}`);
+    }
+    if (typeof parts.component_name !== "string" || parts.component_name.trim() === "") {
+      throw new Error("ResolvedWatchPlan needs a component_name");
+    }
+    for (const relative of parts.relative_ts_paths_sorted) {
+      if (path.isAbsolute(relative) || relative.split("/").includes("..")) {
+        throw new Error(`ResolvedWatchPlan path leaves the consumer root: ${relative}`);
+      }
+    }
+    return new ResolvedWatchPlan(
+      parts.consumer_root_absolute,
+      [...parts.relative_ts_paths_sorted],
+      parts.whether_instrumentation_runs,
+      parts.component_name,
+    );
+  }
+}
+
+const BUILT_IN_IGNORE_FOLDERS = new Set([
+  "node_modules",
+  ".wrangler",
+  "dist",
+  ".workbench-instrumented",
+]);
+
+/**
+ * Node's built-in directory glob (DL26, A3) from the consumer root. The four patterns together
+ * match every `.ts` file at any depth, including a file or folder whose name starts with a dot.
+ * A folder the ignores name is not entered. A symbolic link to a folder is not followed, and a
+ * symbolic link to a file is not a file here (S1).
+ */
+function collectTsFiles(
+  root: string,
+  ignore_folders: Set<string>,
+  ignore_files: Set<string>,
+): string[] {
+  const root_absolute = path.resolve(root);
+  const found = fs.globSync(["**/*.ts", "**/.*/**/*.ts", "**/.*.ts", "**/.*/**/.*.ts"], {
+    cwd: root_absolute,
+    withFileTypes: true,
+    exclude: (entry) =>
+      entry.isDirectory() && (BUILT_IN_IGNORE_FOLDERS.has(entry.name) || ignore_folders.has(entry.name)),
+  });
+  const out = new Set<string>();
+  for (const entry of found) {
+    if (!entry.isFile() || entry.name.endsWith(".d.ts")) {
+      continue;
+    }
+    const rel = path.relative(root_absolute, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
+    if (rel.startsWith("../") || path.isAbsolute(rel)) {
+      throw new Error(`a source path leaves the consumer root ${root_absolute}: ${rel}`);
+    }
+    // Pruning in the glob depends on how Node walks; this check does not: no folder on the way may be ignored.
+    const folders_on_the_way = rel.split("/").slice(0, -1);
+    if (folders_on_the_way.some((folder) => BUILT_IN_IGNORE_FOLDERS.has(folder) || ignore_folders.has(folder))) {
+      continue;
+    }
+    if (ignore_files.has(rel) || ignore_files.has(entry.name)) {
+      continue;
+    }
+    out.add(rel);
+  }
+  return [...out];
+}
+
+export function resolve_watched_source_paths_from_globs(
+  consumerRoot: string,
+  toml: WorkbenchTomlReadResult,
+): ResolvedWatchPlan {
+  if (!fs.existsSync(consumerRoot)) {
+    throw new Error(`consumer root missing: ${consumerRoot}`);
+  }
+  const paths = collectTsFiles(
+    consumerRoot,
+    new Set(toml.ignore_folders),
+    new Set(toml.ignore_files),
+  ).sort();
+  if (toml.whether_instrumentation_runs && paths.length === 0) {
+    throw new Error(`no TypeScript sources under ${consumerRoot}`);
+  }
+  return ResolvedWatchPlan.create({
+    consumer_root_absolute: path.resolve(consumerRoot),
+    relative_ts_paths_sorted: paths,
+    whether_instrumentation_runs: toml.whether_instrumentation_runs,
+    component_name: toml.component_name,
+  });
+}
