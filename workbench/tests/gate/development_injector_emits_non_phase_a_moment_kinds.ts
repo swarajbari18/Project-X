@@ -42,7 +42,6 @@ const REQUIRED_NON_PHASE_A_MOMENTS = [
   "constructor_born",
   "getter_read",
   "setter_write",
-  "threw",
   "await_suspended",
   "yield_suspended",
   "branch_taken",
@@ -54,6 +53,7 @@ export function instrument_sample_shop_cart_fixture_source(): string {
   return inject_went_in_and_came_out_calls(
     "sample_shop_cart_for_moment_catalog.ts",
     FIXTURE_SOURCE,
+    { component_name: "Sample Shop Cart Part" },
   );
 }
 
@@ -66,6 +66,17 @@ export function assert_instrumented_source_includes_non_phase_a_moment_kinds(
   if (missing.length > 0) {
     throw new Error(
       `Development injector must emit non–Phase-A moment kinds; missing: ${missing.join(", ")}.`,
+    );
+  }
+  // A call's went in, threw and came out are written by run_call_inside_its_frame, which the
+  // injected body calls; the injected text names the helper and the part, not each moment.
+  if (
+    !instrumented.includes("run_call_inside_its_frame(") ||
+    !instrumented.includes("run_generator_call_inside_its_frame(") ||
+    !instrumented.includes('part: "Sample Shop Cart Part"')
+  ) {
+    throw new Error(
+      "Development injector must run each function body through run_call_inside_its_frame (generators through run_generator_call_inside_its_frame) with the part name from component_name.",
     );
   }
   if (!instrumented.includes("function_went_in")) {

@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { describe, it } from "vitest";
 
-import { record_dev_log_moment } from "../../dev_log_machinery/dev_log_runtime/record_dev_log_moment";
+import { run_call_inside_its_frame } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 import { begin_tier_1_watched_recording_for_thing } from "../../starters/begin_tier_1_watched_recording_for_thing";
 import { end_tier_1_watched_recording_with_outcome } from "../../starters/end_tier_1_watched_recording_with_outcome";
 import {
@@ -38,15 +38,11 @@ describe("tier-1 starters put watched call lines into the run store", () => {
       async (ceremony) => {
         recording_key = ceremony.recording_key;
         try {
-          record_dev_log_moment(
+          run_call_inside_its_frame(
             "function_went_in",
-            { name: "watched_gate_call" },
+            { name: "watched_gate_call", part: "Gate Probe Part" },
             "10",
-          );
-          record_dev_log_moment(
-            "function_came_out",
-            { name: "watched_gate_call" },
-            "10",
+            () => undefined,
           );
         } finally {
           await end_tier_1_watched_recording_with_outcome(env, {
