@@ -9,7 +9,10 @@ import type { SituationVersionRow } from "../shapes/version_row_contract";
 import type { SituationWaitRow } from "../shapes/situation_wait_row";
 import type { WhereTheWorkStands } from "../shapes/situation_write_request";
 import type { TipReadOutcome, TipSnapshot } from "./tip_snapshot";
-import type { SituationTipStoreDoor } from "./read_tip_snapshot_for_situation";
+import {
+  copy_tip_snapshot,
+  type SituationTipStoreDoor,
+} from "./read_tip_snapshot_for_situation";
 
 export type SituationSaveStepName =
   | "begin_transaction"
@@ -46,7 +49,10 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
   ) => SituationVersionRow | undefined;
   list_version_rows: (situation_id: string) => SituationVersionRow[];
   list_wait_rows: (situation_id: string) => SituationWaitRow[];
+  list_open_wait_rows: (situation_id: string) => SituationWaitRow[];
   list_pending_notice_rows: (situation_id: string) => PendingNoticeRow[];
+  read_current_understanding: (situation_id: string) => string;
+  read_belongs_to_person_id: (situation_id: string) => string;
   list_pending_acting_hearers_for_version: (
     situation_id: string,
     version_number: number,
@@ -108,11 +114,17 @@ export function create_in_memory_situation_store_for_save(options?: {
   const save_steps: SituationSaveStepName[] = [];
   let open_tx: SituationSaveTransaction | null = null;
 
+  function note_save_step(step: SituationSaveStepName): void {
+    if (save_steps[save_steps.length - 1] !== step) {
+      save_steps.push(step);
+    }
+  }
+
   for (const [situation_id, tip] of Object.entries(
     options?.tips_by_situation_id ?? {},
   )) {
     situations.set(situation_id, {
-      tip: copy_tip(tip),
+      tip: copy_tip_snapshot(tip),
       versions: new Map(),
       waits: new Map(),
       pending: [],
@@ -138,11 +150,11 @@ export function create_in_memory_situation_store_for_save(options?: {
       if (unavailable) {
         return { ok: false, reason: "store_unavailable" };
       }
-      return { ok: true, tip: copy_tip(ensure_situation(situation_id).tip) };
+      return { ok: true, tip: copy_tip_snapshot(ensure_situation(situation_id).tip) };
     },
     set_tip(situation_id: string, tip: TipSnapshot): void {
       const current = ensure_situation(situation_id);
-      current.tip = copy_tip(tip);
+      current.tip = copy_tip_snapshot(tip);
     },
     mark_unavailable(): void {
       unavailable = true;
@@ -209,6 +221,26 @@ export function create_in_memory_situation_store_for_save(options?: {
       const current = situations.get(situation_id);
       if (current === undefined) return [];
       return [...current.waits.values()].map((row) => ({ ...row }));
+    },
+    list_open_wait_rows(situation_id) {
+      return door
+        .list_wait_rows(situation_id)
+        .filter((row) => row.open_or_ended === "open");
+    },
+    read_current_understanding(situation_id) {
+      const current = situations.get(situation_id);
+      if (current === undefined) return "";
+      let understanding = "";
+      for (const row of [...current.versions.values()].sort(
+        (a, b) => a.version_number - b.version_number,
+      )) {
+        const value = row.payload.current_understanding;
+        if (typeof value === "string") understanding = value;
+      }
+      return understanding;
+    },
+    read_belongs_to_person_id(situation_id) {
+      return ensure_situation(situation_id).tip.belongs_to_person_id ?? "";
     },
     list_pending_notice_rows(situation_id) {
       const current = situations.get(situation_id);
@@ -292,10 +324,14 @@ export function create_in_memory_situation_store_for_save(options?: {
       const staged_pending: PendingNoticeRow[] = [];
       let active = true;
 
+      door.record_that_situation_save_was_called();
+      note_save_step("begin_transaction");
+
       const tx: SituationSaveTransaction = {
         situation_id,
         append_version_row(row: SituationVersionRow): void {
           assert_active();
+          note_save_step("append_version_row");
           if (row.situation_id !== situation_id) {
             throw new Error(
               `Append version refused: row situation ${row.situation_id} does not match open transaction ${situation_id}.`,
@@ -321,6 +357,7 @@ export function create_in_memory_situation_store_for_save(options?: {
         },
         upsert_wait_row(row: SituationWaitRow): void {
           assert_active();
+          note_save_step("write_wait_rows_for_this_save");
           if (row.situation_id !== situation_id) {
             throw new Error(
               `Wait row refused: situation ${row.situation_id} does not match open transaction ${situation_id}.`,
@@ -330,6 +367,7 @@ export function create_in_memory_situation_store_for_save(options?: {
         },
         insert_pending_notice_row(row: PendingNoticeRow): void {
           assert_active();
+          note_save_step("build_and_write_pending_notice_rows");
           if (fail_pending_once) {
             fail_pending_once = false;
             throw new Error(
@@ -374,6 +412,9 @@ export function create_in_memory_situation_store_for_save(options?: {
             committed.tip.idempotency_keys_recent[row.idempotency_key] = number;
             committed.tip.where_the_work_stands =
               row.where_the_work_stands as WhereTheWorkStands;
+            if (row.belongs_to_person_id.length > 0) {
+              committed.tip.belongs_to_person_id = row.belongs_to_person_id;
+            }
           }
           for (const [wait_id, row] of staged_waits) {
             committed.waits.set(wait_id, { ...row });
@@ -381,11 +422,13 @@ export function create_in_memory_situation_store_for_save(options?: {
           for (const row of staged_pending) {
             committed.pending.push({ ...row });
           }
+          note_save_step("commit");
           active = false;
           open_tx = null;
         },
         rollback(): void {
           if (!active) return;
+          note_save_step("rollback");
           active = false;
           open_tx = null;
           staged_versions.clear();
@@ -419,17 +462,6 @@ export function create_in_memory_situation_store_for_save(options?: {
   return door;
 }
 
-function copy_tip(tip: TipSnapshot): TipSnapshot {
-  const copy: TipSnapshot = {
-    newest_version: tip.newest_version,
-    idempotency_keys_recent: { ...tip.idempotency_keys_recent },
-  };
-  if (tip.where_the_work_stands !== undefined) {
-    copy.where_the_work_stands = tip.where_the_work_stands;
-  }
-  return copy;
-}
-
 function structured_clone_version(
   row: SituationVersionRow,
 ): SituationVersionRow {
@@ -441,14 +473,16 @@ function structured_clone_version(
     idempotency_key: row.idempotency_key,
     written_by: row.written_by,
     change_kind: row.change_kind,
-    causer_person_id: row.causer_person_id,
+    belongs_to_person_id: row.belongs_to_person_id,
+    caused_by: JSON.parse(JSON.stringify(row.caused_by)),
     numbers_first_recorded: row.numbers_first_recorded.map((entry) => ({
       ...entry,
     })),
     why: row.why,
     when: row.when,
     where_the_work_stands: row.where_the_work_stands,
-    partners: { ...row.partners },
-    payload: { ...row.payload },
+    partners: JSON.parse(JSON.stringify(row.partners)),
+    payload: JSON.parse(JSON.stringify(row.payload)),
+    ...(row.team !== undefined ? { team: row.team } : {}),
   };
 }

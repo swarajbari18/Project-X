@@ -1,6 +1,6 @@
 import { create_pending_notice_row } from "../shapes/pending_notice_row";
 import type { SituationWriteRequest } from "../shapes/situation_write_request";
-import type { SituationSaveTransaction } from "../situation_store/situation_store_for_save";
+import type { SituationSaveTransaction } from "../situation_store/situation_store_sqlite";
 import {
   acting_hearers_for_checked_write,
   HEARER_PERSON_FILE,

@@ -15,7 +15,9 @@ export type HearerApplyResult =
   | { ok: false; reason: "hearer_apply_failed" };
 
 export type HearerDoor = {
-  apply_pending_notice: (payload: TypedNoticePayload) => HearerApplyResult;
+  apply_pending_notice: (
+    payload: TypedNoticePayload,
+  ) => Promise<HearerApplyResult>;
 };
 
 export type HearerDoorRegistry = {
@@ -61,7 +63,7 @@ export function create_in_memory_hearer_door_registry(): HearerDoorRegistry {
     if (state !== undefined) return state;
     const self: HearerState = {
       door: {
-        apply_pending_notice(payload) {
+        async apply_pending_notice(payload) {
           self.invoke_count += 1;
           self.apply_count += 1;
           self.payloads.push({ ...payload });

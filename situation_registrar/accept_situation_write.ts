@@ -9,7 +9,7 @@ import type {
 } from "./shapes/refuse_and_fault_result";
 import { create_fault_write_result } from "./shapes/refuse_and_fault_result";
 import type { SituationTipStoreDoor } from "./situation_store/read_tip_snapshot_for_situation";
-import type { SituationStoreForSaveDoor } from "./situation_store/situation_store_for_save";
+import type { TheSituationStoreDoor } from "./situation_store/situation_store_sqlite";
 import {
   run_situation_save,
   type SituationSaveSuccess,
@@ -59,7 +59,7 @@ export type AcceptSituationWriteOptions = {
    * freshness lands. With hearer + alarm doors (piece 4), it starts
    * notice_delivery after freshness.
    */
-  situation_store?: SituationStoreForSaveDoor;
+  situation_store?: TheSituationStoreDoor;
   /** Person-file door for save-path causer freshness (piece 3+). */
   person_file?: PersonFileDoor;
   /** Business-register door for first-recorded number freshness (piece 3+). */
@@ -96,10 +96,10 @@ export type AcceptSituationWriteOptions = {
  * With hearer_doors + delivery_retry_alarm as well: starts notice_delivery
  * after freshness (piece 4 product path). Delivery may still run or retry.
  */
-export function accept_situation_write(
+export async function accept_situation_write(
   raw_write: unknown,
   options: AcceptSituationWriteOptions,
-): AcceptSituationWriteResult {
+): Promise<AcceptSituationWriteResult> {
   options.review?.b_door("accept_situation_write", "went_in");
   options.record_outer_chain_step?.("write_checks");
   options.review?.b_door("run_write_checks", "went_in");
@@ -167,12 +167,13 @@ export function accept_situation_write(
     if (options.person_file !== undefined && options.register !== undefined) {
       options.record_outer_chain_step?.("save_path_freshness");
       options.review?.b_door("run_save_path_freshness", "went_in");
-      const freshness = run_save_path_freshness({
+      const freshness = await run_save_path_freshness({
         situation_id: checks.write.situation_id,
         version_number: save.version_number,
         situation_store: options.situation_store,
         person_file: options.person_file,
         register: options.register,
+        delivery_retry_alarm: options.delivery_retry_alarm,
       });
       options.review?.b_door("run_save_path_freshness", "came_out");
       if (!freshness.ok || !freshness.save_done) {
@@ -203,7 +204,7 @@ export function accept_situation_write(
 
       if (product_delivery_ready) {
         options.record_outer_chain_step?.("notice_delivery");
-        run_deliver_pending_notices({
+        await run_deliver_pending_notices({
           situation_id: checks.write.situation_id,
           situation_store: options.situation_store,
           hearer_doors: options.hearer_doors!,

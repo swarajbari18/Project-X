@@ -3,7 +3,7 @@ import {
   create_situation_version_row,
   type SituationVersionRow,
 } from "../shapes/version_row_contract";
-import type { SituationSaveTransaction } from "../situation_store/situation_store_for_save";
+import type { SituationSaveTransaction } from "../situation_store/situation_store_sqlite";
 
 export type AppendVersionRowInput = {
   checked_write: SituationWriteRequest;
@@ -11,6 +11,8 @@ export type AppendVersionRowInput = {
   when: string;
   /** Tip's where-the-work-stands when this write does not move state. */
   tip_where_the_work_stands?: string;
+  /** Tip's person when this write names none; the stored person is used. */
+  tip_belongs_to_person_id?: string;
   transaction: SituationSaveTransaction;
 };
 
@@ -34,13 +36,16 @@ export function append_version_row(
     idempotency_key: write.idempotency_key,
     written_by: write.written_by,
     change_kind: write.change_kind,
-    causer_person_id: write.causer_person_id,
+    belongs_to_person_id:
+      write.belongs_to_person_id ?? input.tip_belongs_to_person_id ?? "",
+    caused_by: write.caused_by,
     numbers_first_recorded: write.numbers_first_recorded,
     why: write.why,
     when: input.when,
     where_the_work_stands,
     partners: write.partners,
     payload: write.payload,
+    team: write.team,
   });
 
   input.transaction.append_version_row(row);

@@ -1,5 +1,6 @@
 import type { BusinessRegisterDoor } from "../save_path_freshness/business_register_door";
 import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
+import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_for_save";
 import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
 import { arm_retry_alarm } from "./arm_retry_alarm";
@@ -10,7 +11,7 @@ import { mark_notice_delivered } from "./mark_notice_delivered";
 
 export type RunDeliverPendingNoticesInput = {
   situation_id: string;
-  situation_store: SituationStoreForSaveDoor;
+  situation_store: TheSituationStoreDoor;
   hearer_doors: HearerDoorRegistry;
   delivery_retry_alarm: DeliveryRetryAlarmDoor;
   person_file: PersonFileDoor;
@@ -38,9 +39,9 @@ export type RunDeliverPendingNoticesResult =
  * Does not rebuild the hearer table; does not append versions; does not set
  * wait time-signals. Must not run while a situation save transaction is open.
  */
-export function run_deliver_pending_notices(
+export async function run_deliver_pending_notices(
   input: RunDeliverPendingNoticesInput,
-): RunDeliverPendingNoticesResult {
+): Promise<RunDeliverPendingNoticesResult> {
   input.review?.b_door("run_deliver_pending_notices", "went_in");
 
   if (input.situation_store.has_open_situation_save_transaction()) {
@@ -58,7 +59,7 @@ export function run_deliver_pending_notices(
 
   let delivered_count = 0;
   for (const row of undelivered) {
-    const delivered = deliver_one_pending_notice({
+    const delivered = await deliver_one_pending_notice({
       pending_row: row,
       hearer_doors: input.hearer_doors,
       person_file: input.person_file,
@@ -78,7 +79,11 @@ export function run_deliver_pending_notices(
       continue;
     }
     mark_notice_delivered({
-      situation_store: input.situation_store,
+      // Phase-1 bridge: mark_notice_delivered is shared and keeps its old
+      // store type until the lead rules on its phase-2 change. It uses only
+      // mark_pending_notice_delivered, which both store doors have.
+      situation_store:
+        input.situation_store as unknown as SituationStoreForSaveDoor,
       situation_id: row.situation_id,
       version_number: row.version_number,
       hearer: row.hearer,

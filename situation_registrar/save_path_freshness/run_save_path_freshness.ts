@@ -4,7 +4,9 @@ import {
   NOTICE_KIND_CAUSER_PERSON_FILE_FRESHNESS,
   NOTICE_KIND_REGISTER_NUMBER_FRESHNESS,
 } from "../situation_save/change_kind_hearer_map";
-import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_for_save";
+import type { DeliveryRetryAlarmDoor } from "../notice_delivery/delivery_retry_alarm_door";
+import { arm_retry_alarm } from "../notice_delivery/arm_retry_alarm";
+import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import type { BusinessRegisterDoor } from "./business_register_door";
 import type { PersonFileDoor } from "./person_file_door";
 import { write_new_number_into_register } from "./write_new_number_into_register";
@@ -13,9 +15,11 @@ import { write_version_into_person_file } from "./write_version_into_person_file
 export type RunSavePathFreshnessInput = {
   situation_id: string;
   version_number: number;
-  situation_store: SituationStoreForSaveDoor;
+  situation_store: TheSituationStoreDoor;
   person_file: PersonFileDoor;
   register: BusinessRegisterDoor;
+  /** When owed writes stay missing, the wake is armed through this door. */
+  delivery_retry_alarm?: DeliveryRetryAlarmDoor;
 };
 
 export type SavePathFreshnessSuccess = {
@@ -48,24 +52,35 @@ export type SavePathFreshnessStepName =
 
 /**
  * One door for save-path freshness after situation commit.
- * Call order: causer person file → register if required → save-done
- * (then toward notice_delivery in a later piece).
- * Drives from pending freshness destination rows; retries from those rows
- * when a write fails. Does not wait on a business-wide queue or index.
+ * Call order: the situation’s person file → register if required → save-done
+ * (then toward notice_delivery).
+ * Drives from pending freshness destination rows; when a write does not land
+ * it answers saved-not-finished and arms the retry wake, and the pending rows
+ * carry the retry. Does not wait on a business-wide queue or index.
  * Does not deliver acting-hearer notices. Does not append situation versions.
  * Does not use one distributed transaction across situation + person + register.
  */
-export function run_save_path_freshness(
+export async function run_save_path_freshness(
   input: RunSavePathFreshnessInput,
   options?: {
     record_step?: (step: SavePathFreshnessStepName) => void;
   },
-): RunSavePathFreshnessResult {
+): Promise<RunSavePathFreshnessResult> {
+  function arm_the_retry_wake(): void {
+    if (input.delivery_retry_alarm === undefined) return;
+    arm_retry_alarm({
+      situation_id: input.situation_id,
+      undelivered_remain: true,
+      delivery_retry_alarm: input.delivery_retry_alarm,
+    });
+  }
+
   const version = input.situation_store.read_version_row(
     input.situation_id,
     input.version_number,
   );
   if (version === undefined) {
+    arm_the_retry_wake();
     return {
       ok: false,
       save_done: false,
@@ -95,19 +110,32 @@ export function run_save_path_freshness(
 
   if (needs_causer_person_file) {
     options?.record_step?.("write_causer_person_file");
-    const person_result = write_version_into_person_file({
-      person_id: version.causer_person_id,
+    const person_result = await write_version_into_person_file({
+      person_id: version.belongs_to_person_id,
       situation_id: input.situation_id,
       version_number: input.version_number,
       person_file: input.person_file,
+      kind_of_last_change: version.change_kind,
+      status: version.where_the_work_stands,
+      last_movement_time: version.when,
+      numbers: version.numbers_first_recorded,
+      waits: input.situation_store
+        .list_open_wait_rows(input.situation_id)
+        .map((wait) => wait.wait_id),
+      questions_asked_of_this_person: [],
+      current_understanding:
+        input.situation_store.read_current_understanding(input.situation_id),
+      closed_or_open:
+        version.where_the_work_stands === "completed" ? "closed" : "open",
     });
     if (!person_result.ok) {
+      arm_the_retry_wake();
       return {
         ok: false,
         save_done: false,
         version_number: input.version_number,
         reason: "person_file_write_failed",
-        detail: `Causer person file write failed for person ${version.causer_person_id} on situation ${input.situation_id} version ${input.version_number}; save is not done while person-file freshness remains pending.`,
+        detail: `The situation’s person file write failed for person ${version.belongs_to_person_id} on situation ${input.situation_id} version ${input.version_number}; save is not done while person-file freshness remains pending.`,
       };
     }
     causer_person_file_written = true;
@@ -115,12 +143,13 @@ export function run_save_path_freshness(
 
   if (needs_register) {
     options?.record_step?.("write_register_if_required");
-    const register_result = write_new_number_into_register({
+    const register_result = await write_new_number_into_register({
       situation_id: input.situation_id,
       numbers_first_recorded: version.numbers_first_recorded,
       register: input.register,
     });
     if (!register_result.ok) {
+      arm_the_retry_wake();
       return {
         ok: false,
         save_done: false,

@@ -1,8 +1,13 @@
-import type { NumberFirstRecorded, WrittenByPart } from "./situation_write_request";
+import type {
+  CausedBy,
+  NumberFirstRecorded,
+  WrittenByPart,
+} from "./situation_write_request";
 
 /**
  * Minimum version-row fields required for a version to be readable alone.
- * Append / UPDATE behaviour is situation_save (piece 2); this is the shape contract.
+ * Append / UPDATE behaviour is situation_save; this is the shape contract.
+ * A version row is never updated after it is appended.
  */
 export type SituationVersionRow = {
   situation_id: string;
@@ -12,13 +17,18 @@ export type SituationVersionRow = {
   idempotency_key: string;
   written_by: WrittenByPart;
   change_kind: string;
-  causer_person_id: string;
+  /** The person the situation belonged to at save time, or empty while unassigned. */
+  belongs_to_person_id: string;
+  /** What caused this version: a person, an outside system, a time, a rule, or a claim. */
+  caused_by: CausedBy;
   numbers_first_recorded: NumberFirstRecorded[];
   why: string;
   when: string;
   where_the_work_stands: string;
   partners: Record<string, unknown>;
   payload: Record<string, unknown>;
+  /** The team that owned the situation while unassigned; set by its first version. */
+  team?: string;
 };
 
 const REQUIRED_VERSION_ROW_KEYS = [
@@ -29,7 +39,8 @@ const REQUIRED_VERSION_ROW_KEYS = [
   "idempotency_key",
   "written_by",
   "change_kind",
-  "causer_person_id",
+  "belongs_to_person_id",
+  "caused_by",
   "numbers_first_recorded",
   "why",
   "when",
@@ -38,9 +49,15 @@ const REQUIRED_VERSION_ROW_KEYS = [
   "payload",
 ] as const;
 
+function deep_copy_json<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 /**
  * Named create door for a version-row contract value.
- * Does not append to storage; piece 2 owns INSERT.
+ * Does not append to storage; situation_save owns INSERT.
+ * Nested content is a deep copy: changing the caller’s object after save
+ * changes nothing stored.
  */
 export function create_situation_version_row(
   fields: SituationVersionRow,
@@ -52,7 +69,7 @@ export function create_situation_version_row(
       );
     }
   }
-  return {
+  const row: SituationVersionRow = {
     situation_id: fields.situation_id,
     version_number: fields.version_number,
     built_on_version: fields.built_on_version,
@@ -60,14 +77,19 @@ export function create_situation_version_row(
     idempotency_key: fields.idempotency_key,
     written_by: fields.written_by,
     change_kind: fields.change_kind,
-    causer_person_id: fields.causer_person_id,
-    numbers_first_recorded: [...fields.numbers_first_recorded],
+    belongs_to_person_id: fields.belongs_to_person_id,
+    caused_by: deep_copy_json(fields.caused_by),
+    numbers_first_recorded: deep_copy_json(fields.numbers_first_recorded),
     why: fields.why,
     when: fields.when,
     where_the_work_stands: fields.where_the_work_stands,
-    partners: { ...fields.partners },
-    payload: { ...fields.payload },
+    partners: deep_copy_json(fields.partners),
+    payload: deep_copy_json(fields.payload),
   };
+  if (fields.team !== undefined) {
+    row.team = fields.team;
+  }
+  return row;
 }
 
 export function version_row_has_minimum_spec_fields(

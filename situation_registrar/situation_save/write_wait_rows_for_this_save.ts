@@ -7,7 +7,7 @@ import {
   PARTNER_WAIT_ADD_SET,
   PARTNER_WAIT_CANCEL_SET,
 } from "./change_kind_hearer_map";
-import type { SituationSaveTransaction } from "../situation_store/situation_store_for_save";
+import type { SituationSaveTransaction } from "../situation_store/situation_store_sqlite";
 
 export type WriteWaitRowsInput = {
   checked_write: SituationWriteRequest;

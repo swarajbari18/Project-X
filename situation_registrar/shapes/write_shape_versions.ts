@@ -1,6 +1,6 @@
 /** Protocol versions this registrar code understands for a situation write body. */
-export const CURRENT_SITUATION_WRITE_SHAPE_VERSION = 2;
-export const PREVIOUS_SITUATION_WRITE_SHAPE_VERSION = 1;
+export const CURRENT_SITUATION_WRITE_SHAPE_VERSION = 3;
+export const PREVIOUS_SITUATION_WRITE_SHAPE_VERSION = 2;
 
 export function situation_write_shape_version_is_accepted_by_new_code(
   shape_version: number,

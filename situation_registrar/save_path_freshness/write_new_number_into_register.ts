@@ -24,15 +24,16 @@ export type WriteNewNumberIntoRegisterResult =
  * Does not own full register module APIs; does not update business index;
  * does not merge situations or person ids.
  */
-export function write_new_number_into_register(
+export async function write_new_number_into_register(
   input: WriteNewNumberIntoRegisterInput,
-): WriteNewNumberIntoRegisterResult {
+): Promise<WriteNewNumberIntoRegisterResult> {
   for (const entry of input.numbers_first_recorded) {
     const result: BusinessRegisterWriteResult =
-      input.register.list_this_situation_under_number({
+      await input.register.list_this_situation_under_number({
         number_kind: entry.number_kind,
         number: entry.number,
         situation_id: input.situation_id,
+        source: entry.source,
       });
     if (!result.ok) {
       return {

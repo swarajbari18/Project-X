@@ -1,10 +1,12 @@
 import {
   create_refused_write_result,
-  type RefusedOrFaultWriteResult,
+  create_refused_write_result_with_rule_id,
 } from "./refuse_and_fault_result";
+import type { RefusedOrFaultWriteResult } from "./refuse_and_fault_result";
 import {
   CURRENT_SITUATION_WRITE_SHAPE_VERSION,
   situation_write_shape_version_is_accepted_by_new_code,
+  situation_write_shape_version_is_accepted_by_old_code,
 } from "./write_shape_versions";
 
 export type WrittenByPart =
@@ -19,9 +21,27 @@ export type WhereTheWorkStands =
   | "blocked"
   | "completed";
 
+/** How strong a recorded number is; a better source raises an existing row. */
+export type NumberSource = "business_system" | "person_confirmed" | "typed_only";
+
 export type NumberFirstRecorded = {
   number_kind: "order" | "incident";
   number: string;
+  source: NumberSource;
+};
+
+/** What caused a version: a person, an outside system, a time, a rule, or a claim. */
+export type CausedBy = {
+  kind:
+    | "person"
+    | "outside_system"
+    | "time"
+    | "rule"
+    | "claim_from_another_situation";
+  person_id?: string;
+  situation_id?: string;
+  request_id?: string;
+  detail?: string;
 };
 
 /**
@@ -35,7 +55,9 @@ export type SituationWriteRequest = {
   idempotency_key: string;
   written_by: WrittenByPart;
   change_kind: string;
-  causer_person_id: string;
+  caused_by: CausedBy;
+  belongs_to_person_id?: string;
+  team?: string;
   numbers_first_recorded: NumberFirstRecorded[];
   why: string;
   where_the_work_stands_after?: WhereTheWorkStands;
@@ -50,7 +72,9 @@ const ALLOWED_WRITE_BODY_KEYS = new Set([
   "idempotency_key",
   "written_by",
   "change_kind",
-  "causer_person_id",
+  "caused_by",
+  "belongs_to_person_id",
+  "team",
   "numbers_first_recorded",
   "why",
   "where_the_work_stands_after",
@@ -72,9 +96,74 @@ const WHERE_THE_WORK_STANDS_VALUES = new Set<string>([
   "completed",
 ]);
 
+const CAUSED_BY_KINDS = new Set<string>([
+  "person",
+  "outside_system",
+  "time",
+  "rule",
+  "claim_from_another_situation",
+]);
+
+const NUMBER_SOURCES = new Set<string>([
+  "business_system",
+  "person_confirmed",
+  "typed_only",
+]);
+
 export type CreateSituationWriteRequestResult =
   | { ok: true; write: SituationWriteRequest }
   | RefusedOrFaultWriteResult;
+
+function read_optional_non_empty_string(
+  record: Record<string, unknown>,
+  field: string,
+): { ok: true; value: string | undefined } | { ok: false } {
+  if (!(field in record)) {
+    return { ok: true, value: undefined };
+  }
+  const value = record[field];
+  if (typeof value !== "string" || value.length === 0) {
+    return { ok: false };
+  }
+  return { ok: true, value };
+}
+
+function read_caused_by(
+  raw: unknown,
+): { ok: true; caused_by: CausedBy } | { ok: false; detail: string } {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, detail: "caused_by must be an object naming a kind." };
+  }
+  const record = raw as Record<string, unknown>;
+  if (typeof record.kind !== "string" || !CAUSED_BY_KINDS.has(record.kind)) {
+    return {
+      ok: false,
+      detail:
+        "caused_by.kind must be person, outside_system, time, rule, or claim_from_another_situation.",
+    };
+  }
+  const caused_by: CausedBy = { kind: record.kind as CausedBy["kind"] };
+  for (const field of ["person_id", "situation_id", "request_id", "detail"] as const) {
+    if (field in record) {
+      const value = record[field];
+      if (typeof value !== "string" || value.length === 0) {
+        return {
+          ok: false,
+          detail: `caused_by.${field} must be a non-empty string when present.`,
+        };
+      }
+      caused_by[field] = value;
+    }
+  }
+  if (caused_by.kind === "claim_from_another_situation" && caused_by.situation_id === undefined) {
+    return {
+      ok: false,
+      detail:
+        "caused_by of kind claim_from_another_situation must name the sending situation_id.",
+    };
+  }
+  return { ok: true, caused_by };
+}
 
 /**
  * Named create door for a situation write request.
@@ -84,8 +173,9 @@ export function create_situation_write_request(
   raw: unknown,
 ): CreateSituationWriteRequestResult {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R36",
       "Situation write body must be a plain object.",
     );
   }
@@ -93,39 +183,46 @@ export function create_situation_write_request(
   const record = raw as Record<string, unknown>;
   for (const key of Object.keys(record)) {
     if (!ALLOWED_WRITE_BODY_KEYS.has(key)) {
-      return create_refused_write_result(
+      return create_refused_write_result_with_rule_id(
         "shape_wrong",
-        `Situation write body carries unknown field ${key}.`,
+        "R81",
+        key === "causer_person_id"
+          ? "Situation write body carries causer_person_id; the shape has caused_by and belongs_to_person_id instead."
+          : `Situation write body carries unknown field ${key}.`,
       );
     }
   }
 
   if ("shop_id" in record || "business_id" in record) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "Situation write body must not carry a shop or business id.",
     );
   }
 
   const shape_version = record.shape_version;
   if (typeof shape_version !== "number" || !Number.isInteger(shape_version)) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R82",
       "shape_version must be an integer.",
     );
   }
   if (!situation_write_shape_version_is_accepted_by_new_code(shape_version)) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       shape_version > CURRENT_SITUATION_WRITE_SHAPE_VERSION
         ? "unknown_shape_version"
         : "shape_wrong",
+      "R82",
       `shape_version ${shape_version} is not accepted by this registrar code.`,
     );
   }
 
   if (typeof record.situation_id !== "string" || record.situation_id.length === 0) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "situation_id must be a non-empty string.",
     );
   }
@@ -134,8 +231,9 @@ export function create_situation_write_request(
     !Number.isInteger(record.built_on_version) ||
     record.built_on_version < 0
   ) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "built_on_version must be a non-negative integer.",
     );
   }
@@ -143,8 +241,9 @@ export function create_situation_write_request(
     typeof record.idempotency_key !== "string" ||
     record.idempotency_key.length === 0
   ) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "idempotency_key must be a non-empty string.",
     );
   }
@@ -152,37 +251,59 @@ export function create_situation_write_request(
     typeof record.written_by !== "string" ||
     !WRITTEN_BY_PARTS.has(record.written_by)
   ) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "written_by must name a Tend part that may author a situation write.",
     );
   }
   if (typeof record.change_kind !== "string" || record.change_kind.length === 0) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "change_kind must be a non-empty string.",
     );
   }
-  if (
-    typeof record.causer_person_id !== "string" ||
-    record.causer_person_id.length === 0
-  ) {
-    return create_refused_write_result(
+
+  const caused = read_caused_by(record.caused_by);
+  if (!caused.ok) {
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
-      "causer_person_id is required on every situation write.",
+      "R81",
+      caused.detail,
     );
   }
-  if (!Array.isArray(record.numbers_first_recorded)) {
-    return create_refused_write_result(
+
+  const person = read_optional_non_empty_string(record, "belongs_to_person_id");
+  if (!person.ok) {
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
+      "belongs_to_person_id must be a non-empty string when present.",
+    );
+  }
+  const team = read_optional_non_empty_string(record, "team");
+  if (!team.ok) {
+    return create_refused_write_result_with_rule_id(
+      "shape_wrong",
+      "R5",
+      "team must be a non-empty string when present.",
+    );
+  }
+
+  if (!Array.isArray(record.numbers_first_recorded)) {
+    return create_refused_write_result_with_rule_id(
+      "shape_wrong",
+      "R81",
       "numbers_first_recorded must be a list (empty when none).",
     );
   }
   const numbers_first_recorded: NumberFirstRecorded[] = [];
   for (const entry of record.numbers_first_recorded) {
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
-      return create_refused_write_result(
+      return create_refused_write_result_with_rule_id(
         "shape_wrong",
+        "R81",
         "Each numbers_first_recorded entry must be an object.",
       );
     }
@@ -191,25 +312,39 @@ export function create_situation_write_request(
       number_entry.number_kind !== "order" &&
       number_entry.number_kind !== "incident"
     ) {
-      return create_refused_write_result(
+      return create_refused_write_result_with_rule_id(
         "shape_wrong",
+        "R81",
         "numbers_first_recorded.number_kind must be order or incident.",
       );
     }
     if (typeof number_entry.number !== "string" || number_entry.number.length === 0) {
-      return create_refused_write_result(
+      return create_refused_write_result_with_rule_id(
         "shape_wrong",
+        "R81",
         "numbers_first_recorded.number must be a non-empty string.",
+      );
+    }
+    if (
+      typeof number_entry.source !== "string" ||
+      !NUMBER_SOURCES.has(number_entry.source)
+    ) {
+      return create_refused_write_result_with_rule_id(
+        "shape_wrong",
+        "R81",
+        "numbers_first_recorded.source must be business_system, person_confirmed, or typed_only.",
       );
     }
     numbers_first_recorded.push({
       number_kind: number_entry.number_kind,
       number: number_entry.number,
+      source: number_entry.source as NumberFirstRecorded["source"],
     });
   }
   if (typeof record.why !== "string" || record.why.length === 0) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "why must be a non-empty reason tag.",
     );
   }
@@ -218,8 +353,9 @@ export function create_situation_write_request(
     typeof record.partners !== "object" ||
     Array.isArray(record.partners)
   ) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "partners must be an object.",
     );
   }
@@ -228,8 +364,9 @@ export function create_situation_write_request(
     typeof record.payload !== "object" ||
     Array.isArray(record.payload)
   ) {
-    return create_refused_write_result(
+    return create_refused_write_result_with_rule_id(
       "shape_wrong",
+      "R81",
       "payload must be an object.",
     );
   }
@@ -240,8 +377,9 @@ export function create_situation_write_request(
       typeof record.where_the_work_stands_after !== "string" ||
       !WHERE_THE_WORK_STANDS_VALUES.has(record.where_the_work_stands_after)
     ) {
-      return create_refused_write_result(
+      return create_refused_write_result_with_rule_id(
         "shape_wrong",
+        "R81",
         "where_the_work_stands_after must be running, waiting, blocked, or completed.",
       );
     }
@@ -256,12 +394,18 @@ export function create_situation_write_request(
     idempotency_key: record.idempotency_key,
     written_by: record.written_by as WrittenByPart,
     change_kind: record.change_kind,
-    causer_person_id: record.causer_person_id,
+    caused_by: caused.caused_by,
     numbers_first_recorded,
     why: record.why,
     partners: { ...(record.partners as Record<string, unknown>) },
     payload: { ...(record.payload as Record<string, unknown>) },
   };
+  if (person.value !== undefined) {
+    write.belongs_to_person_id = person.value;
+  }
+  if (team.value !== undefined) {
+    write.team = team.value;
+  }
   if (where_the_work_stands_after !== undefined) {
     write.where_the_work_stands_after = where_the_work_stands_after;
   }
@@ -280,7 +424,7 @@ export function create_situation_write_request_as_old_code(
   if (typeof shape_version !== "number" || !Number.isInteger(shape_version)) {
     return create_refused_write_result("shape_wrong");
   }
-  if (shape_version > PREVIOUS_FOR_OLD_CODE) {
+  if (!situation_write_shape_version_is_accepted_by_old_code(shape_version)) {
     return create_refused_write_result(
       "unknown_shape_version",
       "Old registrar code refuses a newer shape_version.",
@@ -288,5 +432,3 @@ export function create_situation_write_request_as_old_code(
   }
   return create_situation_write_request(raw);
 }
-
-const PREVIOUS_FOR_OLD_CODE = 1;

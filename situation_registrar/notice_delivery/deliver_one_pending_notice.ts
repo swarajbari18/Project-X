@@ -1,7 +1,7 @@
 import type { PendingNoticeRow } from "../shapes/pending_notice_row";
 import type { BusinessRegisterDoor } from "../save_path_freshness/business_register_door";
 import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
-import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_for_save";
+import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import {
   HEARER_PERSON_FILE,
   HEARER_REGISTER,
@@ -18,7 +18,7 @@ export type DeliverOnePendingNoticeInput = {
   hearer_doors: HearerDoorRegistry;
   person_file: PersonFileDoor;
   register: BusinessRegisterDoor;
-  situation_store: SituationStoreForSaveDoor;
+  situation_store: TheSituationStoreDoor;
   review?: ProductReviewRecorder;
 };
 
@@ -31,11 +31,10 @@ export type DeliverOnePendingNoticeResult =
  * Does not invent extra hearers. Does not mark delivered itself.
  * Freshness destination rows reuse person-file / register doors (idempotent).
  */
-export function deliver_one_pending_notice(
+export async function deliver_one_pending_notice(
   input: DeliverOnePendingNoticeInput,
-): DeliverOnePendingNoticeResult {
+): Promise<DeliverOnePendingNoticeResult> {
   const row = input.pending_row;
-  input.situation_store.record_notice_deliver_attempt();
 
   if (row.hearer === HEARER_PERSON_FILE) {
     return deliver_person_file_freshness(input);
@@ -54,7 +53,7 @@ export function deliver_one_pending_notice(
     notice_kind: row.notice_kind,
     hearer: row.hearer,
   };
-  const applied = door.apply_pending_notice(payload);
+  const applied = await door.apply_pending_notice(payload);
   if (!applied.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
@@ -66,9 +65,9 @@ export function deliver_one_pending_notice(
   return { ok: true, already_applied: applied.already_applied };
 }
 
-function deliver_person_file_freshness(
+async function deliver_person_file_freshness(
   input: DeliverOnePendingNoticeInput,
-): DeliverOnePendingNoticeResult {
+): Promise<DeliverOnePendingNoticeResult> {
   const row = input.pending_row;
   if (row.notice_kind !== NOTICE_KIND_CAUSER_PERSON_FILE_FRESHNESS) {
     return { ok: false, reason: "hearer_apply_failed" };
@@ -80,11 +79,24 @@ function deliver_person_file_freshness(
   if (version === undefined) {
     return { ok: false, reason: "version_row_missing" };
   }
-  const written = write_version_into_person_file({
-    person_id: version.causer_person_id,
+  const written = await write_version_into_person_file({
+    person_id: version.belongs_to_person_id,
     situation_id: row.situation_id,
     version_number: row.version_number,
     person_file: input.person_file,
+    kind_of_last_change: version.change_kind,
+    status: version.where_the_work_stands,
+    last_movement_time: version.when,
+    numbers: version.numbers_first_recorded,
+    waits: input.situation_store
+      .list_open_wait_rows(row.situation_id)
+      .map((wait) => wait.wait_id),
+    questions_asked_of_this_person: [],
+    current_understanding: input.situation_store.read_current_understanding(
+      row.situation_id,
+    ),
+    closed_or_open:
+      version.where_the_work_stands === "completed" ? "closed" : "open",
   });
   if (!written.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
@@ -97,9 +109,9 @@ function deliver_person_file_freshness(
   return { ok: true, already_applied: written.already_held };
 }
 
-function deliver_register_freshness(
+async function deliver_register_freshness(
   input: DeliverOnePendingNoticeInput,
-): DeliverOnePendingNoticeResult {
+): Promise<DeliverOnePendingNoticeResult> {
   const row = input.pending_row;
   if (row.notice_kind !== NOTICE_KIND_REGISTER_NUMBER_FRESHNESS) {
     return { ok: false, reason: "hearer_apply_failed" };
@@ -111,7 +123,7 @@ function deliver_register_freshness(
   if (version === undefined) {
     return { ok: false, reason: "version_row_missing" };
   }
-  const written = write_new_number_into_register({
+  const written = await write_new_number_into_register({
     situation_id: row.situation_id,
     numbers_first_recorded: version.numbers_first_recorded,
     register: input.register,
