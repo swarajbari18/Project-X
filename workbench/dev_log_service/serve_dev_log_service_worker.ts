@@ -124,3 +124,4 @@ export default {
 };
 
 export { Tier1RunStoreDurableObject } from "../run_store/tier_1_run_store_durable_object";
+export { CodeOfOneBuildDurableObject } from "../run_store/code_of_one_build_durable_object";

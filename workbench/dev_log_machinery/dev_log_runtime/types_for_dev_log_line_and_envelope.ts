@@ -70,12 +70,50 @@ export type DevLogValuePiece = {
 };
 
 /**
+ * One function of one build's code record: keyed by its file, function name, class name and
+ * start line, holding the line where it ends (low_level_spec.md :776).
+ */
+export type DevLogCodeRecordFunctionRow = {
+  file: string;
+  function_name: string;
+  class_name: string;
+  start_line: number;
+  end_line: number;
+};
+
+/** One piece of one start-up value's text, copied by table 1.3 and hidden by DL30 (DL38). */
+export type DevLogStartupValuePiece = {
+  name: string;
+  text: string;
+  piece: number;
+  pieces: number;
+};
+
+/**
+ * The code record part one delivery carries: one file of one build (DL38, :776). The file text
+ * and each start-up value travel in pieces of their own (`file_text_piece` of `file_text_pieces`
+ * when it carries a file text; a start-up value names its own place), so a large text is never cut
+ * inside a character and one delivery stays within 2 MiB (DL15).
+ */
+export type DevLogCodeRecordPart = {
+  build: string;
+  file: string;
+  file_text: string;
+  file_text_piece: number;
+  file_text_pieces: number;
+  functions: DevLogCodeRecordFunctionRow[];
+  places: DevLogPlaceRow[];
+  startup_values: DevLogStartupValuePiece[];
+};
+
+/**
  * One delivery to the dev log service. `wire_version` is 2 from piece 10.2. `recording` names the
  * run; `build`, `part` and `program` name the build and the sending isolate; `places` carries the
  * place rows this delivery's lines use; `hangs_under` is where this program's first call hangs
  * under the calling program; `delivery_number` counts deliveries in one program's run;
  * `values` carries each different stored value once per program, as pieces; `dropped_before`
- * says how many lines were dropped and why (DL39); `last` closes the run.
+ * says how many lines were dropped and why (DL39); `last` closes the run; `code_record` carries
+ * one file of the build's code record when the service said it is not kept (DL38).
  */
 export type DevLogBatchEnvelope = {
   wire_version: 2;
@@ -90,6 +128,7 @@ export type DevLogBatchEnvelope = {
   values: DevLogValuePiece[];
   dropped_before?: { how_many_lines: number; why: string };
   last?: { lines_made: number };
+  code_record?: DevLogCodeRecordPart;
 };
 
 /** What the dev log service answers when it accepted a delivery. */
@@ -98,6 +137,8 @@ export type BatchAcceptanceBody = {
   which_watched_recording_tier: WhichWatchedRecordingTier;
   recording_key_for_tier_1?: string;
   ephemeral_watch_key?: string;
+  /** True when the service holds the code record of the delivery's build (:756). */
+  code_record_of_this_build_is_kept: boolean;
   warnings?: string[];
 };
 

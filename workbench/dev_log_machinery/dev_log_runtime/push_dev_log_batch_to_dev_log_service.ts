@@ -1,10 +1,18 @@
 import type {
   BatchAcceptanceBody,
   DevLogBatchEnvelope,
+  DevLogCodeRecordFunctionRow,
+  DevLogCodeRecordPart,
   DevLogLineRow,
   DevLogValuePiece,
 } from "./types_for_dev_log_line_and_envelope";
 import { keep_a_text_as_a_stored_value } from "./copy_a_value_for_a_line";
+import {
+  copy_the_startup_values_not_sent_yet,
+  mark_these_startup_values_sent,
+  read_the_code_record_of_this_program,
+  remember_the_texts_of_values_being_sent,
+} from "./keep_the_code_record_of_this_program";
 
 export type DevLogServiceBindingEnv = {
   DEV_LOG_SERVICE: { fetch: typeof fetch };
@@ -336,12 +344,18 @@ function whether_response_is_logging_accept(response: Response): boolean {
   return contentType.includes("application/json");
 }
 
+/** What one delivery's answer said: accepted, and whether the build's code record is kept. */
+type OneDeliveryAnswer = {
+  whether_accepted: boolean;
+  whether_the_code_record_is_kept: boolean | undefined;
+};
+
 /**
  * One delivery through the private door: the service binding is the named entrypoint
  * `ReceiveDevLogLines` (DL35), so the request carries the delivery and nothing decides by its
  * path. The open address of the service never accepts a delivery (T14).
  */
-async function post_once(env: DevLogServiceBindingEnv, envelope: DevLogBatchEnvelope): Promise<boolean> {
+async function post_once(env: DevLogServiceBindingEnv, envelope: DevLogBatchEnvelope): Promise<OneDeliveryAnswer> {
   const request = new Request("https://dev-log-service.internal/", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -349,32 +363,220 @@ async function post_once(env: DevLogServiceBindingEnv, envelope: DevLogBatchEnve
   });
   const response = await env.DEV_LOG_SERVICE.fetch(request);
   if (!whether_response_is_logging_accept(response)) {
-    return false;
+    return { whether_accepted: false, whether_the_code_record_is_kept: undefined };
   }
   try {
     const body = (await response.json()) as BatchAcceptanceBody;
-    return typeof body.accepted_line_count === "number";
+    return {
+      whether_accepted: typeof body.accepted_line_count === "number",
+      whether_the_code_record_is_kept:
+        typeof body.code_record_of_this_build_is_kept === "boolean"
+          ? body.code_record_of_this_build_is_kept
+          : undefined,
+    };
   } catch {
-    return false;
+    return { whether_accepted: false, whether_the_code_record_is_kept: undefined };
   }
 }
 
-/** Sends one delivery; when that fails for any reason sends it once more; false after the second failure. */
+/** Sends one delivery; when that fails for any reason sends it once more; the last answer, or nothing. */
 async function push_one_delivery_with_one_retry(
   env: DevLogServiceBindingEnv,
   delivery: DevLogBatchEnvelope,
   most_tries: number,
-): Promise<boolean> {
+): Promise<OneDeliveryAnswer | undefined> {
+  let last_answer: OneDeliveryAnswer | undefined;
   for (let attempt = 1; attempt <= most_tries; attempt += 1) {
     try {
-      if (await post_once(env, delivery)) {
-        return true;
+      last_answer = await post_once(env, delivery);
+      if (last_answer.whether_accepted) {
+        return last_answer;
       }
     } catch {
       // Tried again below, then given up on.
     }
   }
-  return false;
+  return last_answer;
+}
+
+/** One file of the build's code record, gathered from the static record and the start-up values. */
+type OneFileInTheCodeRecord = {
+  file: string;
+  file_text: string;
+  functions: DevLogCodeRecordFunctionRow[];
+  startup_values: Array<{ name: string; text: string }>;
+};
+
+/**
+ * The code record's own deliveries (DL38, push module): file by file, each within 2 MiB, in order
+ * behind the lines. A file's file text and each start-up value are cut into pieces that fit
+ * (DL15); functions and places are packed as many per delivery as fit. The record is only sent
+ * when the service said it is not kept, so the caller decides that first.
+ */
+function the_code_record_deliveries_of_this_program(
+  envelope: DevLogBatchEnvelope,
+  first_delivery_number: number,
+): DevLogBatchEnvelope[] {
+  const record = read_the_code_record_of_this_program();
+  const record_is_of_this_build = record !== undefined && record.build === envelope.build;
+  const files = new Map<string, OneFileInTheCodeRecord>();
+  const file_for = (file: string): OneFileInTheCodeRecord => {
+    let one = files.get(file);
+    if (!one) {
+      one = { file, file_text: "", functions: [], startup_values: [] };
+      files.set(file, one);
+    }
+    return one;
+  };
+  if (record && record_is_of_this_build) {
+    for (const row of record.file_texts) {
+      file_for(row.file).file_text = row.text;
+    }
+    for (const row of record.functions) {
+      file_for(row.file).functions.push(row);
+    }
+  }
+  for (const value of copy_the_startup_values_not_sent_yet()) {
+    file_for(value.file).startup_values.push({ name: value.name, text: value.text });
+  }
+  if (files.size === 0) {
+    return [];
+  }
+
+  const deliveries: DevLogBatchEnvelope[] = [];
+  let delivery_number = first_delivery_number;
+  const push_part = (part: DevLogCodeRecordPart): void => {
+    deliveries.push({
+      ...envelope,
+      lines: [],
+      values: [],
+      places: [],
+      dropped_before: undefined,
+      last: undefined,
+      delivery_number,
+      code_record: part,
+    });
+    delivery_number += 1;
+  };
+  const an_empty_part = (file: string): DevLogCodeRecordPart => ({
+    build: envelope.build,
+    file,
+    file_text: "",
+    file_text_piece: 0,
+    file_text_pieces: 0,
+    functions: [],
+    places: [],
+    startup_values: [],
+  });
+  const the_delivery_fits = (part: DevLogCodeRecordPart): boolean =>
+    utf8_bytes_of(
+      JSON.stringify({ ...envelope, lines: [], values: [], places: [], code_record: part }),
+    ) <=
+    MOST_UTF8_BYTES_IN_THE_BODY_OF_ONE_DELIVERY - 64 * 1024;
+
+  let whether_the_first_file = true;
+  for (const held of files.values()) {
+    const text_pieces = cut_a_value_text_into_pieces_that_fit(held.file_text);
+    text_pieces.forEach((text, index) => {
+      push_part({
+        ...an_empty_part(held.file),
+        file_text: text,
+        file_text_piece: index,
+        file_text_pieces: text_pieces.length,
+      });
+    });
+    for (const value of held.startup_values) {
+      const value_pieces = cut_a_value_text_into_pieces_that_fit(value.text);
+      value_pieces.forEach((text, index) => {
+        push_part({
+          ...an_empty_part(held.file),
+          startup_values: [{ name: value.name, text, piece: index, pieces: value_pieces.length }],
+        });
+      });
+    }
+    const push_rows_in_deliveries_that_fit = (
+      rows: Array<DevLogCodeRecordFunctionRow | DevLogBatchEnvelope["places"][number]>,
+      put: (part: DevLogCodeRecordPart, chunk: typeof rows) => void,
+    ): void => {
+      let chunk: typeof rows = [];
+      for (const row of rows) {
+        const part = an_empty_part(held.file);
+        put(part, [...chunk, row]);
+        if (chunk.length > 0 && !the_delivery_fits(part)) {
+          const full = an_empty_part(held.file);
+          put(full, chunk);
+          push_part(full);
+          chunk = [row];
+        } else {
+          chunk.push(row);
+        }
+      }
+      if (chunk.length > 0) {
+        const part = an_empty_part(held.file);
+        put(part, chunk);
+        push_part(part);
+      }
+    };
+    push_rows_in_deliveries_that_fit(held.functions, (part, chunk) => {
+      part.functions = chunk as DevLogCodeRecordFunctionRow[];
+    });
+    if (whether_the_first_file && record && record_is_of_this_build) {
+      // The places are one build's, not one file's: they travel with the first file's record.
+      push_rows_in_deliveries_that_fit([...record.places], (part, chunk) => {
+        part.places = chunk as DevLogBatchEnvelope["places"];
+      });
+    }
+    whether_the_first_file = false;
+  }
+  return deliveries;
+}
+
+/**
+ * Which pieces of each start-up value were accepted, across the record deliveries of one push.
+ * A value in several pieces counts as kept only when every piece of it was accepted; a piece
+ * whose delivery was given up leaves the value unsent, so it is sent again.
+ */
+type StartupValuePiecesAccepted = Map<string, { pieces: number; accepted: Set<number> }>;
+
+function note_the_startup_value_pieces_of_one_record_delivery(
+  pieces_accepted: StartupValuePiecesAccepted,
+  part: DevLogCodeRecordPart | undefined,
+  whether_accepted: boolean,
+): void {
+  if (!part) {
+    return;
+  }
+  for (const value of part.startup_values) {
+    const key = `${part.file}\u0000${value.name}`;
+    const held = pieces_accepted.get(key) ?? { pieces: value.pieces, accepted: new Set<number>() };
+    held.pieces = Math.max(held.pieces, value.pieces);
+    if (whether_accepted) {
+      held.accepted.add(value.piece);
+    }
+    pieces_accepted.set(key, held);
+  }
+}
+
+/** Marks a start-up value sent only when every one of its pieces was accepted. */
+function mark_the_startup_values_whose_every_piece_was_accepted(
+  pieces_accepted: StartupValuePiecesAccepted,
+): void {
+  const whole: Array<{ file: string; name: string }> = [];
+  for (const [key, held] of pieces_accepted) {
+    let every_piece = true;
+    for (let piece = 0; piece < held.pieces; piece += 1) {
+      if (!held.accepted.has(piece)) {
+        every_piece = false;
+        break;
+      }
+    }
+    if (!every_piece) {
+      continue;
+    }
+    const [file, name] = key.split("\u0000");
+    whole.push({ file: file ?? "", name: name ?? "" });
+  }
+  mark_these_startup_values_sent(whole);
 }
 
 export type WhatAPushDelivered = {
@@ -411,6 +613,9 @@ export async function push_dev_log_batch_in_deliveries_and_say_which_lines_were_
     };
   }
   const most_tries = Math.max(1, options.most_tries_per_delivery ?? 2);
+  // Every value that travels in this push is kept by its number: a start-up value copied later
+  // in this push can then resolve a mark whose text was already sent.
+  remember_the_texts_of_values_being_sent(envelope.values ?? []);
   const lines_that_were_accepted: DevLogLineRow[] = [];
   const lines_that_were_given_up: DevLogLineRow[] = [];
   const value_numbers_seen = new Set<number>();
@@ -422,11 +627,17 @@ export async function push_dev_log_batch_in_deliveries_and_say_which_lines_were_
   };
   let deliveries_tried = 0;
   let accepted_every_delivery = true;
+  /** The last answer that said anything about the build's code record (:756). */
+  let the_code_record_is_kept: boolean | undefined;
   try {
     for (const delivery of split_a_dev_log_batch_into_deliveries_that_each_fit(envelope)) {
       deliveries_tried += 1;
       see_the_values_of(delivery);
-      if (await push_one_delivery_with_one_retry(env, delivery, most_tries)) {
+      const answer = await push_one_delivery_with_one_retry(env, delivery, most_tries);
+      if (answer?.whether_the_code_record_is_kept !== undefined) {
+        the_code_record_is_kept = answer.whether_the_code_record_is_kept;
+      }
+      if (answer?.whether_accepted) {
         lines_that_were_accepted.push(...delivery.lines);
       } else {
         accepted_every_delivery = false;
@@ -435,6 +646,25 @@ export async function push_dev_log_batch_in_deliveries_and_say_which_lines_were_
           value_numbers_of_given_up_deliveries.add(piece.value_number);
         }
       }
+    }
+    // DL38: when the answer says the build's code record is not kept, the record is sent too,
+    // in deliveries of its own, file by file, each within 2 MiB, in order behind the lines.
+    // When the answer says it is kept, nothing is sent.
+    if (the_code_record_is_kept === false) {
+      const startup_value_pieces_accepted: StartupValuePiecesAccepted = new Map();
+      for (const record_delivery of the_code_record_deliveries_of_this_program(
+        envelope,
+        envelope.delivery_number + deliveries_tried,
+      )) {
+        deliveries_tried += 1;
+        const answer = await push_one_delivery_with_one_retry(env, record_delivery, most_tries);
+        note_the_startup_value_pieces_of_one_record_delivery(
+          startup_value_pieces_accepted,
+          record_delivery.code_record,
+          answer?.whether_accepted === true,
+        );
+      }
+      mark_the_startup_values_whose_every_piece_was_accepted(startup_value_pieces_accepted);
     }
   } catch {
     // A delivery cut short leaves its values unaccepted: they count as not sent, and are sent again.

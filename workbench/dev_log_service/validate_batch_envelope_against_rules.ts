@@ -20,7 +20,21 @@ const DELIVERY_KEYS = new Set([
   "values",
   "dropped_before",
   "last",
+  "code_record",
 ]);
+
+const CODE_RECORD_KEYS = new Set([
+  "build",
+  "file",
+  "file_text",
+  "file_text_piece",
+  "file_text_pieces",
+  "functions",
+  "places",
+  "startup_values",
+]);
+
+const STARTUP_VALUE_KEYS = new Set(["name", "text", "piece", "pieces"]);
 
 const RECORDING_KEYS = new Set([
   "which_watched_recording_tier",
@@ -186,6 +200,39 @@ export function validate_batch_envelope_against_rules(
     }
     if (!is_a_whole_number(place.place_number) || place.place_number < 1) {
       return { ok: false, reason: "place row has no place number" };
+    }
+  }
+  if (raw.code_record !== undefined) {
+    const part = raw.code_record as Record<string, unknown>;
+    if (!has_only_keys(part, CODE_RECORD_KEYS)) {
+      return { ok: false, reason: "code record part has unknown keys" };
+    }
+    if (typeof part.build !== "string" || typeof part.file !== "string") {
+      return { ok: false, reason: "code record part is missing its build or file" };
+    }
+    if (
+      typeof part.file_text !== "string" ||
+      !is_a_whole_number(part.file_text_piece) ||
+      !is_a_whole_number(part.file_text_pieces) ||
+      (part.file_text_pieces as number) < 0 ||
+      (part.file_text_piece as number) < 0 ||
+      ((part.file_text_pieces as number) === 0 && (part.file_text_piece as number) !== 0)
+    ) {
+      return { ok: false, reason: "code record part is missing its file text pieces" };
+    }
+    if (!Array.isArray(part.functions) || !Array.isArray(part.places) || !Array.isArray(part.startup_values)) {
+      return { ok: false, reason: "code record part is missing its functions, places or start-up values" };
+    }
+    for (const value of part.startup_values) {
+      if (
+        !has_only_keys(value, STARTUP_VALUE_KEYS) ||
+        typeof (value as Record<string, unknown>).name !== "string" ||
+        typeof (value as Record<string, unknown>).text !== "string" ||
+        !is_a_whole_number((value as Record<string, unknown>).piece) ||
+        !is_a_whole_number((value as Record<string, unknown>).pieces)
+      ) {
+        return { ok: false, reason: "start-up value piece is incomplete" };
+      }
     }
   }
   return { ok: true };

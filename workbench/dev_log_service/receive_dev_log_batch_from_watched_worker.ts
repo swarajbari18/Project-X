@@ -5,8 +5,10 @@ import {
 import { build_batch_acceptance_response } from "./build_batch_acceptance_response";
 import { enforce_active_profile_for_scratch } from "./enforce_active_profile_for_scratch";
 import {
+  append_the_code_record_to_ephemeral_bucket,
   append_tier_2_line_rows_to_ephemeral_bucket,
   bytes_kept_by_ephemeral_bucket,
+  whether_the_ephemeral_bucket_keeps_the_code_record_of,
 } from "./ephemeral_scratch_buffer/append_tier_2_line_rows_to_ephemeral_bucket";
 import {
   record_ephemeral_watch_key_for_poll_discovery,
@@ -14,10 +16,15 @@ import {
 } from "./record_ephemeral_watch_key_for_poll_discovery";
 import { validate_batch_envelope_against_rules } from "./validate_batch_envelope_against_rules";
 import { bundled_profile_config_for_id } from "../config/profile_configs_bundled_beside_jsonc_for_worker";
-import type { DevLogBatchEnvelope } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
+import type {
+  DevLogBatchEnvelope,
+  DevLogCodeRecordPart,
+} from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 
 export type DevLogServiceReceiveEnv = {
   RUN_STORE: DurableObjectNamespace;
+  /** The code record store of one build each; absent where the service is run without it. */
+  CODE_RECORD_OF_ONE_BUILD?: DurableObjectNamespace;
   WORKBENCH_ACTIVE_PROFILE?: string;
   /** Set only by a gate row's own start command, to switch one product fault on. Never set for a watched run. */
   WORKBENCH_GATE_FAULT_FOR_ONE_ROW?: string;
@@ -76,6 +83,35 @@ function say_when_the_kept_ending_is_one_the_workbench_does_not_know(
 }
 
 /**
+ * Keeps one delivery's code record part in the code-record object of its build, and says
+ * whether the service holds that build's record. The object is named by build id, and the
+ * service asks it only when the delivery does not carry the record (:775, :776).
+ */
+async function keep_the_code_record_of_one_build(
+  env: DevLogServiceReceiveEnv,
+  build: string,
+  part: DevLogCodeRecordPart | undefined,
+): Promise<boolean> {
+  if (!env.CODE_RECORD_OF_ONE_BUILD) {
+    // No code record store is bound here (a gate Worker that does not declare it): the service
+    // cannot hold a record, and says so.
+    return false;
+  }
+  const id = env.CODE_RECORD_OF_ONE_BUILD.idFromName(build);
+  const stub = env.CODE_RECORD_OF_ONE_BUILD.get(id);
+  const answer = await stub.fetch("https://code-record/keep_the_code_record_of_one_build", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ build, part }),
+  });
+  if (!answer.ok) {
+    return false;
+  }
+  const body = (await answer.json()) as { kept?: boolean };
+  return body.kept === true;
+}
+
+/**
  * Check, then scratch profile, then store, then answer. There is no coordinator: the store
  * decides "already saved" in the same transaction as the save (DL32).
  */
@@ -84,8 +120,9 @@ export async function receive_dev_log_batch_from_watched_worker(
   envelope: DevLogBatchEnvelope,
 ): Promise<Response> {
   // A delivery may carry only value pieces: a text is sent before the line that holds its mark
-  // (DL36), so the text can fill a delivery on its own. Only a delivery with nothing is empty.
-  if (!envelope.lines.length && !(envelope.values ?? []).length) {
+  // (DL36), so the text can fill a delivery on its own. A delivery may also carry only a part
+  // of the build's code record (DL38). Only a delivery with nothing is empty.
+  if (!envelope.lines.length && !(envelope.values ?? []).length && !envelope.code_record) {
     return new Response(null, { status: 204 });
   }
   try {
@@ -107,8 +144,14 @@ export async function receive_dev_log_batch_from_watched_worker(
     if (!append.ok) {
       return new Response("tier 1 append failed", { status: 500 });
     }
+    const code_record_of_this_build_is_kept = await keep_the_code_record_of_one_build(
+      env,
+      envelope.build,
+      envelope.code_record,
+    );
     const answer = build_batch_acceptance_response(append.count, tier, {
       recording_key_for_tier_1: envelope.recording.recording_key_for_tier_1,
+      code_record_of_this_build_is_kept,
     }) as Response;
     if (append.run_closed) {
       const body = (await answer.clone().json()) as Record<string, unknown>;
@@ -127,7 +170,10 @@ export async function receive_dev_log_batch_from_watched_worker(
   // A temporary run whose bucket was deleted (its tab was closed) is answered as accepted,
   // with nothing kept and nothing listed.
   if (whether_ephemeral_watch_key_was_removed_for_good(ephemeral_watch_key)) {
-    return build_batch_acceptance_response(0, tier, { ephemeral_watch_key });
+    return build_batch_acceptance_response(0, tier, {
+      ephemeral_watch_key,
+      code_record_of_this_build_is_kept: false,
+    });
   }
   const profile = bundled_profile_config_for_id(env.WORKBENCH_ACTIVE_PROFILE ?? "laptop_quiet");
   const cap = Number(profile.maximum_temporary_line_bytes_kept_by_the_log_service ?? 64 * 1024 * 1024);
@@ -143,6 +189,15 @@ export async function receive_dev_log_batch_from_watched_worker(
     envelope.recording.trigger_words_for_temporary_run,
     envelope.part,
   );
+  // The build's code record is kept beside the bucket's places and trigger words, first write
+  // wins, and is deleted with the bucket (:775, :776).
+  if (envelope.code_record) {
+    append_the_code_record_to_ephemeral_bucket(
+      ephemeral_watch_key,
+      envelope.build,
+      envelope.code_record,
+    );
+  }
   // The key joins the poll's list only now that its lines are stored, so a poll that lists the
   // key can already read them.
   if (accepted > 0) {
@@ -156,5 +211,11 @@ export async function receive_dev_log_batch_from_watched_worker(
       recording: { ...envelope.recording, recording_key_for_tier_1: ephemeral_watch_key },
     });
   }
-  return build_batch_acceptance_response(accepted, tier, { ephemeral_watch_key });
+  return build_batch_acceptance_response(accepted, tier, {
+    ephemeral_watch_key,
+    code_record_of_this_build_is_kept: whether_the_ephemeral_bucket_keeps_the_code_record_of(
+      ephemeral_watch_key,
+      envelope.build,
+    ),
+  });
 }
