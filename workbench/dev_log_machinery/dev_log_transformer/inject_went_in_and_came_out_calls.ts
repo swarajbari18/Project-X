@@ -20,19 +20,28 @@ type MomentKind =
   | "loop_iteration"
   | "local_changed";
 
-function import_specifier_for_record_dev_log_moment(
+/**
+ * The added hook imports are written the way the original file would reach each hook, like
+ * every other import in the text the injector returns. `write_instrumented_source_tree.ts` then
+ * rewrites every relative import that leaves the consumer root (these included) so it
+ * reaches the same file from the logged copy, which sits one folder deeper. This function
+ * never decides the path the copy uses.
+ */
+function import_specifier_for_runtime_file(
+  runtime_file_without_extension: string,
   relativePath: string,
   consumerRootAbsolute: string | undefined,
 ): string {
   if (!consumerRootAbsolute) {
     const depth = relativePath.split("/").filter(Boolean).length - 1;
     const ups = depth <= 0 ? ".." : Array(depth + 1).fill("..").join("/");
-    return `${ups}/dev_log_machinery/dev_log_runtime/record_dev_log_moment`;
+    return `${ups}/dev_log_machinery/dev_log_runtime/${runtime_file_without_extension}`;
   }
   const fromDir = path.dirname(path.join(consumerRootAbsolute, relativePath));
   const target = path.join(
     WORKBENCH_PACKAGE_ROOT,
-    "dev_log_machinery/dev_log_runtime/record_dev_log_moment",
+    "dev_log_machinery/dev_log_runtime",
+    runtime_file_without_extension,
   );
   let rel = path.relative(fromDir, target).split(path.sep).join("/");
   if (!rel.startsWith(".")) {
@@ -68,66 +77,375 @@ function name_payload(function_name: string): ts.ObjectLiteralElementLike[] {
   ];
 }
 
-function wrap_block_with_went_in_came_out_and_threw(
-  body: ts.Block,
+function name_and_part_payload(
   function_name: string,
-  where_line: string,
-): ts.Block {
-  const went_in = build_record_call(
-    "function_went_in",
-    name_payload(function_name),
-    where_line,
-  );
-  const came_out = build_record_call(
-    "function_came_out",
-    name_payload(function_name),
-    where_line,
-  );
-  const threw = build_record_call(
-    "threw",
-    name_payload(function_name),
-    where_line,
-  );
-  const catch_clause = ts.factory.createCatchClause(
-    ts.factory.createVariableDeclaration(
-      ts.factory.createIdentifier("_workbench_injected_error"),
+  component_name: string,
+): ts.ObjectLiteralElementLike[] {
+  return [
+    ...name_payload(function_name),
+    ts.factory.createPropertyAssignment(
+      "part",
+      ts.factory.createStringLiteral(component_name),
     ),
-    ts.factory.createBlock(
-      [
-        threw,
-        ts.factory.createThrowStatement(
-          ts.factory.createIdentifier("_workbench_injected_error"),
-        ),
-      ],
-      true,
-    ),
-  );
-  const try_finally = ts.factory.createTryStatement(
-    ts.factory.createBlock(body.statements, true),
-    catch_clause,
-    ts.factory.createBlock([came_out], true),
-  );
-  return ts.factory.createBlock([went_in, try_finally], true);
+  ];
 }
 
-function ensure_block_body(
-  body: ts.ConciseBody,
+function whether_node_has_modifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
+  return (ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : []).some(
+    (modifier) => modifier.kind === kind,
+  );
+}
+
+function names_bound_by(name: ts.BindingName, into: Set<string>): void {
+  if (ts.isIdentifier(name)) {
+    into.add(name.text);
+    return;
+  }
+  for (const element of name.elements) {
+    if (ts.isBindingElement(element)) {
+      names_bound_by(element.name, into);
+    }
+  }
+}
+
+/**
+ * The names a body declares with `var` that are also names of a parameter. In the original
+ * function such a `var` is the parameter itself; inside an arrow closure it would be a new
+ * variable. The closure therefore takes those names as its own parameters, so `var x` there
+ * names the same value as before.
+ */
+function parameter_names_the_body_redeclares_with_var(
+  parameters: readonly ts.ParameterDeclaration[],
+  body_statements: readonly ts.Statement[],
+): string[] {
+  const parameter_names = new Set<string>();
+  for (const parameter of parameters) {
+    names_bound_by(parameter.name, parameter_names);
+  }
+  if (parameter_names.size === 0) {
+    return [];
+  }
+  const var_names = new Set<string>();
+  const look = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) {
+      return;
+    }
+    if (
+      ts.isVariableDeclarationList(node) &&
+      (node.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) === 0
+    ) {
+      for (const declaration of node.declarations) {
+        names_bound_by(declaration.name, var_names);
+      }
+    }
+    ts.forEachChild(node, look);
+  };
+  for (const statement of body_statements) {
+    look(statement);
+  }
+  return [...var_names].filter((name) => parameter_names.has(name));
+}
+
+/**
+ * Whether `node` (an `x = value` expression) is the default of an element inside a destructuring
+ * assignment target, such as `[x = 5] = list` or `({ key: x = 5 } = object)`. That `x = 5` is part
+ * of the target, not an assignment expression, so it cannot be turned into a comma expression.
+ */
+function whether_it_is_a_default_inside_a_destructuring_target(node: ts.Node): boolean {
+  const literal_is_a_target = (literal: ts.Node): boolean => {
+    let outer = literal.parent;
+    while (outer && ts.isParenthesizedExpression(outer)) {
+      literal = outer;
+      outer = outer.parent;
+    }
+    if (!outer) {
+      return false;
+    }
+    if (ts.isBinaryExpression(outer) && outer.operatorToken.kind === ts.SyntaxKind.EqualsToken && outer.left === literal) {
+      return true;
+    }
+    if ((ts.isForOfStatement(outer) || ts.isForInStatement(outer)) && outer.initializer === literal) {
+      return true;
+    }
+    return the_place_of_an_element_is_in_a_target(literal);
+  };
+  const the_place_of_an_element_is_in_a_target = (element: ts.Node): boolean => {
+    const parent = element.parent;
+    if (!parent) {
+      return false;
+    }
+    if (ts.isArrayLiteralExpression(parent)) {
+      return literal_is_a_target(parent);
+    }
+    if (ts.isSpreadElement(parent) || ts.isSpreadAssignment(parent)) {
+      return the_place_of_an_element_is_in_a_target(parent);
+    }
+    if (ts.isPropertyAssignment(parent) && parent.initializer === element) {
+      return the_place_of_an_element_is_in_a_target(parent);
+    }
+    if (ts.isShorthandPropertyAssignment(parent)) {
+      // `{ a = b = 2 }`: the `b = 2` is the value of a default, a real assignment.
+      return false;
+    }
+    if (ts.isObjectLiteralExpression(parent)) {
+      return literal_is_a_target(parent);
+    }
+    return false;
+  };
+  return the_place_of_an_element_is_in_a_target(node);
+}
+
+/**
+ * Whether a statement of a constructor calls `super(...)` for that constructor: an arrow function
+ * inside the statement counts (its `super()` is the constructor's), but a nested function, class
+ * or method does not (its `super` is its own).
+ */
+function whether_a_statement_calls_super_of_this_constructor(statement: ts.Node): boolean {
+  let found = false;
+  const look = (inner: ts.Node): void => {
+    if (found) {
+      return;
+    }
+    if (
+      ts.isFunctionDeclaration(inner) ||
+      ts.isFunctionExpression(inner) ||
+      ts.isClassDeclaration(inner) ||
+      ts.isClassExpression(inner) ||
+      ts.isMethodDeclaration(inner) ||
+      ts.isGetAccessorDeclaration(inner) ||
+      ts.isSetAccessorDeclaration(inner) ||
+      ts.isConstructorDeclaration(inner)
+    ) {
+      return;
+    }
+    if (ts.isCallExpression(inner) && inner.expression.kind === ts.SyntaxKind.SuperKeyword) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(inner, look);
+  };
+  look(statement);
+  return found;
+}
+
+function whether_node_contains(node: ts.Node, whether_it_matches: (inner: ts.Node) => boolean): boolean {
+  let found = false;
+  const look = (inner: ts.Node): void => {
+    if (found) {
+      return;
+    }
+    if (whether_it_matches(inner)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(inner, look);
+  };
+  look(node);
+  return found;
+}
+
+/**
+ * The body of a function, method, accessor or const arrow after instrumentation: one statement,
+ * `return run_call_inside_its_frame("function_went_in", { name, part }, where, () => { <the
+ * original statements> })`. The original statements run in an arrow closure, so `this`,
+ * `arguments`, `new.target` and `super` keep their meaning; an async function uses an async
+ * arrow closure and stays `async` itself. The helper opens the call, runs the closure inside
+ * the call's frame and closes the call when its work has settled.
+ */
+function build_body_that_runs_inside_its_frame(
+  original_statements: readonly ts.Statement[],
   function_name: string,
   where_line: string,
+  component_name: string,
+  whether_async: boolean,
+  parameter_names_redeclared_with_var: readonly string[] = [],
 ): ts.Block {
-  if (ts.isBlock(body)) {
-    return wrap_block_with_went_in_came_out_and_threw(
-      body,
-      function_name,
-      where_line,
+  const body_closure = ts.factory.createArrowFunction(
+    whether_async ? [ts.factory.createModifier(ts.SyntaxKind.AsyncKeyword)] : undefined,
+    undefined,
+    parameter_names_redeclared_with_var.map((name) =>
+      ts.factory.createParameterDeclaration(undefined, undefined, name),
+    ),
+    undefined,
+    ts.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+    ts.factory.createBlock([...original_statements], true),
+  );
+  const closure =
+    parameter_names_redeclared_with_var.length === 0
+      ? body_closure
+      : ts.factory.createArrowFunction(
+          undefined,
+          undefined,
+          [],
+          undefined,
+          ts.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+          ts.factory.createCallExpression(
+            ts.factory.createParenthesizedExpression(body_closure),
+            undefined,
+            parameter_names_redeclared_with_var.map((name) => ts.factory.createIdentifier(name)),
+          ),
+        );
+  return ts.factory.createBlock(
+    [
+      ts.factory.createReturnStatement(
+        ts.factory.createCallExpression(
+          ts.factory.createIdentifier("run_call_inside_its_frame"),
+          undefined,
+          [
+            ts.factory.createStringLiteral("function_went_in"),
+            ts.factory.createObjectLiteralExpression(
+              name_and_part_payload(function_name, component_name),
+            ),
+            ts.factory.createStringLiteral(where_line),
+            closure,
+          ],
+        ),
+      ),
+    ],
+    true,
+  );
+}
+
+/**
+ * The body of a generator or async generator after instrumentation. The original `function*`
+ * body moves, unchanged, into an inner function expression that is called with the outer
+ * function's `this` and `arguments`; parameter lists, default values and destructuring stay on
+ * the outer function and are evaluated as before. The outer function is a plain function that
+ * returns what `run_generator_call_inside_its_frame` returns: the generator object the
+ * original would have returned, after the call has been made.
+ */
+function build_body_of_a_generator_that_runs_inside_its_frame(
+  original_statements: readonly ts.Statement[],
+  function_name: string,
+  where_line: string,
+  component_name: string,
+  whether_async: boolean,
+  name_of_outer_function_declaration: string | undefined,
+  parameter_names_redeclared_with_var: readonly string[] = [],
+): ts.Block {
+  const inner_generator = ts.factory.createFunctionExpression(
+    whether_async ? [ts.factory.createModifier(ts.SyntaxKind.AsyncKeyword)] : undefined,
+    ts.factory.createToken(ts.SyntaxKind.AsteriskToken),
+    undefined,
+    undefined,
+    parameter_names_redeclared_with_var.map((name) =>
+      ts.factory.createParameterDeclaration(undefined, undefined, name),
+    ),
+    undefined,
+    ts.factory.createBlock([...original_statements], true),
+  );
+  const make_the_generator_object = ts.factory.createArrowFunction(
+    undefined,
+    undefined,
+    [],
+    undefined,
+    ts.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+    ts.factory.createCallExpression(
+      ts.factory.createPropertyAccessExpression(
+        ts.factory.createParenthesizedExpression(inner_generator),
+        "apply",
+      ),
+      undefined,
+      [
+        ts.factory.createThis(),
+        parameter_names_redeclared_with_var.length === 0
+          ? ts.factory.createIdentifier("arguments")
+          : ts.factory.createArrayLiteralExpression(
+              parameter_names_redeclared_with_var.map((name) => ts.factory.createIdentifier(name)),
+            ),
+      ],
+    ),
+  );
+  return ts.factory.createBlock(
+    [
+      ts.factory.createReturnStatement(
+        ts.factory.createCallExpression(
+          ts.factory.createIdentifier("run_generator_call_inside_its_frame"),
+          undefined,
+          [
+            ts.factory.createStringLiteral("function_went_in"),
+            ts.factory.createObjectLiteralExpression(
+              name_and_part_payload(function_name, component_name),
+            ),
+            ts.factory.createStringLiteral(where_line),
+            make_the_generator_object,
+            ...(name_of_outer_function_declaration
+              ? [ts.factory.createIdentifier(name_of_outer_function_declaration)]
+              : []),
+          ],
+        ),
+      ),
+    ],
+    true,
+  );
+}
+
+function without_the_async_modifier(
+  node: ts.FunctionDeclaration | ts.MethodDeclaration,
+): ts.ModifierLike[] | undefined {
+  const kept = (node.modifiers ?? []).filter(
+    (modifier) => modifier.kind !== ts.SyntaxKind.AsyncKeyword,
+  );
+  return kept.length > 0 ? kept : undefined;
+}
+
+/**
+ * Whether the body reads `arguments` of the function it belongs to. A nested function, method,
+ * accessor or class has an `arguments` of its own and is not searched; an arrow function has
+ * none, so it is searched.
+ */
+function whether_a_body_reads_the_arguments_of_its_own_function(body: ts.Node): boolean {
+  let found = false;
+  const look = (inner: ts.Node): void => {
+    if (found) {
+      return;
+    }
+    if (
+      ts.isFunctionDeclaration(inner) ||
+      ts.isFunctionExpression(inner) ||
+      ts.isClassDeclaration(inner) ||
+      ts.isClassExpression(inner) ||
+      ts.isMethodDeclaration(inner) ||
+      ts.isGetAccessorDeclaration(inner) ||
+      ts.isSetAccessorDeclaration(inner) ||
+      ts.isConstructorDeclaration(inner)
+    ) {
+      return;
+    }
+    if (ts.isIdentifier(inner) && inner.text === "arguments") {
+      found = true;
+      return;
+    }
+    ts.forEachChild(inner, look);
+  };
+  look(body);
+  return found;
+}
+
+/**
+ * A generator whose body redeclares a parameter with `var` runs its body in an inner function
+ * that is handed those parameters; the inner function then has no way to see the outer
+ * `arguments`. Such a generator that also reads `arguments` is stopped at compile time rather
+ * than instrumented wrongly.
+ */
+function refuse_a_generator_that_cannot_keep_its_arguments(
+  parameter_names_redeclared_with_var: readonly string[],
+  body: ts.Block,
+  relativePath: string,
+  where_line: string,
+): void {
+  if (
+    parameter_names_redeclared_with_var.length > 0 &&
+    whether_a_body_reads_the_arguments_of_its_own_function(body)
+  ) {
+    throw new Error(
+      `${relativePath}:${where_line}: a generator that redeclares a parameter with var and also reads arguments cannot be instrumented without changing what it does.`,
     );
   }
-  const return_stmt = ts.factory.createReturnStatement(body);
-  return wrap_block_with_went_in_came_out_and_threw(
-    ts.factory.createBlock([return_stmt], true),
-    function_name,
-    where_line,
-  );
+}
+
+function ensure_block_statements(body: ts.ConciseBody): readonly ts.Statement[] {
+  return ts.isBlock(body) ? body.statements : [ts.factory.createReturnStatement(body)];
 }
 
 function line_of(sourceFile: ts.SourceFile, node: ts.Node): string {
@@ -145,8 +463,14 @@ function line_of(sourceFile: ts.SourceFile, node: ts.Node): string {
 export function inject_went_in_and_came_out_calls(
   relativePath: string,
   sourceText: string,
-  options?: { consumer_root_absolute?: string },
+  options: { consumer_root_absolute?: string; component_name: string },
 ): string {
+  const component_name = options?.component_name;
+  if (typeof component_name !== "string" || component_name.trim() === "") {
+    throw new Error(
+      `inject_went_in_and_came_out_calls needs the component_name of the watched program (read from its workbench.toml) to write as the part of every call; none was given for ${relativePath}.`,
+    );
+  }
   const sourceFile = ts.createSourceFile(
     relativePath,
     sourceText,
@@ -155,6 +479,8 @@ export function inject_went_in_and_came_out_calls(
     ts.ScriptKind.TS,
   );
   let instrumented = false;
+  /** A generator method that uses `super` keeps its body as a method of the class; this is where it is added beside the plain method. */
+  const inner_members_to_add_beside = new Map<ts.Node, ts.MethodDeclaration>();
 
   const transformer: ts.TransformerFactory<ts.SourceFile> = (context) => {
     const visit: ts.Visitor = (node) => {
@@ -329,7 +655,8 @@ export function inject_went_in_and_came_out_calls(
       if (
         ts.isBinaryExpression(node) &&
         node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        ts.isIdentifier(node.left)
+        ts.isIdentifier(node.left) &&
+        !whether_it_is_a_default_inside_a_destructuring_target(node)
       ) {
         instrumented = true;
         const visited_right = ts.visitNode(
@@ -356,7 +683,12 @@ export function inject_went_in_and_came_out_calls(
             ts.factory.createStringLiteral(where_line),
           ],
         );
-        return ts.factory.createCommaListExpression([assign, local]);
+        // The expression keeps the value an assignment has: the value now held by the name.
+        return ts.factory.createCommaListExpression([
+          assign,
+          local,
+          ts.factory.createIdentifier(node.left.text),
+        ]);
       }
 
       const visited = ts.visitEachChild(node, visit, context);
@@ -368,6 +700,32 @@ export function inject_went_in_and_came_out_calls(
         ts.isBlock(visited.body)
       ) {
         instrumented = true;
+        const whether_async = whether_node_has_modifier(visited, ts.SyntaxKind.AsyncKeyword);
+        const redeclared = parameter_names_the_body_redeclares_with_var(
+          visited.parameters,
+          visited.body.statements,
+        );
+        if (visited.asteriskToken) {
+          refuse_a_generator_that_cannot_keep_its_arguments(redeclared, visited.body, relativePath, where_line);
+          return ts.factory.updateFunctionDeclaration(
+            visited,
+            without_the_async_modifier(visited),
+            undefined,
+            visited.name,
+            visited.typeParameters,
+            visited.parameters,
+            visited.type,
+            build_body_of_a_generator_that_runs_inside_its_frame(
+              visited.body.statements,
+              visited.name.text,
+              where_line,
+              component_name,
+              whether_async,
+              visited.name.text,
+              redeclared,
+            ),
+          );
+        }
         return ts.factory.updateFunctionDeclaration(
           visited,
           visited.modifiers,
@@ -376,10 +734,13 @@ export function inject_went_in_and_came_out_calls(
           visited.typeParameters,
           visited.parameters,
           visited.type,
-          wrap_block_with_went_in_came_out_and_threw(
-            visited.body,
+          build_body_that_runs_inside_its_frame(
+            visited.body.statements,
             visited.name.text,
             where_line,
+            component_name,
+            whether_async,
+            redeclared,
           ),
         );
       }
@@ -391,6 +752,109 @@ export function inject_went_in_and_came_out_calls(
       ) {
         instrumented = true;
         const method_name = visited.name.getText(sourceFile);
+        const whether_async = whether_node_has_modifier(visited, ts.SyntaxKind.AsyncKeyword);
+        const redeclared = parameter_names_the_body_redeclares_with_var(
+          visited.parameters,
+          visited.body.statements,
+        );
+        if (visited.asteriskToken) {
+          const uses_super = whether_node_contains(
+            visited.body,
+            (inner) => inner.kind === ts.SyntaxKind.SuperKeyword,
+          );
+          if (uses_super) {
+            // `super` only works in a method of the class itself, so the original generator
+            // method stays a method of that class under a key of its own, and the plain method
+            // under the original name calls it.
+            const key = ts.factory.createComputedPropertyName(
+              ts.factory.createCallExpression(
+                ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier("Symbol"), "for"),
+                undefined,
+                [ts.factory.createStringLiteral(`workbench_generator_body:${component_name}:${relativePath}:${method_name}:${where_line}`)],
+              ),
+            );
+            const rest_of_the_arguments = "workbench_arguments";
+            const inner_method = ts.factory.createMethodDeclaration(
+              visited.modifiers,
+              visited.asteriskToken,
+              key,
+              undefined,
+              visited.typeParameters,
+              visited.parameters,
+              visited.type,
+              visited.body,
+            );
+            const make_the_generator_object = ts.factory.createArrowFunction(
+              undefined,
+              undefined,
+              [],
+              undefined,
+              ts.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+              ts.factory.createCallExpression(
+                ts.factory.createElementAccessExpression(ts.factory.createThis(), key.expression),
+                undefined,
+                [ts.factory.createSpreadElement(ts.factory.createIdentifier(rest_of_the_arguments))],
+              ),
+            );
+            const outer_method = ts.factory.updateMethodDeclaration(
+              visited,
+              without_the_async_modifier(visited),
+              undefined,
+              visited.name,
+              visited.questionToken,
+              visited.typeParameters,
+              [
+                ts.factory.createParameterDeclaration(
+                  undefined,
+                  ts.factory.createToken(ts.SyntaxKind.DotDotDotToken),
+                  rest_of_the_arguments,
+                ),
+              ],
+              visited.type,
+              ts.factory.createBlock(
+                [
+                  ts.factory.createReturnStatement(
+                    ts.factory.createCallExpression(
+                      ts.factory.createIdentifier("run_generator_call_inside_its_frame"),
+                      undefined,
+                      [
+                        ts.factory.createStringLiteral("function_went_in"),
+                        ts.factory.createObjectLiteralExpression(
+                          name_and_part_payload(method_name, component_name),
+                        ),
+                        ts.factory.createStringLiteral(where_line),
+                        make_the_generator_object,
+                      ],
+                    ),
+                  ),
+                ],
+                true,
+              ),
+            );
+            inner_members_to_add_beside.set(outer_method, inner_method);
+            return outer_method;
+          }
+          refuse_a_generator_that_cannot_keep_its_arguments(redeclared, visited.body, relativePath, where_line);
+          return ts.factory.updateMethodDeclaration(
+            visited,
+            without_the_async_modifier(visited),
+            undefined,
+            visited.name,
+            visited.questionToken,
+            visited.typeParameters,
+            visited.parameters,
+            visited.type,
+            build_body_of_a_generator_that_runs_inside_its_frame(
+              visited.body.statements,
+              method_name,
+              where_line,
+              component_name,
+              whether_async,
+              undefined,
+              redeclared,
+            ),
+          );
+        }
         return ts.factory.updateMethodDeclaration(
           visited,
           visited.modifiers,
@@ -400,10 +864,13 @@ export function inject_went_in_and_came_out_calls(
           visited.typeParameters,
           visited.parameters,
           visited.type,
-          wrap_block_with_went_in_came_out_and_threw(
-            visited.body,
+          build_body_that_runs_inside_its_frame(
+            visited.body.statements,
             method_name,
             where_line,
+            component_name,
+            whether_async,
+            redeclared,
           ),
         );
       }
@@ -415,51 +882,23 @@ export function inject_went_in_and_came_out_calls(
       ) {
         instrumented = true;
         const statements = [...visited.body.statements];
-        let insert_at = 0;
-        if (
-          statements[0] &&
-          ts.isExpressionStatement(statements[0]) &&
-          ts.isCallExpression(statements[0].expression) &&
-          statements[0].expression.expression.kind ===
-            ts.SyntaxKind.SuperKeyword
-        ) {
-          insert_at = 1;
-        }
+        // `constructor_born` goes right after the first statement that calls `super(...)`, wherever
+        // that statement is among the constructor's statements; with no `super` call it goes first.
+        const index_of_first_super_call = statements.findIndex((statement) =>
+          whether_a_statement_calls_super_of_this_constructor(statement),
+        );
+        const insert_at = index_of_first_super_call + 1;
         const born = build_record_call(
           "constructor_born",
           name_payload("constructor"),
           where_line,
         );
-        const threw = build_record_call(
-          "threw",
-          name_payload("constructor"),
-          where_line,
-        );
         statements.splice(insert_at, 0, born);
-        const catch_clause = ts.factory.createCatchClause(
-          ts.factory.createVariableDeclaration(
-            ts.factory.createIdentifier("_workbench_injected_error"),
-          ),
-          ts.factory.createBlock(
-            [
-              threw,
-              ts.factory.createThrowStatement(
-                ts.factory.createIdentifier("_workbench_injected_error"),
-              ),
-            ],
-            true,
-          ),
-        );
-        const try_body = ts.factory.createTryStatement(
-          ts.factory.createBlock(statements, true),
-          catch_clause,
-          undefined,
-        );
         return ts.factory.updateConstructorDeclaration(
           visited,
           visited.modifiers,
           visited.parameters,
-          ts.factory.createBlock([try_body], true),
+          ts.factory.createBlock(statements, true),
         );
       }
 
@@ -467,7 +906,9 @@ export function inject_went_in_and_came_out_calls(
         ts.isVariableDeclaration(visited) &&
         visited.initializer &&
         ts.isArrowFunction(visited.initializer) &&
-        ts.isIdentifier(visited.name)
+        ts.isIdentifier(visited.name) &&
+        ts.isVariableDeclarationList(node.parent) &&
+        (node.parent.flags & ts.NodeFlags.Const) !== 0
       ) {
         instrumented = true;
         const arrow = visited.initializer;
@@ -478,7 +919,17 @@ export function inject_went_in_and_came_out_calls(
           arrow.parameters,
           arrow.type,
           arrow.equalsGreaterThanToken,
-          ensure_block_body(arrow.body, visited.name.text, where_line),
+          build_body_that_runs_inside_its_frame(
+            ensure_block_statements(arrow.body),
+            visited.name.text,
+            where_line,
+            component_name,
+            whether_node_has_modifier(arrow, ts.SyntaxKind.AsyncKeyword),
+            parameter_names_the_body_redeclares_with_var(
+              arrow.parameters,
+              ensure_block_statements(arrow.body),
+            ),
+          ),
         );
         return ts.factory.updateVariableDeclaration(
           visited,
@@ -507,13 +958,12 @@ export function inject_went_in_and_came_out_calls(
           visited.name,
           visited.parameters,
           visited.type,
-          wrap_block_with_went_in_came_out_and_threw(
-            ts.factory.createBlock(
-              [getter_read, ...visited.body.statements],
-              true,
-            ),
+          build_body_that_runs_inside_its_frame(
+            [getter_read, ...visited.body.statements],
             accessor_name,
             where_line,
+            component_name,
+            false,
           ),
         );
       }
@@ -535,15 +985,39 @@ export function inject_went_in_and_came_out_calls(
           visited.modifiers,
           visited.name,
           visited.parameters,
-          wrap_block_with_went_in_came_out_and_threw(
-            ts.factory.createBlock(
-              [setter_write, ...visited.body.statements],
-              true,
-            ),
+          build_body_that_runs_inside_its_frame(
+            [setter_write, ...visited.body.statements],
             accessor_name,
             where_line,
+            component_name,
+            false,
+            parameter_names_the_body_redeclares_with_var(visited.parameters, visited.body.statements),
           ),
         );
+      }
+
+      if (
+        (ts.isClassDeclaration(visited) || ts.isClassExpression(visited)) &&
+        visited.members.some((member) => inner_members_to_add_beside.has(member))
+      ) {
+        const members = visited.members.flatMap((member) => {
+          const inner = inner_members_to_add_beside.get(member);
+          return inner ? [member, inner] : [member];
+        });
+        return ts.isClassDeclaration(visited)
+          ? ts.factory.updateClassDeclaration(visited, visited.modifiers, visited.name, visited.typeParameters, visited.heritageClauses, members)
+          : ts.factory.updateClassExpression(visited, visited.modifiers, visited.name, visited.typeParameters, visited.heritageClauses, members);
+      }
+
+      if (
+        ts.isObjectLiteralExpression(visited) &&
+        visited.properties.some((property) => inner_members_to_add_beside.has(property))
+      ) {
+        const properties = visited.properties.flatMap((property) => {
+          const inner = inner_members_to_add_beside.get(property);
+          return inner ? [property, inner] : [property];
+        });
+        return ts.factory.updateObjectLiteralExpression(visited, properties);
       }
 
       return visited;
@@ -556,14 +1030,19 @@ export function inject_went_in_and_came_out_calls(
   let output = printer.printFile(result.transformed[0]);
   result.dispose();
   if (instrumented) {
-    const import_path = import_specifier_for_record_dev_log_moment(
-      relativePath,
-      options?.consumer_root_absolute,
-    );
-    const importLine = `import { record_dev_log_moment } from "${import_path}";\n`;
+    const import_line_for = (name: string, file: string) =>
+      `import { ${name} } from "${import_specifier_for_runtime_file(file, relativePath, options?.consumer_root_absolute)}";\n`;
+    let import_lines = "";
     if (!output.includes("import { record_dev_log_moment }")) {
-      output = importLine + output;
+      import_lines += import_line_for("record_dev_log_moment", "record_dev_log_moment");
     }
+    if (!output.includes("import { run_call_inside_its_frame")) {
+      import_lines += import_line_for(
+        "run_call_inside_its_frame, run_generator_call_inside_its_frame",
+        "run_call_inside_its_frame",
+      );
+    }
+    output = import_lines + output;
   }
   return output;
 }
