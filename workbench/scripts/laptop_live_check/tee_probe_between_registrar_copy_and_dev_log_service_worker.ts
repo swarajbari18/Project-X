@@ -15,9 +15,16 @@ type ProbeEnv = {
 
 type BatchSeenByProbe = {
   seen_at_milliseconds: number;
+  /** "batch" for a dev-log delivery, "operation" for a workbench operation (such as an alarm join), "unreadable" when the body is neither. */
+  request_kind: "batch" | "operation" | "unreadable";
+  operation_name: string;
   which_watched_recording_tier: string;
   recording_key_for_tier_1: string;
   ephemeral_watch_key: string;
+  trigger_words_for_temporary_run: string;
+  how_this_run_was_started_when_known: string;
+  thing_name_for_home_row: string;
+  attempt_number_for_thing: number;
   line_count_in_batch: number;
   accepted_line_count: number | null;
   answer_status: number;
@@ -37,41 +44,85 @@ async function read_one_batch_and_forward_it(request: Request, env: ProbeEnv): P
     }),
   );
   const answer_text = await real_answer.text();
+  let request_kind: BatchSeenByProbe["request_kind"] = "unreadable";
+  let operation_name = "";
   let tier = "";
   let tier_1_key = "";
   let scratch_key = "";
+  let trigger_words = "";
+  let how_started = "";
+  let thing_name = "";
+  let attempt_number = 0;
   let line_count_in_batch = 0;
   let accepted_line_count: number | null = null;
   try {
     const envelope = JSON.parse(body_text) as {
+      operation?: unknown;
       lines?: unknown[];
-      recording?: { which_watched_recording_tier?: string };
+      recording?: {
+        which_watched_recording_tier?: string;
+        recording_key_for_tier_1?: string;
+        ephemeral_watch_key_for_tier_2?: string;
+        trigger_words_for_temporary_run?: string;
+        how_this_run_was_started_when_known?: string;
+        thing_name_for_home_row?: string;
+        attempt_number_for_thing?: number;
+      };
     };
-    line_count_in_batch = envelope.lines?.length ?? 0;
-    tier = envelope.recording?.which_watched_recording_tier ?? "";
+    if (typeof envelope.operation === "string") {
+      request_kind = "operation";
+      operation_name = envelope.operation;
+    } else if (Array.isArray(envelope.lines) && envelope.recording) {
+      request_kind = "batch";
+      line_count_in_batch = envelope.lines.length;
+      tier = envelope.recording.which_watched_recording_tier ?? "";
+      tier_1_key = envelope.recording.recording_key_for_tier_1 ?? "";
+      scratch_key = envelope.recording.ephemeral_watch_key_for_tier_2 ?? "";
+      trigger_words = envelope.recording.trigger_words_for_temporary_run ?? "";
+      how_started = envelope.recording.how_this_run_was_started_when_known ?? "";
+      thing_name = envelope.recording.thing_name_for_home_row ?? "";
+      attempt_number =
+        typeof envelope.recording.attempt_number_for_thing === "number"
+          ? envelope.recording.attempt_number_for_thing
+          : 0;
+    }
   } catch {
     // an unreadable batch is still forwarded and still answered as the service answered it
   }
-  try {
-    const acceptance = JSON.parse(answer_text) as {
-      accepted_line_count?: number;
-      recording_key_for_tier_1?: string;
-      ephemeral_watch_key?: string;
-      which_watched_recording_tier?: string;
-    };
-    accepted_line_count =
-      typeof acceptance.accepted_line_count === "number" ? acceptance.accepted_line_count : null;
-    tier_1_key = acceptance.recording_key_for_tier_1 ?? "";
-    scratch_key = acceptance.ephemeral_watch_key ?? "";
-    tier = acceptance.which_watched_recording_tier ?? tier;
-  } catch {
-    // not an acceptance body; remembered with no key
+  if (request_kind === "batch") {
+    try {
+      const acceptance = JSON.parse(answer_text) as {
+        accepted_line_count?: number;
+        recording_key_for_tier_1?: string;
+        ephemeral_watch_key?: string;
+        which_watched_recording_tier?: string;
+      };
+      accepted_line_count =
+        typeof acceptance.accepted_line_count === "number" ? acceptance.accepted_line_count : null;
+      if (typeof acceptance.recording_key_for_tier_1 === "string" && acceptance.recording_key_for_tier_1) {
+        tier_1_key = acceptance.recording_key_for_tier_1;
+      }
+      if (typeof acceptance.ephemeral_watch_key === "string" && acceptance.ephemeral_watch_key) {
+        scratch_key = acceptance.ephemeral_watch_key;
+      }
+      if (typeof acceptance.which_watched_recording_tier === "string" && acceptance.which_watched_recording_tier) {
+        tier = acceptance.which_watched_recording_tier;
+      }
+    } catch {
+      // not an acceptance body; remembered with the fields the envelope carried
+    }
   }
   seen_batches.push({
     seen_at_milliseconds: Date.now(),
+    request_kind,
+    operation_name,
     which_watched_recording_tier: tier,
     recording_key_for_tier_1: tier_1_key,
     ephemeral_watch_key: scratch_key,
+    trigger_words_for_temporary_run: trigger_words,
+    how_this_run_was_started_when_known: how_started,
+    thing_name_for_home_row: thing_name,
+    attempt_number_for_thing: attempt_number,
     line_count_in_batch,
     accepted_line_count,
     answer_status: real_answer.status,

@@ -16,6 +16,8 @@ import { run_row_one_edit_to_an_original_file_gives_exactly_one_rebuild_and_the_
 import { run_row_one_curl_sends_lines_and_a_health_request_sends_none_seen_through_the_tee_probe } from "./row_one_curl_sends_lines_and_a_health_request_sends_none_seen_through_the_tee_probe";
 import {
   find_the_scratch_keys_the_probe_saw_after,
+  lines_open_an_alarm_delivery_run,
+  list_the_write_path_functions_missing_from,
   run_row_a_forged_recording_door_header_gives_tier_2_under_a_new_scratch_key_and_no_home_row,
   run_row_every_call_has_one_went_in_and_every_caller_is_a_call_in_the_same_recording,
   run_row_the_calls_of_one_curl_hang_where_the_code_runs_them_and_carry_the_part_of_the_registrar,
@@ -50,8 +52,13 @@ const outcome = await run_rows_and_always_stop_the_programs_this_check_started(w
       ),
     );
     results.push(await run_row_one_curl_sends_lines_and_a_health_request_sends_none_seen_through_the_tee_probe());
-    const keys_seen: string[] = [];
-    const batches_before_the_curl = (await read_every_batch_the_probe_saw()).length;
+    const entries_before_the_curl = await read_every_batch_the_probe_saw();
+    const batches_before_the_curl = entries_before_the_curl.length;
+    const scratch_keys_known_before_the_curl = new Set(
+      entries_before_the_curl
+        .filter((entry) => entry.request_kind === "batch" && entry.ephemeral_watch_key)
+        .map((entry) => entry.ephemeral_watch_key),
+    );
     const curl_answer = send_the_locked_curl_to_the_registrar_copy();
     let outcome_in_answer = "";
     try {
@@ -60,21 +67,59 @@ const outcome = await run_rows_and_always_stop_the_programs_this_check_started(w
       outcome_in_answer = `not JSON: ${curl_answer.answer_text.slice(0, 200)}`;
     }
     console.log(`\nLocked curl sent to the registrar copy; result.outcome in the answer: ${outcome_in_answer}`);
-    const scratch_keys = await wait_for_something_to_appear(async () => {
-      const keys = await find_the_scratch_keys_the_probe_saw_after(batches_before_the_curl);
-      return keys.length > 0 ? keys : undefined;
+    /* The armed retry alarm runs delivery/retry beside the curl and makes its own tier-2
+       scratch recordings. Pick this curl's write-path recording by what its stored lines hold
+       (the required write-path functions), only among scratch keys new since before this curl,
+       never by key order and never a recording an earlier curl opened. */
+    const keys_that_are_alarm_runs = new Set<string>();
+    let latest_new_scratch_keys: string[] = [];
+    let write_path_candidates: string[] = [];
+    await wait_for_something_to_appear(async () => {
+      const new_keys = (await find_the_scratch_keys_the_probe_saw_after(batches_before_the_curl)).filter(
+        (key) => !scratch_keys_known_before_the_curl.has(key),
+      );
+      latest_new_scratch_keys = new_keys;
+      const hits: string[] = [];
+      for (const key of new_keys) {
+        if (keys_that_are_alarm_runs.has(key)) {
+          continue;
+        }
+        const lines = await read_scratch_lines_through_the_tee_probe(key);
+        if (list_the_write_path_functions_missing_from(lines).length === 0) {
+          hits.push(key);
+        } else if (lines_open_an_alarm_delivery_run(lines)) {
+          keys_that_are_alarm_runs.add(key);
+        }
+      }
+      if (hits.length > 0) {
+        write_path_candidates = hits;
+        return hits;
+      }
+      return undefined;
     });
-    console.log(`Scratch keys the probe saw for that curl: ${scratch_keys?.join(", ") ?? "none"}`);
-    if (scratch_keys && scratch_keys.length >= 1) {
-      keys_seen.push(...scratch_keys);
-      const reader_options = { scratch_key: scratch_keys[0]!, read_lines: read_scratch_lines_through_the_tee_probe };
+    console.log(`New scratch keys the probe saw for that curl: ${latest_new_scratch_keys.join(", ") || "none"}`);
+    if (write_path_candidates.length === 1) {
+      const write_path_scratch_key = write_path_candidates[0]!;
+      console.log(`Write-path scratch key (chosen by the required write-path functions held in its lines): ${write_path_scratch_key}`);
+      const other_keys = latest_new_scratch_keys.filter((key) => key !== write_path_scratch_key);
+      console.log(
+        `Other new tier-2 scratch keys beside it (the armed alarm/delivery's own recorded runs): ${other_keys.length === 0 ? "none" : other_keys.join(", ")}`,
+      );
+      const reader_options = { scratch_key: write_path_scratch_key, read_lines: read_scratch_lines_through_the_tee_probe };
       results.push(await run_row_the_scratch_lines_include_went_in_for_the_registrar_functions(reader_options));
       results.push(await run_row_every_call_has_one_went_in_and_every_caller_is_a_call_in_the_same_recording(reader_options));
       results.push(await run_row_the_calls_of_one_curl_hang_where_the_code_runs_them_and_carry_the_part_of_the_registrar(reader_options));
     } else {
-      results.push({ row_in_words: "The locked curl made the registrar copy send lines under one scratch key", passed: false, seen_lines: ["No scratch key was seen."] });
+      results.push({
+        row_in_words:
+          "The locked curl made the registrar copy send lines under a new scratch key whose stored lines hold the write path",
+        passed: false,
+        seen_lines: [
+          `Expected exactly one new scratch key holding the write-path functions; found ${write_path_candidates.length === 0 ? "none" : write_path_candidates.join(", ")} within 10 seconds. New scratch keys seen: ${latest_new_scratch_keys.length === 0 ? "none" : latest_new_scratch_keys.join(", ")}`,
+        ],
+      });
     }
-    results.push(await run_row_a_forged_recording_door_header_gives_tier_2_under_a_new_scratch_key_and_no_home_row({ keys_already_seen_for_earlier_curls: keys_seen }));
+    results.push(await run_row_a_forged_recording_door_header_gives_tier_2_under_a_new_scratch_key_and_no_home_row());
   }
   return results;
 });

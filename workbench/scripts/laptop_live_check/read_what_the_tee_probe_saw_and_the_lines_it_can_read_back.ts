@@ -7,9 +7,16 @@ import { PRIVATE_PORTS } from "./start_and_stop_wrangler_programs_on_private_por
 
 export type BatchTheProbeSaw = {
   seen_at_milliseconds: number;
+  /** "batch" for a dev-log delivery, "operation" for a workbench operation (such as an alarm join), "unreadable" when the body is neither. */
+  request_kind: "batch" | "operation" | "unreadable";
+  operation_name: string;
   which_watched_recording_tier: string;
   recording_key_for_tier_1: string;
   ephemeral_watch_key: string;
+  trigger_words_for_temporary_run: string;
+  how_this_run_was_started_when_known: string;
+  thing_name_for_home_row: string;
+  attempt_number_for_thing: number;
   line_count_in_batch: number;
   accepted_line_count: number | null;
   answer_status: number;
