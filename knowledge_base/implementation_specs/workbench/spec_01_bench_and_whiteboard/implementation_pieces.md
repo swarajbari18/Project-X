@@ -10,11 +10,12 @@
 
 These rules bind humans and `/code`:
 
-1. **Done for piece N** is **only** the subsection **“Piece N — …”** under [Per-piece definitions](#per-piece-definitions) below (**Gate / machine**, **You see**, **Blocks piece N**, and **Not in scope**).
+1. **Done for piece N** is **only** the subsection **“Piece N — …”** under [Per-piece definitions](#per-piece-definitions) below.
 2. The [Build order](#build-order-from-low_level_specmd) table and the **Rule families (orientation)** column name **which law IDs you will eventually touch** across the whole plan. They are **not** the definition of done for a single piece.
-3. A **`/code` paste** (and the human checkpoint) must treat **Gate / machine** and **You see** as the completion checklist (or a tight paraphrase). Do **not** use the rule-family range alone (for example “PR1–PR18”) as the completion checklist.
-4. Piece N is **done** only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
-5. Finishing piece N does **not** allow starting piece N+1 until Swaraj says so or a new `/code` invocation names N+1.
+3. A **`/code` paste** (and the human checkpoint) must treat **Gate / machine**, **What the owner sees**, and **Tests due now** as the completion checklist (or a tight paraphrase). Do **not** use the rule-family range alone (for example “PR1–PR18”) as the completion checklist.
+4. Piece N is **done** only when every **Gate / machine** command for that piece exits successfully and every **What the owner sees** item is true, or the piece text explicitly allows a documented stub until a later piece.
+5. Finishing piece N does **not** allow starting the next piece until Swaraj says so or a new `/code` invocation names that piece.
+6. No agent judges how a screen looks. Every screen test is either a machine check on the page code and the poll answers, or an **EYE CHECK** line for the owner, saying the action and exactly what to look at.
 
 ---
 
@@ -22,13 +23,14 @@ These rules bind humans and `/code`:
 
 **Spec-complete modules, test-ready-first.** Choreography schedules work; **`low_level_spec.md` is law.**
 
-1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **Not in scope** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**. Named algorithm paths and **Rejected:** lines in module specs are required code (see `/code` skill § **Mechanism law vs outcome tests**).
-2. **Tests — ready:** A spec test row is **test-ready** when **Exact yet? = Yes** or Swaraj locked Given/When/Then in conversation (update the spec when agreed). For each **ready** row this piece owns: write the gate test → gate must **fail** → implement until **green** (factory Stage 3, flip check, manifest). Outcome-only ready rows do not excuse omitting named paths (piece 7 RS8: DL11-a green with fallback-only non-fast was incomplete).
-3. **Tests — deferred:** When a row needs a later piece (e.g. run store, whiteboard, deploy) or **Then** is still open (open item 2), record in `workbench/tests/gate/gate_test_deferrals.tsv` (`test_id`, `deferred_until_piece_N`, `reason`). **Never** in `gate_test_manifest.tsv` (GT1/GT4: three columns only). No silent drops. When ready, remove deferral row, add manifest row, test-first.
-4. **Open item 2:** Missing **Then** blocks a **faithful** test for that ID until Swaraj or the spec locks values. It does **not** block building modules in the current piece. The agent may **propose** exact values; Swaraj locks in conversation; then test-first for that ID. Propose a **mechanism Then** when Check = Gate names an algorithm but no Exact row locks it.
-5. **Anti-cheat:** Trivial assertions, invented test IDs, skipping module specs, or shipping a Rejected algorithm shape to get green are failures. Expectations come from **spec or Swaraj lock**, not from unapproved copy-paste off the code just written.
+1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **What it must not build** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**. Named algorithm paths and **Rejected:** lines in module specs are required code (see `/code` skill § **Mechanism law vs outcome tests**).
+2. **Tests — ready:** A spec test row is **test-ready** when **Exact yet? = Yes**. For each **ready** row this piece owns: write the test → the test must **fail** on the named broken version → implement until **green** (factory Stage 3, flip check, manifest). Every test measures the effect itself: the stored row, the sent request, the drawn page, or the built file. It never believes a label the code reports about itself.
+3. **Tests — deferred:** When a row needs a later piece, record in `workbench/tests/gate/gate_test_deferrals.tsv` (`test_id`, `deferred_until_piece_N`, `reason`). **Never** in `gate_test_manifest.tsv` (GT1/GT4: three columns only). No silent drops. When ready, remove deferral row, add manifest row, test-first.
+4. **Open item 2:** Missing **Then** blocks a **faithful** test for that ID until the spec locks values. It does **not** block building modules in the current piece.
+5. **Anti-cheat:** Trivial assertions, invented test IDs, skipping module specs, or shipping a Rejected algorithm shape to get green are failures. Expectations come from **spec**, not from unapproved copy-paste off the code just written.
+6. **Stand-ins:** A stand-in in the law names the piece that replaces it and a test that fails until then. A piece that replaces a stand-in removes the old path in the same piece.
 
-**Plan 1 gate runs on the laptop** (`npm run workbench-gate`), not on a build server (law non-goal).
+**Plan 1 gate runs on the laptop** (`npm run workbench-gate`), not on a build server (law non-goal). Live rows run from the scripts in `workbench/scripts/laptop_live_check/`. Piece 10.1 runs `npx tsx workbench/scripts/laptop_live_check/run_the_live_rows_for_the_curl_tab.ts` and `npx tsx workbench/scripts/laptop_live_check/run_the_page_checks_for_the_curl_tab_without_a_browser.ts`. Playwright is never used.
 
 ---
 
@@ -57,11 +59,11 @@ Law: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/
 Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
 ```
 
-If the piece number is missing, **stop** and ask which piece (1–10).
+If the piece number is missing, **stop** and ask which piece (1–9, or 10.1–10.8).
 
 ### Multi-turn piece
 
-Use when one piece may span several chats. Re-invoke **`/code`** with the same piece number; done remains **Gate / machine** + **You see** for that piece §.
+Use when one piece may span several chats. Re-invoke **`/code`** with the same piece number; done remains **Gate / machine**, **What the owner sees**, and **Tests due now** for that piece §.
 
 **One focused chat = one piece**, unless Swaraj names two pieces explicitly.
 
@@ -78,13 +80,22 @@ Same order as **What is in this plan, and the order it is built** in the law fil
 | 3 | The test businesses | Bloom and Bob beside workbench | TS1–TS5, ST2, PR13 | [Piece 3](#piece-3--the-test-businesses) |
 | 4 | The clocks | Movable named clocks for tests | CL1–CL6 | [Piece 4](#piece-4--the-clocks) |
 | 5 | The gate | Manifest, Vitest Workers pool, one gate command | GT1–GT11, ST3 | [Piece 5](#piece-5--the-gate) |
-| 6 | The dev log | Machinery, transformer pipeline, dev log service | DL1–DL35, PR8, PR18 | [Piece 6](#piece-6--the-dev-log) |
+| 6 | The dev log | Machinery, transformer pipeline, dev log service | DL, PR8, PR18 | [Piece 6](#piece-6--the-dev-log) |
 | 7 | The run store | Tier 1 SQLite DO, starters ceremony | RS, WR, GT10 | [Piece 7](#piece-7--the-run-store) |
 | 8 | The whiteboard | Program facade, pages, polls | WB, PR2, ST5, CFG2-a | [Piece 8](#piece-8--the-whiteboard) |
 | 9 | Simulation deploy | Real Cloudflare simulation targets | SD1–SD5 | [Piece 9](#piece-9--simulation-deploy) |
-| 10 | Laptop live watch with watched Tend consumers | Three `wrangler dev` programs; registrar Bloom + curl eye path | Laptop live watch (A–H) | [Piece 10](#piece-10--laptop-live-watch-with-watched-tend-consumers) |
+| 10.1 | The curl tab | Temporary runs found and opened; both workbench programs started by one command | Laptop live watch F, G; LW4, LW7, LW8, LW9 | [Piece 10.1](#piece-101--the-curl-tab) |
+| 10.2 | What went in, what came out | New path for temporary runs and the new run store; map readability | DL36, DL37, DL11, DL30; MK1–MK5, MK24, MK27; T3, T4, T7, T8, T11, T12, T14, T15, T17; MAP1–MAP4 | [Piece 10.2](#piece-102--what-went-in-what-came-out) |
+| 10.3 | Stories on Home | Story door, `registrar-story`, endings; old saved runs stay readable | Laptop live watch E, H; LW10–LW13; T16 | [Piece 10.3](#piece-103--stories-on-home) |
+| 10.4 | The code beside it | Code record, the card, marked lines | DL38, WB21; MK28 | [Piece 10.4](#piece-104--the-code-beside-it) |
+| 10.5 | What changed | Objects, fields, variables, getters, setters, saves, refusals | DL12, DL37, PR17; MK6–MK14, MK23, MK25; T22 | [Piece 10.5](#piece-105--what-changed) |
+| 10.6 | How it decided, repeated, waited and failed | The other kinds, and the limits | DL25, DL29; MK15–MK22, MK26; T5, T6, T18 | [Piece 10.6](#piece-106--how-it-decided-repeated-waited-and-failed) |
+| 10.7 | When something goes wrong | Missing lines, full memory, stop, alarms | DL18, DL39, DL40, DL42, DL43, WR11, WR12, RS10; T9, T10, T13, T19, T20, T23; S1–S11 | [Piece 10.7](#piece-107--when-something-goes-wrong) |
+| 10.8 | Simulation and production | Stage, dry-run builds, production test; real deploy is the owner's last step | DL8, DL31, SD; T1, T2, T21 | [Piece 10.8](#piece-108--simulation-and-production) |
 
-**Prerequisite:** Piece N assumes pieces `1 … N−1` are at their checkpoints (machine gate green for each).
+**Prerequisite:** Piece 1 assumes nothing earlier. Pieces 2–9 assume pieces `1 … N−1` at their checkpoints. Piece 10.1 assumes pieces 6–8. Piece 10.N assumes piece 10.(N−1).
+
+**Order.** Piece 10.1 comes first because it uses what already works, and none of it depends on the new line shape. Pieces 10.2 to 10.6 rebuild one path at a time and remove the old code of that path in the same piece. Piece 10.2 is one path and is not split across two line shapes.
 
 ---
 
@@ -92,12 +103,12 @@ Same order as **What is in this plan, and the order it is built** in the law fil
 
 For **piece N**:
 
-1. **Read** — `low_level_spec.md`: **Words used here**; rules in the piece’s **Law to read** list; folder and module spec tables for paths you touch; **What the conversation has not locked** for blockers; this file’s **Test readiness** for the piece (if present).
-2. **Test-ready-first** — For each **ready** test ID in the piece § or [Test readiness](#test-readiness-and-deferrals): write or extend gate tests; gate must fail before product code for that ID. For **deferred** IDs, record deferral in the manifest; do not invent **Then** values (open item 2).
-3. **Implement modules** — All module paths for this piece per law (see [Implementation method](#implementation-method-stage-3--binds-code)). Minimal increments: prefer one ready test → code → green before the next. Paths and binding names match module specs.
-4. **Run gate** — Exact commands from **Gate / machine** for piece N (see [Gate command by piece](#gate-command-by-piece)).
-5. **Human sees** — **You see** for piece N.
-6. **Stop** — Report; wait for Swaraj before N+1.
+1. **Read** — `low_level_spec.md`: **Words used here**; rules in the piece’s **Law lines** list; folder and module spec tables for paths you touch; **What the conversation has not locked**; this file’s piece §.
+2. **Test-ready-first** — For each **Tests due now** ID: write or extend the test; the test must fail on the named broken version before product code for that ID. For **Tests due later**, record deferral; do not invent **Then** values.
+3. **Implement modules** — All module paths for this piece per law. Minimal increments: prefer one ready test → code → green before the next. Paths and binding names match module specs.
+4. **Run gate** — Exact commands from **Gate / machine** for piece N.
+5. **Human sees** — **What the owner sees**, and every **EYE CHECK** for that piece.
+6. **Stop** — Report; wait for Swaraj before the next piece.
 
 **Subagents (lead orchestrates):** exploration and read-only audits before large edits; cohesion vs `low_level_spec.md`; test runners after code exists. Subagents **do not** edit product code.
 
@@ -108,11 +119,14 @@ For **piece N**:
 | Pieces | Command (from repository root) | Notes |
 |--------|-------------------------------|--------|
 | **1** | `npm run workbench-gate` | Runs `@project-x/workbench` `gate` → `tsc --noEmit` + piece-1 layout script until piece 5 replaces it |
-| **2–4** | `npm run workbench-gate` | Same entry; `workbench` `gate` script grows per piece (document in piece reports) |
-| **10** | `npm run laptop-live-check` | Starts the three programs and checks LW1 to LW14; runs no Vitest. The two gates and the registrar story checks stay separate commands |
-| **5+** | `npm run workbench-gate` | Must run full gate: manifest audit, flip check, forbidden imports, Vitest Workers pool (GT6, GT9) |
+| **2–4** | `npm run workbench-gate` | Same entry; `workbench` `gate` script grows per piece |
+| **5–9** | `npm run workbench-gate` | Full gate: manifest audit, flip check, forbidden imports, Vitest Workers pool (GT6, GT9) |
+| **10.1** | the piece 10.1 live scripts, then `npm run workbench-gate` | Live rows LW4, LW7, LW8, LW9 and the 10.1 page checks. No Vitest for the live rows |
+| **10.2–10.7** | `npm run workbench-gate` plus that piece’s live rows | Gate for locked Exact rows. Live rows start the three `wrangler dev` programs |
+| **10.8 laptop part** | `npm run workbench-gate`, T1 dry-run, T21 stage builds | Everything that can be proved on the laptop |
+| **10.8 owner step** | real simulation deploy, started only by the owner | Not a gate command. The agent does not start it |
 
-Root scripts (PR5) stay named `workbench-on-laptop`, `workbench-gate`, `workbench-story`; only what `workbench-gate` **does** changes at piece 5.
+Root scripts (PR5) stay named `workbench-on-laptop`, `registrar-on-laptop`, `registrar-story`, `workbench-gate`, `workbench-story`.
 
 ---
 
