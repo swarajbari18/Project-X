@@ -41,11 +41,7 @@ if (!toml.whether_instrumentation_runs) {
   );
 }
 
-const plan = resolve_watched_source_paths_from_globs(
-  harnessRoot,
-  toml.whether_instrumentation_runs,
-  toml.ignore_folders,
-);
+const plan = resolve_watched_source_paths_from_globs(harnessRoot, toml);
 try {
   assert_resolved_watch_plan_matches_expected_paths(
     plan.relative_ts_paths_sorted,

@@ -1,5 +1,5 @@
 import { wrap_worker_handler_for_watched_run } from "../../dev_log_machinery/dev_log_runtime/wrap_worker_handler_for_watched_run";
-import { record_dev_log_moment } from "../../dev_log_machinery/dev_log_runtime/record_dev_log_moment";
+import { run_call_inside_its_frame } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 import { receive_dev_log_batch_from_watched_worker } from "../../dev_log_service/receive_dev_log_batch_from_watched_worker";
 import type { DevLogBatchEnvelope } from "../../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 import workbench_program from "../../workbench_program/serve_workbench_program_worker";
@@ -15,7 +15,12 @@ const lockedBody = locked_http_body_when_logging_probe_runs;
 
 const wrapped_logging_probe = wrap_worker_handler_for_watched_run(
   async () => {
-    record_dev_log_moment("function_went_in", { name: "gate_dl4_probe" }, "1");
+    run_call_inside_its_frame(
+      "function_went_in",
+      { name: "gate_dl4_probe", part: "Gate Probe Part" },
+      "1",
+      () => undefined,
+    );
     return new Response(lockedBody, {
       status: 200,
       headers: { "content-type": "application/json" },
