@@ -9,7 +9,8 @@ export const SCHEMA_VERSION_OF_THE_NEW_RUN_STORE_FORM = 2;
  * every write-path entry (CREATE IF NOT EXISTS).
  *
  * From piece 10.2 the new form is `schema_version` 2 with the tables `lines`, `line_values`,
- * `places` and `programs`. The old `tier_1_dev_log_lines` table stays for runs saved before it
+ * `places` and `programs`, and `run_ending_meta` keeps the count of lines that arrived after
+ * the run's ending and were not kept (RS10). The old `tier_1_dev_log_lines` table stays for runs saved before it
  * (RS9): an object whose `schema_version` is 1 answers reads from it, and no new line is written
  * to it. A fresh object gets 2. The old table is never dropped.
  *
@@ -29,6 +30,19 @@ export function ensure_run_store_sqlite_schema_ready(sql: SqlStorageLike): numbe
   if (meta_rows.length === 0) {
     sql.exec(`INSERT INTO run_store_meta (schema_version) VALUES (?)`, SCHEMA_VERSION_OF_THE_NEW_RUN_STORE_FORM);
   }
+  /*
+   * RS10: the running total of lines that arrived after this run's ending and were not kept,
+   * so the page can say "stopped · 12 later lines were not kept" long after the delivery's own
+   * answer is gone. One row, id 1, in the run store's own SQLite. A store saved before this
+   * row existed starts at 0 and counts from its next later line.
+   */
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS run_ending_meta (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      later_lines_not_kept INTEGER NOT NULL
+    )
+  `);
+  sql.exec(`INSERT OR IGNORE INTO run_ending_meta (id, later_lines_not_kept) VALUES (1, 0)`);
   sql.exec(`
     CREATE TABLE IF NOT EXISTS lines (
       storage_insert_seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,10 +56,22 @@ export function ensure_run_store_sqlite_schema_ready(sql: SqlStorageLike): numbe
       time INTEGER NOT NULL,
       data_json TEXT NOT NULL,
       display_line_number INTEGER NOT NULL,
+      stored_at_epoch_ms INTEGER NOT NULL DEFAULT 0,
       UNIQUE (program, number),
       UNIQUE (display_line_number)
     )
   `);
+  /* The moment each line's append transaction committed, on the store's own table (never on the
+     line's shape, table 1.2). A store saved before it existed gets the column with 0: a line
+     without a stamp says so, rather than a guessed time (RS9). The columns are read as a SELECT
+     (`pragma_table_info` is SQLite's own table-valued form of the PRAGMA), so the read goes
+     through every SQL path the store runs on, the in-process service included. */
+  const line_columns = (sql.exec(`SELECT name FROM pragma_table_info('lines')`).toArray?.() ?? []) as Array<{
+    name: unknown;
+  }>;
+  if (!line_columns.some((column) => String(column.name) === "stored_at_epoch_ms")) {
+    sql.exec(`ALTER TABLE lines ADD COLUMN stored_at_epoch_ms INTEGER NOT NULL DEFAULT 0`);
+  }
   sql.exec(`
     CREATE INDEX IF NOT EXISTS idx_lines_display
     ON lines (display_line_number)

@@ -117,6 +117,22 @@ function save_the_values(sql: SqlStorageLike, values: DevLogValuePiece[]): numbe
   return saved;
 }
 
+/**
+ * RS10: the store keeps the running total of lines that arrived after the run's ending and
+ * were not kept, added to inside the same transaction as the save and kept in its own SQLite
+ * (`run_ending_meta`), never in the business's storage. The page reads it later to say
+ * "stopped · 12 later lines were not kept".
+ */
+function add_to_the_later_lines_not_kept_total(sql: SqlStorageLike, count: number): void {
+  if (count <= 0) {
+    return;
+  }
+  sql.exec(
+    `UPDATE run_ending_meta SET later_lines_not_kept = later_lines_not_kept + ? WHERE id = 1`,
+    count,
+  );
+}
+
 function save_the_program_row(sql: SqlStorageLike, delivery: Tier1DeliveryForTheRunStore): void {
   sql.exec(
     `
@@ -181,6 +197,12 @@ export function append_tier_1_line_rows_to_sqlite(
   let later_lines_not_kept = 0;
 
   storage.transactionSync(() => {
+    /* The highest sequence already stored: every row this transaction stores is above it, so the
+       commit stamp below can name exactly this delivery's rows. */
+    const highest_seq_before = Number(
+      sql.exec(`SELECT COALESCE(MAX(storage_insert_seq), 0) AS highest FROM lines`).toArray()[0]
+        ?.highest ?? 0,
+    );
     save_the_places_of_the_build(sql, delivery.build, delivery.places);
     remember_the_places_in_memory_for_the_gate_fault(delivery.build, delivery.places);
     stored_value_count = save_the_values(sql, delivery.values);
@@ -210,6 +232,7 @@ export function append_tier_1_line_rows_to_sqlite(
       } catch {
         stored_outcome = undefined;
       }
+      add_to_the_later_lines_not_kept_total(sql, delivery.lines.length);
       later_lines_not_kept = delivery.lines.length;
       return;
     }
@@ -225,6 +248,8 @@ export function append_tier_1_line_rows_to_sqlite(
       whether_the_ending_was_kept = true;
       return true;
     });
+    // RS10: endings after the first in one delivery are later lines too, and are kept in the count.
+    add_to_the_later_lines_not_kept_total(sql, later_lines_not_kept);
     const kept_ending_row = lines_to_store.find((row) => row.moment === "run ended");
     if (kept_ending_row) {
       // What the store kept, so the log service can say when the kept ending's outcome is unknown.
@@ -283,6 +308,14 @@ export function append_tier_1_line_rows_to_sqlite(
         newly_stored_count += 1;
       }
     }
+    /* The moment this append commits, stamped on the rows it stored and no others (a row kept
+       earlier keeps its own stamp). The S1 row reads it to measure the storage delay itself,
+       never the page's poll latency. */
+    sql.exec(
+      `UPDATE lines SET stored_at_epoch_ms = ? WHERE storage_insert_seq > ? AND stored_at_epoch_ms = 0`,
+      Date.now(),
+      highest_seq_before,
+    );
   });
 
   return {

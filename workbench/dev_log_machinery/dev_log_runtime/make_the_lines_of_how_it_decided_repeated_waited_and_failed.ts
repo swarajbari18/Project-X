@@ -6,6 +6,7 @@ import {
   type CallFrame,
 } from "./maintain_call_tree_state_for_run";
 import { read_watched_recording_context } from "./read_watched_recording_context";
+import { note_a_wait_so_the_held_lines_are_sent_soon } from "./hold_dev_log_lines_until_send";
 import { make_the_data_of_a_branch_that_was_taken } from "../moment_kinds/branch_taken/make_this_line";
 import { make_the_data_of_a_loop_iteration } from "../moment_kinds/loop_iteration/make_this_line";
 import { make_the_data_of_a_loop_that_ended } from "../moment_kinds/loop_ended/make_this_line";
@@ -139,6 +140,8 @@ export function note_a_wait_suspended<T>(place: number, awaited: T): T {
   } catch {
     // Logging never changes the product.
   }
+  // DL43: this is the first moment the code waits, so the held lines go 500 ms later.
+  note_a_wait_so_the_held_lines_are_sent_soon();
   try {
     if (typeof awaited === "object" && awaited !== null && Object.getPrototypeOf(awaited) === Promise.prototype) {
       Promise.prototype.then.call(awaited, undefined, (error: unknown) => {

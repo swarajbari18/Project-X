@@ -1,7 +1,9 @@
 import {
   hand_the_drain_to_wait_until_and_never_throw,
+  remember_how_a_late_line_is_sent,
   run_with_dev_log_batch_buffer,
   whether_a_batch_buffer_is_in_scope,
+  type UnsentLinesCapSettings,
 } from "./hold_dev_log_lines_until_send";
 import { run_with_secret_hiding_for_one_recording } from "./hide_secrets_while_copying";
 import { with_call_tree_for_recording_scope } from "./maintain_call_tree_state_for_run";
@@ -47,15 +49,12 @@ type WorkerHandler = (
 async function run_the_product_then_send_what_it_recorded(
   run_the_product: () => Promise<Response> | Response,
   env: EnvWithScratchSwitch,
-  ctx: ExecutionContext | undefined,
+  wait_until: ((promise: Promise<unknown>) => void) | undefined,
 ): Promise<Response> {
   try {
     return await run_the_product();
   } finally {
-    await hand_the_drain_to_wait_until_and_never_throw(
-      env,
-      typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : undefined,
-    );
+    await hand_the_drain_to_wait_until_and_never_throw(env, wait_until);
   }
 }
 
@@ -78,12 +77,28 @@ export function watch_one_fetch_handler(
       return original_fetch(request, env, ctx);
     }
     const run_the_product = () => original_fetch(request, env, ctx);
+    const wait_until =
+      typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : undefined;
+    const the_cap_of_this_copy: UnsentLinesCapSettings = {
+      maximum_unsent_bytes_held_by_one_program:
+        settings.maximum_unsent_bytes_held_by_one_program,
+    };
+    // DL43: a wait in the product sends the held lines soon, so the dev log binding and
+    // `waitUntil` are remembered before the product runs, not only when the recording ends.
+    const remember_how_this_requests_lines_are_sent = (): void => {
+      remember_how_a_late_line_is_sent(env, wait_until);
+    };
     if (whether_watched_recording_context_is_active()) {
       if (whether_a_batch_buffer_is_in_scope()) {
+        remember_how_this_requests_lines_are_sent();
         return run_the_product();
       }
-      return run_with_dev_log_batch_buffer(() =>
-        run_the_product_then_send_what_it_recorded(run_the_product, env, ctx),
+      return run_with_dev_log_batch_buffer(
+        () => {
+          remember_how_this_requests_lines_are_sent();
+          return run_the_product_then_send_what_it_recorded(run_the_product, env, wait_until);
+        },
+        the_cap_of_this_copy,
       );
     }
     if (env.whether_scratch_watches_are_allowed === false) {
@@ -101,14 +116,18 @@ export function watch_one_fetch_handler(
           ? ""
           : `${request.method} ${url.pathname}`,
     });
-    return run_with_dev_log_batch_buffer(() =>
-      with_call_tree_for_recording_scope(() =>
-        run_inside_watched_recording_context(snapshot, () =>
-          run_with_secret_hiding_for_one_recording(env, settings, () =>
-            run_the_product_then_send_what_it_recorded(run_the_product, env, ctx),
+    return run_with_dev_log_batch_buffer(
+      () => {
+        remember_how_this_requests_lines_are_sent();
+        return with_call_tree_for_recording_scope(() =>
+          run_inside_watched_recording_context(snapshot, () =>
+            run_with_secret_hiding_for_one_recording(env, settings, () =>
+              run_the_product_then_send_what_it_recorded(run_the_product, env, wait_until),
+            ),
           ),
-        ),
-      ),
+        );
+      },
+      the_cap_of_this_copy,
     );
   };
 }
@@ -123,6 +142,8 @@ export function watch_one_exported_class(
   return wrap_a_class_for_the_recording_door(the_class, {
     known_secret_field_names_for_redaction: settings.known_secret_field_names_for_redaction,
     names_that_are_not_secrets: settings.names_that_are_not_secrets,
+    maximum_unsent_bytes_held_by_one_program:
+      settings.maximum_unsent_bytes_held_by_one_program,
   });
 }
 

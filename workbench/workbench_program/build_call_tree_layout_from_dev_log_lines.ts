@@ -1313,27 +1313,84 @@ export function build_run_map_layout_from_recorded_run(
      coming back makes a second area with the same name (§7.17). An area is drawn behind the boxes
      of its own part only (§7.14): when taking the next box would stretch the area's rectangle over
      a box of another part, that box starts a new area. Cells are columns (depth) and rows. */
-  const would_cover_another_part = (nodes: readonly DrawnBoxNode[], part: string) => {
-    const low_depth = Math.min(...nodes.map((n) => n.depth));
-    const high_depth = Math.max(...nodes.map((n) => n.depth));
-    const low_row = Math.min(...nodes.map((n) => n.row));
-    const high_row = Math.max(...nodes.map((n) => n.row));
-    return ordered.some(
-      (other) =>
-        other.head.part !== part &&
-        other.depth >= low_depth &&
-        other.depth <= high_depth &&
-        other.row >= low_row &&
-        other.row <= high_row,
-    );
+  /* The boxes grouped once by part, each part in depth order: a run of one part has no other
+     part to cover, so its test is nothing at all, and for another part only the boxes whose
+     depth is inside the rectangle are looked at (found by a binary search, never a walk over
+     every box). */
+  const boxes_by_part = new Map<string, DrawnBoxNode[]>();
+  for (const node of ordered) {
+    const boxes = boxes_by_part.get(node.head.part) ?? [];
+    boxes.push(node);
+    boxes_by_part.set(node.head.part, boxes);
+  }
+  for (const boxes of boxes_by_part.values()) {
+    boxes.sort((left, right) => left.depth - right.depth || left.row - right.row);
+  }
+  const would_cover_another_part = (cells: {
+    low_depth: number;
+    high_depth: number;
+    low_row: number;
+    high_row: number;
+    part: string;
+  }): boolean => {
+    for (const [part, boxes] of boxes_by_part) {
+      if (part === cells.part) {
+        continue;
+      }
+      let low = 0;
+      let high = boxes.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (boxes[middle]!.depth < cells.low_depth) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      for (let index = low; index < boxes.length && boxes[index]!.depth <= cells.high_depth; index += 1) {
+        const other = boxes[index]!;
+        if (other.row >= cells.low_row && other.row <= cells.high_row) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
-  const groups: Array<{ part: string; nodes: DrawnBoxNode[] }> = [];
+  const groups: Array<{
+    part: string;
+    nodes: DrawnBoxNode[];
+    low_depth: number;
+    high_depth: number;
+    low_row: number;
+    high_row: number;
+  }> = [];
   for (const node of ordered) {
     const last = groups[groups.length - 1];
-    if (last && last.part === node.head.part && !would_cover_another_part([...last.nodes, node], last.part)) {
+    /* The group's own box of cells is kept as it grows, never worked out again from every node. */
+    const cells = last
+      ? {
+          low_depth: Math.min(last.low_depth, node.depth),
+          high_depth: Math.max(last.high_depth, node.depth),
+          low_row: Math.min(last.low_row, node.row),
+          high_row: Math.max(last.high_row, node.row),
+          part: last.part,
+        }
+      : undefined;
+    if (last && last.part === node.head.part && cells && !would_cover_another_part(cells)) {
       last.nodes.push(node);
+      last.low_depth = cells.low_depth;
+      last.high_depth = cells.high_depth;
+      last.low_row = cells.low_row;
+      last.high_row = cells.high_row;
     } else {
-      groups.push({ part: node.head.part, nodes: [node] });
+      groups.push({
+        part: node.head.part,
+        nodes: [node],
+        low_depth: node.depth,
+        high_depth: node.depth,
+        low_row: node.row,
+        high_row: node.row,
+      });
     }
   }
 
@@ -1346,8 +1403,6 @@ export function build_run_map_layout_from_recorded_run(
     .filter((row) => row > 0)
     .sort((a, b) => a - b);
   const room_above_one_area = g.area_label + g.area_name_room_when_zoomed_out;
-  const extra_above_row = (row: number) =>
-    room_above_one_area * area_start_rows.filter((start) => start <= row).length;
   /* The gap before a column widens when a crossing line arrives in that column, so the line is
      long enough for its words. Columns stay aligned down the whole map (§7.20). */
   const columns_a_crossing_arrives_in = new Set<number>();
@@ -1360,14 +1415,13 @@ export function build_run_map_layout_from_recorded_run(
   }
   const gap_before_column = (depth: number) =>
     columns_a_crossing_arrives_in.has(depth) ? g.crossing_column_gap : g.column_gap;
-  const left_of_column = (depth: number) => {
-    let left = g.margin + g.node_space;
-    for (let column = 1; column <= depth; column += 1) {
-      left += g.column_width + gap_before_column(column);
-    }
-    return left;
-  };
-  const x_of = (node: DrawnBoxNode) => left_of_column(node.depth);
+  /* Each column's left edge once: the columns are the same down the whole map, so a box's x is a
+     lookup, not a walk over every column before it. */
+  const left_by_column: number[] = [g.margin + g.node_space];
+  for (let column = 1; column <= deepest; column += 1) {
+    left_by_column[column] = left_by_column[column - 1]! + g.column_width + gap_before_column(column);
+  }
+  const x_of = (node: DrawnBoxNode) => left_by_column[node.depth]!;
   /* Every box has the same width and height, tall enough for a name on three lines: a name wraps
      and is never cut off, and no box grows for its own name (screen §7.4, MAP3). */
   const height_a_box_needs_for_its_name = (name: string): number => {
@@ -1382,32 +1436,36 @@ export function build_run_map_layout_from_recorded_run(
     whether_a_box_grows_for_its_name
       ? Math.max(g.box_height, height_a_box_needs_for_its_name(node.head.function_name))
       : g.box_height;
-  const tallest_on_row = (row: number) => {
-    let tallest: number = g.box_height;
-    for (const node of ordered) {
-      if (node.row === row) {
-        tallest = Math.max(tallest, height_of_node(node));
-      }
-    }
-    return tallest;
-  };
   const row_gap = g.row_step - g.box_height;
-  const top_of_row = (row: number) => {
-    let top = g.margin + g.area_label + extra_above_row(row);
-    for (let earlier = 0; earlier < row; earlier += 1) {
-      top += tallest_on_row(earlier) + row_gap;
+  /* Each row's tallest box and top edge once: a box's y is a lookup, not a walk over every row
+     and every box before it. */
+  const tallest_by_row: number[] = Array.from({ length: rows }, () => g.box_height);
+  for (const node of ordered) {
+    tallest_by_row[node.row] = Math.max(tallest_by_row[node.row]!, height_of_node(node));
+  }
+  const top_by_row: number[] = [];
+  {
+    let top = g.margin + g.area_label;
+    let area_starts_met = 0;
+    let next_area_start = 0;
+    for (let row = 0; row < rows; row += 1) {
+      while (next_area_start < area_start_rows.length && area_start_rows[next_area_start]! <= row) {
+        area_starts_met += 1;
+        next_area_start += 1;
+      }
+      top_by_row[row] = top + room_above_one_area * area_starts_met;
+      top += tallest_by_row[row]! + row_gap;
     }
-    return top;
-  };
-  const y_of = (node: DrawnBoxNode) => top_of_row(node.row);
+  }
+  const y_of = (node: DrawnBoxNode) => top_by_row[node.row] ?? g.margin + g.area_label;
 
   const world_width =
     ordered.length === 0
       ? 0
-      : left_of_column(deepest) + g.column_width + g.margin;
+      : left_by_column[deepest]! + g.column_width + g.margin;
   let stacked_rows_height = 0;
   for (let row = 0; row < rows; row += 1) {
-    stacked_rows_height += tallest_on_row(row) + (row < rows - 1 ? row_gap : 0);
+    stacked_rows_height += tallest_by_row[row]! + (row < rows - 1 ? row_gap : 0);
   }
   const world_height =
     ordered.length === 0

@@ -13,6 +13,7 @@ import {
   read_the_code_record_of_this_program,
   remember_the_texts_of_values_being_sent,
 } from "./keep_the_code_record_of_this_program";
+import { utf8_bytes_of_json, utf8_bytes_of_text } from "./utf8_bytes_of_a_text";
 
 export type DevLogServiceBindingEnv = {
   DEV_LOG_SERVICE: { fetch: typeof fetch };
@@ -27,10 +28,6 @@ export const MOST_UTF8_BYTES_IN_ONE_VALUE_PIECE = 524_288;
 const encoder = new TextEncoder();
 // `ignoreBOM: true` keeps a byte order mark that starts a piece as a character of the text.
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-function utf8_bytes_of(text: string): number {
-  return encoder.encode(text).length;
-}
 
 /**
  * Cuts one value's text into pieces that each fit one delivery (DL15), never inside a character.
@@ -50,7 +47,7 @@ export function cut_a_value_text_into_pieces_that_fit(
   const most_bytes_of_one_piece_as_json = MOST_UTF8_BYTES_IN_THE_BODY_OF_ONE_DELIVERY - 64 * 1024;
   if (
     bytes.length <= MOST_UTF8_BYTES_IN_ONE_VALUE_PIECE &&
-    (options.whether_to_cut_by_text_bytes_only === true || utf8_bytes_of(JSON.stringify(text)) <= most_bytes_of_one_piece_as_json)
+    (options.whether_to_cut_by_text_bytes_only === true || utf8_bytes_of_text(JSON.stringify(text)) <= most_bytes_of_one_piece_as_json)
   ) {
     return [text];
   }
@@ -69,7 +66,7 @@ export function cut_a_value_text_into_pieces_that_fit(
     while (
       !whether_to_cut_by_text_bytes_only &&
       options.whether_to_cut_inside_a_character !== true &&
-      utf8_bytes_of(JSON.stringify(piece_text)) > most_bytes_of_one_piece_as_json
+      utf8_bytes_of_text(JSON.stringify(piece_text)) > most_bytes_of_one_piece_as_json
     ) {
       // A text of characters that grow as JSON (a NUL is six bytes): the piece shrinks, always
       // ending on a character boundary, until its JSON text fits a delivery.
@@ -83,10 +80,6 @@ export function cut_a_value_text_into_pieces_that_fit(
     start = end;
   }
   return pieces;
-}
-
-function size_of_one_delivery(delivery: DevLogBatchEnvelope): number {
-  return utf8_bytes_of(JSON.stringify(delivery));
 }
 
 function whether_the_text_is_already_a_stored_value_mark(text: string): boolean {
@@ -124,7 +117,7 @@ export function cut_one_line_until_it_fits_alone(line: DevLogLineRow, program: s
     }
     current = { ...current, data: { ...current.data, [field_name]: mark } };
   };
-  while (utf8_bytes_of(JSON.stringify(current)) > ROOM_FOR_ONE_LINE_ALONE) {
+  while (utf8_bytes_of_text(JSON.stringify(current)) > ROOM_FOR_ONE_LINE_ALONE) {
     const fields_that_can_move_out = Object.entries(current.data).filter(
       (entry): entry is [string, unknown] =>
         entry[1] !== undefined && !whether_the_text_is_already_a_stored_value_mark(String(entry[1])),
@@ -134,7 +127,7 @@ export function cut_one_line_until_it_fits_alone(line: DevLogLineRow, program: s
     }
     // The largest field first: one cut of it usually brings the line under the room.
     fields_that_can_move_out.sort(
-      (left, right) => utf8_bytes_of(JSON.stringify(right[1])) - utf8_bytes_of(JSON.stringify(left[1])),
+      (left, right) => utf8_bytes_of_text(JSON.stringify(right[1])) - utf8_bytes_of_text(JSON.stringify(left[1])),
     );
     const [field_name, field_value] = fields_that_can_move_out[0]!;
     if (typeof field_value === "string") {
@@ -208,12 +201,20 @@ export function split_a_dev_log_batch_into_deliveries_that_each_fit(
 ): DevLogBatchEnvelope[] {
   const whether_to_cut_a_line = options.whether_a_line_that_does_not_fit_is_cut !== false;
   // `dropped_before` rides on the first delivery and `last` on the final one, added after packing;
-  // their bytes are reserved while packing so a full delivery never tips over the budget.
+  // their bytes are reserved while packing so a full delivery never tips over the budget. The
+  // reservation is what the tail fields really add to a delivery that carries none: a delivery
+  // with no tail field has no key at all (undefined is left out of the JSON), never a null one,
+  // so the most any one delivery can gain is the largest of: the first's, the last's, both.
+  const bytes_of_a_tail_fields = (tail: { dropped_before?: unknown; last?: unknown }): number =>
+    utf8_bytes_of_text(JSON.stringify(tail)) - utf8_bytes_of_text("{}");
   const bytes_of_the_tail =
     options.whether_to_reserve_room_for_the_tail === false
       ? 0
-      : utf8_bytes_of(JSON.stringify({ dropped_before: envelope.dropped_before ?? null, last: envelope.last ?? null })) -
-        utf8_bytes_of(JSON.stringify({ dropped_before: null, last: null }));
+      : Math.max(
+          bytes_of_a_tail_fields({ dropped_before: envelope.dropped_before }),
+          bytes_of_a_tail_fields({ last: envelope.last }),
+          bytes_of_a_tail_fields({ dropped_before: envelope.dropped_before, last: envelope.last }),
+        );
   const budget_with_the_tail = MOST_UTF8_BYTES_IN_THE_BODY_OF_ONE_DELIVERY - bytes_of_the_tail;
   const deliveries: DevLogBatchEnvelope[] = [];
   let current: DevLogBatchEnvelope = {
@@ -222,6 +223,20 @@ export function split_a_dev_log_batch_into_deliveries_that_each_fit(
     values: [],
     dropped_before: undefined,
     last: undefined,
+  };
+  /**
+   * The bytes of the delivery being packed, added as it grows: the fixed fields once, then each
+   * line's and value piece's own JSON text and the commas between them. JSON.stringify writes
+   * every element by itself, so these add up to exactly the delivery's UTF-8 byte count - and
+   * the pack never stringifies the whole delivery again for every element. Doing that cost the
+   * square of the batch (seconds for a few thousand lines), and the wait-send of DL43 queued
+   * behind it, so the 500 ms send could not go out on time.
+   */
+  const bytes_of_a_delivery_with_no_lines_and_no_values = (delivery: DevLogBatchEnvelope): number =>
+    utf8_bytes_of_text(JSON.stringify({ ...delivery, lines: [], values: [] }));
+  let bytes_of_current = bytes_of_a_delivery_with_no_lines_and_no_values(current);
+  const add_the_bytes_of_one_element = (bytes_of_the_element: number, elements_before: number): void => {
+    bytes_of_current += bytes_of_the_element + (elements_before > 0 ? 1 : 0);
   };
   const finish_the_delivery = (): void => {
     deliveries.push(current);
@@ -233,6 +248,7 @@ export function split_a_dev_log_batch_into_deliveries_that_each_fit(
       dropped_before: undefined,
       last: undefined,
     };
+    bytes_of_current = bytes_of_a_delivery_with_no_lines_and_no_values(current);
   };
 
   /** The delivery that carries a value's last piece: a line holding its mark goes after it (DL36). */
@@ -240,9 +256,10 @@ export function split_a_dev_log_batch_into_deliveries_that_each_fit(
   const key_of_one_value = (piece: DevLogValuePiece): string => `${piece.program}\u0000${piece.value_number}`;
 
   const add_one_piece = (piece: DevLogValuePiece): void => {
+    const bytes_of_the_piece = utf8_bytes_of_json(piece);
     if (
       options.whether_a_piece_that_has_no_room_is_pushed_anyway !== true &&
-      size_of_one_delivery({ ...current, values: [...current.values, piece] }) > budget_with_the_tail
+      bytes_of_current + bytes_of_the_piece + (current.values.length > 0 ? 1 : 0) > budget_with_the_tail
     ) {
       // The piece has no room beside what this delivery holds: it goes into a delivery of its
       // own, sized with its pieces, and no line is added on top of it. A piece is at most
@@ -250,6 +267,7 @@ export function split_a_dev_log_batch_into_deliveries_that_each_fit(
       finish_the_delivery();
     }
     current.values.push(piece);
+    add_the_bytes_of_one_element(bytes_of_the_piece, current.values.length - 1);
     delivery_of_the_last_piece_of_a_value.set(key_of_one_value(piece), deliveries.length);
   };
 
@@ -296,14 +314,15 @@ export function split_a_dev_log_batch_into_deliveries_that_each_fit(
     while (deliveries.length <= delivery_of_the_last_piece) {
       finish_the_delivery();
     }
-    const candidate = { ...current, lines: [...current.lines, cut.line] };
+    const bytes_of_the_line = utf8_bytes_of_json(cut.line);
     if (
       (current.lines.length > 0 || current.values.length > 0) &&
-      size_of_one_delivery(candidate) > budget_with_the_tail
+      bytes_of_current + bytes_of_the_line + (current.lines.length > 0 ? 1 : 0) > budget_with_the_tail
     ) {
       finish_the_delivery();
     }
     current.lines.push(cut.line);
+    add_the_bytes_of_one_element(bytes_of_the_line, current.lines.length - 1);
     /* The pieces of a line cut here travel after it: the line is small once cut, and a piece that
        has no room beside it opens a delivery of its own (the law's 2 MiB budget, T11). */
     for (const piece of cut.pieces) {
@@ -468,11 +487,18 @@ function the_code_record_deliveries_of_this_program(
     places: [],
     startup_values: [],
   });
-  const the_delivery_fits = (part: DevLogCodeRecordPart): boolean =>
-    utf8_bytes_of(
-      JSON.stringify({ ...envelope, lines: [], values: [], places: [], code_record: part }),
-    ) <=
-    MOST_UTF8_BYTES_IN_THE_BODY_OF_ONE_DELIVERY - 64 * 1024;
+  const most_bytes_of_one_code_record_delivery = MOST_UTF8_BYTES_IN_THE_BODY_OF_ONE_DELIVERY - 64 * 1024;
+  /**
+   * The bytes of one code-record delivery that holds no rows yet: the envelope's own fields and
+   * the part's fixed ones, with every list empty. A row adds its own JSON text and a comma, as
+   * in the delivery split, so the sizes add up exactly and the growing part is never
+   * stringified again for every row (that cost the square of the rows, and blocked the isolate
+   * for seconds while the wait-send of DL43 waited).
+   */
+  const bytes_of_a_code_record_delivery_with_no_rows = (file: string): number =>
+    utf8_bytes_of_text(
+      JSON.stringify({ ...envelope, lines: [], values: [], places: [], code_record: an_empty_part(file) }),
+    );
 
   let whether_the_first_file = true;
   for (const held of files.values()) {
@@ -499,15 +525,21 @@ function the_code_record_deliveries_of_this_program(
       put: (part: DevLogCodeRecordPart, chunk: typeof rows) => void,
     ): void => {
       let chunk: typeof rows = [];
+      const bytes_with_no_rows = bytes_of_a_code_record_delivery_with_no_rows(held.file);
+      let bytes_of_the_chunk = 0;
       for (const row of rows) {
-        const part = an_empty_part(held.file);
-        put(part, [...chunk, row]);
-        if (chunk.length > 0 && !the_delivery_fits(part)) {
+        const bytes_of_the_row = utf8_bytes_of_json(row);
+        if (
+          chunk.length > 0 &&
+          bytes_with_no_rows + bytes_of_the_chunk + bytes_of_the_row + 1 > most_bytes_of_one_code_record_delivery
+        ) {
           const full = an_empty_part(held.file);
           put(full, chunk);
           push_part(full);
           chunk = [row];
+          bytes_of_the_chunk = bytes_of_the_row;
         } else {
+          bytes_of_the_chunk += bytes_of_the_row + (chunk.length > 0 ? 1 : 0);
           chunk.push(row);
         }
       }

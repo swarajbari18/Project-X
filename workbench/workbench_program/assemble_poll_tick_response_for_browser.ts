@@ -1,8 +1,11 @@
 import {
   error_message_on_run_ended_row,
+  read_the_ending_state_for_one_attempt,
   read_tier_1_or_tier_2_watch_lines_for_page,
+  the_batch_after_the_cursor_from_one_whole_record,
   type OpenWatchTabReadRequest,
   type WatchLinesReadEnv,
+  type WatchLinesReadResult,
 } from "./read_tier_1_or_tier_2_watch_lines_for_page";
 import {
   build_home_bar_run_and_compare_screen_payloads,
@@ -75,6 +78,8 @@ export type PollTickResponseBody = {
     whether_dev_log_service_binding_reachable: boolean;
     reachability_message_for_page?: string;
   };
+  /** The log service's temporary memory is full (WR11): new lines are refused, and the page says so. */
+  whether_temporary_memory_is_full: boolean;
   per_tab_new_watch_lines: Record<
     string,
     {
@@ -86,6 +91,12 @@ export type PollTickResponseBody = {
       trigger_words_for_temporary_run?: string;
     }
   >;
+  /**
+   * How many lines of the run being looked at were never saved (DL39): the run store counts
+   * the gaps in each program's numbers over the whole run. A number, never the sentence: the
+   * page composes the words. Absent when no run store answered for that run.
+   */
+  how_many_lines_of_the_run_were_not_saved?: number;
   /** The value pieces the page asked for, each once. */
   value_pieces_for_page?: Array<{ program: string; value_number: number; piece: number; pieces: number; text: string }>;
   bar_screen_slice?: ScreenSlices["bar_screen_slice"];
@@ -205,6 +216,27 @@ export function switch_the_poll_fault_for_one_gate_row(fault: PollFaultForOneGat
   poll_fault_for_the_gate_row = fault;
 }
 
+/**
+ * The whole-record answers of attempts that already ended, kept across polls in this isolate.
+ * A run's record never changes after its ending - the run store keeps no line after it and
+ * counts the rest as later lines (RS10) - so reading it again on every poll is waste; a running
+ * attempt is never kept here, because its record still grows. An entry is named by the run and
+ * the attempt it belongs to, so a new attempt is never served an old answer, and only an answer
+ * that holds the run's ending line is kept. Bounded, the oldest out first, so an isolate that
+ * serves many runs cannot grow without limit.
+ */
+const MOST_ENDED_ATTEMPT_ANSWERS_KEPT_ACROSS_POLLS = 16;
+const ended_attempt_answer_by_identity = new Map<string, WatchLinesReadResult>();
+
+/** The name of one ended attempt's answer: its run, its attempt number and when it started. */
+function identity_of_an_ended_attempt(attempt: {
+  recording_key: string;
+  attempt_number_for_thing: number;
+  started_at: string;
+}): string {
+  return `${attempt.recording_key}\u0000${attempt.attempt_number_for_thing}\u0000${attempt.started_at}`;
+}
+
 export async function assemble_poll_tick_response_for_browser(
   env: WatchLinesReadEnv & {
     WORKBENCH_ACTIVE_PROFILE?: string;
@@ -216,6 +248,8 @@ export async function assemble_poll_tick_response_for_browser(
 ): Promise<PollTickResponseBody> {
   const per_tab_new_watch_lines: PollTickResponseBody["per_tab_new_watch_lines"] = {};
   const trigger_words_by_tab_key = new Map<string, string>();
+  /** DL39: how many lines of each run read were never saved, as its run store counted them. */
+  const how_many_lines_of_the_run_were_not_saved_by_recording_key = new Map<string, number>();
   const value_pieces_for_page: DevLogValuePiece[] = [];
   let run_store_ok = true;
   let dev_log_ok = true;
@@ -244,10 +278,71 @@ export async function assemble_poll_tick_response_for_browser(
     dev_log_ok = false;
   }
 
-  for (const tab of body.open_watch_tabs ?? []) {
+  /* The page sends the tab being looked at first, whatever its tier, and the program draws the
+     first tab it is sent. */
+  const tab_being_looked_at = (body.open_watch_tabs ?? [])[0];
+  const active_key = tab_being_looked_at
+    ? tab_being_looked_at.which_watched_recording_tier === "tier_1"
+      ? tab_being_looked_at.recording_key_for_tier_1
+      : tab_being_looked_at.ephemeral_watch_key_for_tier_2
+    : undefined;
+  /**
+   * The whole-record answer of the tab being looked at, read once in the tab loop below.
+   * Its layout is used after the catalog says which runs are still running, and the
+   * still-running reads then find it already read.
+   */
+  let whole_answer_of_the_tab_being_looked_at: WatchLinesReadResult | undefined;
+
+  for (const [tab_index, tab] of (body.open_watch_tabs ?? []).entries()) {
     /* The values the page asks for are a top-level field of the poll request (:1108); the
        program reads them there and hands them to the tab's tier read, which returns their
        pieces from whichever store that tier reads (RS4, DL36). */
+    const whether_this_is_the_drawn_tab =
+      tab_index === 0 &&
+      active_key !== undefined &&
+      body.which_screen_is_visible === "run_tab";
+    if (whether_this_is_the_drawn_tab) {
+      /* The map of the drawn tab is built from its whole record from display number 0 (RS4),
+         and the cursor N limits only the new lines the answer carries: one read serves both,
+         instead of reading the same rows from the same store twice per tick. The inside of a
+         call is its own read below, and is not part of this one. */
+      whole_answer_of_the_tab_being_looked_at = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
+        ...tab,
+        display_line_number_after_which_to_read: 0,
+        client_known_line_identities: [],
+        call_id_whose_inside_is_open: undefined,
+        highest_display_line_number_page_holds_inside_the_open_call: undefined,
+        value_numbers_the_page_does_not_hold:
+          body.value_numbers_the_page_does_not_hold,
+      });
+      const whole = whole_answer_of_the_tab_being_looked_at;
+      const batch = the_batch_after_the_cursor_from_one_whole_record(
+        whole,
+        Number(tab.display_line_number_after_which_to_read ?? 0),
+        tab.client_known_line_identities ?? [],
+      );
+      per_tab_new_watch_lines[active_key] = {
+        new_dev_log_lines: batch.new_dev_log_lines,
+        highest_display_line_number_in_batch: batch.highest_display_line_number_in_batch,
+        ...(batch.lines_still_arriving.length > 0
+          ? { lines_still_arriving: batch.lines_still_arriving }
+          : {}),
+        ...(whole.trigger_words_for_temporary_run
+          ? { trigger_words_for_temporary_run: whole.trigger_words_for_temporary_run }
+          : {}),
+      };
+      if (whole.trigger_words_for_temporary_run) {
+        trigger_words_by_tab_key.set(active_key, whole.trigger_words_for_temporary_run);
+      }
+      if (whole.how_many_lines_of_the_run_were_not_saved !== null) {
+        how_many_lines_of_the_run_were_not_saved_by_recording_key.set(
+          active_key,
+          whole.how_many_lines_of_the_run_were_not_saved,
+        );
+      }
+      value_pieces_for_page.push(...whole.values);
+      continue;
+    }
     const result = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
       ...tab,
       value_numbers_the_page_does_not_hold:
@@ -270,6 +365,12 @@ export async function assemble_poll_tick_response_for_browser(
       };
       if (result.trigger_words_for_temporary_run) {
         trigger_words_by_tab_key.set(result.watch_key, result.trigger_words_for_temporary_run);
+      }
+      if (result.how_many_lines_of_the_run_were_not_saved !== null) {
+        how_many_lines_of_the_run_were_not_saved_by_recording_key.set(
+          result.watch_key,
+          result.how_many_lines_of_the_run_were_not_saved,
+        );
       }
       value_pieces_for_page.push(...result.values);
     }
@@ -297,31 +398,23 @@ export async function assemble_poll_tick_response_for_browser(
   const build_of_the_recording_by_key = new Map<string, string>();
   /** The build of each line's own program in a recording, by program prefix (a run may span several). */
   const build_by_program_of_the_recording_by_key = new Map<string, Record<string, string>>();
-  /** Reads one whole record from display number 0: a kept run from the run store, a temporary run from its bucket. */
-  const read_whole_record = async (
+  /**
+   * What the run store answered about each recording read: whether it holds any line of that
+   * run at all. False only when nothing of the run was ever kept; it tells `no ending record`
+   * from `running` on a Home tile (DL18).
+   */
+  const whether_any_line_of_the_run_is_kept_by_recording_key = new Map<string, boolean>();
+  /** RS10: how many lines each run's store counted after its ending and did not keep. */
+  const how_many_later_lines_were_not_kept_by_recording_key = new Map<string, number>();
+  /**
+   * Everything one whole-record answer gives the tick, kept once: the part of its lines, its
+   * build, its ending state and its reachability. The drawn lines are filtered by view depth
+   * here (DL28), and the answer's lines are remembered by recording key.
+   */
+  const use_one_whole_record_answer = (
     recording_key: string,
-    which_watched_recording_tier: "tier_1" | "tier_2" = "tier_1",
-  ): Promise<DevLogLineForLayout[]> => {
-    const known = whole_lines_by_key[recording_key];
-    if (known) {
-      return known;
-    }
-    const full = await read_tier_1_or_tier_2_watch_lines_for_page(
-      env,
-      which_watched_recording_tier === "tier_1"
-        ? {
-            which_watched_recording_tier,
-            recording_key_for_tier_1: recording_key,
-            display_line_number_after_which_to_read: 0,
-            client_known_line_identities: [],
-          }
-        : {
-            which_watched_recording_tier,
-            ephemeral_watch_key_for_tier_2: recording_key,
-            display_line_number_after_which_to_read: 0,
-            client_known_line_identities: [],
-          },
-    );
+    full: WatchLinesReadResult,
+  ): DevLogLineForLayout[] => {
     const places_by_number = new Map(full.places.map((place) => [place.place_number, place]));
     for (const line of full.new_dev_log_lines) {
       // A temporary run's lines take the bucket's part. A kept run's lines already carry their
@@ -340,6 +433,20 @@ export async function assemble_poll_tick_response_for_browser(
     if (Object.keys(full.build_by_program).length > 0) {
       // Each line's own program's build: a run that spans programs has one build for each.
       build_by_program_of_the_recording_by_key.set(recording_key, full.build_by_program);
+    }
+    if (full.whether_any_line_of_the_run_is_kept !== null) {
+      // The store's own answer, kept for the Home tile's ending word (DL18).
+      whether_any_line_of_the_run_is_kept_by_recording_key.set(
+        recording_key,
+        full.whether_any_line_of_the_run_is_kept,
+      );
+    }
+    if (full.how_many_later_lines_were_not_kept !== null) {
+      // The store's own count of the lines after the ending (RS10), kept for the strip's note.
+      how_many_later_lines_were_not_kept_by_recording_key.set(
+        recording_key,
+        full.how_many_later_lines_were_not_kept,
+      );
     }
     if (!full.run_store_reachable) {
       run_store_ok = false;
@@ -363,18 +470,62 @@ export async function assemble_poll_tick_response_for_browser(
     return lines;
   };
 
-  /* The page sends the tab being looked at first, whatever its tier, and the program draws the first tab it is sent. */
-  const tab_being_looked_at = (body.open_watch_tabs ?? [])[0];
-  const active_key = tab_being_looked_at
-    ? tab_being_looked_at.which_watched_recording_tier === "tier_1"
-      ? tab_being_looked_at.recording_key_for_tier_1
-      : tab_being_looked_at.ephemeral_watch_key_for_tier_2
-    : undefined;
+  /* The drawn tab was already read once above, before the catalog: keep its answer now. */
+  if (whole_answer_of_the_tab_being_looked_at && active_key) {
+    use_one_whole_record_answer(active_key, whole_answer_of_the_tab_being_looked_at);
+  }
+
+  /** The raw whole-record answer of each read this tick, so one run is never read twice in it. */
+  const whole_answer_by_key = new Map<string, WatchLinesReadResult>();
+  /** Reads one whole record from display number 0, once per tick: a kept run from the run store, a temporary run from its bucket. */
+  const read_the_whole_record_answer = async (
+    recording_key: string,
+    which_watched_recording_tier: "tier_1" | "tier_2" = "tier_1",
+  ): Promise<WatchLinesReadResult> => {
+    const known = whole_answer_by_key.get(recording_key);
+    if (known) {
+      return known;
+    }
+    const full = await read_tier_1_or_tier_2_watch_lines_for_page(
+      env,
+      which_watched_recording_tier === "tier_1"
+        ? {
+            which_watched_recording_tier,
+            recording_key_for_tier_1: recording_key,
+            display_line_number_after_which_to_read: 0,
+            client_known_line_identities: [],
+          }
+        : {
+            which_watched_recording_tier,
+            ephemeral_watch_key_for_tier_2: recording_key,
+            display_line_number_after_which_to_read: 0,
+            client_known_line_identities: [],
+          },
+    );
+    whole_answer_by_key.set(recording_key, full);
+    return full;
+  };
+  const read_whole_record = async (
+    recording_key: string,
+    which_watched_recording_tier: "tier_1" | "tier_2" = "tier_1",
+  ): Promise<DevLogLineForLayout[]> => {
+    const known = whole_lines_by_key[recording_key];
+    if (known) {
+      return known;
+    }
+    return use_one_whole_record_answer(
+      recording_key,
+      await read_the_whole_record_answer(recording_key, which_watched_recording_tier),
+    );
+  };
+
   let active_run:
     | {
         recording_key: string;
         which_watched_recording_tier: "tier_1" | "tier_2";
         lines: DevLogLineForLayout[];
+        /** RS10: the later lines the run store counted after this run's ending, when it said. */
+        how_many_later_lines_were_not_kept?: number;
         whether_temporary_run_lines_are_gone?: boolean;
       }
     | undefined;
@@ -421,19 +572,18 @@ export async function assemble_poll_tick_response_for_browser(
     }
     let whether_temporary_run_lines_are_gone = false;
     if (tab_being_looked_at.which_watched_recording_tier === "tier_2") {
-      const whole_from_zero = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
-        which_watched_recording_tier: "tier_2",
-        ephemeral_watch_key_for_tier_2: active_key,
-        display_line_number_after_which_to_read: 0,
-        client_known_line_identities: [],
-      });
-      if (!whole_from_zero.dev_log_service_reachable) {
-        dev_log_ok = false;
+      /* The drawn temporary tab was read whole from display 0 at the top of this tick, so its
+         whole record is already here: no second read of the same bucket. */
+      const whole_from_zero = whole_answer_of_the_tab_being_looked_at;
+      if (whole_from_zero) {
+        if (!whole_from_zero.dev_log_service_reachable) {
+          dev_log_ok = false;
+        }
+        whether_temporary_run_lines_are_gone =
+          whole_from_zero.dev_log_service_reachable &&
+          whole_from_zero.new_dev_log_lines.length === 0 &&
+          whole_from_zero.lines_still_arriving.length === 0;
       }
-      whether_temporary_run_lines_are_gone =
-        whole_from_zero.dev_log_service_reachable &&
-        whole_from_zero.new_dev_log_lines.length === 0 &&
-        whole_from_zero.lines_still_arriving.length === 0;
     }
     /* The card of one call, when the page pins one: the code record is named by the build of
        that call's own program (a run may span programs), and read once this tick. An old-form
@@ -459,6 +609,12 @@ export async function assemble_poll_tick_response_for_browser(
       recording_key: active_key,
       which_watched_recording_tier: tab_being_looked_at.which_watched_recording_tier,
       lines,
+      ...(how_many_later_lines_were_not_kept_by_recording_key.has(active_key)
+        ? {
+            how_many_later_lines_were_not_kept:
+              how_many_later_lines_were_not_kept_by_recording_key.get(active_key),
+          }
+        : {}),
       ...(lines_inside_the_call_whose_inside_is_open !== undefined
         ? { lines_inside_the_call_whose_inside_is_open }
         : {}),
@@ -501,27 +657,96 @@ export async function assemble_poll_tick_response_for_browser(
   const home_visible =
     body.which_screen_is_visible === "home" || body.which_screen_is_visible === "compare_choosing";
   let home = home_visible
-    ? filter_home_rows_for_shown_calendar_day_and_row_filter(forever_kept, day_line)
+    ? filter_home_rows_for_shown_calendar_day_and_row_filter(
+        forever_kept,
+        day_line,
+        whether_any_line_of_the_run_is_kept_by_recording_key,
+      )
     : undefined;
   if (home) {
     // Each tile's tiny picture and call count come from that attempt's whole record (§3.25).
     for (const row of home.rows) {
       for (const tile of row.attempts_on_shown_day) {
-        await read_whole_record(tile.recording_key);
+        if (tile.whether_running) {
+          // A running attempt's record still grows: it is read again on every poll.
+          await read_whole_record(tile.recording_key);
+          continue;
+        }
+        /* An attempt that ended never changes: its whole record is read once and reused by
+           the later polls of this isolate (see the memo above). */
+        const identity = identity_of_an_ended_attempt(tile);
+        const kept_answer = ended_attempt_answer_by_identity.get(identity);
+        if (kept_answer) {
+          use_one_whole_record_answer(tile.recording_key, kept_answer);
+          continue;
+        }
+        const answer = await read_the_whole_record_answer(tile.recording_key);
+        use_one_whole_record_answer(tile.recording_key, answer);
+        if (
+          answer.run_store_reachable &&
+          answer.dev_log_service_reachable &&
+          answer.new_dev_log_lines.some(
+            (line) => line.moment === "run ended" || line.moment === "run_ended",
+          )
+        ) {
+          ended_attempt_answer_by_identity.set(identity, answer);
+          if (ended_attempt_answer_by_identity.size > MOST_ENDED_ATTEMPT_ANSWERS_KEPT_ACROSS_POLLS) {
+            const oldest = ended_attempt_answer_by_identity.keys().next().value;
+            if (oldest !== undefined) {
+              ended_attempt_answer_by_identity.delete(oldest);
+            }
+          }
+        }
       }
     }
+    // The run store has answered for every tile now, so the tiles' ending words are decided
+    // again: `no ending record` only where nothing of the run was ever kept (DL18).
+    home = filter_home_rows_for_shown_calendar_day_and_row_filter(
+      forever_kept,
+      day_line,
+      whether_any_line_of_the_run_is_kept_by_recording_key,
+    );
   }
   /* The bar counts an attempt as running until its `run ended` line is seen (§2.11, §2.16, §2.17).
-     Every attempt the catalog still holds as running is read here, so one that ended out of
-     sight (no tile on the shown day, no open tab) stops counting on this tick. */
+     Every attempt the catalog still holds as running is asked about here, so one that ended out
+     of sight (no tile on the shown day, no open tab) stops counting on this tick. The question is
+     the small one - has it an ending, and its outcome - never the run's whole record: a record is
+     read whole only when the ending was just found (once), or when it was already read for the
+     drawn tab or a Home tile. */
   for (const recording_key of still_running) {
-    await read_whole_record(recording_key);
+    if (whole_lines_by_key[recording_key]) {
+      continue;
+    }
+    const ending = await read_the_ending_state_for_one_attempt(env, recording_key);
+    if (!ending.run_store_reachable) {
+      run_store_ok = false;
+    }
+    if (ending.whether_any_line_of_the_run_is_kept !== null) {
+      whether_any_line_of_the_run_is_kept_by_recording_key.set(
+        recording_key,
+        ending.whether_any_line_of_the_run_is_kept,
+      );
+    }
+    if (ending.how_many_later_lines_were_not_kept !== null) {
+      how_many_later_lines_were_not_kept_by_recording_key.set(
+        recording_key,
+        ending.how_many_later_lines_were_not_kept,
+      );
+    }
+    if (ending.whether_a_run_ended) {
+      whether_a_run_ended_during_this_tick = true;
+      await read_whole_record(recording_key);
+    }
   }
   if (whether_a_run_ended_during_this_tick) {
     catalog = await call_home_catalog_for_home_and_running_bar(env);
     forever_kept = catalog.forever_kept_attempts as ForeverKeptAttemptRowFromCatalog[];
     if (home) {
-      home = filter_home_rows_for_shown_calendar_day_and_row_filter(forever_kept, day_line);
+      home = filter_home_rows_for_shown_calendar_day_and_row_filter(
+        forever_kept,
+        day_line,
+        whether_any_line_of_the_run_is_kept_by_recording_key,
+      );
     }
   }
   const all_attempts = forever_kept.map(attempt_for_screens);
@@ -535,6 +760,7 @@ export async function assemble_poll_tick_response_for_browser(
     home,
     lines_by_recording_key: whole_lines_by_key,
     all_attempts,
+    late_alarm_joins: catalog.late_alarm_joins,
     opened_tabs: (body.open_watch_tabs ?? []).map((tab) => {
       const tab_key =
         tab.which_watched_recording_tier === "tier_1"
@@ -583,6 +809,13 @@ export async function assemble_poll_tick_response_for_browser(
     reachability_message = BOTH_DOWN_WORDS;
   }
 
+  /* DL39's count for the run being looked at, as its run store counted it: the page composes
+     the words. Absent when no store answered, so a missing answer is never "none missing". */
+  const how_many_lines_of_the_run_being_looked_at_were_not_saved =
+    active_key === undefined
+      ? undefined
+      : how_many_lines_of_the_run_were_not_saved_by_recording_key.get(active_key);
+
   return {
     poll_server_response_version: 1,
     reachability: {
@@ -590,7 +823,14 @@ export async function assemble_poll_tick_response_for_browser(
       whether_dev_log_service_binding_reachable: dev_log_ok,
       reachability_message_for_page: reachability_message,
     },
+    whether_temporary_memory_is_full: new_temporary_run_keys.whether_temporary_memory_is_full,
     per_tab_new_watch_lines,
+    ...(how_many_lines_of_the_run_being_looked_at_were_not_saved !== undefined
+      ? {
+          how_many_lines_of_the_run_were_not_saved:
+            how_many_lines_of_the_run_being_looked_at_were_not_saved,
+        }
+      : {}),
     ...(value_pieces_for_page.length > 0
       ? {
           // Each piece once: several tabs, or the whole-record read and the tab read, may ask for the same value.
