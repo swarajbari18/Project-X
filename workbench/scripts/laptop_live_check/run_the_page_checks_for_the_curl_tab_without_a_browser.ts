@@ -544,19 +544,22 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     }
   }
 
-  /* 12. If only the log service is down, the page says the log service cannot be reached. */
+  /* 12. Stopping the dev log service takes both stores down (it owns the run store, point E),
+     so the page says both cannot be reached, never an empty screen that reads as "nothing ran".
+     The log-only words are proved in the gate pool, where only the one binding is stubbed. */
   {
     const seen_lines: string[] = [];
     const stop_line = await world.dev_log_service.stop_by_process_id_with_interrupt_first();
     seen_lines.push(stop_line);
     await tick_a_few_times(page, 4);
     const words = page.doc.getElementById("whiteboard-reachability")?.textContent ?? "";
-    seen_lines.push(`Reachability while only the log service is down: ${words}`);
+    seen_lines.push(`Reachability while the dev log service is stopped: ${words}`);
     const restarted = await restart_only_the_dev_log_service(world);
     seen_lines.push(`Log service started again, process id ${restarted.new_process_id}`);
+    const wanted = "The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
     results.push({
-      row_in_words: "If only the log service is down, the page says the log service cannot be reached, and does not say that runs could not be reached",
-      passed: words.includes("The log service cannot be reached") && !words.includes("where runs are kept"),
+      row_in_words: "When the dev log service is stopped, both stores are unreachable (it owns the run store), so the page says both cannot be reached in the exact both-down words, and never an empty screen that reads as nothing ran",
+      passed: words === wanted,
       seen_lines,
     });
   }

@@ -468,7 +468,7 @@ export async function run_the_rows_that_use_the_three_programs(world: CurlTabWor
   results.push(await run_row_home_day_follows_the_laptop_zone(world));
   results.push(await run_row_looked_at_scratch_tab_draws_the_scratch_run(world, first.left?.key_found_by_the_poll));
   results.push(await run_row_restored_scratch_tab_says_its_lines_are_gone(world, first.left?.key_found_by_the_poll));
-  results.push(await run_row_only_the_log_service_down_says_the_log_service(world));
+  results.push(await run_row_stopping_the_dev_log_service_takes_both_stores_down(world));
   return results;
 }
 
@@ -636,7 +636,14 @@ async function run_row_restored_scratch_tab_says_its_lines_are_gone(world: CurlT
   };
 }
 
-async function run_row_only_the_log_service_down_says_the_log_service(world: CurlTabWorld): Promise<LiveRowResult> {
+/**
+ * The dev log service is stopped, and from piece 10.3 (point E) it owns the shared run store's
+ * Durable Object class, so one stopped process takes both stores down. The page must say both
+ * cannot be reached, in the exact both-down words, and never an empty line that could be read
+ * as "nothing ran". The log-only words need a world where only the log service is unreachable:
+ * the gate pool makes that world by stubbing the one binding (story_lines_from_the_right_store.spec.ts).
+ */
+async function run_row_stopping_the_dev_log_service_takes_both_stores_down(world: CurlTabWorld): Promise<LiveRowResult> {
   const stop_line = await world.dev_log_service.stop_by_process_id_with_interrupt_first();
   let message = "";
   let log_reachable: unknown;
@@ -657,10 +664,10 @@ async function run_row_only_the_log_service_down_says_the_log_service(world: Cur
     world.dev_log_service = restarted;
     await wait_until_url_answers_with_status(`${world.base_urls.dev_log_service}/health`, 200, 60_000);
   }
-  const wanted = "The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran.";
+  const wanted = "The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
   return {
-    row_in_words: "When only the log service is down, the screen says the log service cannot be reached, and does not say that runs could not be reached",
-    passed: log_reachable === false && runs_reachable === true && message === wanted && !message.includes("where runs are kept"),
+    row_in_words: "When the dev log service is stopped, both stores are unreachable (it owns the run store), so the screen says both cannot be reached in the exact both-down words, and never an empty screen that reads as nothing ran",
+    passed: log_reachable === false && runs_reachable === false && message === wanted,
     seen_lines: [stop_line, `Log reachable ${String(log_reachable)}; runs reachable ${String(runs_reachable)}; words: ${message}`],
   };
 }
