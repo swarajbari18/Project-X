@@ -532,6 +532,16 @@ export function read_the_number_lookup_with_marks(
   }
 }
 
+/**
+ * R37 / R70: the created-rows read door. Every created situation and person
+ * row, or a typed cannot-read.
+ */
+export function read_created_rows_in_register(
+  executor: StoreSqlExecutor,
+): StoreReadOutcome<CreatedRow[]> {
+  return read_the_created_rows(executor);
+}
+
 /** Every created situation and person row. */
 export function read_the_created_rows(
   executor: StoreSqlExecutor,

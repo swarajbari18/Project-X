@@ -74,6 +74,38 @@ export type RunSavePathFreshnessResult =
   | SavePathFreshnessSuccess
   | SavePathFreshnessIncomplete;
 
+/** R70: every number recorded over versions 1..held, keeping the first non-typed_only source. */
+function numbers_recorded_across_versions(
+  situation_store: TheSituationStoreDoor,
+  situation_id: string,
+  version_held: number,
+): { number_kind: "order" | "incident"; number: string; source: "business_system" | "person_confirmed" | "typed_only" }[] {
+  const by_number = new Map<
+    string,
+    { number_kind: "order" | "incident"; number: string; source: "business_system" | "person_confirmed" | "typed_only" }
+  >();
+  const versions = situation_store
+    .list_version_rows(situation_id)
+    .filter((row) => row.version_number <= version_held)
+    .sort((a, b) => a.version_number - b.version_number);
+  for (const version of versions) {
+    for (const entry of version.numbers_first_recorded) {
+      const key = `${entry.number_kind}:${entry.number}`;
+      const prior = by_number.get(key);
+      if (prior === undefined) {
+        by_number.set(key, {
+          number_kind: entry.number_kind,
+          number: entry.number,
+          source: entry.source,
+        });
+      } else if (prior.source === "typed_only" && entry.source !== "typed_only") {
+        prior.source = entry.source;
+      }
+    }
+  }
+  return [...by_number.values()];
+}
+
 export type SavePathFreshnessStepName =
   | "write_causer_person_file"
   | "write_register_if_required"
@@ -231,7 +263,11 @@ export async function run_save_path_freshness(
       kind_of_last_change: person_version.change_kind,
       status: person_version.where_the_work_stands,
       last_movement_time: person_version.when,
-      numbers: person_version.numbers_first_recorded,
+      numbers: numbers_recorded_across_versions(
+        input.situation_store,
+        input.situation_id,
+        newest.version_number,
+      ),
       waits: input.situation_store
         .list_open_wait_rows(input.situation_id)
         .map((wait) => wait.wait_id),
