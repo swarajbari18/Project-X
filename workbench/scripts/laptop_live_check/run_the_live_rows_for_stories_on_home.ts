@@ -7,14 +7,19 @@
  *
  *   LW12  Before any story has run, Home has no row whose thing name is the story id.
  *   LW10  `npm run registrar-story -- --workbench-port <port>` twice: both exit 0, Home holds one
- *         row for the story with attempts 1 and 2 and two recording keys. Each attempt's map holds
- *         handle_registrar_watched_request, accept_situation_write, one function of each of
- *         write_checks, situation_save and save_path_freshness, and the step that stores the owed
- *         notice and sets the alarm; the alarm's joined run holds the notice_delivery functions.
- *         Both attempts are finished: the Home tile is not running and shows no ending word, and
- *         the `run ended` line carries data.outcome "finished".
- *   LW11  For each attempt, the line with the highest display_line_number is `run ended`.
- *   the merged-call count: no call id holds two function_went_in lines.
+ *         row for the story with attempts 1, 2, 3 and 4 and four recording keys. Story attempts
+ *         1 and 3 are finished, each map holds handle_registrar_watched_request,
+ *         accept_situation_write, one function of each of write_checks, situation_save and
+ *         save_path_freshness, and the step that stores the owed notice and sets the alarm; each
+ *         story attempt's alarm line opens its alarm kept run (attempts 2 and 4). Each alarm kept
+ *         run holds the notice_delivery functions, its `run ended` joins to story attempt 1 or 3,
+ *         its strip says `set by attempt 1` or `set by attempt 3`, and its Home tile reads
+ *         `alarm run of attempt 1` (attempt 2, small tile) or `alarm run of attempt 3` (attempt 4,
+ *         large latest tile); story attempt tiles 1 and 3 carry no alarm-run marker.
+ *   LW11  For each of the four attempts, the line with the highest display_line_number is
+ *         `run ended`.
+ *   the merged-call count: every one of the four attempts has function_went_in lines and no
+ *         call id holds two function_went_in lines.
  *   LW13  With the registrar stopped, `npm run registrar-story` exits 1 and the attempt ends as
  *         error whose message names `npm run registrar-on-laptop`. The registrar is then started
  *         again on the same port, persist folder and registry, so the rows after it have one.
@@ -46,6 +51,17 @@ import type {
   RunMapLayoutSlice,
   RunStripScreenSlice,
 } from "../../workbench_program/build_home_bar_run_and_compare_screen_payloads";
+import type { HomeRowFilterOnWhiteboard } from "../../workbench_program/home_day_line_for_poll_and_home_screen";
+import {
+  create_empty_whiteboard_client_session,
+  set_home_row_filter_on_whiteboard_session,
+  set_shown_calendar_day_on_whiteboard_session,
+} from "../../whiteboard/hold_open_tabs_and_poll_cursor_state";
+import { create_minimal_whiteboard_document } from "../../whiteboard/minimal_dom_for_whiteboard_tests";
+import {
+  home_screen_html,
+  render_home_rows_from_tick_payload,
+} from "../../whiteboard/render_home_rows_from_tick_payload";
 import { remove_or_keep_the_run_folders_when_the_run_ends } from "./remove_or_keep_the_run_folders_when_the_run_ends";
 import { list_function_names_declared_in_registrar_folder } from "./rows_for_what_the_registrar_and_its_saving_program_log_for_one_curl";
 import {
@@ -102,6 +118,7 @@ type AttemptOnHome = {
 
 type HomeAnswer = {
   rows: HomeRowForPage[];
+  slice: HomeScreenSlice;
   reachability_message: string | undefined;
 };
 
@@ -118,12 +135,64 @@ async function poll_home(world: CurlTabWorld): Promise<HomeAnswer> {
   const reachability = answer.raw_answer.reachability as
     | { reachability_message_for_page?: string }
     | undefined;
-  return { rows: home.rows, reachability_message: reachability?.reachability_message_for_page };
+  return {
+    rows: home.rows,
+    slice: home,
+    reachability_message: reachability?.reachability_message_for_page,
+  };
 }
 
 /** Every attempt tile the row shows: the latest one, then the older small ones. */
 function home_tiles_of_row(row: HomeRowForPage): HomeTileForPage[] {
   return [...(row.latest_tile ? [row.latest_tile] : []), ...row.small_tiles];
+}
+
+/** Runtime-safe read of the alarm-run marker field while the product may not carry it. */
+function alarm_run_of_attempt_number_of_tile(tile: HomeTileForPage): number | null {
+  return (
+    (tile as HomeTileForPage & { alarm_run_of_attempt_number?: number | null })
+      .alarm_run_of_attempt_number ?? null
+  );
+}
+
+/** True when the poll's tile carries the alarm-run marker field itself, even as null. */
+function whether_tile_carries_alarm_run_of_attempt_number_field(
+  tile: HomeTileForPage,
+): boolean {
+  return Object.prototype.hasOwnProperty.call(tile, "alarm_run_of_attempt_number");
+}
+
+/** The HTML segment of one drawn Home tile, found by its data-key attribute. */
+function html_of_one_home_tile(html: string, recording_key: string): string {
+  const marker = `data-key="tile-${recording_key}"`;
+  const at = html.indexOf(marker);
+  if (at === -1) {
+    return "";
+  }
+  const element_start = html.lastIndexOf("<div", at);
+  const element_end = html.indexOf("</div>", at);
+  if (element_start === -1 || element_end === -1) {
+    return "";
+  }
+  return html.slice(element_start, element_end + "</div>".length);
+}
+
+/**
+ * Draw one Home answer's slice through the real renderer and minimal DOM, as the gate rows'
+ * `draw_home_html` does, and return the whole Home screen HTML.
+ */
+function draw_home_html_from_slice(slice: HomeScreenSlice): string {
+  const active_filter = slice.filter_choices.find((choice) => choice.whether_on)?.filter_key;
+  const which_home_row_filter_is_on: HomeRowFilterOnWhiteboard =
+    active_filter === "all_stories" || active_filter === "other_tests"
+      ? active_filter
+      : "what_ran_this_day";
+  create_empty_whiteboard_client_session();
+  set_shown_calendar_day_on_whiteboard_session(slice.shown_day_key);
+  set_home_row_filter_on_whiteboard_session(which_home_row_filter_is_on);
+  const document_stand_in = create_minimal_whiteboard_document();
+  render_home_rows_from_tick_payload(document_stand_in, slice);
+  return home_screen_html();
 }
 
 type RunTabAnswer = {
@@ -304,17 +373,19 @@ async function run_row_lw12_home_has_no_story_row_before_any_story_ran(world: Cu
 }
 
 /* ---------------------------------------------------------------------------------------------
- * LW10: run the story twice; Home holds one row with attempts 1 and 2 and two recording keys.
+ * LW10: run the story twice; Home holds one row with attempts 1, 2, 3 and 4 and four keys.
  * ------------------------------------------------------------------------------------------- */
 
-async function run_row_lw10_running_the_story_twice_gives_one_home_row_with_attempts_one_and_two(
+async function run_row_lw10_running_the_story_twice_gives_one_home_row_with_attempts_one_two_three_and_four(
   world: CurlTabWorld,
 ): Promise<{ row: LiveRowResult; attempts: AttemptOnHome[] }> {
   const seen_lines: string[] = [];
-  const attempts: AttemptOnHome[] = [];
   let both_runs_exited_zero = true;
 
-  const run_once_and_wait_for_its_attempt = async (expected_attempt_number: number): Promise<void> => {
+  const run_once_and_wait_for_its_story_attempt_and_alarm_kept_run = async (
+    expected_story_attempt_number: number,
+    expected_alarm_attempt_number: number,
+  ): Promise<void> => {
     const run = await run_the_story_command_once(PRIVATE_PORTS.workbench_program.port);
     if (run.exit_code !== 0 || run.whether_it_timed_out) {
       both_runs_exited_zero = false;
@@ -329,8 +400,27 @@ async function run_row_lw10_running_the_story_twice_gives_one_home_row_with_atte
       try {
         const home = await poll_home(world);
         const story_rows = home.rows.filter((row) => row.thing_name === BLOOM_WRITE_STORY_ID);
-        const tile = story_rows.flatMap(home_tiles_of_row).find((t) => t.attempt_number_for_thing === expected_attempt_number);
-        return tile ? { tile, row_count: story_rows.length } : undefined;
+        const tiles = story_rows.flatMap(home_tiles_of_row);
+        const story_tile = tiles.find((tile) => tile.attempt_number_for_thing === expected_story_attempt_number);
+        const alarm_tile = tiles.find((tile) => tile.attempt_number_for_thing === expected_alarm_attempt_number);
+        if (!story_tile || !alarm_tile) {
+          return undefined;
+        }
+        const story_read = await poll_the_run_tab_for_one_attempt(world, story_tile.recording_key);
+        const alarm_line = (story_read.strip?.late_alarm_lines ?? [])[0];
+        if (alarm_line?.alarm_recording_key !== alarm_tile.recording_key) {
+          return undefined;
+        }
+        const alarm_read = await poll_the_run_tab_for_one_attempt(world, alarm_tile.recording_key);
+        const ending = alarm_read.lines.find((line) => String(line.moment ?? "") === "run ended");
+        const join = ending ? data_of_line(ending) : null;
+        if (String(join?.joined_to_recording_key ?? "") !== story_tile.recording_key) {
+          return undefined;
+        }
+        if (Number(join?.joined_to_attempt_number ?? 0) !== expected_story_attempt_number) {
+          return undefined;
+        }
+        return { story_tile, alarm_tile, row_count: story_rows.length };
       } catch (error) {
         last_problem = error instanceof Error ? error.message : String(error);
         return undefined;
@@ -338,23 +428,28 @@ async function run_row_lw10_running_the_story_twice_gives_one_home_row_with_atte
     });
     if (!found) {
       seen_lines.push(
-        `Home never showed attempt ${expected_attempt_number} of ${BLOOM_WRITE_STORY_ID} within 10 seconds${last_problem ? `; last poll problem: ${last_problem}` : ""}.`,
+        `Home never showed story attempt ${expected_story_attempt_number} of ${BLOOM_WRITE_STORY_ID} and its joined alarm kept run attempt ${expected_alarm_attempt_number} within 10 seconds${last_problem ? `; last poll problem: ${last_problem}` : ""}.`,
       );
       return;
     }
     seen_lines.push(
-      `Home showed attempt ${expected_attempt_number}: recording key ${found.tile.recording_key}, running ${found.tile.whether_running}, ending word ${JSON.stringify(found.tile.outcome_word)}, in ${found.row_count} row(s) for the story.`,
+      `Home showed story attempt ${expected_story_attempt_number}: recording key ${found.story_tile.recording_key}, running ${found.story_tile.whether_running}, ending word ${JSON.stringify(found.story_tile.outcome_word)}; its alarm kept run attempt ${expected_alarm_attempt_number}: recording key ${found.alarm_tile.recording_key}, joined to story attempt ${expected_story_attempt_number}, in ${found.row_count} row(s) for the story.`,
     );
-    attempts.push({ attempt_number_for_thing: expected_attempt_number, recording_key: found.tile.recording_key });
   };
 
-  await run_once_and_wait_for_its_attempt(1);
-  await run_once_and_wait_for_its_attempt(2);
+  await run_once_and_wait_for_its_story_attempt_and_alarm_kept_run(1, 2);
+  await run_once_and_wait_for_its_story_attempt_and_alarm_kept_run(3, 4);
 
   const home = await poll_home(world);
   const story_rows = home.rows.filter((row) => row.thing_name === BLOOM_WRITE_STORY_ID);
   const tiles = story_rows.flatMap(home_tiles_of_row);
-  const attempt_numbers = tiles.map((tile) => tile.attempt_number_for_thing).sort((a, b) => a - b);
+  const attempts = tiles
+    .map((tile) => ({
+      attempt_number_for_thing: tile.attempt_number_for_thing,
+      recording_key: tile.recording_key,
+    }))
+    .sort((left, right) => left.attempt_number_for_thing - right.attempt_number_for_thing);
+  const attempt_numbers = attempts.map((attempt) => attempt.attempt_number_for_thing);
   const recording_keys = [...new Set(tiles.map((tile) => tile.recording_key))];
   seen_lines.push(
     `Home now has ${story_rows.length} row(s) for ${BLOOM_WRITE_STORY_ID}; attempts [${attempt_numbers.join(", ")}]; ${recording_keys.length} different recording key(s): ${recording_keys.join(", ") || "none"}`,
@@ -362,12 +457,12 @@ async function run_row_lw10_running_the_story_twice_gives_one_home_row_with_atte
   return {
     row: {
       row_in_words:
-        "LW10: running the Bloom story twice exits 0 both times, and Home holds one row for the story with attempts 1 and 2 and two different recording keys",
+        "LW10: running the Bloom story twice exits 0 both times, and Home holds one row for the story with attempts 1, 2, 3 and 4 and four different recording keys",
       passed:
         both_runs_exited_zero &&
         story_rows.length === 1 &&
-        attempt_numbers.join(",") === "1,2" &&
-        recording_keys.length === 2,
+        attempt_numbers.join(",") === "1,2,3,4" &&
+        recording_keys.length === 4,
       seen_lines,
     },
     attempts,
@@ -444,13 +539,17 @@ async function run_row_lw10_one_attempt_draws_the_registrar_functions_and_is_fin
 
   /* LW10: the alarm the attempt set rings afterwards in its own kept run. The product's route to
      that run is the alarm line on the finished attempt's strip; the join fields are on the alarm
-     run's `run ended`. */
+     run's `run ended`. Its Home tile and the story attempt's Home tile are read from Home. */
   const alarm_line = await wait_for_something_to_appear(async () => {
     const fresh = await poll_the_run_tab_for_one_attempt(world, attempt.recording_key);
     return (fresh.strip?.late_alarm_lines ?? [])[0];
   });
   let alarm_run_holds_notice_delivery = false;
   let alarm_join_names_the_attempt = false;
+  let alarm_strip_says_set_by_the_attempt = false;
+  let alarm_home_tile_reads_the_alarm_run = false;
+  let story_home_tile_reads_no_alarm_run = false;
+  let home_row_has_the_alarm_and_story_tiles_in_their_places = false;
   if (alarm_line === undefined) {
     seen_lines.push(
       `The alarm line never appeared on the strip of ${attempt.recording_key} within 10 seconds, so the alarm's joined run was not read.`,
@@ -477,16 +576,75 @@ async function run_row_lw10_one_attempt_draws_the_registrar_functions_and_is_fin
     ];
     alarm_run_holds_notice_delivery = notice_delivery_shown.length > 0;
     const join = alarm_ending === undefined ? null : data_of_line(alarm_ending);
-    alarm_join_names_the_attempt = String(join?.joined_to_recording_key ?? "") === attempt.recording_key;
+    alarm_join_names_the_attempt =
+      String(join?.joined_to_recording_key ?? "") === attempt.recording_key &&
+      Number(join?.joined_to_attempt_number ?? 0) === attempt.attempt_number_for_thing;
+    const expected_set_by_words = `set by attempt ${attempt.attempt_number_for_thing}`;
+    const alarm_set_by_words = alarm_read?.strip?.set_by_words ?? null;
+    alarm_strip_says_set_by_the_attempt =
+      alarm_ending !== undefined && alarm_set_by_words === expected_set_by_words;
     seen_lines.push(
       alarm_ending === undefined
         ? `The alarm's kept run ${alarm_line.alarm_recording_key} never showed a run ended line within 10 seconds.`
-        : `The alarm's kept run ${alarm_line.alarm_recording_key} ended; its map shows from ${THE_ALARM_RUN_FOLDER}/: ${notice_delivery_shown.join(", ") || "none"}; its run ended joins to ${JSON.stringify(join?.joined_to_recording_key)} as attempt ${JSON.stringify(join?.joined_to_attempt_number)}`,
+        : `The alarm's kept run ${alarm_line.alarm_recording_key} ended; its map shows from ${THE_ALARM_RUN_FOLDER}/: ${notice_delivery_shown.join(", ") || "none"}; its run ended joins to ${JSON.stringify(join?.joined_to_recording_key)} as attempt ${JSON.stringify(join?.joined_to_attempt_number)}; its strip says ${JSON.stringify(alarm_set_by_words)}`,
+    );
+
+    const home = await poll_home(world);
+    const story_row = home.rows.find((row) => row.thing_name === BLOOM_WRITE_STORY_ID);
+    const home_tiles = story_row ? home_tiles_of_row(story_row) : [];
+    const story_tile = home_tiles.find((candidate) => candidate.recording_key === attempt.recording_key);
+    const alarm_tile = home_tiles.find((candidate) => candidate.recording_key === alarm_line.alarm_recording_key);
+    const drawn_home_html = draw_home_html_from_slice(home.slice);
+    const expected_alarm_run_words = `alarm run of attempt ${attempt.attempt_number_for_thing}`;
+    const expected_alarm_attempt_number = attempt.attempt_number_for_thing + 1;
+    const story_tile_html = story_tile ? html_of_one_home_tile(drawn_home_html, story_tile.recording_key) : "";
+    const alarm_tile_html = alarm_tile ? html_of_one_home_tile(drawn_home_html, alarm_tile.recording_key) : "";
+    const story_tile_field = story_tile ? alarm_run_of_attempt_number_of_tile(story_tile) : null;
+    const alarm_tile_field = alarm_tile ? alarm_run_of_attempt_number_of_tile(alarm_tile) : null;
+    const story_tile_field_present = story_tile
+      ? whether_tile_carries_alarm_run_of_attempt_number_field(story_tile)
+      : false;
+    const alarm_tile_field_present = alarm_tile
+      ? whether_tile_carries_alarm_run_of_attempt_number_field(alarm_tile)
+      : false;
+    const alarm_tile_is_latest =
+      alarm_tile !== undefined && story_row?.latest_tile?.recording_key === alarm_tile.recording_key;
+    const alarm_tile_is_small =
+      alarm_tile !== undefined &&
+      story_row !== undefined &&
+      story_row.small_tiles.some((candidate) => candidate.recording_key === alarm_tile.recording_key);
+    const story_tile_is_small =
+      story_tile !== undefined &&
+      story_row !== undefined &&
+      story_row.small_tiles.some((candidate) => candidate.recording_key === story_tile.recording_key);
+    const expected_alarm_tile_is_large = expected_alarm_attempt_number === 4;
+    home_row_has_the_alarm_and_story_tiles_in_their_places =
+      story_tile !== undefined &&
+      alarm_tile !== undefined &&
+      story_tile.attempt_number_for_thing === attempt.attempt_number_for_thing &&
+      alarm_tile.attempt_number_for_thing === expected_alarm_attempt_number &&
+      story_tile_is_small &&
+      (expected_alarm_tile_is_large
+        ? alarm_tile_is_latest
+        : alarm_tile_is_small && !alarm_tile_is_latest);
+    alarm_home_tile_reads_the_alarm_run =
+      alarm_tile !== undefined &&
+      alarm_tile_field_present &&
+      alarm_tile_field === attempt.attempt_number_for_thing &&
+      alarm_tile_html.includes(expected_alarm_run_words);
+    story_home_tile_reads_no_alarm_run =
+      story_tile !== undefined &&
+      story_tile_field_present &&
+      story_tile_field === null &&
+      !story_tile_html.includes("alarm run of attempt");
+    seen_lines.push(
+      `Home tile for story attempt ${attempt.attempt_number_for_thing} (${story_tile?.recording_key ?? attempt.recording_key}): field present ${story_tile_field_present}, alarm_run_of_attempt_number ${JSON.stringify(story_tile_field)}, large tile ${story_row?.latest_tile?.recording_key === story_tile?.recording_key}, marker words present ${story_tile_html.includes("alarm run of attempt")}`,
+      `Home tile for alarm kept run attempt ${expected_alarm_attempt_number} (${alarm_tile?.recording_key ?? alarm_line.alarm_recording_key}): field present ${alarm_tile_field_present}, alarm_run_of_attempt_number ${JSON.stringify(alarm_tile_field)}, large tile ${alarm_tile_is_latest}, small tile ${alarm_tile_is_small}, marker words present ${alarm_tile_html.includes(expected_alarm_run_words)}; required marker words ${JSON.stringify(expected_alarm_run_words)}`,
     );
   }
 
   return {
-    row_in_words: `LW10 attempt ${attempt.attempt_number_for_thing}: the map holds handle_registrar_watched_request, accept_situation_write, one function of each of write_checks, situation_save and save_path_freshness, and the step that stores the owed notice and sets the alarm; the alarm's joined run holds the notice_delivery functions; the attempt is finished`,
+    row_in_words: `LW10 story attempt ${attempt.attempt_number_for_thing}: the map holds handle_registrar_watched_request, accept_situation_write, one function of each of write_checks, situation_save and save_path_freshness; the attempt is finished; its alarm kept run holds the notice_delivery functions, joins to this attempt, says set by attempt ${attempt.attempt_number_for_thing}, and its Home tile reads alarm run of attempt ${attempt.attempt_number_for_thing}`,
     passed:
       missing.length === 0 &&
       tile !== undefined &&
@@ -494,7 +652,11 @@ async function run_row_lw10_one_attempt_draws_the_registrar_functions_and_is_fin
       run_ended_lines.length > 0 &&
       data_outcomes.every((outcome) => outcome === "finished") &&
       alarm_run_holds_notice_delivery &&
-      alarm_join_names_the_attempt,
+      alarm_join_names_the_attempt &&
+      alarm_strip_says_set_by_the_attempt &&
+      home_row_has_the_alarm_and_story_tiles_in_their_places &&
+      alarm_home_tile_reads_the_alarm_run &&
+      story_home_tile_reads_no_alarm_run,
     seen_lines,
   };
 }
@@ -541,9 +703,11 @@ async function run_row_the_merged_call_count_is_zero(
   attempts: AttemptOnHome[],
 ): Promise<LiveRowResult> {
   const seen_lines: string[] = [];
-  let passed = attempts.length === 2;
-  if (attempts.length !== 2) {
-    seen_lines.push(`Only ${attempts.length} attempt(s) of the story were on Home; the count is read for what exists and the row fails.`);
+  let passed = attempts.length === 4;
+  if (attempts.length !== 4) {
+    seen_lines.push(
+      `Only ${attempts.length} attempt(s) of the story (story and alarm kept runs) were on Home; the count is read for what exists and the row fails.`,
+    );
   }
   for (const attempt of attempts) {
     const read = await poll_the_run_tab_for_one_attempt(world, attempt.recording_key);
@@ -567,7 +731,7 @@ async function run_row_the_merged_call_count_is_zero(
   }
   return {
     row_in_words:
-      "The merged-call count is 0: no call id of either attempt holds two function_went_in lines",
+      "The merged-call count is 0: no call id of any of the four attempts (story attempts 1 and 3, alarm kept runs 2 and 4) holds two function_went_in lines, and each has function_went_in lines",
     passed,
     seen_lines,
   };
@@ -1115,21 +1279,21 @@ async function run_row_10_3_story_keeps_every_call(world: CurlTabWorld): Promise
 export async function run_the_l1_rows_for_stories_on_home(world: CurlTabWorld): Promise<LiveRowResult[]> {
   const results: LiveRowResult[] = [];
   results.push(await run_row_lw12_home_has_no_story_row_before_any_story_ran(world));
-  const twice = await run_row_lw10_running_the_story_twice_gives_one_home_row_with_attempts_one_and_two(world);
+  const twice = await run_row_lw10_running_the_story_twice_gives_one_home_row_with_attempts_one_two_three_and_four(world);
   results.push(twice.row);
-  for (const expected_attempt of [1, 2]) {
-    const attempt = twice.attempts.find((one) => one.attempt_number_for_thing === expected_attempt);
+  for (const expected_story_attempt of [1, 3]) {
+    const attempt = twice.attempts.find((one) => one.attempt_number_for_thing === expected_story_attempt);
     results.push(
       attempt
         ? await run_row_lw10_one_attempt_draws_the_registrar_functions_and_is_finished(world, attempt)
         : {
-            row_in_words: `LW10 attempt ${expected_attempt}: the map holds the registrar functions, the alarm's joined run holds the notice_delivery functions, and the attempt is finished`,
+            row_in_words: `LW10 story attempt ${expected_story_attempt}: the map holds the registrar functions, the alarm's joined run holds the notice_delivery functions, and the attempt and its alarm run are finished with the Home marker words`,
             passed: false,
-            seen_lines: [`Attempt ${expected_attempt} never appeared on Home, so its run tab could not be read.`],
+            seen_lines: [`Story attempt ${expected_story_attempt} never appeared on Home, so its run tab could not be read.`],
           },
     );
   }
-  for (const expected_attempt of [1, 2]) {
+  for (const expected_attempt of [1, 2, 3, 4]) {
     const attempt = twice.attempts.find((one) => one.attempt_number_for_thing === expected_attempt);
     results.push(
       attempt
