@@ -12,10 +12,6 @@ name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
 [[durable_objects.bindings]]
-name = "DEV_LOG_COORDINATOR"
-class_name = "DevLogServiceCoordinator"
-
-[[durable_objects.bindings]]
 name = "NAMED_CLOCK_ALARM_PROBE"
 class_name = "NamedClockAlarmProbeDurableObject"
 
@@ -28,7 +24,6 @@ tag = "v1"
 new_sqlite_classes = [
   "Tier1RunStoreDurableObject",
   "WorkbenchHomeCatalogDurableObject",
-  "DevLogServiceCoordinator",
   "NamedClockAlarmProbeDurableObject",
 ]
 
@@ -44,3 +39,4 @@ service = "workbench-gate-vitest"
 [[services]]
 binding = "DEV_LOG_SERVICE"
 service = "workbench-gate-vitest"
+entrypoint = "ReceiveDevLogLines"

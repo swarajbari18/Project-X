@@ -29,7 +29,7 @@ async function poll_until_lines(
             which_watched_recording_tier: "tier_1",
             recording_key_for_tier_1: recording_key,
             display_line_number_after_which_to_read: 0,
-            client_known_logical_line_fragment_pairs: [],
+            client_known_line_identities: [],
           },
         ],
       }),

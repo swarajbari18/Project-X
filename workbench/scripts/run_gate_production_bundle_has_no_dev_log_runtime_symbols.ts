@@ -7,12 +7,19 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import * as esbuild from "esbuild";
 
+import { LIST_OF_MOMENT_KINDS } from "../dev_log_machinery/moment_kinds/list_of_moment_kinds";
+
+// T1: the locked names that must not appear in a beta or production bundle.
 const FORBIDDEN_SUBSTRINGS = [
-  "record_dev_log_moment",
-  "push_dev_log_batch_to_dev_log_service",
-  "hold_dev_log_lines_until_send",
-  "apply_dev_log_depth_and_stage_gate",
-  "record_semantic_dev_log_line",
+  "DEV_LOG_SERVICE",
+  "workbench-dev-log-service",
+  "x-workbench-recording-door",
+  "recording_context_snapshot",
+  "make_one_line",
+  "watch_a_program_entry",
+  "ReceiveDevLogLines",
+  "$stored_value",
+  ...LIST_OF_MOMENT_KINDS.map((entry) => entry.moment_kind),
 ] as const;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

@@ -1,4 +1,7 @@
-import { wrap_worker_handler_for_watched_run } from "../../dev_log_machinery/dev_log_runtime/wrap_worker_handler_for_watched_run";
+import {
+  watch_one_fetch_handler,
+  type RecordingSettingsInTheCopy,
+} from "../../dev_log_machinery/dev_log_runtime/watch_a_program_entry";
 import { run_call_inside_its_frame } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 import { receive_dev_log_batch_from_watched_worker } from "../../dev_log_service/receive_dev_log_batch_from_watched_worker";
 import type { DevLogBatchEnvelope } from "../../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
@@ -7,18 +10,31 @@ import { locked_http_body_when_logging_probe_runs } from "./logging_must_not_cha
 
 export { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
 export { WorkbenchHomeCatalogDurableObject } from "../../workbench_program/workbench_home_catalog_durable_object";
-export { DevLogServiceCoordinator } from "../../dev_log_service/dev_log_service_coordinator";
+export { ReceiveDevLogLines } from "../../dev_log_service/serve_dev_log_service_worker";
 export { NamedClockAlarmProbeDurableObject } from "./gate_vitest_named_clock_alarm_probe_durable_object";
 export { NamedClockAlarmScheduleLedgerDurableObject } from "../../clocks/named_clock_alarm_schedule_ledger_durable_object";
 
+export const gate_watched_recording_settings: RecordingSettingsInTheCopy = {
+  whether_all_moment_kinds_are_recorded: true,
+  maximum_moment_lines_per_watched_call: 10000,
+  maximum_loop_iterations_logged_per_loop: 500,
+  maximum_unsent_bytes_held_by_one_program: 33554432,
+  known_secret_field_names_for_redaction: ["password", "secret", "token", "authorization", "cookie"],
+  names_that_are_not_secrets: [],
+  paths_never_watched: [],
+};
+
 const lockedBody = locked_http_body_when_logging_probe_runs;
 
-const wrapped_logging_probe = wrap_worker_handler_for_watched_run(
+const wrapped_logging_probe = watch_one_fetch_handler(
   async () => {
     run_call_inside_its_frame(
-      "function_went_in",
-      { name: "gate_dl4_probe", part: "Gate Probe Part" },
-      "1",
+      { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+      0,
+      "gate_dl4_probe",
+      undefined,
+      false,
+      () => [],
       () => undefined,
     );
     return new Response(lockedBody, {
@@ -26,12 +42,12 @@ const wrapped_logging_probe = wrap_worker_handler_for_watched_run(
       headers: { "content-type": "application/json" },
     });
   },
+  gate_watched_recording_settings,
 );
 
 type GateEnv = {
   whether_scratch_watches_are_allowed?: boolean;
   DEV_LOG_SERVICE: { fetch: typeof fetch };
-  DEV_LOG_COORDINATOR: DurableObjectNamespace;
   RUN_STORE: DurableObjectNamespace;
   WORKBENCH_HOME_CATALOG: DurableObjectNamespace;
   WORKBENCH_PROGRAM: { fetch: typeof fetch };

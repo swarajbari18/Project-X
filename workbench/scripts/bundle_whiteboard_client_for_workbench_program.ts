@@ -75,6 +75,16 @@ function escape_for_template_literal(raw: string): string {
 }
 const shellHtml = fs.readFileSync(shellHtmlPath, "utf8");
 const shellCss = fs.readFileSync(shellCssPath, "utf8");
+/*
+ * The page's one stylesheet is served from this file, with one product option the MAP3 check
+ * switches on: the old cutting rule for a long function name. With no options the CSS is the
+ * on-disk file, byte for byte.
+ */
+const escapedCss = escape_for_template_literal(shellCss);
+const escapedCssWithTheNameOption = escapedCss.replace(
+  /(\.function-name\s*\{[^}]*?)overflow-wrap:\s*anywhere;/,
+  `$1\${options.whether_a_long_name_is_cut ? "white-space: nowrap; text-overflow: ellipsis; overflow: hidden;" : "overflow-wrap: anywhere;"}`,
+);
 fs.writeFileSync(
   shellOutPath,
   `/** Static shell bytes served from the workbench program Worker (PR2).
@@ -84,7 +94,12 @@ fs.writeFileSync(
 
 export const WHITEBOARD_INDEX_HTML = \`${escape_for_template_literal(shellHtml)}\`;
 
-export const WHITEBOARD_LAYOUT_CSS = \`${escape_for_template_literal(shellCss)}\`;
+export function make_the_whiteboard_layout_css(options: { whether_a_long_name_is_cut?: boolean } = {}): string {
+  return \`${escapedCssWithTheNameOption}\`;
+}
+
+/** The page's stylesheet as it ships: no options on. */
+export const WHITEBOARD_LAYOUT_CSS = make_the_whiteboard_layout_css();
 `,
   "utf8",
 );

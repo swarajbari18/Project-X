@@ -24,14 +24,11 @@ import {
   assert_simulation_controls_hidden_under_quiet_and_shown_under_full,
 } from "../tests/gate/simulation_controls_hidden_on_quiet_shown_on_full_profile";
 import {
-  assert_consult_reports_no_new_fragments_when_ledger_already_holds_them,
-  consult_wrongly_treats_storage_seeded_fragments_as_new,
-} from "../tests/gate/coordinator_dedupe_ledger_survives_new_isolate_and_replay";
-import {
   assert_alarm_handler_ran_exactly_once,
   empty_durable_schedule_ledger_wrongly_treated_as_recorded,
   zero_alarm_runs_wrongly_treated_as_success,
 } from "../tests/gate/named_clock_advance_fires_durable_object_alarm_once";
+import { count_the_broken_version_failed_only_by_the_rows_own_words } from "../tests/gate/count_the_broken_version_failed_only_by_the_rows_own_words";
 
 function fail(message: string): never {
   console.error(`workbench-gate (flip check): ${message}`);
@@ -75,8 +72,10 @@ try {
   fail(
     "Anti-cheat flip check: wrong DL4 probe body must not satisfy the locked byte-identical HTTP body assertion.",
   );
-} catch {
-  // expected
+} catch (error) {
+  count_the_broken_version_failed_only_by_the_rows_own_words(error, [
+    "Business HTTP body must stay byte-identical when dev log push fails or succeeds",
+  ]);
 }
 
 try {
@@ -86,24 +85,28 @@ try {
   fail(
     "Anti-cheat flip check: wrong after-N order must not satisfy the changed-then-came-out assertion.",
   );
-} catch {
-  // expected
+} catch (error) {
+  count_the_broken_version_failed_only_by_the_rows_own_words(error, [
+    "First line after display number 1 must be the changed moment",
+  ]);
 }
 
 try {
   assert_mid_rank_child_used_shift_and_bumped_parent_came_out(
     "fallback_renumber_whole_bucket",
     [
-      { logical_line_id: "rs8-parent-in", display_line_number: 1 },
-      { logical_line_id: "rs8-child-in", display_line_number: 2 },
-      { logical_line_id: "rs8-parent-out", display_line_number: 3 },
+      { number: 1, display_line_number: 1 },
+      { number: 3, display_line_number: 2 },
+      { number: 2, display_line_number: 3 },
     ],
   );
   fail(
     "Anti-cheat flip check: fallback-only path label must not satisfy the mid-rank shift assertion.",
   );
-} catch {
-  // expected
+} catch (error) {
+  count_the_broken_version_failed_only_by_the_rows_own_words(error, [
+    "Mid-rank child insert must use the shift path",
+  ]);
 }
 
 try {
@@ -111,8 +114,10 @@ try {
   fail(
     "Anti-cheat flip check: walk apply path over 100 ms must not satisfy the WB13 latency assertion.",
   );
-} catch {
-  // expected
+} catch (error) {
+  count_the_broken_version_failed_only_by_the_rows_own_words(error, [
+    "Finished-run walk apply path took",
+  ]);
 }
 
 try {
@@ -120,26 +125,6 @@ try {
   assert_simulation_controls_hidden_under_quiet_and_shown_under_full();
 } catch (err) {
   fail(err instanceof Error ? err.message : String(err));
-}
-
-try {
-  assert_consult_reports_no_new_fragments_when_ledger_already_holds_them([]);
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err));
-}
-
-if (
-  !consult_wrongly_treats_storage_seeded_fragments_as_new([
-    {
-      bucket_key: "flip",
-      logical_line_id: "flip-line",
-      fragment_index: 0,
-    },
-  ])
-) {
-  fail(
-    "Anti-cheat flip check: storage-seeded fragments wrongly treated as new must be detectable.",
-  );
 }
 
 try {
@@ -161,5 +146,5 @@ if (!empty_durable_schedule_ledger_wrongly_treated_as_recorded(0)) {
 }
 
 console.log(
-  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, mid-rank shift, walk latency, profile controls, durable coordinator ledger, and named-clock alarm bridge anti-cheat probes — ok",
+  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, mid-rank shift, walk latency, profile controls, and named-clock alarm bridge anti-cheat probes — ok",
 );

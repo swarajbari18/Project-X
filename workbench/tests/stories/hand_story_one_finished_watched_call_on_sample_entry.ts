@@ -54,7 +54,7 @@ export async function run_hand_story_one_finished_watched_call_on_sample_entry(
   const read = await stub.fetch("https://run-store/read_after_display_number", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ display_number_n: 0 }),
+    body: JSON.stringify({ display_number_n: 0, value_numbers_the_page_does_not_hold: [] }),
   });
   if (!read.ok) {
     throw new Error(
@@ -62,9 +62,10 @@ export async function run_hand_story_one_finished_watched_call_on_sample_entry(
     );
   }
   const body = (await read.json()) as {
-    lines: Array<{ moment: string; run: string }>;
+    lines: Array<{ moment: string }>;
   };
-  const for_recording = body.lines.filter((line) => line.run === recording_key);
+  // The store object is named by the recording key, so every line it answers belongs to this run.
+  const for_recording = body.lines;
   const went_in_count = for_recording.filter(
     (line) => line.moment === "function_went_in",
   ).length;

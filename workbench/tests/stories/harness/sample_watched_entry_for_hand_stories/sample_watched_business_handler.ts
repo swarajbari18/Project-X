@@ -7,9 +7,12 @@ import { run_call_inside_its_frame } from "../../../../dev_log_machinery/dev_log
  */
 export function handle_one_finished_watched_shop_call(): Response {
   return run_call_inside_its_frame(
-    "function_went_in",
-    { name: "handle_one_finished_watched_shop_call", part: "Hand Story Sample Consumer" },
-    "10",
+    { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+    0,
+    "handle_one_finished_watched_shop_call",
+    undefined,
+    false,
+    () => [],
     () =>
       Response.json({
         outcome: "ok",

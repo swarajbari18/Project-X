@@ -89,6 +89,19 @@ function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+/**
+ * Each program's storage folder. With --persist-to FOLDER each program gets its own subfolder
+ * (FOLDER/dev_log_service and FOLDER/workbench_program): the emulator keeps its own databases
+ * under fixed names inside a persist folder, so two programs on one folder open the same files.
+ * With no option, wrangler's default folder beside each program's own wrangler.toml is used.
+ */
+function persist_folder_for(program_kind, persist_to) {
+  if (persist_to === null) {
+    return null;
+  }
+  return path.join(persist_to, program_kind);
+}
+
 /** One wrangler dev program: its output is shown with its name in front, and its last lines are kept for the failure message. */
 function start_one_program(program) {
   const arguments_for_wrangler = [
@@ -251,7 +264,7 @@ const log_service = {
   config_file: path.join(workbench_folder, "dev_log_service", "wrangler.toml"),
   working_folder: workbench_folder,
   port: options.log_service_port,
-  persist_to: options.persist_to,
+  persist_to: persist_folder_for("dev_log_service", options.persist_to),
 };
 const workbench_program = {
   name_in_words: "the workbench program",
@@ -259,7 +272,7 @@ const workbench_program = {
   config_file: path.join(workbench_folder, "workbench_program", "wrangler.toml"),
   working_folder: workbench_folder,
   port: options.workbench_port,
-  persist_to: options.persist_to,
+  persist_to: persist_folder_for("workbench_program", options.persist_to),
 };
 
 const running = [];

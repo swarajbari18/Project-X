@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 import {
   all_locked_manifest_test_ids_in_gate_manifest,
   gate_forbidden_scan_manifest_row,
+  gate_node_scripts_bound_to_locked_manifest_rows,
   gate_production_bundle_scan_manifest_row,
   gate_whiteboard_program_only_scan_manifest_row,
-  gate_development_injector_moment_catalog_manifest_row,
   gate_development_shaped_watched_instrumentation_manifest_row,
   gate_simulation_deploy_target_manifest_row,
   gate_vitest_specs_bound_to_locked_manifest_rows,
@@ -95,23 +95,11 @@ const LAW_ROWS: Record<
     when: "Gate scans imports and HTTP call sites.",
     then: "No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes.",
   },
-  "DL32-a": {
-    given:
-      "Fragments recorded in the coordinator Durable Object ledger. A new isolate of the same coordinator singleton loads.",
-    when: "The same fragments are replayed to the coordinator.",
-    then: "Replay yields idempotent accept with accepted_line_count 0 (already seen), not a blank ledger.",
-  },
-  "DL25-a": {
-    given:
-      "Development-shaped compile of a watched fixture with constructors, getters, setters, await, yield, branches, loops, and local assignment.",
-    when: "The injector transforms the fixture source.",
-    then: "Instrumented source includes constructor_born, getter_read, setter_write, threw, await_suspended, yield_suspended, branch_taken, loop_iteration, and local_changed — not Phase-A went_in/came_out only.",
-  },
   "GT11-a": {
     given:
       "Development-shaped compile of a consumer with workbench.toml covering known exported functions in the reference tree.",
     when: "Gate reads emitted development-shaped bundle and resolved watch paths.",
-    then: "Instrumentation evidence (record_dev_log_moment) for those watched functions; empty plan / mismatch fails.",
+    then: "Instrumentation evidence (run_call_inside_its_frame) for those watched functions; empty plan / mismatch fails.",
   },
   "SD1-a": {
     given:
@@ -129,6 +117,18 @@ const LAW_ROWS: Record<
       "Deployed simulation with WORKBENCH_SIMULATION_BASE_URL set; watched fetch returns after registering waitUntil flush of a dev-log batch.",
     when: "Gate runs the requires_simulation waitUntil proof against that base URL.",
     then: "Those lines are in the run store. Tagged requires_simulation; skips when env unset.",
+  },
+  "10.2-this-method-is-watched": {
+    given:
+      "A method of a watched class calls another method of the same class through this.",
+    when: "Read the stored lines.",
+    then: "The inner call is a function_went_in and a function_came_out of that method, under the caller, and no outside-call line stands for it; a call the compiler cannot resolve is stored as an outside call.",
+  },
+  "10.2-dedupe-after-a-display-shift": {
+    given:
+      "The page holds some lines; a later delivery makes a DL11 correction that shifts their display numbers past the number the page last asked for; the page polls again and names the lines it holds in client_known_line_identities as { program, number }.",
+    when: "Read the answer.",
+    then: "Every line whose display number is above N and that the page does not hold is there, and no line it holds comes a second time.",
   },
 };
 
@@ -193,6 +193,13 @@ for (const id of all_locked_manifest_test_ids_in_gate_manifest) {
   const manifestGivenWhen = `${row.input}`;
   const manifestThen = row.expected;
 
+  if (!law) {
+    // Rows whose law text is not copied here: the manifest must still say something real.
+    if (normalizeManifestField(manifestGivenWhen).length < 10 || normalizeManifestField(manifestThen).length < 8) {
+      fail(`Manifest row for ${id} is too thin to be a check (GT4).`);
+    }
+    continue;
+  }
   if (
     !normalizeManifestField(manifestGivenWhen).includes(
       normalizeManifestField(law.given).slice(0, 40),
@@ -230,7 +237,7 @@ for (const id of all_locked_manifest_test_ids_in_gate_manifest) {
       fail(`Manifest expected for DL4-a must require status 200 and identical body.`);
     }
   } else if (id === "DL8-a") {
-    if (!normalizeManifestField(manifestThen).includes("record_dev_log_moment")) {
+    if (!normalizeManifestField(manifestThen).includes("make_one_line")) {
       fail(
         `Manifest expected for DL8-a must list forbidden dev log runtime symbol names.`,
       );
@@ -293,31 +300,13 @@ for (const id of all_locked_manifest_test_ids_in_gate_manifest) {
         `Manifest expected for ST5-a must require program-only routes and no forbidden imports.`,
       );
     }
-  } else if (id === "DL32-a") {
-    if (
-      !normalizeManifestField(manifestThen).includes("accepted_line_count") ||
-      !normalizeManifestField(manifestThen).includes("0")
-    ) {
-      fail(
-        `Manifest expected for DL32-a must require accepted_line_count 0 on replay.`,
-      );
-    }
-  } else if (id === "DL25-a") {
-    if (
-      !normalizeManifestField(manifestThen).includes("constructor_born") ||
-      !normalizeManifestField(manifestThen).includes("phase-a")
-    ) {
-      fail(
-        `Manifest expected for DL25-a must require non–Phase-A moment kinds including constructor_born.`,
-      );
-    }
   } else if (id === "GT11-a") {
     if (
-      !normalizeManifestField(manifestThen).includes("record_dev_log_moment") ||
+      !normalizeManifestField(manifestThen).includes("run_call_inside_its_frame") ||
       !normalizeManifestField(manifestThen).includes("mismatch")
     ) {
       fail(
-        `Manifest expected for GT11-a must require record_dev_log_moment evidence and mismatch failure.`,
+        `Manifest expected for GT11-a must require run_call_inside_its_frame evidence and mismatch failure.`,
       );
     }
   } else if (id === "SD1-a") {
@@ -364,12 +353,20 @@ for (const row of gate_vitest_specs_bound_to_locked_manifest_rows) {
   }
 }
 
+for (const row of gate_node_scripts_bound_to_locked_manifest_rows) {
+  if (idsInCorrelation.has(row.plan_test_id)) {
+    fail(`Gate correlation lists ${row.plan_test_id} more than once (GT2).`);
+  }
+  idsInCorrelation.add(row.plan_test_id);
+  const scriptAbs = path.join(workbenchRoot, row.gate_script_relative_path);
+  if (!fs.existsSync(scriptAbs)) {
+    fail(`Gate script for manifest row ${row.plan_test_id} missing at ${row.gate_script_relative_path}.`);
+  }
+}
+
 idsInCorrelation.add(gate_forbidden_scan_manifest_row.plan_test_id);
 idsInCorrelation.add(gate_production_bundle_scan_manifest_row.plan_test_id);
 idsInCorrelation.add(gate_whiteboard_program_only_scan_manifest_row.plan_test_id);
-idsInCorrelation.add(
-  gate_development_injector_moment_catalog_manifest_row.plan_test_id,
-);
 idsInCorrelation.add(
   gate_development_shaped_watched_instrumentation_manifest_row.plan_test_id,
 );
@@ -399,12 +396,12 @@ if (!fs.existsSync(st5ScriptAbs)) {
   fail(`ST5-a gate script missing at ${st5ScriptAbs}.`);
 }
 
-const dl25ScriptAbs = path.join(
+const forbiddenScriptAbs = path.join(
   workbenchRoot,
-  gate_development_injector_moment_catalog_manifest_row.gate_script_relative_path,
+  gate_forbidden_scan_manifest_row.gate_script_relative_path,
 );
-if (!fs.existsSync(dl25ScriptAbs)) {
-  fail(`DL25-a gate script missing at ${dl25ScriptAbs}.`);
+if (!fs.existsSync(forbiddenScriptAbs)) {
+  fail(`RS3-a gate script missing at ${forbiddenScriptAbs}.`);
 }
 
 const gt11ScriptAbs = path.join(

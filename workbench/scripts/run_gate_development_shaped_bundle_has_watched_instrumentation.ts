@@ -15,6 +15,7 @@ import {
   assert_resolved_watch_plan_matches_expected_paths,
   empty_watch_plan_paths_that_must_fail,
 } from "../tests/gate/development_shaped_bundle_has_instrumentation_for_watched_functions";
+import { count_the_broken_version_failed_only_by_the_rows_own_words } from "../tests/gate/count_the_broken_version_failed_only_by_the_rows_own_words";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workbenchRoot = path.resolve(__dirname, "..");
@@ -50,15 +51,21 @@ try {
   fail(error instanceof Error ? error.message : String(error));
 }
 
+let theAntiCheatFlipFailed = false;
 try {
   assert_resolved_watch_plan_matches_expected_paths(
     empty_watch_plan_paths_that_must_fail(),
   );
+} catch (error) {
+  count_the_broken_version_failed_only_by_the_rows_own_words(error, [
+    "Watch plan must include ",
+  ]);
+  theAntiCheatFlipFailed = true;
+}
+if (!theAntiCheatFlipFailed) {
   fail(
     "Anti-cheat flip: empty watch plan must not satisfy the expected watched path assertion.",
   );
-} catch {
-  // expected
 }
 
 const compileEntry = path.join(
@@ -94,11 +101,6 @@ if (!fs.existsSync(instrumentedEntry)) {
 const outFile = path.join(harnessRoot, "dist-bundle", "worker.mjs");
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 
-const record_dev_log_moment_path = path.join(
-  workbenchRoot,
-  "dev_log_machinery/dev_log_runtime/record_dev_log_moment.ts",
-);
-
 const instrumentedFunctionsPath = path.join(
   harnessRoot,
   ".workbench-instrumented",
@@ -132,16 +134,6 @@ try {
     target: "es2022",
     absWorkingDir: harnessRoot,
     external: ["async_hooks", "node:async_hooks"],
-    plugins: [
-      {
-        name: "resolve_injected_record_dev_log_moment",
-        setup(build) {
-          build.onResolve({ filter: /record_dev_log_moment$/ }, () => ({
-            path: record_dev_log_moment_path,
-          }));
-        },
-      },
-    ],
   });
 } catch (error) {
   fail(
