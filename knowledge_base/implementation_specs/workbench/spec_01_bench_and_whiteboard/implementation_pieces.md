@@ -574,7 +574,254 @@ The code of this piece is on the tree. The law below is what that code does.
 
 **What it must not build:** data in the boxes; any change to what a line holds; the story door; `registrar-story`; “Run again” for the registrar; a Stop button; alarms; point E; settings; changes to `dev_log_machinery/` or `run_store/`; the owner's map decisions (MAP1–MAP4) of piece 10.2.
 
-**/code scope:** Workbench spec 01 **piece 10** only, including the named packaging files under `situation_registrar/`. Stop at the checkpoint.
+---
+
+### Piece 10.2 — What went in, what came out
+
+**Rule families (orientation):** DL1, DL4, DL7, DL11, DL15, DL30, DL35, DL36, DL37, PR11, WR7, WR10; RS1, RS6, RS7, RS8, RS9; screen §6, §7, §8.
+
+**Law lines:** tables 1.2, 1.3, 1.4 for functions, callbacks and outside calls; `moment_kinds/` for those kinds; transformer and runtime files of 10.2; log-service answers; DL32 store uniqueness; the run store's new form (`schema_version` 2) and the old table read-only (RS9); the delivery, places and stored values; secret names and values (DL30); the poll time-zone refusal and the `client_known_line_identities` poll field; the program prefix's start id; screen §2 point 9 and the temporary-run strip of screen §6; map points of screen §6.9, §6.14, §6.16, §7.4, §8.14.
+
+**What the owner sees:** The same curl tab. Each box shows what it was given and what it answered. A made-up key shows as hidden. The tab and the strip show `POST /situation/accept_write` for the locked curl. A run opens at 100 percent zoom. Names wrap on three lines. The small whole-run picture is wider.
+
+**Files created:**
+
+Product and runtime:
+
+- `workbench/dev_log_machinery/moment_kinds/list_of_moment_kinds.ts` (new)
+- `workbench/dev_log_machinery/moment_kinds/function_went_in/` with `what_this_kind_records.ts`, `mark_this_kind_in_source.ts`, `make_this_line.ts`, `example_and_check.ts` (new)
+- the same four files under `function_came_out/`, `outside_call_went_in/`, `outside_call_came_out/`, `run_ended/` (the kind string stays `run ended`) (new)
+- `workbench/dev_log_machinery/dev_log_transformer/mark_every_moment_in_one_source_file.ts` (new)
+- `workbench/dev_log_machinery/dev_log_transformer/wrap_what_the_entry_file_exports.ts` (new)
+- `workbench/dev_log_machinery/dev_log_runtime/copy_a_value_for_a_line.ts` (new)
+- `workbench/dev_log_machinery/dev_log_runtime/hide_secrets_while_copying.ts` (new)
+- `workbench/dev_log_machinery/dev_log_runtime/make_one_line.ts` (new)
+- `workbench/dev_log_machinery/dev_log_runtime/recording_door.ts` (new)
+- `workbench/dev_log_machinery/dev_log_runtime/watch_a_program_entry.ts` (new)
+
+Gate and live checks:
+
+- `workbench/scripts/run_gate_moment_kinds_have_examples.ts` (new; replaces the old injector catalog script)
+- one spec per due row plus one helper of the same name where the row needs a fixture (the existing pattern, e.g. `read_after_display_number_returns_changed_then_came_out.spec.ts` and `.ts`). The 19 law rows: MK1, MK2, MK3, MK4, MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, MAP1, MAP2, MAP3, MAP4. The piece rows: 10.2-trigger, 10.2-boxes-only, 10.2-inside-not-resent, 10.2-pile, 10.2-flip-inside, 10.2-day, 10.2-drop-after-retry, 10.2-scratch-key-not-saved, 10.2-value-pieces, 10.2-level, 10.2-kind-folders, 10.2-method-on, 10.2-secret-names, 10.2-safe-name, 10.2-settings-into-copy, 10.2-coordinator-gone, 10.2-private-door, 10.2-toml-watched, 10.2-start-id-after-restart, 10.2-places-after-restart. T17 is due here too.
+
+**Files changed:**
+
+Runtime and transformer:
+
+- `workbench/dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope.ts` (line, delivery and snapshot shapes; trigger words)
+- `workbench/dev_log_machinery/dev_log_runtime/read_watched_recording_context.ts` (trigger words field and `create` rules)
+- `workbench/dev_log_machinery/dev_log_runtime/maintain_call_tree_state_for_run.ts` (position for every line, level, owner)
+- `workbench/dev_log_machinery/dev_log_runtime/run_call_inside_its_frame.ts` (values, outside calls, drop the hand-made refused line)
+- `workbench/dev_log_machinery/dev_log_runtime/hold_dev_log_lines_until_send.ts` (new envelope, 2 MiB split, values)
+- `workbench/dev_log_machinery/dev_log_runtime/push_dev_log_batch_to_dev_log_service.ts` (absorbs the split job, private door, two tries, drop and report)
+- `workbench/dev_log_machinery/dev_log_runtime/assign_display_line_number_for_incoming_dev_log_rows.ts` (identity `(program, number)`, DL11 order)
+- `workbench/dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts`
+- `workbench/dev_log_machinery/dev_log_transformer/read_workbench_toml_for_watch_globs.ts` (three new keys)
+- `workbench/dev_log_machinery/dev_log_transformer/write_instrumented_source_tree.ts`
+
+Dev log service:
+
+- `workbench/dev_log_service/serve_dev_log_service_worker.ts`
+- `workbench/dev_log_service/receive_dev_log_batch_from_watched_worker.ts`
+- `workbench/dev_log_service/validate_batch_envelope_against_rules.ts`
+- `workbench/dev_log_service/append_tier_1_batch_to_run_store.ts` (places and values)
+- `workbench/dev_log_service/ephemeral_scratch_buffer/append_tier_2_line_rows_to_ephemeral_bucket.ts`
+- `workbench/dev_log_service/ephemeral_scratch_buffer/read_ephemeral_scratch_lines_after_display_number.ts` (returns trigger words and places)
+
+Run store:
+
+- `workbench/run_store/initialize_run_store_sqlite_schema.ts`
+- `workbench/run_store/append_tier_1_line_rows_to_sqlite.ts`
+- `workbench/run_store/read_tier_1_lines_after_display_number.ts`
+- `workbench/run_store/tier_1_run_store_durable_object.ts`
+
+Workbench program and page:
+
+- `workbench/workbench_program/call_run_store_binding_for_tier_1_read_after_n.ts` (inside-call read, value pieces, places)
+- `workbench/workbench_program/call_dev_log_service_binding_for_tier_2_read_or_delete.ts`
+- `workbench/workbench_program/read_tier_1_or_tier_2_watch_lines_for_page.ts`
+- `workbench/workbench_program/dedupe_watch_line_fragments_after_display_shift.ts` (key `(program, number)`)
+- `workbench/workbench_program/build_call_tree_layout_from_dev_log_lines.ts` (fixed box size, reading `data`)
+- `workbench/workbench_program/assemble_poll_tick_response_for_browser.ts`
+- `workbench/workbench_program/build_home_bar_run_and_compare_screen_payloads.ts` (trigger words on the tab and strip; box-only map slice)
+- `workbench/workbench_program/serve_workbench_program_worker.ts` (the poll 400 for the missing time zone)
+- `workbench/workbench_program/join_the_fragments_of_each_dev_log_line_into_one_line.ts` (old runs only, no removed imports)
+- `workbench/workbench_program/filter_dev_log_lines_for_whiteboard_view_depth.ts` (reads the list's depths)
+- `workbench/workbench_program/seed_one_finished_tier_1_attempt_for_laptop_home_visual.ts` (drops the hand-written changed/refused lines; 10.5 adds the real kinds)
+- `workbench/whiteboard/hold_open_tabs_and_poll_cursor_state.ts`
+- `workbench/whiteboard/run_poll_loop_against_workbench_program.ts`
+- `workbench/whiteboard/apply_poll_tick_json_to_screen.ts`
+- `workbench/whiteboard/render_run_strip_from_tick_payload.ts`
+- `workbench/whiteboard/paint_run_map_from_layout_payload.ts` (open at 100 percent, follow at 100 percent, fixed boxes, wider minimap)
+- `workbench/whiteboard/whiteboard_client_boot_bundle_bytes.ts` (only by running the bundle script)
+
+Starters and configuration:
+
+- `workbench/starters/end_tier_1_watched_recording_with_outcome.ts` (uses `make_one_line`)
+- `workbench/config/profiles/profile_for_laptop_with_quiet_simulation.jsonc`
+- `workbench/config/profiles/profile_for_full_simulation_on_laptop_or_cloud.jsonc`
+- `workbench/config/list_workbench_profile_config_keys.ts`
+- `workbench/config/validate_workbench_profile_object.ts`
+- `workbench/config/profile_configs_bundled_beside_jsonc_for_worker.ts`
+- `workbench/package.json` (the gate script line)
+
+Wrangler:
+
+- `workbench/dev_log_service/wrangler.toml`
+- `workbench/workbench_program/wrangler.toml` (entrypoint)
+- `workbench/tests/gate/wrangler_for_gate_vitest.toml`
+- `workbench/simulation_deploy/wrangler.simulation.dev_log_service.toml` (deleted_classes)
+- `workbench/simulation_deploy/wrangler.simulation.workbench_program.toml` (entrypoint)
+- `situation_registrar/wrangler.toml` (entrypoint; add `workbench.toml` to `watch_dir`)
+
+The Registrar and its story harness:
+
+- `situation_registrar/registrar_watched_worker_entry.ts` (plain product code)
+- `situation_registrar/workbench.toml` (paths_never_watched, names_that_are_not_secrets)
+- `situation_registrar/tests/stories/registrar_stories_worker_entry.ts`
+- `situation_registrar/tests/stories/wrangler_for_registrar_stories.toml`
+- `situation_registrar/cloudflare_vitest_story_ambient_types.d.ts`
+- `situation_registrar/scripts/run_piece_5_packaging_layout_checks.ts` (it now requires the new wrap name)
+
+Gate files and harnesses:
+
+- `workbench/tests/gate/gate_vitest_worker_entry.ts`
+- `workbench/tests/gate/watched_call_lines_land_in_run_store_with_core_fields.spec.ts`
+- `workbench/tests/gate/read_after_display_number_returns_changed_then_came_out.spec.ts` and `.ts`
+- `workbench/tests/gate/mid_rank_child_insert_shifts_later_display_numbers_not_fallback_only.spec.ts` and `.ts`
+- `workbench/tests/gate/child_lines_arriving_first_still_display_in_tree_order.spec.ts` and `.ts`
+- `workbench/tests/gate/three_hundred_sent_lines_are_stored_once_each.spec.ts` and `.ts`
+- `workbench/tests/gate/development_shaped_bundle_has_instrumentation_for_watched_functions.ts`
+- `workbench/tests/gate/locked_gate_manifest_correlation.ts`
+- `workbench/tests/gate/gate_test_manifest.tsv`
+- `workbench/tests/gate/gate_test_deferrals.tsv`
+- `workbench/cloudflare_vitest_gate_ambient_types.d.ts`
+- `workbench/scripts/run_gate_manifest_audit.ts`
+- `workbench/scripts/run_gate_flip_checks.ts`
+- `workbench/scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts`
+- `workbench/scripts/run_gate_development_shaped_bundle_has_watched_instrumentation.ts`
+- `workbench/tests/stories/harness/sample_watched_entry_for_hand_stories/sample_watched_entry_worker.ts`
+- `workbench/tests/stories/hand_story_one_finished_watched_call_on_sample_entry.ts` (reads `line.run`, which is now on the delivery)
+
+Live checks (all build or read the old line shape):
+
+- `support_for_offline_checks_that_run_the_real_dev_log_service_in_process.ts`
+- `support_for_offline_checks_that_run_instrumented_samples.ts`
+- `run_offline_checks_that_a_wrap_inside_an_open_recording_joins_it_and_the_story_end_waits_for_open_work_then_writes_run_ended_last_and_closes.ts`
+- `run_offline_checks_that_work_still_open_after_the_answer_is_sent_before_the_recording_closes_and_dropped_after_it_closes.ts`
+- `run_offline_checks_that_instrumenting_never_changes_what_a_function_computes_for_redeclared_parameters_super_in_generators_and_assignment_values.ts`
+- `run_offline_checks_that_watching_a_program_never_changes_what_it_returns_throws_or_finishes_first_and_logging_never_changes_the_answer.ts`
+- `run_offline_checks_that_the_wrapped_registrar_handler_sends_its_lines_and_skips_health.ts`
+- `run_offline_checks_that_a_line_with_no_open_call_in_a_door_program_belongs_to_the_calling_call.ts`
+- `row_a_three_mebibyte_line_is_accepted_stored_and_read_back_byte_for_byte_by_the_dev_log_service_under_wrangler_dev.ts`
+- `run_offline_checks_that_the_logged_copy_has_every_file_once_and_every_import_reaches_its_file.ts`
+- `run_offline_checks_that_a_large_line_is_split_into_fragments_sent_in_deliveries_within_the_budget_stored_once_and_read_back_whole.ts`
+- `run_offline_checks_that_the_saving_program_logs_under_the_calling_call_through_the_recording_door.ts`
+- `run_offline_checks_that_the_workbench_toml_reader_returns_component_name_and_ignore_lists_exactly_and_ignored_files_are_copied_not_instrumented.ts`
+- `run_offline_checks_that_the_seed_stories_and_the_hand_story_sample_open_and_close_every_call_only_through_the_frame_helper.ts`
+- `row_the_registrar_copy_starts_from_no_logged_tree_and_its_bundle_names_only_logged_files.ts`
+- `rows_for_what_the_registrar_and_its_saving_program_log_for_one_curl.ts`
+- `run_offline_checks_that_a_dev_log_push_is_tried_once_more_after_any_failure_and_then_gives_up_without_throwing.ts`
+- `run_offline_checks_that_calls_in_two_programs_hang_in_one_tree_and_numbers_follow_tree_order.ts`
+- `run_offline_checks_that_display_numbers_follow_the_whole_tree_whatever_order_lines_arrive_in_and_the_map_draws_every_call.ts`
+- `run_offline_checks_that_stored_display_numbers_change_only_the_rows_the_law_allows_measured_on_a_real_sqlite_and_in_the_scratch_bucket.ts`
+- `run_the_live_rows_for_the_curl_tab.ts`
+
+**Files forbidden:** the same registrar product files as piece 10.1; `.wrangler/state`; old saved run data.
+
+**Removed in this piece:**
+
+Runtime and service:
+
+- `workbench/dev_log_machinery/dev_log_call.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/apply_dev_log_depth_and_stage_gate.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/build_recording_door_wire.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/call_durable_object_with_recording_door.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/cut_one_dev_log_line_into_fragments_that_each_fit.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/derive_the_columns_kept_beside_a_line_payload.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/record_dev_log_moment.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/record_semantic_dev_log_line.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/restore_recording_context_at_durable_object_door.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/sizes_one_dev_log_fragment_and_one_delivery_must_stay_within.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/split_a_dev_log_batch_into_deliveries_that_each_fit.ts`
+- `workbench/dev_log_machinery/dev_log_runtime/wrap_worker_handler_for_watched_run.ts`
+- `workbench/dev_log_service/dedupe_lines_before_append.ts`
+- `workbench/dev_log_service/dev_log_service_coordinator.ts`
+- `workbench/dev_log_machinery/dev_log_transformer/inject_went_in_and_came_out_calls.ts`
+
+Gate files:
+
+- `workbench/scripts/laptop_live_check/flip_check_copies/` (the whole folder, 55 files)
+- `workbench/scripts/run_gate_development_injector_emits_full_moment_catalog.ts`
+- `workbench/tests/gate/development_injector_emits_non_phase_a_moment_kinds.ts`
+- `workbench/tests/gate/coordinator_dedupe_ledger_survives_new_isolate_and_replay.ts`
+- the `DL32-a` and `DL25-a` rows of `gate_test_manifest.tsv` and their entries in `locked_gate_manifest_correlation.ts`
+
+**Module order:**
+
+1. **The line and delivery types** - `types_for_dev_log_line_and_envelope.ts`. Everything below speaks this shape; `tsc` is the map of what breaks.
+2. **The copy and the hiding** - `copy_a_value_for_a_line.ts`, `hide_secrets_while_copying.ts`. Pure and testable alone (T3, T4, T11 with the line maker).
+3. **The line maker and the context** - `read_watched_recording_context.ts` (trigger words), then `make_one_line.ts`.
+4. **The call tree and the frame** - `maintain_call_tree_state_for_run.ts` (position on every line, level, owner), `run_call_inside_its_frame.ts` (values, outside calls, no hand-made refused line).
+5. **The moment kinds** - `list_of_moment_kinds.ts`, then one folder at a time: function_went_in, function_came_out, outside_call_went_in, outside_call_came_out, run_ended. Each folder's example and broken version runs before the next folder. MK1-MK5, MK24, MK27 after this step.
+6. **The mark step** - `mark_every_moment_in_one_source_file.ts`, which asks each kind to mark its own syntax.
+7. **The door, the entry wrap and the export wrap** - `recording_door.ts`, then `watch_a_program_entry.ts`, then `wrap_what_the_entry_file_exports.ts`.
+8. **The build path** - `read_workbench_toml_for_watch_globs.ts`, `write_instrumented_source_tree.ts`, `compile_pipeline_command_entry.ts`; switch `registrar_watched_worker_entry.ts` to plain product code and delete the old injector. LW1 runs here.
+9. **The send path** - `hold_dev_log_lines_until_send.ts`, then `push_dev_log_batch_to_dev_log_service.ts` (absorbs the split).
+10. **The run store** - schema, append, read, then the DO door (new tables; old table read-only).
+11. **The log service** - `validate_batch_envelope_against_rules.ts`, `receive_dev_log_batch_from_watched_worker.ts`, `serve_dev_log_service_worker.ts` (entrypoint), scratch append and read, then remove the coordinator and its bindings.
+12. **The workbench program** - both binding adapters, the dedupe, `read_tier_1_or_tier_2_watch_lines_for_page.ts`, `assemble_poll_tick_response_for_browser.ts` (with the poll 400), `build_home_bar_run_and_compare_screen_payloads.ts`, `serve_workbench_program_worker.ts`.
+13. **The page** - `hold_open_tabs_and_poll_cursor_state.ts`, `run_poll_loop_against_workbench_program.ts`, `apply_poll_tick_json_to_screen.ts`, `render_run_strip_from_tick_payload.ts`, `paint_run_map_from_layout_payload.ts`; then rebuild the bundle.
+14. **The profiles and the Registrar files** - both profiles, the key list, the validator, the bundled map, `situation_registrar/workbench.toml`, both wrangler files.
+15. **The gate and the live checks** - replace the old-path scripts and helpers, write the due rows with their in-test broken versions, update the manifest and deferrals, run `npm run workbench-gate` until green, then run LW1 and LW5.
+
+The order is forced by the data: the types before every reader and writer; the copy before the frame, because the frame copies values; the kinds before the mark step, because the mark step asks them to mark; the door before the wrap, because the wrap restores through it; the run store before the service tests that append to it; the program before the page, because the page renders its payloads.
+
+**Gate / machine:** `npm run workbench-gate` with this piece’s rows; live curl still opens a tab. LW1 becomes true on the new path, and LW5 is re-proved there. LW2, LW3, LW6 and LW14 stay true. LW4, LW7, LW8 and LW9 stay true. The harness `dist-bundle/worker.mjs` is regenerated before any scan reads it; it is gitignored and stale. The work happens in the main project folder, never a worktree or a second copy, and the repair-round files are not the base.
+
+**Tests due now:** MK1, MK2, MK3, MK4, MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, T17, MAP1, MAP2, MAP3, MAP4, and the piece rows in the table below. Each measures the stored row, the sent request, the built file, or the drawn page, and fails on its named broken version.
+
+| ID | Kind | Check |
+|---|---|---|
+| 10.2-trigger | machine | Send the locked curl and open the scratch tab. The drawn tab and the drawn strip show `POST /situation/accept_write` in fixed-width type. Broken version: the tab or the strip still says `unknown trigger`. |
+| 10.2-boxes-only | machine | Open a run with nested calls. Read one poll answer: its map slice carries the boxes, and no line of the inside of a call that is not opened. Poll again with `call_id_whose_inside_is_open` set and `highest_display_line_number_page_holds_inside_the_open_call` 0: the map slice carries that call's lines only. Broken version: the poll carries every line inside every call. |
+| 10.2-inside-not-resent | machine | With a call open, poll twice: the first poll sends the highest number the page holds as 0; the second sends the highest number of the first answer. Read both answers: the second holds no line the first already sent. Broken version: the inside of the call is re-sent whole on every tick. |
+| 10.2-pile | machine | One caller calls one function twice. Read the drawn map: one pile holding both calls. Broken version: a pile needs more than 5 calls in a row. |
+| 10.2-flip-inside | machine | No test reads a file under `workbench/scripts/laptop_live_check/flip_check_copies/`; each flip check switches its broken version on inside the test, and the row fails then. Broken version: a test loads a saved copy, so switching the fault on changes nothing. |
+| 10.2-day | machine | Send a poll without `laptop_time_zone_for_civil_day`. Read the answer: 400, and no day is drawn. Broken version: a poll without the zone is answered with a day. |
+| 10.2-drop-after-retry | machine | Make the service fail twice for one delivery. Read the requests the service received: that delivery is sent exactly twice, then dropped, and the next delivery is still sent in order. Broken version: the failed delivery is sent a third time. |
+| 10.2-scratch-key-not-saved | machine | Send a scratch delivery and close its tab, with the check on its own `--persist-to` folder. Read the log service's persisted storage: the scratch tab's ephemeral watch key is in no saved state. Broken version: the scratch tab's ephemeral watch key is saved. |
+| 10.2-value-pieces | machine | A line holds a stored value (a text over 200 characters). Read the poll answer: the line's field holds `{"$stored_value": 7}`, not the text. Poll with that `{ program, value_number }` in `value_numbers_the_page_does_not_hold`: the answer holds every piece, and they join to the text byte for byte. Broken version: the line holds the text inline, or a piece is missing. |
+| 10.2-level | machine | A function calls itself three deep, then a second function is called. Read the stored `function_went_in` rows: levels 1, 2 and 3 for the recursive function, and 1 for the second function. Broken version: no level, or a level counted across different functions. |
+| 10.2-kind-folders | machine | Read the moment kinds folder: one folder per entry in `list_of_moment_kinds.ts`, each with `what_this_kind_records.ts`, `mark_this_kind_in_source.ts`, `make_this_line.ts`, `example_and_check.ts`. `run_ended/` exists, its kind string is `run ended`, and its `mark_this_kind_in_source.ts` marks nothing and says so. `run_gate_moment_kinds_have_examples.ts` passes. Broken version: a kind has no folder, a folder has no example, or `run ended` has no folder. |
+| 10.2-method-on | machine | A watched object method is called. Read the stored `function_went_in` row: `given` holds only the parameters, and `on` holds the receiver copied by table 1.3. A watched plain function's row has no `on`. Broken version: the receiver is in `given`, or `on` is missing for a method. |
+| 10.2-secret-names | machine | Copy fields named `x-api-key`, `refresh_token` and `token_holder`. Read the stored rows: the first two values are hidden, and the third is not hidden by name. Read both profiles' key lists: the same list. Broken version: the two profiles differ, `x-api-key` is not hidden, or `token_holder` is hidden by name. |
+| 10.2-safe-name | machine | The registrar's `token` variable holds the NUL-joined row key. Read the stored line: its value is shown, because `situation_registrar/workbench.toml` lists `token` in `names_that_are_not_secrets`. Broken version: the value is hidden, or the safe list matches by suffix so another name ending in `_token` is shown. |
+| 10.2-settings-into-copy | machine | Build the registrar with each profile. Read the entry file of the copy: one literal settings object handed to `watch_a_program_entry` holds exactly `whether_all_moment_kinds_are_recorded`, `maximum_moment_lines_per_watched_call`, `maximum_loop_iterations_logged_per_loop`, `maximum_unsent_bytes_held_by_one_program`, `known_secret_field_names_for_redaction`, `names_that_are_not_secrets` and `paths_never_watched`, with that profile's values. It holds no view depth and no simulation control. Broken version: a setting is read at runtime instead, or a view depth enters the copy. |
+| 10.2-coordinator-gone | machine | Read the built tree and the wrangler files: no `DEV_LOG_COORDINATOR` binding, no `DevLogServiceCoordinator` class, no coordinator migration entry, and no `DL32-a` row in the gate. Send one delivery twice. Read the stored rows: each line once, decided by the store in the same transaction. Broken version: the coordinator class or binding is still there, or a saved ledger holds a temporary run's key. |
+| 10.2-private-door | machine | Read the five wrangler files that declare `DEV_LOG_SERVICE`: every binding sets `entrypoint = "ReceiveDevLogLines"`. Send a delivery through one binding: it is accepted. Broken version: one entrypoint line is missing, so the binding reaches the default export and the delivery quietly 404s. |
+| 10.2-toml-watched | machine | With the registrar running, edit `situation_registrar/workbench.toml`. Read the rebuilds: exactly one, and the running program shows the edit. Broken version: no rebuild, because `workbench.toml` is not in `watch_dir`. |
+| 10.2-start-id-after-restart | machine | Run a watched program, restart its isolate mid-run, and let it make more lines whose numbers repeat the first isolate's. Read the stored rows: all are kept, and the two isolates' program prefixes differ by their start ids. Broken version: the prefix is the same after the restart, so the store's unique (`program`, `number`) drops the new lines as duplicates. |
+| 10.2-places-after-restart | machine | Run the Bloom story, restart the log service, then open the attempt. Read the drawn map: every box still shows its function and class name. Broken version: the names come only from the log service's memory, so the boxes are nameless after the restart. |
+
+**EYE CHECK — 10.2:**
+
+- Open a finished run whose whole picture is wider than the map. Look at the zoom: it reads 100 percent, step 1's box is at the top left, and the run is not a shrunk whole-run stick.
+- Click “follow the run”. Look at the strip: the walk is at step 1. Look at the zoom: it reads 100 percent.
+- Find a function name that needs three lines. Look at every box: they have the same width and height, the name wraps, and no name is cut off.
+- Look at the small whole-run picture at the bottom left: it is wider than the picture piece 10.1 draws. The whole shape of the run is visible there.
+- Open one box. Look at the given values and the answer.
+- Send the locked curl. Look at the scratch tab and its strip: both show `POST /situation/accept_write`, not `unknown trigger`.
+
+**Tests due later:** MK6–MK14, MK23, MK25, T22 → 10.5; MK15–MK22, MK26, T5, T6, T18 → 10.6; MK28 → 10.4; stories, T16, LW10–LW13 → 10.3; T9, T10, T13, T19, T20, T23, S1–S11 → 10.7; T1, T2, T21 → 10.8.
+
+**What it must not build:** the story door; `registrar-story`; the code card; object and field kinds; branch, loop, wait and error kinds; Stop; alarms; simulation deploy.
+
+**Stand-ins this piece ends:** old line fields and names-only boxes (MK1); the open batch POST (T14); the coordinator (10.2-scratch-key-not-saved); the old run store table for new runs (T8, T17); the log service's memory as a kept run's source of names (10.2-places-after-restart); whole-run opening fit and the 10.1 map fit and box sizes (MAP1, MAP3; the 10.1-map row is replaced by MAP1 to MAP4); 10.1 small-picture width (MAP4); `unknown trigger` on the curl tab (10.2-trigger).
+
+---
+
+### Piece 10.3 — Stories on Home
 
 ---
 
