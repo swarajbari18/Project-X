@@ -372,12 +372,39 @@ Exact: for `rename("rose")`, `data.given` is `flower "rose"` (MK1).
 
 **What `ctx.waitUntil` is.** When a request reaches a Worker, Cloudflare calls the Worker's `fetch` function and passes it `ctx`, the context of that one request. After the function returns its response, the runtime may stop work that is still going. `ctx.waitUntil(work)` tells the runtime to keep going until that work finishes. The caller gets its response at once, and the batch still arrives (DL6).
 
-**What gets a line.**
-1. Every call that crosses from one component to another (manual `dev_log_call`, `component_crossing`).
-2. Every moment in the injected catalog (DL25) when recording is on (DL28), including test files in the instrument set (DL13).
-3. Every saved change, naming the field (`dev_log_call`).
-4. Every refusal, naming the rule (`dev_log_call`).
-5. Machinery-only lines such as `run ended` (DL18), cap moments (DL29).
+**What gets a line.** Every kind of table 1.4, when recording is on (DL16). Machinery writes `run ended` and the limit lines (DL18, DL29, DL40).
+
+**Stand-ins until their pieces.** Each stand-in names the piece that replaces it and the test that fails until that piece is done.
+
+| Until | What still holds | Test that fails until then |
+|---|---|---|
+| 10.2 | Lines still use the old fields and the old delivery envelope. Boxes show names only. The open log-service address still accepts batch POSTs. The coordinator still decides "already saved". | T14 fails because a POST of a delivery to the service's open port is not 404. MK1 fails because `rename("rose")` is stored as names only. 10.2-scratch-key-not-saved fails because the coordinator's ledger keeps a temporary run's key on disk. |
+| 10.2 | A poll without `laptop_time_zone_for_civil_day` falls back to the program's own civil day instead of being refused. | 10.2-day fails because a poll without the zone is answered with a day. |
+| 10.2 | A delivery that fails twice has its lines kept, and they are tried again until the run closes, which is more than the drop rule accepts. | 10.2-drop-after-retry fails because a failed delivery is sent a third time. |
+| 10.3 | The home filter line still offers a fourth choice, "files", which can never show a row. | 10.3-files-filter fails because the "files" choice is drawn. |
+| 10.3 | `workbench_program/wrangler.toml` binds `RUN_STORE` with no `script_name`. Old saved runs open from the workbench program's own store. | LW10 fails because a story run does not appear as a kept attempt on Home. |
+
+**Stopping a stuck story (WR12).** A story can be stopped from the terminal and from the page. Both use `POST /workbench/stop_story_run`, with the recording key or the id the terminal made for this start.
+
+What stopping does, in order:
+1. The page shows "Stopping…".
+2. The workbench program waits one second, so lines already held can arrive.
+3. It writes `run ended: stopped` itself. It does not need the registrar, or the request that started the story.
+4. The waiting story request notices the ending within one second and returns.
+
+| Case | Exact behaviour |
+|---|---|
+| From the terminal | Ctrl+C, or closing the window. The command prints `stopped · attempt 3 · waiting in <function>` and exits 1. A second Ctrl+C leaves at once. If Ctrl+C comes before the attempt exists, the attempt ends as `stopped` as soon as it opens. |
+| From the page | A running story's strip has a **Stop** button, left of "Notes". It reads "Stopping…" and cannot be pressed until the next answer. The run page then says "stopped", and the open call shows "never came out". A terminal waiting on the same story prints "stopped from the page" and exits 1. |
+| The story ends in the same second | The first ending stored wins. If that was `finished`, the page says "finished" and Stop answers "The story had already finished." The terminal prints the stored outcome, never its own guess. |
+| The registrar is down | Stop still works. If the registrar dies during the story and the call fails, the run ends as `error` with "The registrar stopped while the story was running." |
+| The log service is down | Nothing can be stored. Stop answers "Could not stop: the log service is not running. Start it with `npm run workbench-on-laptop`." The run stays "running", and the button works again. |
+| The workbench program was restarted | An old run still shown as running can be stopped in the same way. |
+| Pressed twice | One ending is stored. The second press gets the stored outcome. |
+| Lines that arrive later | Not kept. The page says "stopped · 12 later lines were not kept". The program stops recording when it gets `run_closed`. The product code itself keeps running, because nothing can switch it off. |
+| Temporary runs | No Stop button. Closing the tab ends them. |
+
+**An alarm that rings after its story has ended.** The finished attempt stays exactly as it was when it ended. Lines of that alarm are not appended to the finished attempt. After the finished attempt's `run ended`, RS10 still answers later lines for that recording key 200 with `run_closed: true` and does not keep them. The alarm gets its own kept run, which holds only what the alarm did. The finished attempt gets one line: "set an alarm · it rang 30 s later · open". Clicking it opens the alarm's own kept run. The alarm's run says "set by attempt 3". The alarm run is joined to the story by the story's recording key and attempt number. Fields of that join, on the alarm run's `run ended` line: `joined_to_recording_key`, `joined_to_attempt_number`, `set_at`, `rang_at`.
 
 ### 7. The run store (RS)
 
@@ -386,20 +413,22 @@ Exact: for `rename("rose")`, `data.given` is `flower "rose"` (MK1).
 | RS1 | One Durable Object per tier 1 recording key, with its own SQLite database. It holds all lines of that attempt. The object's name equals the recording key. Tier 2 lines are never stored here. There is no run store object per story id, test id, or thing name alone — only per recording key (one per attempt). | Gate |
 | RS2 | A run is the workbench's unit. Nothing about a run is written into a business's storage. | Gate |
 | RS3 | Only the dev log service writes lines to the run store. A component's code must never call the run store. | Gate: the forbidden-call scan |
-| RS4 | The whiteboard reads lines by recording key or by ephemeral watch key, asking "what comes after display number N?", about twice a second. **N** is `display_line_number` on stored tier 1 rows (RS7), not `storage_insert_seq`, not `call` id. Tier 1 polls the run store. Tier 2 polls the in-memory buffer. The map, the strip and the walk of an open tab, tier 1 and tier 2, are built from the whole record of that tab on every poll, read from display number 0. The cursor **N** limits only the new lines the poll answer carries; nothing that is drawn depends on it, so a row inserted or renumbered at or below **N** is drawn on the next poll. | Gate and Golden |
-| RS5 | The full data of a step is read after the run, through `full_data`, from the component's own database. It is not carried inside the line. | Golden |
-| RS6 | The number of lines stored for a run equals the number sent. One send never stores a line twice. | Gate |
+| RS4 | The whiteboard reads lines by recording key or by ephemeral watch key, asking "what comes after display number N?", about twice a second. **N** is `display_line_number` on stored tier 1 rows (RS7), not `storage_insert_seq`, not `call` id. Tier 1 polls the run store. Tier 2 polls the in-memory buffer. The page sends the tab being looked at first, whatever its tier. The assemble job and the poll draw only the tab being looked at. The map, the strip and the walk of that tab are built from its whole record of calls and boxes, read from display number 0. The page asks only for the boxes: 9 KB instead of 516 KB. The inside of a call is read when he opens it. The poll names the call whose inside is open and the highest display number the page holds for that call. The answer carries only the lines inside that call after that number, read from the same store by call id; on the first poll after opening, the number is 0. A call's inside is never re-sent whole on every tick. The same read returns the value pieces the page asks for. The cursor **N** limits only the new lines the poll answer carries; nothing that is drawn depends on it. | Gate and Golden |
+| RS5 | The data of a step is read from its own line. | Golden |
+| RS6 | Sending a line twice stores it once. Stored lines plus the lines reported missing equal the lines made. | Gate |
 | RS7 | Each tier 1 stored row carries **`display_line_number`** (whiteboard poll order per DL11, assigned at append in file 3) and **`storage_insert_seq`** (strict SQLite insert order for forensics only). Poll and read paths use **`display_line_number > N` only**; never use `storage_insert_seq` for RS4. Both columns exist (schema option D). | Gate |
-| RS8 | Tier 1 **`display_line_number`** assignment uses **option C (shift on insert with fast path)** in `append_tier_1_line_rows_to_sqlite`: when every new row ranks after all existing rows, assign `MAX(display_line_number)+1` sequentially without shifting; otherwise, for each new row at display rank **k**, shift the rows with `display_line_number >= k` up by 1 (two `UPDATE` steps, see the Shift path row of run-store file 3), then `INSERT` at **k**, all in one transaction per batch. Rejected: append-only-`MAX` (breaks DL11-a); full renumber every batch as the only strategy. The display rank **k** of an incoming row is measured on the call tree of the whole merged bucket, existing rows and every incoming row together, so a row's place never depends on which batch its other lines arrive in. A full renumber also runs when the incoming rows change the order of rows already numbered (see the Fallback row of run-store file 3). | Gate |
-| RS4b | When a DL11-a correction shifts existing `display_line_number` values, the workbench program **dedupes poll results by `(logical_line_id, fragment_index)`** so the page does not show the same fragment twice if **N** lagged behind a shift. Tier 1 poll still requests `display_line_number > N`. The dedupe covers the lines the answer carries. The drawn map does not depend on it. | Gate and Golden |
+| RS8 | The three paths stay: fast, shift and fallback. Choosing a path costs at most one pass over the stored rows. Tier 1 **`display_line_number`** assignment uses **option C (shift on insert with fast path)** in `append_tier_1_line_rows_to_sqlite`: when every new row ranks after all existing rows, assign `MAX(display_line_number)+1` sequentially without shifting; otherwise, for each new row at display rank **k**, shift the rows with `display_line_number >= k` up by 1 (two `UPDATE` steps), then `INSERT` at **k**, all in one transaction per batch. Rejected: append-only-`MAX` (breaks T7); full renumber every batch as the only strategy. The display rank **k** of an incoming row is measured on the call tree of the whole merged bucket, existing rows and every incoming row together, so a row's place never depends on which batch its other lines arrive in. A full renumber also runs when the incoming rows change the order of rows already numbered. Order is DL11: `called_by`, then `position`, then the number after the last dash of the call id. The source line number is never used. | Gate |
+| RS4b | When a DL11 correction shifts existing `display_line_number` values, the workbench program **dedupes poll results** so the page does not show the same line twice if **N** lagged behind a shift. Until piece 10.2 the dedupe key is `(logical_line_id, fragment_index)`. From piece 10.2 the dedupe key is (`program`, `number`) of table 1.2. The test that fails until 10.2 is T7. Tier 1 poll still requests `display_line_number > N`. The dedupe covers the lines the answer carries. The drawn map does not depend on it. | Gate and Golden |
+| RS9 | A run stored in the old form stays readable forever. New runs use the new form. No run holds both. | Gate |
+| RS10 | The run store accepts one `run ended` for each run. The first one stored stands. A second one is answered "already ended", with the stored outcome, and changes nothing. After it, later lines are answered 200 with `run_closed: true`, are not kept, and are counted. | Gate |
 
 **The picture.**
 
 ```text
-A component's code   →  injected went in/out + dev_log_call when needed; nothing to the terminal
+A component's code   →  marks written into a copy of the source; nothing to the terminal
         │                batches; the send is handed to ctx.waitUntil
         ▼
-The dev log service     its own Worker; one coordinator Durable Object for dedup and service state (DL32)
+The dev log service     its own Worker; the store decides "already saved" (DL32)
         ▼
 The run store           one Durable Object per tier 1 recording key, with SQLite (RS1)
 The ephemeral buffer    in-memory only on the laptop; many buckets, one per ephemeral watch key (DL33, ST4)
@@ -407,7 +436,7 @@ The ephemeral buffer    in-memory only on the laptop; many buckets, one per ephe
         │   "what comes after number N?", about twice a second
 The whiteboard page     HTML, CSS and TypeScript; the same build on the laptop and in the simulation
 
-"See full data", after the run  →  reads the component's own database, through full_data
+The data of a step is read from its own line (RS5).
 ```
 
 ### Watched recordings (WR)
