@@ -7,7 +7,10 @@ import { enforce_active_profile_for_scratch } from "./enforce_active_profile_for
 import {
   append_the_code_record_to_ephemeral_bucket,
   append_tier_2_line_rows_to_ephemeral_bucket,
-  bytes_kept_by_ephemeral_bucket,
+  bytes_a_tier_2_delivery_would_add_to_ephemeral_bucket,
+  bytes_kept_by_all_ephemeral_buckets,
+  note_that_a_delivery_was_refused_for_memory,
+  whether_temporary_memory_is_full,
   whether_the_ephemeral_bucket_keeps_the_code_record_of,
 } from "./ephemeral_scratch_buffer/append_tier_2_line_rows_to_ephemeral_bucket";
 import {
@@ -177,8 +180,27 @@ export async function receive_dev_log_batch_from_watched_worker(
   }
   const profile = bundled_profile_config_for_id(env.WORKBENCH_ACTIVE_PROFILE ?? "laptop_quiet");
   const cap = Number(profile.maximum_temporary_line_bytes_kept_by_the_log_service ?? 64 * 1024 * 1024);
-  const bytes_coming = envelope.lines.reduce((total, line) => total + JSON.stringify(line).length, 0);
-  if (bytes_kept_by_ephemeral_bucket(ephemeral_watch_key) + bytes_coming > cap) {
+  // WR11: temporary memory is one pool for the whole service, so the cap is kept over every
+  // bucket's bytes plus what this delivery would really add, never over one bucket's. What it
+  // would add is what the bucket does not hold yet: a retry of rows already held is no new line
+  // and is never refused. Once a delivery was refused, memory stays full until a temporary run
+  // is deleted (or the service stops).
+  if (whether_temporary_memory_is_full()) {
+    note_that_a_delivery_was_refused_for_memory();
+    return new Response("temporary memory is full", { status: 507 });
+  }
+  const bytes_coming = bytes_a_tier_2_delivery_would_add_to_ephemeral_bucket(
+    ephemeral_watch_key,
+    envelope.lines,
+    envelope.places,
+    envelope.values,
+    envelope.recording.trigger_words_for_temporary_run,
+    envelope.part,
+    envelope.build,
+    envelope.code_record,
+  );
+  if (bytes_kept_by_all_ephemeral_buckets() + bytes_coming > cap) {
+    note_that_a_delivery_was_refused_for_memory();
     return new Response("temporary memory is full", { status: 507 });
   }
   const accepted = append_tier_2_line_rows_to_ephemeral_bucket(

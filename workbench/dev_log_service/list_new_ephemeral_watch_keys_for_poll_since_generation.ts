@@ -1,4 +1,5 @@
 import { read_the_ephemeral_watch_key_list_for_poll_discovery } from "./record_ephemeral_watch_key_for_poll_discovery";
+import { whether_temporary_memory_is_full } from "./ephemeral_scratch_buffer/append_tier_2_line_rows_to_ephemeral_bucket";
 
 export type ListNewEphemeralWatchKeysQuestion = {
   last_generation: number;
@@ -9,6 +10,8 @@ export type ListNewEphemeralWatchKeysAnswer = {
   new_ephemeral_watch_keys: string[];
   generation: number;
   start_id: string;
+  /** Whether new lines are refused because temporary memory is full (WR11): the page says so. */
+  memory_is_full: boolean;
 };
 
 /**
@@ -28,5 +31,6 @@ export function list_new_ephemeral_watch_keys_for_poll_since_generation(
       .map((entry) => entry.ephemeral_watch_key),
     generation: list.newest_generation_given,
     start_id: list.start_id,
+    memory_is_full: whether_temporary_memory_is_full(),
   };
 }

@@ -24,22 +24,25 @@ import { make_the_data_of_a_moment_cap } from "../moment_kinds/moment_cap_reache
  */
 
 /**
- * The limits this program keeps its calls within, as the copy's settings set them:
+ * The limits this program records within, as the copy's settings set them:
  * `maximum_loop_iterations_logged_per_loop` and `maximum_moment_lines_per_watched_call`
- * (low_level_spec.md:163-164). The entry copy hands them down with
+ * (low_level_spec.md:163-164) for one call, and `maximum_unsent_bytes_held_by_one_program`
+ * (:167) for the lines the program holds unsent (DL40). The entry copy hands them down with
  * `remember_the_limits_of_this_program` before any watched code runs. Until it does (an offline
  * sample runs without an entry copy), both profiles' values are used.
  */
 let the_most_rounds_one_call_runs = 500;
 let the_most_lines_one_call_makes_directly = 10_000;
+let the_most_unsent_bytes_one_program_holds = 32 * 1024 * 1024;
 
 /**
- * Takes the two limits from the copy's settings. A value that is not a positive finite number
+ * Takes the limits from the copy's settings. A value that is not a positive finite number
  * is ignored, never made the limit: a bad setting must not switch the limit off.
  */
 export function remember_the_limits_of_this_program(limits: {
   maximum_loop_iterations_logged_per_loop: number;
   maximum_moment_lines_per_watched_call: number;
+  maximum_unsent_bytes_held_by_one_program?: number;
 }): void {
   const rounds = limits.maximum_loop_iterations_logged_per_loop;
   if (Number.isFinite(rounds) && rounds > 0) {
@@ -49,6 +52,15 @@ export function remember_the_limits_of_this_program(limits: {
   if (Number.isFinite(lines) && lines > 0) {
     the_most_lines_one_call_makes_directly = lines;
   }
+  const unsent = limits.maximum_unsent_bytes_held_by_one_program;
+  if (typeof unsent === "number" && Number.isFinite(unsent) && unsent > 0) {
+    the_most_unsent_bytes_one_program_holds = unsent;
+  }
+}
+
+/** The cap on unsent lines one program holds (DL40), for a buffer opened without its own setting. */
+export function most_unsent_bytes_one_program_holds(): number {
+  return the_most_unsent_bytes_one_program_holds;
 }
 
 /** What one call has used of its two limits, and what a limit hid. */

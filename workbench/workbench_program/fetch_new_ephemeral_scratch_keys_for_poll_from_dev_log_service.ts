@@ -16,6 +16,8 @@ export type NewTemporaryRunKeysForPoll = {
   poll_generation_for_scratch_discovery: number;
   dev_log_service_start_id: string;
   dev_log_service_reachable: boolean;
+  /** Whether the log service refuses new lines because temporary memory is full (WR11). */
+  whether_temporary_memory_is_full: boolean;
 };
 
 /**
@@ -33,6 +35,7 @@ export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_ser
     poll_generation_for_scratch_discovery: page_knows.last_generation ?? 0,
     dev_log_service_start_id: page_knows.last_start_id ?? "",
     dev_log_service_reachable: false,
+    whether_temporary_memory_is_full: false,
   };
   try {
     const response = await env.DEV_LOG_SERVICE.fetch(
@@ -53,6 +56,7 @@ export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_ser
       new_ephemeral_watch_keys?: unknown;
       generation?: unknown;
       start_id?: unknown;
+      memory_is_full?: unknown;
     };
     if (!Array.isArray(answer.new_ephemeral_watch_keys) || typeof answer.generation !== "number" || typeof answer.start_id !== "string") {
       return page_knowledge_given_back_unchanged;
@@ -63,6 +67,7 @@ export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_ser
       poll_generation_for_scratch_discovery: answer.generation,
       dev_log_service_start_id: answer.start_id,
       dev_log_service_reachable: true,
+      whether_temporary_memory_is_full: answer.memory_is_full === true,
     };
   } catch {
     return page_knowledge_given_back_unchanged;
