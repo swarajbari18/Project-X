@@ -47,6 +47,9 @@ html,
 body {
   margin: 0;
   height: 100%;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -81,6 +84,8 @@ button {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  width: 100%;
+  max-width: 100vw;
   overflow: hidden;
 }
 
@@ -114,10 +119,29 @@ button {
   align-items: flex-end;
   gap: 6px;
   min-height: 38px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   padding: 7px 14px 0;
   font-size: 12px;
   background: #cfcfcf;
   border-bottom: 1px solid #999;
+  overflow: hidden;
+}
+
+.opened-tabs-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.home-tab {
+  flex: 0 0 auto;
 }
 
 .home-tab,
@@ -149,6 +173,7 @@ button {
   align-items: center;
   cursor: pointer;
   white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .tab-thing {
@@ -207,6 +232,7 @@ button {
   gap: 6px;
   position: relative;
   margin-left: auto;
+  flex: 0 0 auto;
   padding-bottom: 0;
   color: #777;
 }
@@ -1085,7 +1111,7 @@ button.day:hover {
   background: #fff;
   border: 1.5px solid #222;
   border-radius: 6px;
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
 }
 
@@ -1280,13 +1306,16 @@ button.day:hover {
   font-size: 13px;
 }
 
+/* Below 45% the name stays large enough to read once the person has zoomed in to 18% or
+   closer. The whole-run fit of a long run can go below 18%; past that the name scales with
+   the map so it stays inside the box and is never cut off. 14px / 0.18 = 77.78px on the map. */
 .map-world[data-level="far"] .function-name {
-  font-size: min(calc(12px * var(--inverse-scale)), 26px);
-  line-height: 1.15;
+  font-size: min(calc(14px * var(--inverse-scale)), 77.78px);
+  line-height: 1.2;
 }
 
 .map-world[data-level="far"] .call-number {
-  font-size: min(calc(10px * var(--inverse-scale)), 22px);
+  font-size: min(calc(12px * var(--inverse-scale)), 66.67px);
 }
 
 /* Zoomed out, the names of the parts grow so they stay readable, up to the same largest size as
