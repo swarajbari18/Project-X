@@ -15,10 +15,12 @@ export const HEARER_INTAKE = "intake";
 export const HEARER_PERSON_FILE = "person_file";
 export const HEARER_REGISTER = "register";
 
-export const NOTICE_KIND_CAUSER_PERSON_FILE_FRESHNESS =
-  "causer_person_file_freshness";
+export const NOTICE_KIND_BELONGS_TO_PERSON_FILE_FRESHNESS =
+  "belongs_to_person_file_freshness";
 export const NOTICE_KIND_REGISTER_NUMBER_FRESHNESS =
   "register_number_freshness";
+export const NOTICE_KIND_REGISTER_CREATED_ROW = "register_created_row";
+export const NOTICE_KIND_REGISTER_LINK_ROW = "register_link_row";
 
 /** Typed partner marks used by the hearer map overlays (H7 / H8 / H3 branch). */
 export const PARTNER_OUTSIDE_SYSTEM_WAIT_MARK = "outside_system_wait_mark";
@@ -27,8 +29,18 @@ export const PARTNER_WHAT_WAS_TOLD_MARK = "what_was_told_mark";
 export const PARTNER_WAIT_ADD_SET = "wait_add_set";
 export const PARTNER_WAIT_CANCEL_SET = "wait_cancel_set";
 
-const WORKER_CONCLUSION_KINDS = new Set([
-  "worker_understanding",
+/** The kinds the hearer map branches on by name, beside the worker conclusions. */
+const HEARER_MAP_BASE_KINDS = [
+  "arrival_needs_work",
+  "answered_from_holds",
+  "opt_in",
+  "opt_out",
+  "platform_rule_version",
+  "completed",
+  "update_worth_telling",
+];
+
+const WORKER_CONCLUSION_KINDS = new Set([  "worker_understanding",
   "plan",
   "facts",
   "conflicts",
@@ -37,9 +49,8 @@ const WORKER_CONCLUSION_KINDS = new Set([
   "waits",
   "outcomes",
   "work_item",
-  "split_merge_reroute",
+  "split_reroute",
   "reopened",
-  "outreach_person_situation_version",
   // Conversation lock: partner/worker conclusion kinds use the H6 set.
   "handoff",
   "reply_with_wait_cancel",
@@ -51,49 +62,97 @@ const WORKER_CONCLUSION_KINDS = new Set([
  * Freshness destinations are separate. Writer omission happens in the builder.
  * Returns null when this change_kind is not on the save-path map (must not happen
  * after author allow — erasure is refused at author check).
+ *
+ * H9: when the situation’s STORED opened-for reason is “central”, intake is
+ * ADDED to the change kind’s own hearer set, version 1 included and whoever
+ * writes it. The stored reason is read from version 1, never from the present
+ * write’s partners.
  */
 export function acting_hearers_for_checked_write(
   write: SituationWriteRequest,
+  stored_opened_for_reason: string | undefined = undefined,
+  /**
+   * Whether the stored reason makes this a central arrival. The real rule
+   * compares it with “central”; a gate row passes a rule that ignores it to
+   * prove the row catches that fault.
+   */
+  is_a_central_arrival: (stored_opened_for_reason: string | undefined) => boolean = (
+    reason,
+  ) => reason === "central",
+  /**
+   * How intake joins the change kind’s hearers. The real rule adds it; a gate
+   * row passes the named broken version that replaces the set with it.
+   */
+  add_the_central_hearers: (
+    hearers: string[],
+    is_central: boolean,
+  ) => string[] = (hearers, is_central) =>
+    is_central && !hearers.includes(HEARER_INTAKE)
+      ? [...hearers, HEARER_INTAKE]
+      : hearers,
 ): string[] | null {
   const kind = write.change_kind;
   const partners = write.partners;
 
+  let hearers: string[] | null;
   if (kind === "arrival_needs_work") {
-    return [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
-  }
-  if (kind === "answered_from_holds") {
-    return [HEARER_MEMORY_AND_KNOWLEDGE];
-  }
-  if (kind === "opt_in" || kind === "opt_out") {
+    hearers = [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
+  } else if (kind === "answered_from_holds") {
+    hearers = [HEARER_MEMORY_AND_KNOWLEDGE];
+  } else if (kind === "opt_in" || kind === "opt_out") {
     const base = partner_mark_is_present(partners, PARTNER_WHAT_WAS_TOLD_MARK)
       ? [HEARER_MEMORY_AND_KNOWLEDGE]
       : [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
-    return [...base, HEARER_COMMUNICATION_CONSENT];
+    hearers = [...base, HEARER_COMMUNICATION_CONSENT];
+  } else if (kind === "platform_rule_version") {
+    hearers = [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
+  } else if (kind === "completed") {
+    hearers = [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
+  } else if (kind === "update_worth_telling") {
+    // Conversation lock Option 2: memory + CM communication layer (not worker).
+    hearers = [HEARER_MEMORY_AND_KNOWLEDGE, HEARER_COMMUNICATION_LAYER];
+  } else if (WORKER_CONCLUSION_KINDS.has(kind)) {
+    hearers = h6_plus_overlays(partners, []);
+  } else {
+    hearers = null;
   }
-  if (kind === "platform_rule_version") {
-    return [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
+
+  if (
+    hearers !== null &&
+    !hearers.includes(HEARER_INTAKE)
+  ) {
+    hearers = add_the_central_hearers(
+      hearers,
+      is_a_central_arrival(stored_opened_for_reason),
+    );
   }
-  if (kind === "completed") {
-    return [HEARER_SITUATION_WORKER, HEARER_MEMORY_AND_KNOWLEDGE];
-  }
-  // Conversation lock Option 2: memory + CM communication layer (not worker).
-  if (kind === "update_worth_telling") {
-    return [HEARER_MEMORY_AND_KNOWLEDGE, HEARER_COMMUNICATION_LAYER];
-  }
-  if (kind === "link" || kind === "unlink") {
-    return [];
-  }
-  if (kind === "outreach_person_situation_version") {
-    return h6_plus_overlays(partners, [HEARER_INTAKE]);
-  }
-  if (WORKER_CONCLUSION_KINDS.has(kind)) {
-    return h6_plus_overlays(partners, []);
-  }
-  return null;
+  return hearers;
 }
 
-function h6_plus_overlays(
-  partners: Record<string, unknown>,
+/**
+ * The owed notice kinds the code names today, for the names check: the
+ * person-file and register rows 6.2 builds, and the two arrivals 6.3 builds.
+ */
+export function owed_notice_kinds_the_code_names(): string[] {
+  return [
+    NOTICE_KIND_BELONGS_TO_PERSON_FILE_FRESHNESS,
+    NOTICE_KIND_REGISTER_CREATED_ROW,
+    NOTICE_KIND_REGISTER_NUMBER_FRESHNESS,
+    NOTICE_KIND_REGISTER_LINK_ROW,
+    "withdrawn_arrival",
+    "return_arrival",
+  ];
+}
+
+/** Every change kind the hearer map names, for the names check. */
+export function change_kinds_the_hearer_map_names(): string[] {
+  return [
+    ...WORKER_CONCLUSION_KINDS,
+    ...HEARER_MAP_BASE_KINDS,
+  ];
+}
+
+function h6_plus_overlays(  partners: Record<string, unknown>,
   extra: string[],
 ): string[] {
   const hearers = [

@@ -1,4 +1,4 @@
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
+import type { SituationWriteRequest, WhereTheWorkStands } from "../shapes/situation_write_request";
 import {
   create_situation_version_row,
   type SituationVersionRow,
@@ -7,14 +7,22 @@ import type { SituationSaveTransaction } from "../situation_store/situation_stor
 
 export type AppendVersionRowInput = {
   checked_write: SituationWriteRequest;
-  next_version_number: number;
   when: string;
-  /** Tip's where-the-work-stands when this write does not move state. */
-  tip_where_the_work_stands?: string;
   /** Tip's person when this write names none; the stored person is used. */
   tip_belongs_to_person_id?: string;
   transaction: SituationSaveTransaction;
-};
+} & (
+  | {
+      next_version_number: 1;
+      /** A first version has no tip state; R51 fixes its state. */
+      tip_where_the_work_stands?: WhereTheWorkStands;
+    }
+  | {
+      next_version_number: number;
+      /** A saved situation always has a state, so a later version is given it. */
+      tip_where_the_work_stands: WhereTheWorkStands;
+    }
+);
 
 /**
  * Insert version N+1 only. Never UPDATE an older version row.
@@ -25,8 +33,12 @@ export function append_version_row(
   const write = input.checked_write;
   const where_the_work_stands =
     write.where_the_work_stands_after ??
-    input.tip_where_the_work_stands ??
-    "running";
+    (input.tip_where_the_work_stands !== undefined
+      ? input.tip_where_the_work_stands
+      : // R51: only version 1 gets a default, and it is running. The union
+        // above makes the tip state required for a later version, so this
+        // branch is version 1's alone.
+        "running");
 
   const row = create_situation_version_row({
     situation_id: write.situation_id,

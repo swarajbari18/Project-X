@@ -21,17 +21,72 @@ export type BusinessRegisterDoor = {
     number: string;
     situation_id: string;
     source: "business_system" | "person_confirmed" | "typed_only";
+    /** Who recorded the number, and when: kept on the row. */
+    raised_by?: string;
+    raised_at?: string;
   }) => Promise<BusinessRegisterWriteResult>;
   situations_listed_under_number: (
     number_kind: "order" | "incident",
     number: string,
   ) => Promise<string[]>;
+  /**
+   * Whether this shop’s register lists a situation in its created rows
+   * (R46’s opened-for check). A register that cannot answer is a typed
+   * cannot-read, never “not listed”.
+   */
+  situation_is_listed_in_the_created_rows: (
+    situation_id: string,
+  ) => Promise<{ ok: true; listed: boolean } | { ok: false; reason: "cannot_read" }>;
+  /** R11: mark a number row wrong; the row stays and a lookup reports it. */
+  mark_number_row_wrong: (input: {
+    number_kind: "order" | "incident";
+    number: string;
+    situation_id: string;
+    marked_by: string;
+    marked_at: string;
+  }) => Promise<{ ok: boolean }>;
+  /** The created Situation row (written once, its open flag kept true). */
+  write_a_created_row: (row: {
+    created_kind: "situation" | "person";
+    created_id: string;
+    created_time: string;
+    team: string;
+    unassigned_mark: boolean;
+    opened_for_situation_id: string;
+    open: boolean;
+  }) => Promise<{ ok: boolean; already_written: boolean }>;
+  /** One link row, per pair and reason. */
+  write_a_link_row: (row: {
+    first_situation_id: string;
+    second_situation_id: string;
+    reason: string;
+    signal: string;
+    made_by: string;
+    made_at: string;
+  }) => Promise<{ ok: boolean; already_written: boolean }>;
+  /** R20: how many open problems? It counts open situations with no opened-for id. */
+  count_open_problems: () => Promise<{ ok: true; value: number } | { ok: false; reason: "cannot_read" }>;
+  /** R13: one situation’s person, numbers and live link partners, for a look. */
+  read_a_situation_for_a_look: (input: {
+    situation_id: string;
+    numbers_tied_to_this_person_only: boolean;
+  }) => Promise<
+    | {
+        ok: true;
+        belongs_to_person_id: string;
+        numbers: { number_kind: "order" | "incident"; number: string; source: string }[];
+        link_partners: { other_situation_id: string; reason: string }[];
+      }
+    | { ok: false; reason: "cannot_read" }
+  >;
 };
 
 export type InMemoryBusinessRegisterDoor = BusinessRegisterDoor & {
   write_attempt_count: () => number;
   fail_next_write: () => void;
   clear_fail_next_write: () => void;
+  /** How many hearers this door invoked: it invokes none, so it stays 0. */
+  hearer_invoke_count: () => number;
   /**
    * Seed other situations already listed under a number.
    */
@@ -40,6 +95,22 @@ export type InMemoryBusinessRegisterDoor = BusinessRegisterDoor & {
     number: string,
     situation_ids: string[],
   ) => void;
+  /** Note a situation as created in the register, for the opened-for check. */
+  note_a_created_situation: (situation_id: string) => void;
+  /** A number row as stored, marked wrong or not (R11’s read-back). */
+  read_a_number_row: (
+    number_kind: "order" | "incident",
+    number: string,
+    situation_id: string,
+  ) =>
+    | {
+        situation_id: string;
+        source: string;
+        marked_wrong: boolean;
+        marked_wrong_by: string;
+        marked_wrong_at: string;
+      }
+    | undefined;
 };
 
 function number_key(
@@ -54,6 +125,17 @@ function number_key(
  */
 export function create_in_memory_business_register_door(): InMemoryBusinessRegisterDoor {
   const listings = new Map<string, string[]>();
+  const marked_wrong_rows: {
+    number_kind: "order" | "incident";
+    number: string;
+    situation_id: string;
+    source: string;
+    marked_wrong: boolean;
+    marked_wrong_by: string;
+    marked_wrong_at: string;
+  }[] = [];
+  const created_rows_written = new Map<string, Record<string, unknown>>();
+  const link_rows_written = new Map<string, Record<string, unknown>>();
   let attempts = 0;
   let fail_once = false;
 
@@ -66,6 +148,22 @@ export function create_in_memory_business_register_door(): InMemoryBusinessRegis
       }
       const key = number_key(input.number_kind, input.number);
       const current = listings.get(key) ?? [];
+      if (!marked_wrong_rows.some(
+        (row) =>
+          row.number_kind === input.number_kind &&
+          row.number === input.number &&
+          row.situation_id === input.situation_id,
+      )) {
+        marked_wrong_rows.push({
+          number_kind: input.number_kind,
+          number: input.number,
+          situation_id: input.situation_id,
+          source: input.source,
+          marked_wrong: false,
+          marked_wrong_by: "",
+          marked_wrong_at: "",
+        });
+      }
       if (current.includes(input.situation_id)) {
         return { ok: true, already_listed: true };
       }
@@ -74,6 +172,93 @@ export function create_in_memory_business_register_door(): InMemoryBusinessRegis
     },
     async situations_listed_under_number(number_kind, number) {
       return [...(listings.get(number_key(number_kind, number)) ?? [])];
+    },
+    async situation_is_listed_in_the_created_rows(situation_id) {
+      return {
+        ok: true,
+        listed: created_rows_written.has(`situation:${situation_id}`),
+      };
+    },
+    async count_open_problems() {
+      const open = [...created_rows_written.values()].filter(
+        (row) =>
+          row.created_kind === "situation" &&
+          row.open === true &&
+          row.opened_for_situation_id === "",
+      );
+      return { ok: true, value: open.length };
+    },
+    async mark_number_row_wrong(input) {
+      const row = marked_wrong_rows.find(
+        (row) =>
+          row.number_kind === input.number_kind &&
+          row.number === input.number &&
+          row.situation_id === input.situation_id,
+      );
+      if (row === undefined) {
+        return { ok: false };
+      }
+      row.marked_wrong = true;
+      row.marked_wrong_by = input.marked_by;
+      row.marked_wrong_at = input.marked_at;
+      return { ok: true };
+    },
+    async write_a_created_row(row) {
+      const key = `${row.created_kind}:${row.created_id}`;
+      const existing = created_rows_written.get(key);
+      created_rows_written.set(key, { ...row, created_time: existing?.created_time ?? row.created_time });
+      return { ok: true, already_written: existing !== undefined };
+    },
+    async write_a_link_row(row) {
+      const key = `${row.first_situation_id}|${row.second_situation_id}|${row.reason}`;
+      const existing = link_rows_written.get(key);
+      link_rows_written.set(key, { ...row });
+      return { ok: true, already_written: existing !== undefined };
+    },
+    async read_a_situation_for_a_look(input_for_the_read) {
+      const numbers = marked_wrong_rows
+        .filter((row) => row.situation_id === input_for_the_read.situation_id)
+        .map((row) => ({
+          number_kind: row.number_kind,
+          number: row.number,
+          source: row.source,
+        }));
+      const link_partners = [...link_rows_written.values()]
+        .filter(
+          (row) =>
+            row.first_situation_id === input_for_the_read.situation_id ||
+            row.second_situation_id === input_for_the_read.situation_id,
+        )
+        .map((row) => ({
+          other_situation_id: String(
+            row.first_situation_id === input_for_the_read.situation_id
+              ? row.second_situation_id
+              : row.first_situation_id,
+          ),
+          reason: String(row.reason),
+        }));
+      return { ok: true, belongs_to_person_id: "", numbers, link_partners };
+    },
+    hearer_invoke_count: () => 0,
+    note_a_created_situation(situation_id) {
+      created_rows_written.set(`situation:${situation_id}`, {
+        created_kind: "situation",
+        created_id: situation_id,
+        created_time: "t1",
+        team: "",
+        unassigned_mark: false,
+        opened_for_situation_id: "",
+        open: true,
+      });
+    },
+    read_a_number_row(number_kind, number, situation_id) {
+      const row = marked_wrong_rows.find(
+        (row) =>
+          row.number_kind === number_kind &&
+          row.number === number &&
+          row.situation_id === situation_id,
+      );
+      return row === undefined ? undefined : { ...row };
     },
     write_attempt_count() {
       return attempts;
@@ -127,6 +312,86 @@ export function create_business_register_door_calling_a_durable_object(input: {
       }
       const body = (await response.json()) as { situation_ids?: string[] };
       return body.situation_ids ?? [];
+    },
+    async situation_is_listed_in_the_created_rows(situation_id) {
+      const response = await input.register_object().fetch(
+        new Request(
+          `https://register/read_created_rows?situation_id=${encodeURIComponent(situation_id)}`,
+        ),
+      );
+      if (!response.ok) {
+        return { ok: false, reason: "cannot_read" };
+      }
+      const body = (await response.json()) as { listed?: boolean };
+      return { ok: true, listed: body.listed === true };
+    },
+    async mark_number_row_wrong(mark) {
+      const response = await input.register_object().fetch(
+        new Request("https://register/mark_number_row_wrong", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(mark),
+        }),
+      );
+      if (!response.ok) {
+        return { ok: false };
+      }
+      const body = (await response.json()) as { ok?: boolean };
+      return { ok: body.ok === true };
+    },
+    async write_a_created_row(row) {
+      const response = await input.register_object().fetch(
+        new Request("https://register/write_created_row", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(row),
+        }),
+      );
+      if (!response.ok) {
+        return { ok: false, already_written: false };
+      }
+      const body = (await response.json()) as { ok?: boolean; already_written?: boolean };
+      return { ok: body.ok === true, already_written: body.already_written === true };
+    },
+    async write_a_link_row(row) {
+      const response = await input.register_object().fetch(
+        new Request("https://register/write_link_row", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(row),
+        }),
+      );
+      if (!response.ok) {
+        return { ok: false, already_written: false };
+      }
+      const body = (await response.json()) as { ok?: boolean; already_written?: boolean };
+      return { ok: body.ok === true, already_written: body.already_written === true };
+    },
+    async count_open_problems() {
+      const response = await input.register_object().fetch(
+        new Request("https://register/count_open_problems"),
+      );
+      if (!response.ok) {
+        return { ok: false, reason: "cannot_read" };
+      }
+      const body = (await response.json()) as { ok?: boolean; open_problems?: number };
+      if (body.ok !== true || typeof body.open_problems !== "number") {
+        return { ok: false, reason: "cannot_read" };
+      }
+      return { ok: true, value: body.open_problems };
+    },
+    async read_a_situation_for_a_look(input_for_the_read) {
+      const response = await input.register_object().fetch(
+        new Request(
+          `https://register/read_a_situation_for_a_look?situation_id=${encodeURIComponent(input_for_the_read.situation_id)}&numbers_tied_to_this_person_only=${input_for_the_read.numbers_tied_to_this_person_only}`,
+        ),
+      );
+      if (!response.ok) {
+        return { ok: false, reason: "cannot_read" };
+      }
+      return (await response.json()) as Awaited<
+        ReturnType<BusinessRegisterDoor["read_a_situation_for_a_look"]>
+      >;
     },
   };
 }

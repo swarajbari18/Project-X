@@ -1,7 +1,8 @@
 import type { PendingNoticeRow } from "../shapes/pending_notice_row";
 import type { SituationWaitRow } from "../shapes/situation_wait_row";
-import type { NumberFirstRecorded, WhereTheWorkStands } from "../shapes/situation_write_request";
+import type { NumberFirstRecorded, StoredOpenedFor, WhereTheWorkStands } from "../shapes/situation_write_request";
 import type { SituationVersionRow } from "../shapes/version_row_contract";
+import { the_content_of_a_version_row } from "../shapes/version_row_contract";
 import {
   ensure_the_one_row_belongs_to_table,
   the_store_object_has_been_used_before,
@@ -10,6 +11,101 @@ import {
   type StoreSqlExecutor,
 } from "../shapes/store_sql_executor";
 import type { TipReadOutcome, TipSnapshot } from "./tip_snapshot";
+import { where_an_arrival_for_this_situation_should_go } from "./read_where_an_arrival_should_go";
+import {
+  create_saved_change_entry,
+  create_saved_change_record,
+  saved_change_value_text,
+  type SavedChangeEntry,
+  type SavedChangeRecord,
+} from "../shapes/saved_change_record";
+
+/** The columns one version row writes, as the record names them. */
+function version_row_sql_values(row: SituationVersionRow): Record<string, unknown> {
+  return {
+    situation_id: row.situation_id,
+    version_number: row.version_number,
+    built_on_version: row.built_on_version,
+    shape_version: row.shape_version,
+    idempotency_key: row.idempotency_key,
+    written_by: row.written_by,
+    change_kind: row.change_kind,
+    belongs_to_person_id: row.belongs_to_person_id,
+    caused_by_json: row.caused_by,
+    numbers_first_recorded_json: row.numbers_first_recorded,
+    why: row.why,
+    saved_at: row.when,
+    where_the_work_stands: row.where_the_work_stands,
+    partners_json: row.partners,
+    payload_json: row.payload,
+    team: row.team ?? "",
+  };
+}
+
+/** The columns one wait row writes, as the record names them. */
+function wait_row_sql_values(row: SituationWaitRow): Record<string, unknown> {
+  return {
+    wait_id: row.wait_id,
+    situation_id: row.situation_id,
+    open_or_ended: row.open_or_ended,
+    what_it_waits_on: row.what_it_waits_on,
+    what_ends_it: row.what_ends_it,
+    due_time: row.due_time ?? "",
+    written_in_version: row.written_in_version,
+    ended_in_version: row.ended_in_version ?? 0,
+  };
+}
+
+/** The columns one pending row writes, as the record names them. */
+function pending_row_sql_values(row: PendingNoticeRow): Record<string, unknown> {
+  return {
+    situation_id: row.situation_id,
+    version_number: row.version_number,
+    hearer: row.hearer,
+    notice_kind: row.notice_kind,
+    delivered: row.delivered ? 1 : 0,
+    attempt_count: row.attempt_count,
+  };
+}
+
+/**
+ * Record each field of a written row: every field of a new row carries new
+ * only; a field whose value changed carries both old and new; a field that did
+ * not change is not a change and gets no entry.
+ */
+function record_each_field(input: {
+  record: SavedChangeEntry[];
+  table: string;
+  row: string;
+  before: Record<string, unknown> | undefined;
+  after: Record<string, unknown>;
+}): void {
+  for (const [field, value] of Object.entries(input.after)) {
+    const old = input.before?.[field];
+    if (input.before === undefined) {
+      input.record.push(
+        create_saved_change_entry({
+          table: input.table,
+          row: input.row,
+          field,
+          new: saved_change_value_text(value),
+        }),
+      );
+      continue;
+    }
+    if (old !== value) {
+      input.record.push(
+        create_saved_change_entry({
+          table: input.table,
+          row: input.row,
+          field,
+          old: saved_change_value_text(old),
+          new: saved_change_value_text(value),
+        }),
+      );
+    }
+  }
+}
 
 /**
  * The Situation store’s door: one object per situation, one private SQLite.
@@ -36,7 +132,8 @@ export type SituationSaveTransaction = {
   append_version_row: (row: SituationVersionRow) => void;
   upsert_wait_row: (row: SituationWaitRow) => void;
   insert_pending_notice_row: (row: PendingNoticeRow) => void;
-  commit: () => void;
+  /** Commits every staged row in one transaction and answers the change record. */
+  commit: () => SavedChangeRecord;
   rollback: () => void;
 };
 
@@ -46,6 +143,10 @@ export type SituationSaveTransaction = {
  */
 export type TheSituationStoreDoor = {
   read_tip_snapshot_for_situation: (situation_id: string) => TipReadOutcome;
+  /** Open wait ids on this situation, for the wait parts check (R50). */
+  list_open_wait_ids_for_situation: (situation_id: string) => string[];
+  /** R3: where an arrival for this situation should go (itself, or the one it continues in). */
+  where_an_arrival_for_this_situation_should_go: (situation_id: string) => string;
   begin_situation_save_transaction: (
     situation_id: string,
   ) => SituationSaveTransaction;
@@ -77,6 +178,21 @@ export type TheSituationStoreDoor = {
   has_open_situation_save_transaction: () => boolean;
   read_current_understanding: (situation_id: string) => string;
   read_belongs_to_person_id: (situation_id: string) => string;
+  /**
+   * The opened-for record this situation was saved with at version 1, or
+   * nothing. It is fixed at version 1 and read before the tip read (R46).
+   */
+  read_the_stored_opened_for: (
+    situation_id: string,
+  ) => StoredOpenedFor | undefined;
+  /**
+   * The situation’s present person: its stored person, or empty. The public
+   * read door of R37, used by delivery to find a per-person door. A door that
+   * reaches another situation’s object answers a promise.
+   */
+  read_present_person_for_situation: (
+    situation_id: string,
+  ) => string | Promise<string>;
 };
 
 const FRESHNESS_HEARERS = new Set(["person_file", "register"]);
@@ -108,6 +224,7 @@ type WaitRowSql = {
   what_ends_it: string;
   due_time: string;
   written_in_version: number;
+  ended_in_version: number;
 };
 
 type PendingRowSql = {
@@ -179,7 +296,8 @@ export function create_the_situation_store_tables(
        what_it_waits_on TEXT NOT NULL,
        what_ends_it TEXT NOT NULL,
        due_time TEXT NOT NULL DEFAULT '',
-       written_in_version INTEGER NOT NULL
+       written_in_version INTEGER NOT NULL,
+       ended_in_version INTEGER NOT NULL DEFAULT 0
      )`,
   );
   executor.run(
@@ -346,6 +464,9 @@ function wait_row_from_sql(row: WaitRowSql): SituationWaitRow {
   if (row.due_time.length > 0) {
     wait.due_time = row.due_time;
   }
+  if (row.ended_in_version > 0) {
+    wait.ended_in_version = row.ended_in_version;
+  }
   return wait;
 }
 
@@ -391,15 +512,70 @@ export function read_the_tip_snapshot(
       situation_id,
     );
     const state = read_situation_state(executor);
-    const tip: TipSnapshot = {
-      newest_version: newest?.newest_version ?? 0,
-      idempotency_keys_recent: Object.fromEntries(
-        keys.map((row) => [row.idempotency_key, row.version_number]),
-      ),
-    };
-    if (state !== undefined && state.where_the_work_stands.length > 0) {
-      tip.where_the_work_stands =
-        state.where_the_work_stands as WhereTheWorkStands;
+    const newest_version = newest?.newest_version ?? 0;
+    const idempotency_keys_recent = Object.fromEntries(
+      keys.map((row) => [row.idempotency_key, row.version_number]),
+    );
+    let tip: TipSnapshot;
+    if (newest_version === 0) {
+      tip = {
+        has_a_saved_version: false,
+        newest_version: 0,
+        idempotency_keys_recent,
+      };
+    } else {
+      if (state === undefined || state.where_the_work_stands.length === 0) {
+        // A saved situation always has a state (version 1 stores one, R51).
+        // A store that cannot answer it is a read that cannot answer (R37),
+        // never an empty default.
+        return {
+          ok: false,
+          reason: "store_unavailable",
+          detail: `Situation ${situation_id} has saved versions but no readable where-the-work-stands.`,
+        };
+      }
+      tip = {
+        has_a_saved_version: true,
+        newest_version,
+        where_the_work_stands: state.where_the_work_stands as WhereTheWorkStands,
+        idempotency_keys_recent,
+      };
+    }
+    // For a key already used: the content it was saved with, so a retry with
+    // the same key and a different content is refused (R44).
+    const contents: Record<string, string> = {};
+    for (const row of executor.read_all<VersionRowSql>(
+      "SELECT * FROM version_rows WHERE situation_id = ? ORDER BY version_number",
+      situation_id,
+    )) {
+      contents[row.idempotency_key] = the_content_of_a_version_row(
+        version_row_from_sql(row),
+      );
+    }
+    if (Object.keys(contents).length > 0) {
+      tip.content_of_recent_keys = contents;
+    }
+    // A key saved but unfinished: its version still has undelivered owed rows.
+    // The retry hands off to finish those writes instead of appending.
+    const unfinished = executor.read_all<{
+      idempotency_key: string;
+      version_number: number;
+    }>(
+      `SELECT versions.idempotency_key, MIN(versions.version_number) AS version_number
+         FROM version_rows versions
+         JOIN pending_notice_rows pending
+           ON pending.situation_id = versions.situation_id
+          AND pending.version_number = versions.version_number
+        WHERE versions.situation_id = ? AND pending.delivered = 0
+          AND pending.hearer IN ('person_file', 'register')
+        GROUP BY versions.idempotency_key
+        ORDER BY version_number`,
+      situation_id,
+    );
+    if (unfinished.length > 0) {
+      tip.unfinished_owed_writes_by_key = Object.fromEntries(
+        unfinished.map((row) => [row.idempotency_key, row.version_number]),
+      );
     }
     if (state !== undefined && state.belongs_to_person_id.length > 0) {
       tip.belongs_to_person_id = state.belongs_to_person_id;
@@ -454,7 +630,7 @@ function apply_committed_version_to_situation_state(
             team = CASE WHEN team = '' THEN ? ELSE team END,
             current_understanding = CASE WHEN ? = '' THEN current_understanding ELSE ? END,
             where_the_work_stands = ?,
-            outcome = CASE WHEN ? = '' THEN outcome ELSE ? END,
+            outcome = ?,
             reopened_mark = ?
       WHERE one_row = 1`,
     row.belongs_to_person_id,
@@ -467,7 +643,7 @@ function apply_committed_version_to_situation_state(
       ? row.payload.current_understanding
       : "",
     row.where_the_work_stands,
-    typeof row.partners.outcome === "string" ? row.partners.outcome : "",
+    // The outcome is this version’s: a reopened version clears it.
     typeof row.partners.outcome === "string" ? row.partners.outcome : "",
     row.change_kind === "reopened" ? 1 : 0,
   );
@@ -486,6 +662,17 @@ export function create_the_situation_store_door(
   const door: TheSituationStoreDoor = {
     read_tip_snapshot_for_situation(situation_id) {
       return read_the_tip_snapshot(executor, situation_id);
+    },
+    list_open_wait_ids_for_situation(situation_id) {
+      return door
+        .list_open_wait_rows(situation_id)
+        .map((wait) => wait.wait_id);
+    },
+    where_an_arrival_for_this_situation_should_go(situation_id) {
+      return where_an_arrival_for_this_situation_should_go({
+        situation_id,
+        versions: door.list_version_rows(situation_id),
+      });
     },
     read_version_row(situation_id, version_number) {
       const row = executor.read_one<VersionRowSql>(
@@ -610,6 +797,34 @@ export function create_the_situation_store_door(
       }
       return "";
     },
+    read_the_stored_opened_for(situation_id) {
+      // The opened-for record is fixed at version 1, so version 1 is read and
+      // no later version can change it (R46).
+      const version_one = executor.read_one<{ partners_json: string }>(
+        "SELECT partners_json FROM version_rows WHERE situation_id = ? AND version_number = 1",
+        situation_id,
+      );
+      if (version_one === undefined) {
+        return undefined;
+      }
+      const partners = parse_json_object(version_one.partners_json);
+      const text = (field: string): string =>
+        typeof partners[field] === "string" ? partners[field] : "";
+      const opened_for = {
+        opened_for_reason: text("opened_for_reason"),
+        opened_for_situation_id: text("opened_for_situation_id"),
+        opened_for_request_id: text("opened_for_request_id"),
+        opened_for_question: text("opened_for_question"),
+        opened_for_deadline: text("opened_for_deadline"),
+      };
+      const is_an_opened_for_situation =
+        opened_for.opened_for_reason.length > 0 ||
+        opened_for.opened_for_situation_id.length > 0;
+      return is_an_opened_for_situation ? opened_for : undefined;
+    },
+    read_present_person_for_situation(situation_id) {
+      return door.read_belongs_to_person_id(situation_id);
+    },
     begin_situation_save_transaction(situation_id) {
       if (open_transaction !== null) {
         throw new Error(
@@ -662,15 +877,27 @@ export function create_the_situation_store_door(
           }
           staged_pending.push(row);
         },
-        commit() {
+        commit(): SavedChangeRecord {
           if (!active) {
             throw new Error(
               `Situation save transaction for ${situation_id} is no longer open.`,
             );
           }
+          const record: SavedChangeEntry[] = [];
           try {
             executor.with_one_transaction(() => {
             for (const row of staged_versions) {
+              const key = `${row.situation_id}:${row.version_number}`;
+              for (const [field, value] of Object.entries(version_row_sql_values(row))) {
+                record.push(
+                  create_saved_change_entry({
+                    table: "version_rows",
+                    row: key,
+                    field,
+                    new: saved_change_value_text(value),
+                  }),
+                );
+              }
               executor.run(
                 `INSERT INTO version_rows
                    (situation_id, version_number, built_on_version, shape_version,
@@ -697,17 +924,29 @@ export function create_the_situation_store_door(
               );
             }
             for (const wait of staged_waits) {
+              const before = executor.read_one<WaitRowSql>(
+                "SELECT * FROM wait_rows WHERE wait_id = ?",
+                wait.wait_id,
+              );
+              record_each_field({
+                record,
+                table: "wait_rows",
+                row: wait.wait_id,
+                before: before as unknown as Record<string, unknown> | undefined,
+                after: wait_row_sql_values(wait),
+              });
               executor.run(
                 `INSERT INTO wait_rows
                    (wait_id, situation_id, open_or_ended, what_it_waits_on,
-                    what_ends_it, due_time, written_in_version)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                    what_ends_it, due_time, written_in_version, ended_in_version)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT(wait_id) DO UPDATE SET
                    open_or_ended = excluded.open_or_ended,
                    what_it_waits_on = excluded.what_it_waits_on,
                    what_ends_it = excluded.what_ends_it,
                    due_time = excluded.due_time,
-                   written_in_version = excluded.written_in_version`,
+                   written_in_version = excluded.written_in_version,
+                   ended_in_version = excluded.ended_in_version`,
                 wait.wait_id,
                 wait.situation_id,
                 wait.open_or_ended,
@@ -715,9 +954,21 @@ export function create_the_situation_store_door(
                 wait.what_ends_it,
                 wait.due_time ?? "",
                 wait.written_in_version,
+                wait.ended_in_version ?? 0,
               );
             }
             for (const pending of staged_pending) {
+              const key = `${pending.situation_id}:${pending.version_number}:${pending.hearer}:${pending.notice_kind}`;
+              for (const [field, value] of Object.entries(pending_row_sql_values(pending))) {
+                record.push(
+                  create_saved_change_entry({
+                    table: "pending_notice_rows",
+                    row: key,
+                    field,
+                    new: saved_change_value_text(value),
+                  }),
+                );
+              }
               executor.run(
                 `INSERT INTO pending_notice_rows
                    (situation_id, version_number, hearer, notice_kind, delivered, attempt_count)
@@ -731,7 +982,16 @@ export function create_the_situation_store_door(
               );
             }
             for (const row of staged_versions) {
+              const before = read_situation_state(executor);
               apply_committed_version_to_situation_state(executor, row);
+              const after = read_situation_state(executor);
+              record_each_field({
+                record,
+                table: "situation_state",
+                row: "1",
+                before: before as unknown as Record<string, unknown> | undefined,
+                after: after as unknown as Record<string, unknown>,
+              });
             }
             });
           } finally {
@@ -741,6 +1001,7 @@ export function create_the_situation_store_door(
             staged_waits.length = 0;
             staged_pending.length = 0;
           }
+          return create_saved_change_record(record);
         },
         rollback() {
           if (!active) return;

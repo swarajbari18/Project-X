@@ -8,6 +8,9 @@ export type WriteNewNumberIntoRegisterInput = {
   situation_id: string;
   numbers_first_recorded: NumberFirstRecorded[];
   register: BusinessRegisterDoor;
+  /** Who recorded the number, and when: kept on the row. */
+  raised_by?: string;
+  raised_at?: string;
 };
 
 export type WriteNewNumberIntoRegisterResult =
@@ -34,6 +37,9 @@ export async function write_new_number_into_register(
         number: entry.number,
         situation_id: input.situation_id,
         source: entry.source,
+        // The row keeps who recorded it and when (R11, R12).
+        raised_by: input.raised_by ?? "",
+        raised_at: input.raised_at ?? "",
       });
     if (!result.ok) {
       return {

@@ -17,6 +17,30 @@ import {
 
 export type NumberSource = "business_system" | "person_confirmed" | "typed_only";
 
+/**
+ * R9: the link reasons, one row per pair and reason. A link naming anything
+ * else refuses link_reason_unknown.
+ */
+export const LINK_REASONS = [
+  "opened for",
+  "handed on from",
+  "central",
+  "same order",
+  "same incident",
+  "came before",
+  "split from",
+  "continues in",
+  "an employee’s word",
+  "found while gathering",
+] as const;
+
+export type LinkReason = (typeof LINK_REASONS)[number];
+
+export function link_reason_is_known(reason: string): reason is LinkReason {
+  return (LINK_REASONS as readonly string[]).includes(reason);
+}
+
+
 export type CreatedRow = {
   created_kind: "situation" | "person";
   created_id: string;
@@ -89,6 +113,15 @@ export function create_the_business_register_store_tables(
        removed_at TEXT NOT NULL DEFAULT '',
        removal_reason TEXT NOT NULL DEFAULT ''
      )`,
+  );
+  // One row per pair and reason (R9). The order of the pair does not matter.
+  executor.run(
+    `CREATE UNIQUE INDEX IF NOT EXISTS one_link_row_per_pair_and_reason
+       ON link_rows (
+         MIN(first_situation_id, second_situation_id),
+         MAX(first_situation_id, second_situation_id),
+         reason
+       )`,
   );
 }
 
@@ -165,7 +198,11 @@ export function ensure_the_business_register_store_belongs_to(
   });
 }
 
-/** Record a newly created situation or person. A second write is harmless. */
+/**
+ * Record a newly created situation or person. A second write is harmless; a
+ * later write for the same row updates the fields it carries (the open flag of
+ * a completed or reopened save) and keeps the creation time.
+ */
 export function write_a_created_row_into_the_register(
   executor: StoreSqlExecutor,
   row: CreatedRow,
@@ -175,7 +212,10 @@ export function write_a_created_row_into_the_register(
        (created_kind, created_id, created_time, team, unassigned_mark,
         opened_for_situation_id, open)
      VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(created_kind, created_id) DO NOTHING`,
+     ON CONFLICT(created_kind, created_id) DO UPDATE SET
+       open = excluded.open,
+       team = CASE WHEN created_rows.team = '' THEN excluded.team ELSE created_rows.team END,
+       unassigned_mark = excluded.unassigned_mark`,
     row.created_kind,
     row.created_id,
     row.created_time,
@@ -207,6 +247,17 @@ export function write_a_number_row_for_this_situation(
     raised_by: string;
     raised_at: string;
   },
+  write_by: (input: {
+    executor: StoreSqlExecutor;
+    entry: {
+      number_kind: "order" | "incident";
+      number: string;
+      situation_id: string;
+      source: NumberSource;
+      raised_by: string;
+      raised_at: string;
+    };
+  }) => void = write_the_number_row_appending,
 ): { already_listed: boolean; source_raised: boolean } {
   const existing = executor.read_one<{ source: NumberSource }>(
     `SELECT source FROM number_rows
@@ -216,18 +267,7 @@ export function write_a_number_row_for_this_situation(
     input.situation_id,
   );
   if (existing === undefined) {
-    executor.run(
-      `INSERT INTO number_rows
-         (number_kind, number, situation_id, source, source_raised_by,
-          source_raised_at, marked_wrong, marked_wrong_by, marked_wrong_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, '', '')`,
-      input.number_kind,
-      input.number,
-      input.situation_id,
-      input.source,
-      input.raised_by,
-      input.raised_at,
-    );
+    write_by({ executor, entry: input });
     return { already_listed: false, source_raised: false };
   }
   if (SOURCE_STRENGTH[input.source] > SOURCE_STRENGTH[existing.source]) {
@@ -247,6 +287,33 @@ export function write_a_number_row_for_this_situation(
   return { already_listed: true, source_raised: false };
 }
 
+/** The real rule: one row per situation under the number; a second situation appends. */
+export function write_the_number_row_appending(input: {
+  executor: StoreSqlExecutor;
+  entry: {
+    number_kind: "order" | "incident";
+    number: string;
+    situation_id: string;
+    source: NumberSource;
+    raised_by: string;
+    raised_at: string;
+  };
+}): void {
+  input.executor.run(
+    `INSERT INTO number_rows
+       (number_kind, number, situation_id, source, source_raised_by,
+        source_raised_at, marked_wrong, marked_wrong_by, marked_wrong_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, '', '')`,
+    input.entry.number_kind,
+    input.entry.number,
+    input.entry.situation_id,
+    input.entry.source,
+    input.entry.raised_by,
+    input.entry.raised_at,
+  );
+}
+
+
 /** Every situation listed under one number, from the register’s own rows. */
 export function read_the_situations_under_a_number(
   executor: StoreSqlExecutor,
@@ -261,6 +328,47 @@ export function read_the_situations_under_a_number(
       number,
     );
     return { ok: true, value: rows.map((row) => row.situation_id) };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "cannot_read",
+      detail: `The Business register could not read number ${number_kind}:${number}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    };
+  }
+}
+
+/**
+ * R11: what one number’s lookup reports per situation, with the marked flag.
+ * A marked row is still listed, and says it is marked.
+ */
+export function read_the_number_lookup_with_marks(
+  executor: StoreSqlExecutor,
+  number_kind: "order" | "incident",
+  number: string,
+): StoreReadOutcome<
+  { situation_id: string; source: NumberSource; marked_wrong: boolean }[]
+> {
+  try {
+    const rows = executor.read_all<{
+      situation_id: string;
+      source: NumberSource;
+      marked_wrong: number;
+    }>(
+      `SELECT situation_id, source, marked_wrong FROM number_rows
+        WHERE number_kind = ? AND number = ? ORDER BY situation_id`,
+      number_kind,
+      number,
+    );
+    return {
+      ok: true,
+      value: rows.map((row) => ({
+        situation_id: row.situation_id,
+        source: row.source,
+        marked_wrong: row.marked_wrong === 1,
+      })),
+    };
   } catch (error) {
     return {
       ok: false,

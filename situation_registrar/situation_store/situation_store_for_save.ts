@@ -7,8 +7,16 @@ import {
 } from "../shapes/pending_notice_uniqueness_contract";
 import type { SituationVersionRow } from "../shapes/version_row_contract";
 import type { SituationWaitRow } from "../shapes/situation_wait_row";
-import type { WhereTheWorkStands } from "../shapes/situation_write_request";
+import type { StoredOpenedFor, WhereTheWorkStands } from "../shapes/situation_write_request";
+import {
+  create_saved_change_entry,
+  create_saved_change_record,
+  saved_change_value_text,
+  type SavedChangeEntry,
+  type SavedChangeRecord,
+} from "../shapes/saved_change_record";
 import type { TipReadOutcome, TipSnapshot } from "./tip_snapshot";
+import { where_an_arrival_for_this_situation_should_go } from "./read_where_an_arrival_should_go";
 import {
   copy_tip_snapshot,
   type SituationTipStoreDoor,
@@ -31,7 +39,7 @@ export type SituationSaveTransaction = {
   append_version_row: (row: SituationVersionRow) => void;
   upsert_wait_row: (row: SituationWaitRow) => void;
   insert_pending_notice_row: (row: PendingNoticeRow) => void;
-  commit: () => void;
+  commit: () => SavedChangeRecord;
   rollback: () => void;
   /** Crash-before-commit fixture: drop staging without commit. */
   abandon_without_commit: () => void;
@@ -43,6 +51,8 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
   begin_situation_save_transaction: (
     situation_id: string,
   ) => SituationSaveTransaction;
+  list_open_wait_ids_for_situation: (situation_id: string) => string[];
+  where_an_arrival_for_this_situation_should_go: (situation_id: string) => string;
   read_version_row: (
     situation_id: string,
     version_number: number,
@@ -53,6 +63,14 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
   list_pending_notice_rows: (situation_id: string) => PendingNoticeRow[];
   read_current_understanding: (situation_id: string) => string;
   read_belongs_to_person_id: (situation_id: string) => string;
+  /** The opened-for record fixed at version 1, or nothing (R46). */
+  read_the_stored_opened_for: (
+    situation_id: string,
+  ) => StoredOpenedFor | undefined;
+  /** The situation’s present person, or empty (R37). */
+  read_present_person_for_situation: (
+    situation_id: string,
+  ) => string | Promise<string>;
   list_pending_acting_hearers_for_version: (
     situation_id: string,
     version_number: number,
@@ -135,7 +153,7 @@ export function create_in_memory_situation_store_for_save(options?: {
     let current = situations.get(situation_id);
     if (current === undefined) {
       current = {
-        tip: { newest_version: 0, idempotency_keys_recent: {} },
+        tip: { has_a_saved_version: false, newest_version: 0, idempotency_keys_recent: {} },
         versions: new Map(),
         waits: new Map(),
         pending: [],
@@ -151,6 +169,19 @@ export function create_in_memory_situation_store_for_save(options?: {
         return { ok: false, reason: "store_unavailable" };
       }
       return { ok: true, tip: copy_tip_snapshot(ensure_situation(situation_id).tip) };
+    },
+    where_an_arrival_for_this_situation_should_go(situation_id: string): string {
+      return where_an_arrival_for_this_situation_should_go({
+        situation_id,
+        versions: door.list_version_rows(situation_id),
+      });
+    },
+    list_open_wait_ids_for_situation(situation_id: string): string[] {
+      const current = situations.get(situation_id);
+      if (current === undefined) return [];
+      return [...current.waits.values()]
+        .filter((row) => row.open_or_ended === "open")
+        .map((row) => row.wait_id);
     },
     set_tip(situation_id: string, tip: TipSnapshot): void {
       const current = ensure_situation(situation_id);
@@ -195,13 +226,26 @@ export function create_in_memory_situation_store_for_save(options?: {
         );
       }
       current.versions.set(row.version_number, structured_clone_version(row));
-      if (row.version_number > current.tip.newest_version) {
-        current.tip.newest_version = row.version_number;
-      }
-      current.tip.idempotency_keys_recent[row.idempotency_key] =
-        row.version_number;
-      current.tip.where_the_work_stands =
-        row.where_the_work_stands as WhereTheWorkStands;
+      // The tip carries the person the saved version belongs to, as the real
+      // store’s read does; a seed is a saved version.
+      current.tip = {
+        has_a_saved_version: true,
+        newest_version: Math.max(current.tip.newest_version, row.version_number),
+        where_the_work_stands: row.where_the_work_stands as WhereTheWorkStands,
+        idempotency_keys_recent: {
+          ...current.tip.idempotency_keys_recent,
+          [row.idempotency_key]: row.version_number,
+        },
+        ...(row.belongs_to_person_id.length > 0 ||
+        current.tip.belongs_to_person_id !== undefined
+          ? {
+              belongs_to_person_id:
+                row.belongs_to_person_id.length > 0
+                  ? row.belongs_to_person_id
+                  : current.tip.belongs_to_person_id,
+            }
+          : {}),
+      };
     },
     seed_wait_row(row: SituationWaitRow): void {
       ensure_situation(row.situation_id).waits.set(row.wait_id, { ...row });
@@ -241,6 +285,29 @@ export function create_in_memory_situation_store_for_save(options?: {
     },
     read_belongs_to_person_id(situation_id) {
       return ensure_situation(situation_id).tip.belongs_to_person_id ?? "";
+    },
+    read_the_stored_opened_for(situation_id) {
+      const version_one = situations.get(situation_id)?.versions.get(1);
+      if (version_one === undefined) {
+        return undefined;
+      }
+      const partners = version_one.partners;
+      const text = (field: string): string =>
+        typeof partners[field] === "string" ? (partners[field] as string) : "";
+      const opened_for: StoredOpenedFor = {
+        opened_for_reason: text("opened_for_reason"),
+        opened_for_situation_id: text("opened_for_situation_id"),
+        opened_for_request_id: text("opened_for_request_id"),
+        opened_for_question: text("opened_for_question"),
+        opened_for_deadline: text("opened_for_deadline"),
+      };
+      const is_an_opened_for_situation =
+        opened_for.opened_for_reason.length > 0 ||
+        opened_for.opened_for_situation_id.length > 0;
+      return is_an_opened_for_situation ? opened_for : undefined;
+    },
+    read_present_person_for_situation(situation_id) {
+      return door.read_belongs_to_person_id(situation_id);
     },
     list_pending_notice_rows(situation_id) {
       const current = situations.get(situation_id);
@@ -401,30 +468,77 @@ export function create_in_memory_situation_store_for_save(options?: {
           }
           staged_pending.push({ ...row });
         },
-        commit(): void {
+        commit(): SavedChangeRecord {
           assert_active();
+          const record: SavedChangeEntry[] = [];
           for (const [number, row] of staged_versions) {
-            committed.versions.set(number, structured_clone_version(row));
-            committed.tip.newest_version = Math.max(
-              committed.tip.newest_version,
-              number,
-            );
-            committed.tip.idempotency_keys_recent[row.idempotency_key] = number;
-            committed.tip.where_the_work_stands =
-              row.where_the_work_stands as WhereTheWorkStands;
-            if (row.belongs_to_person_id.length > 0) {
-              committed.tip.belongs_to_person_id = row.belongs_to_person_id;
+            for (const [field, value] of Object.entries(row as Record<string, unknown>)) {
+              record.push(
+                create_saved_change_entry({
+                  table: "version_rows",
+                  row: `${row.situation_id}:${number}`,
+                  field,
+                  new: saved_change_value_text(value),
+                }),
+              );
             }
+            committed.versions.set(number, structured_clone_version(row));
+            committed.tip = {
+              has_a_saved_version: true,
+              newest_version: Math.max(committed.tip.newest_version, number),
+              where_the_work_stands: row.where_the_work_stands as WhereTheWorkStands,
+              idempotency_keys_recent: {
+                ...committed.tip.idempotency_keys_recent,
+                [row.idempotency_key]: number,
+              },
+              ...(row.belongs_to_person_id.length > 0 ||
+              committed.tip.belongs_to_person_id !== undefined
+                ? {
+                    belongs_to_person_id:
+                      row.belongs_to_person_id.length > 0
+                        ? row.belongs_to_person_id
+                        : committed.tip.belongs_to_person_id,
+                  }
+                : {}),
+            };
           }
           for (const [wait_id, row] of staged_waits) {
+            const before = committed.waits.get(wait_id);
+            for (const [field, value] of Object.entries(row as Record<string, unknown>)) {
+              if (before !== undefined && (before as Record<string, unknown>)[field] === value) {
+                continue;
+              }
+              record.push(
+                create_saved_change_entry({
+                  table: "wait_rows",
+                  row: wait_id,
+                  field,
+                  ...(before !== undefined
+                    ? { old: saved_change_value_text((before as Record<string, unknown>)[field]) }
+                    : {}),
+                  new: saved_change_value_text(value),
+                }),
+              );
+            }
             committed.waits.set(wait_id, { ...row });
           }
           for (const row of staged_pending) {
+            for (const [field, value] of Object.entries(row as Record<string, unknown>)) {
+              record.push(
+                create_saved_change_entry({
+                  table: "pending_notice_rows",
+                  row: `${row.situation_id}:${row.version_number}:${row.hearer}:${row.notice_kind}`,
+                  field,
+                  new: saved_change_value_text(value),
+                }),
+              );
+            }
             committed.pending.push({ ...row });
           }
           note_save_step("commit");
           active = false;
           open_tx = null;
+          return create_saved_change_record(record);
         },
         rollback(): void {
           if (!active) return;
