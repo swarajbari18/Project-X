@@ -4,7 +4,7 @@
 
 - **What this file is.** The study record for the software-factory pillar: how Tend gets built with coding agents. Since 1 November 2026 it is also the record of how Swaraj learns software engineering while he builds Tend.
 - **Rewritten on 1 November 2026.** The first version (13 September 2026) was built for Swaraj as a reviewer who never reads code. This version is built for Swaraj as a learner who will read code, because he wants to grow, not only to ship. The conversation behind the change is recorded in "What changed on 1 November 2026".
-- **Changed on 4 November 2026.** Swaraj added the road to customers (local, simulation, beta, production), the simulation, and the whiteboard, and said a component is built completely, over as many plans as it takes. See "What changed on 4 November 2026" and "Where it runs, and how Swaraj sees it".
+- **Changed on 4 November 2026.** Swaraj added the road to customers (local, simulation, beta, production), the simulation, and the whiteboard, and said a component is built completely. See "What changed on 4 November 2026" and "Where it runs, and how Swaraj sees it".
 - **Changed on 5 November 2026.** One whiteboard for local and simulation, a separate dashboard for beta and production, and everything stays in beta until launch. The detail is in `environments_simulation_and_whiteboard.md`.
 - **Nothing here is policy until Swaraj says so.** Each point carries one of these words:
   - **Decided** — Swaraj said it himself, or said yes to it, on the date given.
@@ -43,7 +43,7 @@
 - **The planning agent** — the assistant when it plans with Swaraj, as a peer.
 - **The implementing agent** — the coding agent that **implements** an approved low-level spec: **spec-complete modules** per piece; **test-ready-first** for rows with locked Given/When/Then. It owns **implementation planning** inside each piece (patterns, class layout, naming per module specs). It does not invent product rules or silent **Then** values.
 - **The low-level spec** — the natural-language **law** for one component (or one major product area), stored as `low_level_spec.md`: what it must do, how folders and modules are shaped, and the exact tests that say it is done. It contains no product code. Prefer **one rolling Spec file** for that component or area; grow the same file as the conversation locks more law. Do **not** split one product path (for example situation versions and their co-saved notices) into separate Spec files so each file stays “small.” The verify-sized cut is **implementation pieces**, not Spec files. A second Spec folder is only for a truly separate product area with its own Stage 2 conversation — never for “Versions vs Notices” style slices of one registrar path.
-- **The plan** (historical word) — same document class as **low-level spec** in older conversations and Registrar folders; stored as `low_level_spec.md` under `knowledge_base/implementation_specs/`.
+- **The plan** — a retired word for the **low-level spec**. It survives only in Swaraj's quotes and in dated history. Write "low-level spec" or "spec" in every new file, handoff and prompt.
 - **The simulation** — a deployed copy of Tend where agents and scripts play everyone: customers, employees, owners, and outside systems.
 - **The whiteboard** — the screen where Swaraj watches Tend's parts light up, clicks on them, and steps through a run one state at a time. This is the name used here; Swaraj has not named it.
 - **The run store** — one small SQLite database per run, holding every event of that run in order. The whiteboard reads it.
@@ -141,7 +141,7 @@ Each point below sums up what Swaraj said above; Stage 1 quotes his exact words 
 5. How a language behaves, and how a technology behaves, are things Swaraj must understand himself. They are not left to the agent.
 6. Review must make him a better engineer. It is not only there to accept or block code.
 7. A learning record points back to when and where he learned each thing, so revision is easy. It is shaped to his strengths and weaknesses. The record's exact shape is not decided; it is a Proposal (Stage 5).
-8. Kirana is no longer the subject. Its lessons stay: tests must be locked in the plan **after the Stage 2 design walk** (purpose → responsibilities → how it works → Exact — not thin Exact before logic); a test needs a standard to be judged by; and the language must not stay a wall. They are kept, in general form, in "Where this pillar started".
+8. Kirana is no longer the subject. Its lessons stay: tests must be locked in the spec **after the Stage 2 design walk** (purpose → responsibilities → how it works → Exact — not thin Exact before logic); a test needs a standard to be judged by; and the language must not stay a wall. They are kept, in general form, in "Where this pillar started".
 9. No async lesson is written yet. Its details are taught when a component needs them.
 10. Learning must link ideas together. It must not turn into a procedure to follow.
 11. The fundamentals come first, and they must not depend on one coding language or one technology stack.
@@ -168,7 +168,7 @@ Swaraj read the build view and the views around the Situation Registrar, and fou
 
 ### Decided on 4 November 2026
 
-1. A component is built completely, over as many plans as it takes. Nothing is a demo.
+1. A component is built completely, from one low-level spec, in as many implementation pieces as it takes. Nothing is a demo.
 2. Code travels through four stages: local, simulation, beta, production.
 3. Each stage has its own databases and its own businesses. Simulation runs beta's code with simulated actors and its own observation on top. It need not follow legal and privacy rules, because everything in it is made up.
 4. Every component builds its own part of the simulation.
@@ -254,7 +254,7 @@ The build view does not finish each part before starting the next.
 
 **How much of a component gets built (Decided, 4 November 2026).** All of it. The slice is the first end-to-end check, and it no longer limits how much of a component is built. Swaraj: "We are not building some sort of a demo."
 
-**How that complete build is cut (corrected 9 December 2026 — closes a factory misread).** Older factory wording said “a component takes several plans, one per module.” That line was **misread** as “open many Spec files (Versions, Notices, …).” The Decided intent, matched by workbench Spec 01 and the root consultation / implementation prompt templates, is: **one Spec law file** (rolling) for the component or major area; **several implementation pieces** under that Spec so each build is small enough to verify. Modules are code units named inside the Spec, not a second Spec each. Do not invent a Spec boundary where the product has one save path.
+**How that complete build is cut (Decided, 9 December 2026).** **One Spec law file** (rolling) for the component or major area, and **several implementation pieces** under that Spec, so each build is small enough to verify. Modules are code units named inside the Spec, not a second Spec each. Do not invent a Spec boundary where the product has one save path.
 
 **A warning about the first slice (fact, checked on 4 November 2026).** The "hi" test creates no situation, so it writes nothing to the Situation Registrar. The record needs other stories to prove it. It has no AI in it, so scripted writers can test it completely before any other part exists.
 
@@ -316,7 +316,7 @@ The assistant's proposals for how to do it (**Proposal**, not yet confirmed):
   - data structures are not that useful;
   - they are useful, but he never linked them to his work.
 
-  The assistant's reading: mostly the third, plus a fourth one. Nothing ever made him use them again. So each lesson is tied to a real plan decision, and the learning record brings an idea back when a new plan needs it.
+  The assistant's reading: mostly the third, plus a fourth one. Nothing ever made him use them again. So each lesson is tied to a real spec decision, and the learning record brings an idea back when a new spec needs it.
 
 ### Links, not a procedure
 
@@ -334,11 +334,11 @@ Walking through design, then patterns, then security as separate steps would be 
 
 The assistant had offered two endings for a lesson: Swaraj can explain and defend the idea, or he can also build it by hand. He said neither captures what he wants: "I want more." What follows is the assistant's reading of "more". It is not yet confirmed.
 
-Learning one concept takes more than one lesson. It takes the whole loop, repeated. A concept is met in its lesson, used in a plan, found (or found missing) in the translated code, and met again months later. The top rung is not using an idea but teaching it.
+Learning one concept takes more than one lesson. It takes the whole loop, repeated. A concept is met in its lesson, used in a spec, found (or found missing) in the translated code, and met again months later. The top rung is not using an idea but teaching it.
 
 The rungs work like a ladder. For each concept, Swaraj can:
 1. **Explain** it in his own words, with one example from Tend and one from outside Tend.
-2. **Decide** with it in a plan, and defend that choice against the alternative.
+2. **Decide** with it in a spec, and defend that choice against the alternative.
 3. **Read** it in the translated code, and say whether the translation is right.
 4. **Find** it where it is missing or wrong. These are the gaps.
 5. **Teach** it to someone who does not know it, and handle their hard questions.
@@ -359,9 +359,9 @@ What this supports, and what it doesn't:
 
 Swaraj writes each Spec with the planning agent, as a peer, after the component's lessons: "with that sharpened axe, I make the plan." The Spec is natural language. It contains no product code. In the repository it is stored as `low_level_spec.md` (older conversations said "plan").
 
-**The conversation is the main curve (Decided procedure restored 9 December 2026).** Stage 2 is not a short checklist an agent runs once. It is a **repeated conversation loop**: learn what the next file forces → design that file with neighbours, negative preparation, security, and compliance → turn that design into Spec **rules** → audit against the knowledge base → then the next file. The Spec file only **records** what the conversation already holds. The planning agent does **not** author the Spec alone or paste finished Spec text for approval. Constitution: `conversation with swaraj.md` (**Planning work** and **The conversation holds the plan**). Memory: `agent_memory/feedback_iterate_without_writing_code.md`, `agent_memory/feedback_plan_made_from_conversation_never_pasted_back.md`, `agent_memory/feedback_plan_file_is_for_the_coding_agent.md`, `agent_memory/feedback_stage2_spec_conversation_procedure.md`.
+**The conversation is the main curve (Decided procedure restored 9 December 2026).** Stage 2 is not a short checklist an agent runs once. It is a **repeated conversation loop**: learn what the next file forces → design that file with neighbours, negative preparation, security, and compliance → turn that design into Spec **rules** → audit against the knowledge base → then the next file. The Spec file only **records** what the conversation already holds. The planning agent does **not** author the Spec alone or paste finished Spec text for approval. Constitution: `conversation with swaraj.md` (**Planning work** and **The conversation holds the spec**). Memory: `agent_memory/feedback_iterate_without_writing_code.md`.
 
-**One Spec, many pieces — not many Specs (Decided correction, 9 December 2026).** Prefer **one rolling Spec** for the component or major product area. After that Spec holds enough law, Stage 3 cuts **implementation pieces** (`implementation_pieces.md`) that Swaraj can verify one by one. Splitting one product path into many Spec folders so each file looks small is a **communication failure**. Root `consultation_prompt_template.md` and `implementation_prompt_template.md` assume this shape. Memory: `agent_memory/feedback_one_spec_many_implementation_pieces.md`.
+**One Spec, many pieces — not many Specs (Decided correction, 9 December 2026).** Prefer **one rolling Spec** for the component or major product area. After that Spec holds enough law, Stage 3 cuts **implementation pieces** (`implementation_pieces.md`) that Swaraj can verify one by one. Splitting one product path into many Spec folders so each file looks small is a **communication failure**. Root `consultation_prompt_template.md` and `implementation_prompt_template.md` assume this shape. Never open a second Spec to shorten a conversation.
 
 ### Required reads for every Stage 2 Spec conversation
 
@@ -371,16 +371,12 @@ Before substantive Stage 2 replies, the lead agent reads these in full (chunk to
 |---|---|
 | `conversation with swaraj.md` (incl. **Planning work**) | How the Spec conversation must feel and what file-level work means |
 | `AGENTS.md` | Project law; Stage 2 memory routing |
-| `agent_memory/feedback_stage2_spec_conversation_procedure.md` | This Stage’s operating procedure (index of the loop) |
 | `agent_memory/feedback_iterate_without_writing_code.md` | Iterate in conversation; he is not a reviewer of prepared wording |
-| `agent_memory/feedback_plan_made_from_conversation_never_pasted_back.md` | Conversation builds; write only when he says; no paste-back of the Spec |
-| `agent_memory/feedback_plan_file_is_for_the_coding_agent.md` | Spec = rules only; no history or undecided notes in the law file |
 | `agent_memory/feedback_files_requirements_not_history.md` | Present-tense requirements in Spec and factory |
 | `agent_memory/feedback_he_has_read_nothing.md` | Everything he needs is in the chat window |
 | `agent_memory/feedback_teach_from_first_principles.md` | Teach when a file forces the question |
 | `agent_memory/feedback_explain_method_and_mechanism.md` | Mechanism, not metaphors or results alone |
 | `agent_memory/feedback_consultant_not_assistant.md` | Verdict from evidence; challenge when valid |
-| `agent_memory/feedback_level_3_before_open_items.md` | No bare open pins; Level 3 in the same message |
 | `agent_memory/feedback_judge_a_part_by_its_neighbours.md` | Neighbours before / during every store and notice design |
 | `agent_memory/feedback_stories_are_tests_not_the_basis.md` | Stories walk and test options; they do not invent the design |
 | `agent_memory/feedback_research_not_experiments.md` | Research from the knowledge base; no experiment code |
@@ -389,12 +385,8 @@ Before substantive Stage 2 replies, the lead agent reads these in full (chunk to
 | `agent_memory/feedback_if_it_can_be_done_today.md` | Do not push certain needs to tomorrow |
 | `agent_memory/feedback_product_engineering_not_software.md` | Product engineering for backend too |
 | `agent_memory/feedback_product_names.md` | Names say what the thing is |
-| `agent_memory/feedback_spec_authoring_design_before_exact.md` | Exact after design; Stage 3 stays test-ready-first |
-| `agent_memory/feedback_one_spec_many_implementation_pieces.md` | Spec vs pieces |
-| `agent_memory/feedback_kb_write_audit_sequence.md` | When writing Spec / KB files: readability → technical → fidelity |
-| `agent_memory/feedback_section12_output_shape.md` | Architecture unity audits after architecture-affecting writes |
+| `file_writing_instruction.md` | When writing Spec / KB files: the audit order, and the two audits after any architecture write |
 | `agent_memory/feedback_subagent_usage.md` | Four subagent modes (reflection, claim/law audit, partitioned extract, crawl-only) |
-| `agent_memory/feedback_stage2_phase_e_orchestration.md` | Phase E slices + Wave 1/2 extract; no easy/hard Exact batches |
 | `stage2_phase_e_subagent_handoff_template.md` | Handoff paste for Phase E extract / family_exact Tasks |
 | `agent_memory/feedback_call_dynamic_tool_task_arguments.md` | How to invoke Task (fields inside `arguments`) |
 | `agent_memory/feedback_open_labels_check_the_record.md` | Decided means decided; recall, do not revisit |
@@ -499,14 +491,14 @@ Do not blur them.
    - **Compliance audit** — against the compliance folder findings that apply.
    - **Spec cohesion** — does not reopen frozen locks; does not invent Spec seams.
    - **Vocabulary / teaching** — terms defined in-window; problem before pattern names.
-9. **Level 3** in the same message for any still-open mechanism pin (`feedback_level_3_before_open_items.md`).
+9. **Level 3** in the same message for any still-open mechanism pin (`conversation with swaraj.md`, **Level 3 when something is still open**).
 10. **Record in conversation** — that design becomes Spec rules (module specification density like workbench: Pattern, Rejected, product job, shape, calls, does not, security, on failure).
 11. **Call chain** — how this file calls the next; public contracts are extracts from this walk; keep the interaction diagram in sync.
 12. Next file / next folder — same loop (C0 file-list for a new folder before that folder’s C1).
 
 **Phase D — Cross-file interaction pass.** After the files of a folder (or Spec slice) exist in conversation, walk one end-to-end path across them (e.g. check → save version + waits + notice rows → deliver). Fix gaps; re-run neighbour and architecture audits.
 
-**Phase E — Exact.** Only after Phases A–D for the slice: number rules, families, sweep, Exact tiers, open items. Method: **Extracting tests from the plan** below.
+**Phase E — Exact.** Only after Phases A–D for the slice: number rules, families, sweep, Exact tiers, open items. Method: **Extracting tests from the spec** below.
 
 **Phase E when the Spec is large (orchestration, 11 December 2026).** One lead turn often cannot extract every rule and Exact every family without dropping Mechanism Exact or inventing fake priority. Then:
 
@@ -514,11 +506,19 @@ Do not blur them.
 2. **Wave 1:** mode-3 partitioned-extract subagents (`feedback_subagent_usage.md`) with `stage2_phase_e_subagent_handoff_template.md` return `DRAFT-{slice}-{n}` candidates. Lead merges and assigns global **R1…Rn**. Swaraj locks the R list.
 3. **Wave 2:** same template, family/Exact-proposal mode, by R-range. Lead merges; Deferral only with a named open item. Swaraj locks Exact; Spec write only when he says write.
 4. Lead owns global R IDs, Exact conversation, and Spec write. Swaraj locks Exact groups. Subagents do not edit Spec, do not set Exact yet? = Yes, do not invent open-item values.
-5. Operating index: `agent_memory/feedback_stage2_phase_e_orchestration.md`.
+5. Size each Wave 2 range for one subagent, often 15 to 25 rules, and adjust after the first real run. Run reply-reflection subagents on the merged rule list, and again on the merged Exact draft, before Swaraj locks either.
 
 **Anti-pattern:** calling an “easy batch” of Exact and deferring named algorithms because they feel hard.
 
-**Phase F — Write.** Only when Swaraj agrees the conversation holds it. Few-line report after write; never paste the whole Spec. On write, follow `feedback_kb_write_audit_sequence.md`.
+**Phase F — Write.** Only when Swaraj agrees the conversation holds it. Few-line report after write; never paste the whole Spec. On write, follow the audit order in `file_writing_instruction.md`.
+
+**What the spec file may hold (Decided, 12 November 2026).** The coding agent reads this file, so it holds only what is agreed, written as plain rules. Swaraj: "If something is not decided, or if there are parts of conflicts or some older lines are removed, why the fuck are you writing that in the file? The file is going to be read by another agent. It should not know these things. It will pollute its context and it will go haywire." And: "If it is accepted, it is accepted. If I told you yes, then it is yes. Delete the older lines. Do not mark it."
+
+- **Rules only.** No dates of who changed what, no quotes kept as proof, no "replaced on", no "not objected". Whether Swaraj said a thing or accepted a recommendation makes no difference in the file. The agent still says that difference aloud in the conversation.
+- **A new rule replaces the old line.** Delete the old line, then search the file for anything that still points at it.
+- **Undecided points stay out.** Hold them in the conversation, and in a project note if they must survive the session.
+- **A screen's look and motion are written fully in words:** what each mark is, its border and fill (without colour names he has not chosen), where it sits, what words it carries, how it appears, and how long each movement takes. A picture file never carries what the words leave out.
+- **A gap found while writing is not written.** It goes back to Swaraj as a short recommendation, and enters the file only after his yes.
 
 ### Spec authoring vs Stage 3 (do not collapse)
 
@@ -553,25 +553,25 @@ Why this matters. Suppose the agent invents a test while it codes. Then it choos
 After that walk, when the spec already holds locked Given/When/Then for a rule, writing the gate test file is faithful restatement of the spec, like writing the code. Both implement the same law.
 
 This answers three questions:
-- **How do I think of test cases?** After the design conversation (purpose → responsibilities → how it works), extract them from the **finished** plan sentences and module law, using the method below. Do not invent Exact rows to “drive” a design that was never walked.
-- **How do I judge a test?** Against the plan's locked value. First, does the test check exactly that value? Second, if you change the expected value, does the test fail? Two yeses, and the test does its job.
+- **How do I think of test cases?** After the design conversation (purpose → responsibilities → how it works), extract them from the **finished** spec sentences and module law, using the method below. Do not invent Exact rows to “drive” a design that was never walked.
+- **How do I judge a test?** Against the spec's locked value. First, does the test check exactly that value? Second, if you change the expected value, does the test fail? Two yeses, and the test does its job.
 - **Where is the hard part?** In planning: finishing how it works, then making each rule concrete enough to test. That happens in the planning conversation, where Swaraj is present.
 
-**The plan's lie detector.** If you cannot write down the expected value for a rule **after** the design walk, the plan is incomplete. That is a planning finding, fixed in the conversation. It is not a detail left for the agent to guess. Leaving Exact open on purpose (open item) is allowed; shipping the module without module law is not.
+**The spec's lie detector.** If you cannot write down the expected value for a rule **after** the design walk, the spec is incomplete. That is a planning finding, fixed in the conversation. It is not a detail left for the agent to guess. Leaving Exact open on purpose (open item) is allowed; shipping the module without module law is not.
 
 **Hypothesis (historical).** Locking Exact in the spec before coding came from early agent runs where tests were good whenever values existed, and from Beck’s TDD for the **coding** loop. Workbench plan 1 proved the Stage 3 half. The Stage 2 half that failed in practice was “thin rules and tests before logic”; the Decided authoring order above corrects that.
 
-### Extracting tests from the plan
+### Extracting tests from the spec
 
 Use this method **only after** Stage 2 Phases A–D (architecture/neighbours, Spec agenda, per-file loop including negative preparation / security / compliance / KB audits, and cross-file interaction) are done in conversation (or while closing gaps the sweep finds — each fix returns to design, then to Exact). This method comes from the first pass's research on test design. It is a procedure, not a talent.
 
-**Step 1 — Number the rules.** Read the plan one sentence at a time. A sentence is a rule if it contains:
+**Step 1 — Number the rules.** Read the spec one sentence at a time. A sentence is a rule if it contains:
 - a must or a must-not: must, cannot, always, never;
 - a condition: if, unless, when, only;
 - an order or a limit: before, after, at least, at most;
 - a number, a price, or a date.
 
-Number the rules R1, R2, R3, and so on. A plan that cannot be split into numbered rules is not yet a plan.
+Number the rules R1, R2, R3, and so on. A spec that cannot be split into numbered rules is not yet a spec.
 
 **Step 2 — Give each rule a family of tests.**
 
@@ -579,14 +579,14 @@ Number the rules R1, R2, R3, and so on. A plan that cannot be split into numbere
 |---|---|
 | Allowed case | What the rule allows, with real values |
 | Forbidden case | What the rule forbids, with real values |
-| Edges | For every comparison: the edge itself, one step below it, and one step above it. The plan must decide what each one does. |
-| Exact refusal | Every refusal message the plan names, checked word for word |
+| Edges | For every comparison: the edge itself, one step below it, and one step above it. The spec must decide what each one does. |
+| Exact refusal | Every refusal message the spec names, checked word for word |
 | Round trip | Write, then read back. "It saves" is not testable. "Read it back and it shows X" is. |
 | Wrong order | For every "must happen before" rule, do it in the wrong order |
 
-An example of edges, with made-up values. A business sets its refund setting at ₹500; that is the largest refund that goes through without a person. The edge tests are ₹499, ₹500, and ₹501, and the plan says what happens in each case.
+An example of edges, with made-up values. A business sets its refund setting at ₹500; that is the largest refund that goes through without a person. The edge tests are ₹499, ₹500, and ₹501, and the spec says what happens in each case.
 
-**Step 3 — Sweep for what the plan forgot.** Here the plan gets fixed, not the tests. Ask what happens with each of these:
+**Step 3 — Sweep for what the spec forgot.** Here the spec gets fixed, not the tests. Ask what happens with each of these:
 - the same thing done twice;
 - empty input;
 - zero and negative amounts;
@@ -595,13 +595,13 @@ An example of edges, with made-up values. A business sets its refund setting at 
 - time zones and the edges of dates;
 - something downstream failing.
 
-If the plan says nothing about one of them, that silence is a plan gap. Each fix gets its own test family.
+If the spec says nothing about one of them, that silence is a spec gap. Each fix gets its own test family.
 
 **Step 4 — Trace every test to its rule.** Every test carries the ID of the rule it checks. If a test points at no rule, either the test was invented or the rule is missing. There is no third option.
 
 ### A worked example: the Situation Registrar
 
-These rules come from the Situation Registrar's part file and from the concurrency rules in the harness study. The test IDs and values are examples for the method, not a finished plan.
+These rules come from the Situation Registrar's part file and from the concurrency rules in the harness study. The test IDs and values are examples for the method, not a finished spec.
 
 - **R1.** A writer saves a new version built on the version it read.
 - **R2.** If a newer version was saved in the meantime, the save is refused. The writer re-reads the newest version and checks its planned step (the change it was about to save) against it. The harness study puts it this way: "A rejected write means re-read and reassess."
@@ -613,23 +613,23 @@ These rules come from the Situation Registrar's part file and from the concurren
 | SR-01 | R1, allowed | Meera's situation is at version 5 | The worker saves a step built on version 5 | Version 6 exists, built on 5, written by the worker |
 | SR-02 | R2, forbidden | The worker read version 5. Then the conversation manager saved version 6. | The worker saves its step, built on version 5 | The save is refused. The situation is still at version 6. No second version is built on 5. |
 | SR-03 | R2, wrong order | As in SR-02 | The worker re-reads version 6 and saves again | Version 7 exists, built on 6. Both changes are kept. |
-| SR-04 | R2, edge one step above | The situation is at version 6 | A save arrives built on version 7, which does not exist | Not stated in the part file. The plan must decide (see the findings below). |
+| SR-04 | R2, edge one step above | The situation is at version 6 | A save arrives built on version 7, which does not exist | Not stated in the part file. The spec must decide (see the findings below). |
 | SR-05 | R3, round trip | Version 3 holds Meera's address, "12 MG Road" | A correction changes it to "14 MG Road" | Version 4 holds "14 MG Road". Reading version 3 still shows "12 MG Road". |
 | SR-06 | R4 | The situation is at version 6, and nothing fails | Any save | Exactly one notice, for version 7 |
 
 SR-05 is the part file's own example of a broken rule: "Meera's address changed inside version 3, instead of in a new version 4."
 
 **What the sweep finds.** These findings are the method's second output.
-- **A version that does not exist yet.** The part file does not say what happens to a save built on a version that does not exist yet (SR-04). The plan must decide. Refusing it as an error is the obvious candidate (**Proposal**).
-- **The same save twice.** A save can be retried after a network error. The harness study already answers this for arrivals (messages coming in): "Repeated arrivals are dropped at intake. A repeat that slips through is harmless." For saves, the plan must say how a writer can tell that the newest version already contains the change it was trying to save.
-- **The notice fails.** The part file says: "A save without its notice is unfinished, and is tried again." So a notice can arrive twice. The plan must say what a second notice for the same version does. The assistant's answer: nothing (**Proposal**).
+- **A version that does not exist yet.** The part file does not say what happens to a save built on a version that does not exist yet (SR-04). The spec must decide. Refusing it as an error is the obvious candidate (**Proposal**).
+- **The same save twice.** A save can be retried after a network error. The harness study already answers this for arrivals (messages coming in): "Repeated arrivals are dropped at intake. A repeat that slips through is harmless." For saves, the spec must say how a writer can tell that the newest version already contains the change it was trying to save.
+- **The notice fails.** The part file says: "A save without its notice is unfinished, and is tried again." So a notice can arrive twice. The spec must say what a second notice for the same version does. The assistant's answer: nothing (**Proposal**).
 
 Three ideas sit behind these findings, and each one is a Learn lesson for this component:
 - **A transaction:** several saves that all happen, or none of them do.
 - **Optimistic concurrency:** a save is accepted only if nothing changed since the writer read.
 - **The dual-write problem:** a save and its notice go to two different places, and one can fail without the other.
 
-The lessons make the findings visible, the plan answers them, and the tests lock the answers.
+The lessons make the findings visible, the spec answers them, and the tests lock the answers.
 
 ### When the AI writes the output
 
@@ -640,20 +640,20 @@ Some outputs are written by the AI, so exact values are impossible. Tend's examp
 
 Tend calls this record the understanding artifact. Its wording changes from run to run.
 
-For these outputs, the plan locks two other things:
+For these outputs, the spec locks two other things:
 - **The invariant**, meaning what is always true. For "hi": the artifact lists one ask (one thing the message asks for), marked as not about the business.
 - **The frame**, meaning the fixed code around the AI. For "hi": fixed code chooses the ending "not about the business", no situation is created, and a reply is sent.
 
 Tests check the invariant and the frame, never the exact words. Otherwise the tests either fail at random or pass without meaning anything. This is also the build view's very first test, on the first thin slice: Tend works out what "hi" means and replies, and no situation is created.
 
-### What a plan must lock
+### What a spec must lock
 
-Tests cannot exist until the decisions around them are locked. For each decision, the table says what the plan writes down. It also says what the agent decides on its own, without telling anyone, if the plan leaves it open.
+Tests cannot exist until the decisions around them are locked. For each decision, the table says what the spec writes down. It also says what the agent decides on its own, without telling anyone, if the spec leaves it open.
 
-| Decision | What the plan writes down | If the plan leaves it open, the agent quietly decides … |
+| Decision | What the spec writes down | If the spec leaves it open, the agent quietly decides … |
 |---|---|---|
-| **Public contracts**: the functions a module offers to other modules | Each function's name; what goes in; what comes out; what it changes outside itself, such as a saved record or a sent message; and the errors it can give | names nobody can search for; results shaped differently from the plan; whether a failure stops the program or comes back as an answer |
-| **Data shapes** | Every field: its name, its type (number, text, date, and so on), whether it must be filled in, its default, and whether it must be unique; and which record points at which | the database design itself. This is the worst drift, because every later module, test and plan builds on it. |
+| **Public contracts**: the functions a module offers to other modules | Each function's name; what goes in; what comes out; what it changes outside itself, such as a saved record or a sent message; and the errors it can give | names nobody can search for; results shaped differently from the spec; whether a failure stops the program or comes back as an answer |
+| **Data shapes** | Every field: its name, its type (number, text, date, and so on), whether it must be filled in, its default, and whether it must be unique; and which record points at which | the database design itself. This is the worst drift, because every later module, test and spec builds on it. |
 | **Error meanings** | What counts as an error, a refusal, or a question back to the person; what happens in each case; the exact words the person sees | one "something went wrong" message that ships to real users |
 | **State changes** | The full table of allowed moves, when each one is allowed, and who may trigger it | real business policy, decided by the agent whose only job was to translate, and found in production |
 | **Who may call whom** | Which module may use which, and what each must never touch | the design decays, one shortcut at a time |
@@ -680,25 +680,25 @@ A table definition in SQL is close to plain English, so reading one is something
 
 ### Structure: files, types, functions, and why
 
-Swaraj wants the plan to say how the code is structured: "every module, every file, every piece of code in that, how that is structured. Do we have classes? Do we have abstract classes? Why do we have classes? Why do we not have functions? Everything has to be listed." This has been his wish from the start. In the first pass, he asked for a plan that says "WHICH file holds which logic".
+Swaraj wants the spec to say how the code is structured: "every module, every file, every piece of code in that, how that is structured. Do we have classes? Do we have abstract classes? Why do we have classes? Why do we not have functions? Everything has to be listed." This has been his wish from the start. In the first pass, he asked for a plan that says "WHICH file holds which logic".
 
-So each plan carries a **structure section** (its shape is a **Proposal**):
+So each spec carries a **structure section** (its shape is a **Proposal**):
 - the files in the module, and what each one holds;
 - which pieces are plain functions, and which are types that keep their own data, with the reason for each choice;
 - where one contract has several variants, and how a new variant is added. Example: one way of checking a WhatsApp message and another way for email.
 
-The engineering principles live in named sections of the plan, so they are decided, not decorative (**Proposal**):
+The engineering principles live in named sections of the spec, so they are decided, not decorative (**Proposal**):
 - **What this module will not do.** These are the non-goals. This is YAGNI, "you aren't gonna need it": build nothing that no rule asks for.
 - **Patterns chosen, and the alternative rejected.** Each pattern names the problem it solves. It then becomes a check (see "Patterns become checks").
-- **How data is found.** This section is written only when the choice changes behaviour or cost. Example: "the open waits are found by what they wait for, not by reading them all." This is where data structures meet the plan.
+- **How data is found.** This section is written only when the choice changes behaviour or cost. Example: "the open waits are found by what they wait for, not by reading them all." This is where data structures meet the spec.
 - **The security block**, with six questions (see "Security in the factory").
 - **The logging points** (see "Two kinds of logs").
 
-The principles themselves are taught in depth in Learn, when a component needs them. That covers SOLID, YAGNI, the patterns, and the data structures. The plan is where they are used.
+The principles themselves are taught in depth in Learn, when a component needs them. That covers SOLID, YAGNI, the patterns, and the data structures. The spec is where they are used.
 
 ### Patterns become checks
 
-When a plan names a pattern, a machine can check that the code follows it. Each pattern below is given in plain words, with a Tend case and its check.
+When a spec names a pattern, a machine can check that the code follows it. Each pattern below is given in plain words, with a Tend case and its check.
 - **Repository** — one module is the only door to a store of data.
   - Tend case: only the Situation Registrar's module reads or writes the saved versions.
   - The check: no other file reaches the database directly.
@@ -722,7 +722,7 @@ When a plan names a pattern, a machine can check that the code follows it. Each 
 - extra tests beyond the named ones (added, never replacing a named one);
 - comments and style.
 
-Swaraj's wish for a structure section moves at least the file layout into the plan. Which of the other choices stay free is not yet decided.
+Swaraj's wish for a structure section moves at least the file layout into the spec. Which of the other choices stay free is not yet decided.
 
 Why a list of free choices matters:
 - Swaraj, as the reviewer, knows what to skip and what to check;
@@ -732,25 +732,25 @@ Why a list of free choices matters:
 
 ### The stack: chosen once, understood fully
 
-In the first pass, Swaraj asked whether to decide the framework beforehand or let the agent pick it. The first pass's answer was to **decide beforehand, once, for the whole project**, and to write each plan's contracts so they survive a change of stack. Swaraj never ruled on this answer separately, so it is a **Proposal**. In practice it has been followed: Tend's stack was chosen once, for the whole project, and recorded in the harness study in September 2026. Three reasons for the answer:
+In the first pass, Swaraj asked whether to decide the framework beforehand or let the agent pick it. The first pass's answer was to **decide beforehand, once, for the whole project**, and to write each spec's contracts so they survive a change of stack. Swaraj never ruled on this answer separately, so it is a **Proposal**. In practice it has been followed: Tend's stack was chosen once, for the whole project, and recorded in the harness study in September 2026. Three reasons for the answer:
 - A stack the agent chose is a stack nobody can audit.
-- The stack shapes how every contract is carried out. If it is chosen after the plan, it can break the plan.
+- The stack shapes how every contract is carried out. If it is chosen after the spec, it can break the spec.
 - An agent that translates needs a fixed language to translate into.
 
-The contracts in a plan are written as concepts: "a situation is a list of versions; a save is built on the version it read". Those sentences, and the test values that come from them, survive any stack. The stack goes in an appendix to the plan, for example "table `situation_versions`, with these columns". Only the appendix changes when the stack changes.
+The contracts in a spec are written as concepts: "a situation is a list of versions; a save is built on the version it read". Those sentences, and the test values that come from them, survive any stack. The stack goes in an appendix to the spec, for example "table `situation_versions`, with these columns". Only the appendix changes when the stack changes.
 
 | Decision | Who | When |
 |---|---|---|
-| The stack: language, runtime, databases, queues, test runner | Swaraj, in the planning conversation | Once, before any plan |
-| Patterns, contracts, data shapes, rules, structure, tests | Swaraj, in the planning conversation | In each module's plan |
+| The stack: language, runtime, databases, queues, test runner | Swaraj, in the planning conversation | Once, before any spec |
+| Patterns, contracts, data shapes, rules, structure, tests | Swaraj, in the planning conversation | In the spec |
 | Writing the code in the stack's own way | The implementing agent writes it. Swaraj reads it. | While translating |
 
 **Understanding comes before deciding.** The stack decision is Swaraj's. Level 3 of the three-level framework is the level where technology is chosen. It asks whoever decides to compare the options and say why the others were rejected. Nobody can do that for a queue or a database they do not understand. So Learn covers how the technology behaves as well.
 
-Here is why that matters to a plan.
+Here is why that matters to a spec.
 - Cloudflare Queues delivers each message at least once. Cloudflare's documentation says a second copy of a message is uncommon but possible.
 - Cloudflare advises giving each message a unique ID, so that a repeat can be recognised and ignored.
-- A plan written without knowing this will not say "handling the same message twice changes nothing". If the plan does not say it, Meera could get two replies to one message.
+- A spec written without knowing this will not say "handling the same message twice changes nothing". If the spec does not say it, Meera could get two replies to one message.
 - The architecture's own audit already lists protection against resending as an item for Level 3.
 
 **Tend's stack today.** Tend runs on Cloudflare. This comes from the harness study's part on data and compute.
@@ -774,7 +774,7 @@ Here is why that matters to a plan.
 
 The cost is a new language for Swaraj to read. Knowing Python helps him learn it by comparison. The front end is HTML, CSS and TypeScript. Frameworks are chosen when implementation starts. The full reasons are in `programming_language_decisions.md`.
 
-**One caution.** Plans should get denser in values, not longer in prose: short prose, thick locked tables. If planning starts to feel like writing a book, the line between locked and free has drifted.
+**One caution.** Specs should get denser in values, not longer in prose: short prose, thick locked tables. If planning starts to feel like writing a book, the line between locked and free has drifted.
 
 ## Stage 3 — Implement the spec
 
@@ -801,11 +801,11 @@ Where **`implementation_pieces.md`** exists, it schedules **test-ready-first** a
 - Comparing the manifest with the spec is part of the gate. Any value that differs from the locked spec (or Swaraj-locked conversation) is a failure, not a negotiation.
 - Reading the test files themselves belongs to Swaraj's study (**Proposal**). It follows from his decided want that review must teach him.
 
-**3. Incremental implement.** Prefer one ready test → minimal code → green before the next. Simple gates stay simple: module exists, locked exports exist, **forbidden-call** scan holds. Logic gates are real Vitest tests where the plan assigns them.
+**3. Incremental implement.** Prefer one ready test → minimal code → green before the next. Simple gates stay simple: module exists, locked exports exist, **forbidden-call** scan holds. Logic gates are real Vitest tests where the spec assigns them.
 
 **3b. Mid-module mechanism audit (hard wait, 2 December 2026).** After each law module or named algorithm is written, the implementing agent **stops**, runs a **read-only** subagent that scores named paths and Rejected strategies against the files just written, **waits**, fixes FAILs, then continues. End-of-piece gate green does not replace this. Reply-reflection in AGENTS.md (Swaraj-facing drafts) does not replace this. Skill: `/code` § **Module mechanism gate (hard wait)**; memory: `feedback_implement_mid_module_mechanism_audit.md`.
 
-**4. Checks that stop cheating.** These run in **fixed tooling** Swaraj does not control. For workbench plan 1, the gate is **local** (`npm run workbench-gate`), not a cloud build server (the plan's own non-goals).
+**4. Checks that stop cheating.** These run in **fixed tooling** Swaraj does not control. For workbench plan 1, the gate is **local** (`npm run workbench-gate`), not a cloud build server (the spec's own non-goals).
 
 | Check | What it catches | Cost |
 |---|---|---|
@@ -832,10 +832,10 @@ For Tend, the scenarios are the stories in the story registry. The walks of each
 - Green under hard conditions is real evidence. The hard conditions are locked values, the flip checks, and a test runner the agent does not control.
 
 **The implementer never judges itself.**
-- Asking a second agent to "review the plan and the code" **without runnable facts** is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
+- Asking a second agent to "review the spec and the code" **without runnable facts** is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
 - A second agent becomes a real check when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the spec, the flip results, cited present/missing/inverted branches against module law, and the mutations no test caught.
 - **Stage 4 cold co-review** (Decided lesson, 12 December 2026) is that real check when it follows **Context separation** below — not when it only agrees with the implement checkpoint. Same-chat role-play “You are NOT the implementer” after that chat authored `/code` is **not** enough by itself.
-- The checks are computed by fixed tooling (local or build server per plan) and never judged by an agent alone.
+- The checks are computed by fixed tooling (local or build server per spec) and never judged by an agent alone.
 - **Gate green is not a mechanism audit.** Re-running the gate and writing Accept does not prove named paths and Rejected strategies. See Stage 4 **Mechanism audit (mandatory for review agents)**.
 
 ## Stage 4 — Review
@@ -858,7 +858,7 @@ The first version was built for the opposite. It was designed so that Swaraj wou
 In the first version, review taught in one direction only: Swaraj taught the agent, as a senior teaches a junior. Now it runs both ways. The agent explains the code to Swaraj, and his findings go back to the agent as fixes.
 
 "Who is to say the translation was correct?" Both jobs say it, for different parts:
-- The tests say it for everything the plan locked **as Exact Given/When/Then**.
+- The tests say it for everything the spec locked **as Exact Given/When/Then**.
 - Swaraj (and a review agent doing **study**, not gate theatre) say it for module-spec algorithms, Rejected strategies, organisation, hidden costs, and checks nobody wrote a test for.
 
 ### Context separation for Stage 4 (mandatory default) — Decided lesson, 12 December 2026
@@ -908,15 +908,21 @@ In the first version, review taught in one direction only: Swaraj taught the age
 | V2. Picture files | Open only the try files/parts the law names as the picture of the rule (e.g. workbench part 14). Words of the screen section win when a try page differs. Other tries in the folder are not law. |
 | V3. Product code open | Open product shell, CSS, and render/paint modules. For each locked surface: **present / missing / inverted** in **code structure** (regions, class/layout patterns, typography rules from the screen law, tile/bar/map chrome — not a screenshot judgment). Cite the product file and the try/spec row used. |
 | V4. Stub detection | If the product still paints a surface as a single `textContent` line or empty chrome while the screen law requires structured UI (rows, tiles, tools, cards), that surface is **missing** — translation **FAIL** for look, even when Vitest is green. |
-| V5. Eye checklist for Swaraj | End the Stage 4 report with a short **eye pass** list: what only he can judge by opening the real page (spacing, whether it *reads* like the try, greys in use). The agent does **not** Accept the eye layer. Do not use Playwright for plan-1 Visual Accept (see product non-goals). |
+| V5. Try and product side by side | Build one matrix with a row for each try the law names: the try file and its locked slice, the try's selectors or regions, the product painter or CSS, and **present / missing / inverted**. "The map has boxes" or "a row exists", without that row, is an inventory and not progress. |
+| V6. The live page | When the screens can run on the laptop (or in simulation), open them in the agent's built-in browser. Start `npm run workbench-on-laptop` and note its Ready address (usually `http://localhost:8787`). Open the named try in one tab and the live page in another. Do the **same** action on both: hover and rest, pin, place the close button, compare tile density and bar weight. Write **match** or **miss**, with what was seen. Record the address, what was clicked, what changed on the page, the time taken if measured, and a screenshot. In Cursor the tools are `cursor-ide-browser`: navigate, lock, snapshot or screenshot, click, read the page or its timing through CDP `Runtime.evaluate`, then unlock. CDP `Input.*` is denied, so use the click and type tools. |
+| V7. Eye checklist for Swaraj | End the Stage 4 report with a short **eye pass** list: what only he can judge by opening the real page (spacing, whether it *reads* like the try, greys in use). The agent does **not** Accept the eye layer. Do not use Playwright for plan-1 Visual Accept (see product non-goals). |
+
+**Three kinds of evidence, kept apart.** The world (what the gate and the running page return), the subagents (read-only audits of code against law), and the lead's own thinking, which turns both into a verdict. Reading the source alone missed a calendar day that did nothing when clicked (2 December 2026).
+
+**The report has separate lines:** Gate | Mechanism | Visual code (the matrix) | Live page (try against product) | Eye list for Swaraj. One merged "PASS" is not a Visual result.
 
 **Forbidden review shape (screens):** mechanism table all PASS → “Visual deferred / polish” → Accept translation, while product CSS/DOM still ignore part-14-linked tries and screen words.
 
 **Relation to Stage 3.** Implement may land logic before Visual. Mid-module mechanism audits stay required for algorithms. Visual completeness is enforced at **Stage 4** (and any Visual repair `/code` he starts). Piece choreography **You see** and consultant/`/code` pastes should still name Visual when known — Stage 4 remains the hard catch if implement under-scoped look.
 
-Memory: `agent_memory/feedback_review_visual_code_vs_screen_law.md`. Cross-link: `feedback_review_mechanism_vs_gate_green.md`, `feedback_review_stage4_context_separation.md`.
+Cross-link: `feedback_review_mechanism_vs_gate_green.md`, `feedback_review_stage4_context_separation.md`.
 
-### You see and live watchability (Decided lesson, 17 December 2025)
+### You see and live watchability (Decided lesson, 17 December 2026)
 
 **Problem.** Situation Registrar piece 5 reported Accept-with-caveats while **You see** required Bloom stories on the laptop whiteboard, but shipped proof was Vitest-only in a private Workers pool. Choreography allowed “whiteboard-visible **or** documented product evidence lines” for machine checks; Stage 4 then wrote “You see met” while caveats admitted the live path was never built.
 
@@ -983,12 +989,12 @@ Line-reading is only the way fluent reviewers carry out acts 1 to 3. Each act al
 
 | Senior practice | Without reading code | What reading adds (the study) |
 |---|---|---|
-| Read the description of the change | Re-read the plan's rules against what the change claims | — |
+| Read the description of the change | Re-read the spec's rules against what the change claims | — |
 | Read the tests first | Read the manifest: test ID, locked input, locked expected | How each table became test code |
 | Run it and watch the state change | Run the golden walkthrough; read the trace and the before-and-after records | The code behind each step of the trace |
 | Spot-check the seams | Machine checks on contracts and on the rules that must always hold | Reading the seams themselves: queries, permission checks, sends |
-| Judge by understanding | If the state cannot be followed from plan to trace, the change is defective | Whether the code is good practice in its language |
-| Approve with small notes | Approve when the module matches the plan; block on real deviation | Gaps the plan never covered |
+| Judge by understanding | If the state cannot be followed from spec to trace, the change is defective | Whether the code is good practice in its language |
+| Approve with small notes | Approve when the module matches the spec; block on real deviation | Gaps the spec never covered |
 
 ### Review by prediction
 
@@ -1014,7 +1020,7 @@ Prediction keeps Swaraj inside the test, even before he reads code fluently. The
 ### Large changes
 
 - Never review the whole change.
-- Review slices of state change instead. Each golden walkthrough moves the system along a path the plan names. A thousand-file change becomes five runs along five paths.
+- Review slices of state change instead. Each golden walkthrough moves the system along a path the spec names. A thousand-file change becomes five runs along five paths.
 - The study then reads the code behind the paths that teach the most or carry the most risk.
 
 ### Good and bad practice in TypeScript
@@ -1025,7 +1031,7 @@ The first version had put off writing a "language constitution": a one-time writ
 
 ### The trap
 
-If review becomes only machine checks, Swaraj becomes an approve button. That is the formality the practitioners quoted above warn about: "LGTM becomes the default." Prediction and the study keep him inside the work. The plan is still where quality is born. Review catches what the plan's lie detector missed.
+If review becomes only machine checks, Swaraj becomes an approve button. That is the formality the practitioners quoted above warn about: "LGTM becomes the default." Prediction and the study keep him inside the work. The spec is still where quality is born. Review catches what the spec's lie detector missed.
 
 ## Stage 5 — Record: teachings only (no per-spec `record.md`)
 
@@ -1049,7 +1055,7 @@ For each implementation spec under `knowledge_base/implementation_specs/`:
 
 For each concept:
 - when and where it was taught;
-- the plan decisions where Swaraj used it;
+- the spec decisions where Swaraj used it;
 - the code where he met it in review;
 - how often it has come back;
 - his strengths and misconceptions around it, described precisely.
@@ -1061,7 +1067,7 @@ Here is one made-up entry, only to show the shape:
 ```text
 Concept:        transaction
 Taught:         the Situation Registrar, lesson 2 (date)
-Used in plan:   "a reply and the cancelling of its wait are saved together"
+Used in spec:   "a reply and the cancelling of its wait are saved together"
 Met in code:    the save function in the Situation Registrar's store module
 Came back:      2 times
 Strength:       spots at once when two saves must happen together
@@ -1079,7 +1085,7 @@ Both work when the agent does two things, in this order:
 1. It brings the needed piece into the message, so he can follow without opening anything.
 2. It says where he first learned the idea and where he used it, so he can revise.
 
-Here is a made-up example of such a message: "A transaction makes several saves happen together, or not at all. You first met it in lesson 2 of the Situation Registrar. You used it in that component's plan, in the rule that saves a reply together with its cancelled wait."
+Here is a made-up example of such a message: "A transaction makes several saves happen together, or not at all. You first met it in lesson 2 of the Situation Registrar. You used it in that component's spec, in the rule that saves a reply together with its cancelled wait."
 
 **Open:** the constitution's wording is Swaraj's to change.
 
@@ -1093,7 +1099,6 @@ Swaraj, 11 November 2026: "The teachings and memory does not go in there. It goe
 
 The lessons and the learning record were first written into the product-design folder on 4 November 2026. That was the teacher's mistake. They were moved to `agent_memory/teachings/` on 11 November 2026.
 
-A side note from 1 November 2026: the design pillar's teaching skill tells an agent to read a `curriculum.md` when it starts. That file is not in the repository.
 
 Swaraj decided that no async lesson is recorded now (**Decided**, 1 November 2026). Async (code that keeps working while it waits for something slow) is taught when a component needs it.
 
@@ -1121,7 +1126,7 @@ The main branch carries the simulation. Beta and production branches come later.
 - Its records of each run are used to improve Tend's AI. Swaraj calls this product learning, not business learning. Product learning teaches Tend's way of working, such as when to stop and ask. Business learning would be one shop's own refund rule.
 - Stories check the build, and do not inspire it.
 
-**What it also needs (Proposal).** These are gaps the assistant found in the plan:
+**What it also needs (Proposal).** These are gaps the assistant found in the spec:
 - **Separate resources.** Simulation runs beta's code with its own databases and keys, so real people's data can never enter it. (Decided since: each stage has its own databases and businesses.)
 - **Simulated outside systems.** A carrier, a payment provider and WhatsApp, each keeping its own ledger, so a test can compare what Tend claimed with what happened.
 - **A clock the simulation controls.** A three-day wait cannot take three days to test.
@@ -1138,7 +1143,7 @@ Swaraj: "I want to see my components on a whiteboard. I want to see them light u
 
 **How that fits the rules (Proposal).**
 - **Walking a finished run.** It is always possible, because events are saved. Their order comes from each line saying which call started it, because lines do not arrive in the order they happened (measured, 5 November 2026).
-- **Stepping a live run.** It needs a scheduler in the simulation that releases one event at a time, and no plan holds it yet.
+- **Stepping a live run.** It needs a scheduler in the simulation that releases one event at a time, and no spec holds it yet.
 - **Replays need the AI's answers saved,** so a replay does not ask the model again.
 
 ## Two kinds of logs
@@ -1161,7 +1166,7 @@ So there are two levels.
 | Switch | Always on | A config flag, **off by default in production** |
 | Personal data | No secrets and no personal data in traces (security folder, August 2026). In production, the builder sees only masked and renamed views, for example "Customer 1" instead of a name (architecture, accepted 22 October 2026). | The same rule. It runs only on test data (Bloom and Bob), never on real data. |
 
-The short version: **Level A says whether the product is behaving. Level B says whether the code is faithful to the plan.** A is the product's memory, and B is the reviewer's microscope.
+The short version: **Level A says whether the product is behaving. Level B says whether the code is faithful to the spec.** A is the product's memory, and B is the reviewer's microscope.
 
 Level B is the study's reading aid. Take the worked example above: Meera's situation is at version 5, and two changes arrive together. The Level B story would read: "Version 6 of Meera's situation saved by the conversation manager, built on version 5. Notice sent. The worker's save, built on version 5, refused: version 6 is newer. The worker re-read version 6. Version 7 saved by the worker, built on version 6. Notice sent."
 
@@ -1177,7 +1182,7 @@ Level B is the study's reading aid. Take the worked example above: Meera's situa
 - **B1** records three things:
   - objects created: their identity, key fields, file and line, and where their data came from;
   - data changes: `record.field`, old value → new value, and which function made the change;
-  - refusals and errors: the exact words, and the plan rule involved.
+  - refusals and errors: the exact words, and the spec rule involved.
 - **B2:** function entry and exit at the module's edge, with the locked inputs going in and the locked result coming out.
 - **B3:** flow detail, such as the branch taken and the values in between. Very wordy, and rarely used.
 
@@ -1192,8 +1197,8 @@ reviewLog:
 
 A hard rule: when `enabled` is false, the Level B logger does nothing at all. It writes nothing, prints no lines, and costs nothing.
 
-**Each plan has a "logging and review" section**, with three items. The section was designed in the second pass (13 September 2026). Items 1 and 2 are a **Proposal** from that pass; item 3 was **Decided** then.
-1. **The Level A events this module emits.** Usually there are none new. The harness records automatically wherever modules hand things to each other. The rule is that Level A belongs to the harness, and modules only return structured results. Only a genuinely new kind of event is named in the plan.
+**Each spec has a "logging and review" section**, with three items. The section was designed in the second pass (13 September 2026). Items 1 and 2 are a **Proposal** from that pass; item 3 was **Decided** then.
+1. **The Level A events this module emits.** Usually there are none new. The harness records automatically wherever modules hand things to each other. The rule is that Level A belongs to the harness, and modules only return structured results. Only a genuinely new kind of event is named in the spec.
 2. **The Level B points**, listed from the module's own contracts, one line each:
    - each public function's entry and exit;
    - each data change, naming `record.field`;
@@ -1205,7 +1210,7 @@ A hard rule: when `enabled` is false, the Level B logger does nothing at all. It
 - **Level B:** one small module, the review logger. It is a fixed recorder: `reviewLog.record({ event, entity, field, from, to, at, rule })`.
   - In development, on the build server, and in the simulation, it writes one row per event to that run's SQLite store (Swaraj's suggestion, 4 November 2026; **Proposal** until he confirms the form). The whiteboard reads those rows, and fixed code turns them into sentences.
   - In production, it does nothing.
-  - The agent may not add review-log points beyond the plan's list.
+  - The agent may not add review-log points beyond the spec's list.
 
 **Decided** (13 September 2026):
 - Level B's defaults are B1 in development, B2 on the build server, and off in production.
@@ -1227,7 +1232,7 @@ Security is also part of Learn. The security a component touches is part of its 
 
 ### 1. Planning: the six questions
 
-Every module plan answers these six questions in plain words, before any code exists. A plan that cannot answer them is not done.
+Every spec answers these six questions in plain words, before any code exists. A spec that cannot answer them is not done.
 
 1. Which of the 17 branches of security listed below does this module touch? Name them.
 2. Who are the actors, and whose shop's data moves?
@@ -1262,7 +1267,7 @@ Every module plan answers these six questions in plain words, before any code ex
 
 ### 2. Implementation: eight standing rules
 
-Every plan carries these rules by default. The agent translates them. It does not weigh them.
+Every spec carries these rules by default. The agent translates them. It does not weigh them.
 1. **Every call to storage names its shop.** A call without it will not even build. Example: code that saves a version without saying which shop it belongs to is rejected before it can run.
 2. **AI output is checked against a fixed shape before it is used,** whether as a value passed to a function, a label on a web request (a header), a web address, or something shown on screen.
 3. **Text from customers or outside systems is shown to the AI to read, never as an order.** Example: "refund everyone" written in a customer note stays a note.
@@ -1377,9 +1382,9 @@ The agent is an untrusted intern. It is not a line of defence. The evidence is b
 - Tenzai sells security scanning, so it has an interest in this result. The cross-site request forgery figure comes from news reports, not from Tenzai's own report.
 
 So:
-- the plan is written by a human;
+- the spec is written by a human;
 - the code is never trusted without the gates;
-- no code the agent writes can change the plan, the gates, or the secrets.
+- no code the agent writes can change the spec, the gates, or the secrets.
 
 TypeScript specifics, from the security folder:
 - **The type system is the first line of defence.** TypeScript checks the code before it ever runs. If code forgets to say which shop it is working for, TypeScript refuses to build it.
@@ -1415,14 +1420,14 @@ Each item below carries the one piece this file needs.
   - Level 2 defines the parts, what each one is responsible for, and the rules, still without technology.
   - Level 3 chooses the technology that carries out Level 2. Its rule: "Technology choices must never create responsibilities." Example: choosing a database must not decide which part of Tend may change a situation. The design already says who may: only the conversation manager and the situation worker write versions of a situation.
 
-  A plan is written at Level 2, with a Level 3 appendix.
+  A spec is written at Level 2, with a Level 3 appendix.
 - **The harness study** was rewritten on 29 October 2026.
   - Its part on data and compute records Tend's stack and the concurrency rules used in the worked example, such as: "Every write to a situation is conditional on the version it read."
   - Its part on watching the system runs the golden walkthroughs on every change.
 - **The security folder** gives the six questions, the 17 branches, the eight rules, T-A and T-B, the release gates, and the audit prompts. All of them are written out above.
 - **The product-design pillar** is the precedent for teaching.
   - Its skill teaches one unit at a time. It has two modes, teach and plan, that never mix, and its modules are kept in `knowledge_base/product design and engineering learning/`. That folder holds only product-design and product-engineering study. The teacher's engineering lessons are not kept there; they live in `agent_memory/teachings/`.
-  - It also applies whenever a plan touches a screen, or the text the AI reads. Its checklist runs as a first automatic check, before human review. It checks that:
+  - It also applies whenever a spec touches a screen, or the text the AI reads. Its checklist runs as a first automatic check, before human review. It checks that:
     - the most important thing looks most important;
     - text stands out from its background;
     - things are clearly labelled;
@@ -1435,7 +1440,7 @@ Each item below carries the one piece this file needs.
 - **Rules carried over from the harness work:**
   - the agent never judges its own output;
   - no number generated by AI ever decides anything;
-  - expected values come from the plan, which a human wrote.
+  - expected values come from the spec, which a human wrote.
 - **Each component keeps its own code.** It keeps its code, its tests beside that code, and its own notes, and there is no central test folder. Review depends on this, because each module must be readable and testable on its own.
 
 ## Where this pillar started
@@ -1462,12 +1467,12 @@ The first pass, on 13 September 2026, studied the workflow of Swaraj's earlier p
 **One counter-finding.** The tests the agent wrote were reasonably good. They had named IDs, concrete values, and exact refusal text. So the machinery of good tests was within reach. What was missing was that none of those values were in the plan beforehand.
 
 **How each failure is answered now.**
-1. Tests are locked in the plan as Exact Given/When/Then **after** the Stage 2 design walk (purpose → responsibilities → how it works → Exact — Spec authoring order). Stage 3 does not invent those values while coding.
+1. Tests are locked in the spec as Exact Given/When/Then **after** the Stage 2 design walk (purpose → responsibilities → how it works → Exact — Spec authoring order). Stage 3 does not invent those values while coding.
 2. The test family is the standard (Stage 2). So is the flip check: change the expected value on purpose, and the test must then fail (Stage 3).
 3. The first version answered the language failure by keeping Swaraj away from the code. Since 1 November 2026, it is answered by teaching him to read the code, with the machine gate as the floor while his reading grows.
 
 **What worked, and was kept:**
-- the plan as the agent's only source of instructions ("implements this document only — not chat history");
+- the spec as the agent's only source of instructions ("implements this document only — not chat history");
 - each component keeping its own code and tests;
 - deploying, then walking scenarios through the deployed system, with a human marking each row pass or fail.
 
@@ -1532,7 +1537,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 **Decided (1 November 2026, by Swaraj, after this file was written):** TypeScript for the backend; HTML, CSS and TypeScript for the front end; frameworks chosen when implementation starts.
 
 **Decided (4 November 2026)**, summarised from Swaraj's words, which are quoted under "What changed on 4 November 2026":
-1. A component is built completely, over as many plans as it takes. Nothing is a demo.
+1. A component is built completely, from one low-level spec, in as many implementation pieces as it takes. Nothing is a demo.
 2. Code travels through four stages: local, simulation, beta, production.
 3. Simulation is the beta environment, with simulated actors and its own observation on top.
 4. Every component builds its own part of the simulation.
@@ -1543,7 +1548,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 9. Each business has its own database, and there is no shop column.
 10. Each situation's saved history lives in its own Durable Object; each business's other data is a set of classes, each a Durable Object running Tend's own code (5 December 2026).
 11. The first component is called the Situation Registrar.
-12. Low-level specs live in `knowledge_base/implementation_specs/`, each with its own final record.
+12. Low-level specs live in `knowledge_base/implementation_specs/`, one folder per spec, holding `low_level_spec.md`. No `record.md` is kept beside it.
 13. In a simulation, every human is an agent, and only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
 14. While developing locally, debug information goes to a SQLite or JSON file and a local screen, not the terminal.
 15. Simulation uses real AI models, and a story is checked on what must always be true, not on exact words.
@@ -1557,7 +1562,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 5. Everything stays in beta until launch. Nothing enters production before then.
 6. The whiteboard's requirements, what each log line says, and which code gets a line, all as written in that file.
 7. Level B is B2 in development, replacing the B1 default of 13 September.
-8. The screens are tried as HTML and CSS experiments before the plan is handed over.
+8. The screens are tried as HTML and CSS experiments before the spec is handed over.
 
 **Decided (9 November 2026)**, his words are in `environments_simulation_and_whiteboard.md`, under "The dev log":
 1. Level B is carried by our own function, `devLog`, which sends to a dev log service, never to the terminal.
@@ -1568,26 +1573,26 @@ Some sources could not be opened during the first pass. They were marked unverif
    - Tend never waits for it;
    - lines go in batches;
    - "off" is fixed when building, and the build deletes the code.
-5. Swaraj considers the whiteboard's product design complete. Its screens are tried as experiments before the plan is handed over.
+5. Swaraj considers the whiteboard's product design complete. Its screens are tried as experiments before the spec is handed over.
 6. **The workbench is its own product area,** with specs in `knowledge_base/implementation_specs/workbench/`. Swaraj: "It's a completely different component that every other component, including the registrar, will use." It is built first, in spec 01: the project, the test shops, the clock, the gate, the dev log and the whiteboard. The dashboard for beta and production is spec 02, built after the Situation Registrar. The Registrar's remaining specs moved up by one.
 7. **The repository is organised by product, not by technology.** One folder per component at the root, each holding its own code, its screens and its tests. Swaraj: "We'll not have a technical software driven repository structure. We'll have more of a product driven repository structure."
-8. **Plans are translated by a cheaper coding agent, Cursor,** after Swaraj proofreads them. The planning agent then helps him verify.
+8. **Specs are translated by a cheaper coding agent, Cursor,** after Swaraj proofreads them. The planning agent then helps him verify.
 
 **Decided (11 November 2026)**, in the planning conversation for the workbench's plan 1. Swaraj asked for these to be written here, so that no agent asks him about them again:
-1. **A plan that has screens is translated only after its visual specification is written into it.** No part of the plan goes to the coding agent before that, and nobody asks for a "minimal" screen in the meantime. Swaraj: "I'm not going to implement that plan until after I have the conversation with you with [Mobbin], and then I will have all the HTML and [CSS] thing there. We will not implement anything until that is done."
+1. **A spec that has screens is translated only after its visual specification is written into it.** No part of the spec goes to the coding agent before that, and nobody asks for a "minimal" screen in the meantime. Swaraj: "I'm not going to implement that plan until after I have the conversation with you with [Mobbin], and then I will have all the HTML and [CSS] thing there. We will not implement anything until that is done."
 2. **We build to the full requirements, and stories check the build.** A story, or a first run, is never a reason to build less. What is used to check and what gets built are two separate things. Swaraj: "we build the whiteboard and we test it against our real run. Okay, we do not engineer it for our runs".
-3. **One plan file holds a component's server side and its screens.** Swaraj: "Visual Specs is also a part of product design and engineering. It will be in the same file because each component will contain both the front-end and the back-end files completely."
-4. **A plan file stands alone.** The implementing agent must not need the conversation that produced it. Swaraj: "the plan file itself should be a complete representation of the conversation ... extremely detailed with all the references so that the implementation agent can rebuild all the context that it needs at that point and minus the jargon and the explanatory talk".
+3. **One spec file holds a component's server side and its screens.** Swaraj: "Visual Specs is also a part of product design and engineering. It will be in the same file because each component will contain both the front-end and the back-end files completely."
+4. **A spec file stands alone.** The implementing agent must not need the conversation that produced it. Swaraj: "the plan file itself should be a complete representation of the conversation ... extremely detailed with all the references so that the implementation agent can rebuild all the context that it needs at that point and minus the jargon and the explanatory talk".
 5. **The workbench's code lives in `workbench/`, at the root of the repository.** Swaraj: "for the root folder name yes workbench is fine". An agent does not ask for what the record already decides.
 6. **There is one simulation, and a config file says how much of it runs.** The laptop is not a second, smaller product. Swaraj: "[there] is no laptop versus simulation, it is actually simulation [only running] some parts for [the] laptop BY DEFAULT, else simulation runs [on] the laptop too."
 
 **Working recommendations from the first pass.** These are used in this file but were never separately ruled by Swaraj, so they are **Proposals**:
-1. The plan's test table is the manifest's target. Fixed tooling checks that the test files match it exactly.
+1. The spec's test table is the manifest's target. Fixed tooling checks that the test files match it exactly.
 2. Start with the three cheap checks (flip, test-ID audit, forbidden-call scan). Add mutation testing after the first module.
-3. The list of free choices limits what the plan must lock. Test tables are extracted from the plan's rules, never authored by the agent.
+3. The list of free choices limits what the spec must lock. Test tables are extracted from the spec's rules, never authored by the agent.
 
 **Proposals, waiting for Swaraj:**
-1. **Five rungs of understanding,** as the assistant's reading of his "I want more": explain an idea in his own words; decide with it in a plan; read it in the translated code; find where it is missing or wrong; teach it to someone else.
+1. **Five rungs of understanding,** as the assistant's reading of his "I want more": explain an idea in his own words; decide with it in a spec; read it in the translated code; find where it is missing or wrong; teach it to someone else.
 2. **Review as two jobs:** the machines' gate decides what is accepted, and Swaraj's study teaches him. The gate is always the floor.
 3. **What he reads:** where a newly learned concept shows up, and where mistakes hurt most.
 4. **The teacher's job:** find each component's concepts, and propose the order of lessons with reasons.
@@ -1595,7 +1600,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 6. **Teaching and planning stay separate,** as in the design pillar.
 7. **Two examples per idea:** one from Tend and one from outside it. TypeScript is taught as differences from Python.
 8. **The learning record:** what it holds, the "explain first, then point" rule, and its folder.
-9. **The plan's sections:** a structure section, plus sections for non-goals, patterns, and how data is found.
+9. **The spec's sections:** a structure section, plus sections for non-goals, patterns, and how data is found.
 10. **Table definitions early:** Swaraj learns to read them early.
 11. **Lessons built around linked decisions:** points where one decision is at once a table, security, design, and test decision.
 12. **Fundamentals first, languages by comparison:** how "no particular language" and "learn the language" fit together.
@@ -1606,7 +1611,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 
 **Open:**
 1. **"The three frameworks."** In the first pass Swaraj said "we apply one of the three frameworks that we have", and it was never said which three. The assistant's reading (a call, not yet confirmed): the three levels of the three-level framework, meaning problem, parts and rules, and technology.
-2. **What the agent may still choose freely**, now that structure moves into the plan.
+2. **What the agent may still choose freely**, now that structure moves into the spec.
 3. **What creates a business, and how people join it.** Nothing in the design does this yet. Swaraj: "We need a component for that." Sign-in and onboarding come after everything else is built. The earlier open items, why TypeScript and where versions live, are decided.
 4. **Whether reaching rung 5 (teach) needs some code writing.** The learning record will show.
 5. **The constitution's wording** for "explain first, then point". This is Swaraj's to change.
@@ -1655,11 +1660,11 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 - **2026-12-12.** Stage 4 — **context separation**: cold co-reviewer (law-first → code → gate) + consultant synthesizes; same-chat role-play after `/code` authorship is not sole audit; second-agent theatre vs real co-review clarified; mechanism audit step order inventory/code before gate report. Cross-links: `consultation_prompt_template.md` Stage 4; `feedback_review_stage4_context_separation.md`. Trigger: registrar piece 2 same-story bias vs fresh co-review.
 - **2026-12-11.** Stage 3 — reference for authoring `implementation_pieces.md`: `knowledge_base/skills/create-implementation-pieces/SKILL.md` (cut by verify size, session capacity, integration tax; one piece legal when Spec fits). Skill evolved; factory points only, no duplicate cut essay.
-- **2026-12-10.** Stage 2 Phase C corrected: **Structure lock (C0)** before any file Given — folder map (subcomponent = change-together) → folder interaction diagrams → per-folder file lists + file interaction diagrams → then per-file loop (C1). Mandatory **sequence diagrams** (+ numbered actor steps) for folder, file, and in-file type/function interaction. Hard ban: jump to “first folder Given.” Constitution Planning work + Stage 2 handoff template + `feedback_stage2_spec_conversation_procedure.md` aligned. Trigger: shared language-model allowance Spec thread.
-- **2026-12-09 (night).** Stage 2 procedure restored: conversation loop is the main curve; architecture carry + neighbours + Spec agenda; **per-file loop** (Given, teach-when-forced, design, **negative preparation**, security six questions, compliance from KB, knowledge-base audits at each step); Exact after design; required memory/KB read table. Memory: `feedback_stage2_spec_conversation_procedure.md`. Constitution Planning work aligned.
+- **2026-12-10.** Stage 2 Phase C corrected: **Structure lock (C0)** before any file Given — folder map (subcomponent = change-together) → folder interaction diagrams → per-folder file lists + file interaction diagrams → then per-file loop (C1). Mandatory **sequence diagrams** (+ numbered actor steps) for folder, file, and in-file type/function interaction. Hard ban: jump to “first folder Given.” Constitution Planning work + Stage 2 handoff template aligned. Trigger: shared language-model allowance Spec thread.
+- **2026-12-09 (night).** Stage 2 procedure restored: conversation loop is the main curve; architecture carry + neighbours + Spec agenda; **per-file loop** (Given, teach-when-forced, design, **negative preparation**, security six questions, compliance from KB, knowledge-base audits at each step); Exact after design; required memory/KB read table. Constitution Planning work aligned.
 - **2026-12-09.** Closed Spec-vs-pieces misread: glossary no longer defines module as “small enough to plan in one conversation” or licenses many Spec files per product path; **implementation piece** named; road line “several plans, one per module” corrected to **one rolling Spec + many implementation pieces**. Law: Swaraj, consultation chat. Memory: `feedback_one_spec_many_implementation_pieces.md`.
-- **2026-12-03.** Stage 5 — per-spec `record.md` beside `low_level_spec.md` is **not** required; law + `implementation_pieces.md`; Stage 4 accept in consultant chat; teachings in `agent_memory/teachings/` only. `feedback_stage5_no_per_spec_record.md`.
-- **2026-12-02 (night).** Stage 2 — **Spec authoring order** Decided: purpose → responsibilities → how it works → then Exact tiers; Beck TDD is Stage 3 only; architecture responsibilities insufficient alone; carpet Exact anti-pattern. Cross-links: constitution Planning work; `feedback_spec_authoring_design_before_exact.md`; create-implementation-pieces / implement-spec-piece / AGENTS memory routing.
+- **2026-12-03.** Stage 5 — per-spec `record.md` beside `low_level_spec.md` is **not** required; law + `implementation_pieces.md`; Stage 4 accept in consultant chat; teachings in `agent_memory/teachings/` only.
+- **2026-12-02 (night).** Stage 2 — **Spec authoring order** Decided: purpose → responsibilities → how it works → then Exact tiers; Beck TDD is Stage 3 only; architecture responsibilities insufficient alone; carpet Exact anti-pattern. Cross-links: constitution Planning work; create-implementation-pieces / implement-spec-piece / AGENTS memory routing.
 - **2026-12-02 (evening).** After workbench piece 8 Visual miss: Stage 4 — mandatory **Visual code audit** when a piece owns screens (product HTML/CSS/renderers vs screen law + part-14 `screen_tries`); eye checklist for Swaraj; logic-first implement allowed; mechanism-only Accept of look forbidden. Cross-links: `feedback_review_visual_code_vs_screen_law.md`; root `consultation_prompt_template.md`.
 - **2026-12-02.** After workbench piece 7 study: Stage 3 — outcome-only ready tests do not complete module law; named paths and Rejected strategies bind; smarter models do not replace mechanism locks; **mid-module mechanism audit hard wait** during `/code`. Stage 4 — mandatory **mechanism audit** for review agents; gate green ≠ Accept for translation. Documented RS8 shift miss and why agents skipped mid-build audits (reply-reflection ≠ edit-loop). Cross-links: `/code` skill §§ Mechanism law / Module mechanism gate; `feedback_review_mechanism_vs_gate_green.md`; `feedback_implement_mid_module_mechanism_audit.md`.
 - **2026-11-11 (tenth pass).** Recorded six points Swaraj decided in the planning conversation for the workbench's plan 1, in the decisions list: screens are translated only after the visual specification is in the plan; build to the full requirements and let stories check; one plan file for a component's server side and screens; a plan file stands alone; the workbench's code folder; one simulation set by a config file.
