@@ -60,6 +60,8 @@ export const gate_vitest_specs_bound_to_locked_manifest_rows = [
   { plan_test_id: "T22", vitest_spec_relative_path: "tests/gate/refuse_a_product_data_class_with_a_public_constructor.spec.ts" },
   { plan_test_id: "10.5-seed-watched", vitest_spec_relative_path: "tests/gate/seed_watched.spec.ts" },
   { plan_test_id: "10.5-card-blocks-of-the-new-kinds", vitest_spec_relative_path: "tests/gate/card_blocks_of_the_new_kinds.spec.ts" },
+  { plan_test_id: "10.6-walk-step-is-every-moment", vitest_spec_relative_path: "tests/gate/walk_step_is_every_moment.spec.ts" },
+  { plan_test_id: "T18", vitest_spec_relative_path: "tests/gate/adding_a_kind_touches_one_folder_and_one_line.spec.ts" },
 ] as const;
 
 /**
@@ -76,6 +78,17 @@ export const gate_node_scripts_bound_to_locked_manifest_rows = [
   { plan_test_id: "MK7", gate_script_relative_path: "scripts/run_gate_rows_for_the_changed_objects.ts" },
   { plan_test_id: "MK8", gate_script_relative_path: "scripts/run_gate_rows_for_the_changed_objects.ts" },
   { plan_test_id: "MK9", gate_script_relative_path: "scripts/run_gate_rows_for_the_changed_objects.ts" },
+  { plan_test_id: "MK15", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK16", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK17", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK18", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK19", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK20", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK21", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK22", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "MK26", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "T5", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
+  { plan_test_id: "T6", gate_script_relative_path: "scripts/run_gate_rows_for_decisions_loops_waits_and_errors.ts" },
   { plan_test_id: "MK10", gate_script_relative_path: "scripts/run_gate_rows_on_the_new_dev_log_path.ts" },
   { plan_test_id: "MK11", gate_script_relative_path: "scripts/run_gate_rows_on_the_new_dev_log_path.ts" },
   { plan_test_id: "MK12", gate_script_relative_path: "scripts/run_gate_rows_on_the_new_dev_log_path.ts" },

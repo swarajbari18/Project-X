@@ -156,13 +156,19 @@ async function main() {
       run.whether_it_threw && run.error === sample.watched.THE_ERROR_THE_PRODUCT_REJECTS_WITH,
       `threw: ${run.whether_it_threw}; error: ${String(run.error)}`,
     );
+    const threw_rows = run.rows.filter((row) => row.moment === "threw");
     const came_out_rows = places.came_out.map((index) => run.rows[index]!);
+    const came_out_of_the_call_that_threw = run.rows.filter((row) => row.moment === "function_came_out" && row.call === threw_rows[0]?.call);
     expect_that(
-      `${how}: the error answer is one function_came_out with left_by_error, and no threw line`,
-      places.threw.length === 0 &&
+      `${how}: the threw line is stored before the function_came_out of the call that threw (which carries left_by_error), and the sample's own call stores a threw line only when it threw`,
+      threw_rows.length === 1 &&
+        came_out_of_the_call_that_threw.length === 1 &&
+        threw_rows[0]!.number < came_out_of_the_call_that_threw[0]!.number &&
+        String((came_out_of_the_call_that_threw[0]!.data as { left_by_error?: unknown }).left_by_error) === "Error: rejected on purpose by the sample" &&
         came_out_rows.length === 1 &&
-        String((came_out_rows[0]!.data as { left_by_error?: unknown }).left_by_error) === "Error: rejected on purpose by the sample",
-      `threw rows: ${places.threw.length}; came_out at ${places.came_out}; left_by_error: ${String((came_out_rows[0]?.data as { left_by_error?: unknown } | undefined)?.left_by_error)}`,
+        String((came_out_rows[0]!.data as { left_by_error?: unknown }).left_by_error) === "Error: rejected on purpose by the sample" &&
+        places.threw.length === (came_out_rows[0]!.call === threw_rows[0]!.call ? 1 : 0),
+      `threw at #${threw_rows.map((row) => row.number)}; came_out of that call at #${came_out_of_the_call_that_threw.map((row) => row.number)}; the sample's came_out at #${came_out_rows.map((row) => row.number)} (left_by_error: ${String((came_out_rows[0]?.data as { left_by_error?: unknown } | undefined)?.left_by_error)}); threw rows of the sample's own call: ${places.threw.length}`,
     );
   }
 

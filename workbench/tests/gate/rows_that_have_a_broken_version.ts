@@ -39,6 +39,14 @@ import {
   broken_versions_of_the_data_class_row,
   joints_of_the_data_class_row_in_order,
 } from "./refuse_a_product_data_class_with_a_public_constructor";
+import {
+  broken_versions_of_the_walk_step_row,
+  joints_of_the_walk_step_row_in_order,
+} from "./walk_step_is_every_moment";
+import {
+  broken_versions_of_the_adding_a_kind_row,
+  joints_of_the_adding_a_kind_row_in_order,
+} from "./adding_a_kind_touches_one_folder_and_one_line";
 
 export type OneRowThatHasABrokenVersion = {
   row_id: string;
@@ -257,6 +265,19 @@ export const rows_that_have_a_broken_version: OneRowThatHasABrokenVersion[] = [
     spec_relative_to_workbench: "tests/gate/refuse_a_product_data_class_with_a_public_constructor.spec.ts",
     joints_in_order: joints_of_the_data_class_row_in_order,
     broken_versions: broken_versions_of_the_data_class_row,
+  },
+  {
+    row_id: "10.6-walk-step-is-every-moment",
+    spec_relative_to_workbench: "tests/gate/walk_step_is_every_moment.spec.ts",
+    joints_in_order: joints_of_the_walk_step_row_in_order,
+    broken_versions: broken_versions_of_the_walk_step_row,
+  },
+  {
+    row_id: "T18",
+    spec_relative_to_workbench:
+      "tests/gate/adding_a_kind_touches_one_folder_and_one_line.spec.ts",
+    joints_in_order: joints_of_the_adding_a_kind_row_in_order,
+    broken_versions: broken_versions_of_the_adding_a_kind_row,
   },
 ];
 

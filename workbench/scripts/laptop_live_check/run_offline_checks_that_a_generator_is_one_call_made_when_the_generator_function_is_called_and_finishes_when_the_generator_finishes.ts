@@ -221,13 +221,19 @@ async function main() {
     const run = await run_inside_a_scratch_recording(() => sample.watched.maker_that_drives_a_generator_that_throws());
     const places = arrival_places_of(run.rows, "generator_that_throws_on_its_second_step");
     expect_that("A throw out of the generator reaches the driver as written", run.answer === "generator threw on purpose", `answer: ${String(run.answer)}`);
+    const driver_places = arrival_places_of(run.rows, "maker_that_drives_a_generator_that_throws");
+    const work_places = arrival_places_of(run.rows, "work_inside_the_generator");
+    const threw_rows = places.threw.map((index) => run.rows[index]!);
     const came_out_rows = places.came_out.map((index) => run.rows[index]!);
     expect_that(
-      "A throw out of the generator is one function_came_out with left_by_error, and no threw line",
-      places.threw.length === 0 &&
+      "A throw out of the generator is one threw line stored before the call's function_came_out (which carries left_by_error), and a call that does not throw stores no threw line",
+      threw_rows.length === 1 &&
         came_out_rows.length === 1 &&
-        String((came_out_rows[0]!.data as { left_by_error?: unknown }).left_by_error) === "Error: generator threw on purpose",
-      `threw rows: ${places.threw.length}; came_out at ${places.came_out}; left_by_error: ${String((came_out_rows[0]?.data as { left_by_error?: unknown } | undefined)?.left_by_error)}`,
+        threw_rows[0]!.number < came_out_rows[0]!.number &&
+        String((came_out_rows[0]!.data as { left_by_error?: unknown }).left_by_error) === "Error: generator threw on purpose" &&
+        driver_places.threw.length === 0 &&
+        work_places.threw.length === 0,
+      `threw at #${threw_rows.map((row) => row.number)}; came_out at #${came_out_rows.map((row) => row.number)}; left_by_error: ${String((came_out_rows[0]?.data as { left_by_error?: unknown } | undefined)?.left_by_error)}; threw rows of the driver: ${driver_places.threw.length}; threw rows of the work: ${work_places.threw.length}`,
     );
   }
   {
