@@ -173,17 +173,8 @@ export function partner_mark_is_present(
   partners: Record<string, unknown>,
   field: string,
 ): boolean {
-  if (!(field in partners)) {
-    return false;
-  }
-  const value = partners[field];
-  if (value === null || value === undefined || value === false) {
-    return false;
-  }
-  if (typeof value === "string" && value.length === 0) {
-    return false;
-  }
-  return true;
+  // R99: a mark is present only when its value is exactly true.
+  return field in partners && partners[field] === true;
 }
 
 /**

@@ -850,6 +850,7 @@ export function create_the_situation_store_door(
         .list_pending_notice_rows(situation_id)
         .filter(
           (row) =>
+            !row.delivered &&
             row.version_number === version_number &&
             !FRESHNESS_HEARERS.has(row.hearer),
         )
@@ -860,6 +861,7 @@ export function create_the_situation_store_door(
         .list_pending_notice_rows(situation_id)
         .filter(
           (row) =>
+            !row.delivered &&
             row.version_number === version_number &&
             FRESHNESS_HEARERS.has(row.hearer),
         )
@@ -1295,14 +1297,10 @@ export function create_the_situation_store_door(
 export {
   read_tip_snapshot_for_situation,
   copy_tip_snapshot,
-  create_in_memory_situation_tip_store,
   type SituationTipStoreDoor,
 } from "./read_tip_snapshot_for_situation";
 export type { TipSnapshot, TipReadOutcome } from "./tip_snapshot";
-export {
-  create_in_memory_situation_store_for_save,
-  type SituationStoreForSaveDoor,
-} from "./situation_store_for_save";
+export type { SituationStoreForSaveDoor } from "./situation_store_for_save";
 export * from "./look_at_another_situation";
 export { where_an_arrival_for_this_situation_should_go } from "./read_where_an_arrival_should_go";
 export type { AnOwedArrivalNoticeKind } from "./store_an_owed_arrival";
