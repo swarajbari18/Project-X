@@ -34,6 +34,12 @@ class_name = "NamedClockAlarmProbeDurableObject"
 name = "NAMED_CLOCK_ALARM_SCHEDULE_LEDGER"
 class_name = "NamedClockAlarmScheduleLedgerDurableObject"
 
+# The test-owned object of T23: a story sets its alarm, the story ends, and its alarm handler
+# does a little watched work when the alarm rings afterwards.
+[[durable_objects.bindings]]
+name = "LATE_ALARM_STORY"
+class_name = "LateAlarmStoryDurableObject"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = [
@@ -53,6 +59,10 @@ new_sqlite_classes = ["OldRunStoreInTheWorkbenchProgramDurableObject"]
 [[migrations]]
 tag = "v4-code-record-of-one-build"
 new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
+
+[[migrations]]
+tag = "v5-late-alarm-story"
+new_sqlite_classes = ["LateAlarmStoryDurableObject"]
 
 
 [[services]]

@@ -78,4 +78,27 @@ export function ensure_workbench_home_catalog_sqlite_schema_ready(
     CREATE INDEX IF NOT EXISTS idx_tier_1_attempt_metadata_thing_started
     ON tier_1_attempt_metadata (thing_name, started_at)
   `);
+  /* DL42, the alarm's join: a story sets a Durable Object alarm, the story ends, the alarm
+     rings, and the alarm's own kept run is joined to the story. The join is the workbench's
+     own record (RS2): it lives here, never in the business's storage. One row per alarm the
+     platform holds, keyed by the object and the instant the alarm is for; the row keeps the
+     story it was set in, the two moments, and the kept run the alarm got. */
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS late_alarm_joins (
+      join_id TEXT PRIMARY KEY,
+      alarm_object_id TEXT NOT NULL,
+      alarm_object_name TEXT NOT NULL DEFAULT '',
+      alarm_fire_at_epoch_ms INTEGER NOT NULL,
+      joined_to_recording_key TEXT NOT NULL,
+      joined_to_attempt_number INTEGER NOT NULL,
+      set_at TEXT NOT NULL,
+      alarm_recording_key TEXT NOT NULL DEFAULT '',
+      rang_at TEXT NOT NULL DEFAULT '',
+      made_at TEXT NOT NULL
+    )
+  `);
+  sql.exec(`
+    CREATE INDEX IF NOT EXISTS idx_late_alarm_joins_story
+    ON late_alarm_joins (joined_to_recording_key)
+  `);
 }

@@ -1,4 +1,5 @@
 import {
+  watch_one_exported_class,
   watch_one_fetch_handler,
   type RecordingSettingsInTheCopy,
 } from "../../dev_log_machinery/dev_log_runtime/watch_a_program_entry";
@@ -7,6 +8,7 @@ import { receive_dev_log_batch_from_watched_worker } from "../../dev_log_service
 import type { DevLogBatchEnvelope } from "../../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 import workbench_program from "../../workbench_program/serve_workbench_program_worker";
 import { locked_http_body_when_logging_probe_runs } from "./logging_must_not_change_http_answer_when_dev_log_fails";
+import { LateAlarmStoryDurableObjectBeforeWrapping } from "./late_alarm_after_the_story_ended";
 
 import { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
 
@@ -34,6 +36,17 @@ export const gate_watched_recording_settings: RecordingSettingsInTheCopy = {
   names_that_are_not_secrets: [],
   paths_never_watched: [],
 };
+
+/**
+ * The test-owned Durable Object of T23, exported under the name the gate's Wrangler file binds.
+ * It is wrapped for the recording door, so the story's recording is open in its fetch; its alarm
+ * handler's little watched work is wrapped by the same door once `alarm` entries are wrapped
+ * (piece 10.7).
+ */
+export class LateAlarmStoryDurableObject extends watch_one_exported_class(
+  LateAlarmStoryDurableObjectBeforeWrapping,
+  gate_watched_recording_settings,
+) {}
 
 const lockedBody = locked_http_body_when_logging_probe_runs;
 

@@ -79,6 +79,22 @@ export function last_record_words(ago_ms: number): string {
     : `last record ${Math.floor(seconds / 60)} min ago`;
 }
 
+/**
+ * The finished attempt's one line for an alarm that rang after it ended (:422):
+ * "set an alarm · it rang 30 s later · open". The seconds are the real difference between
+ * the two moments the join kept, rounded to the nearest second; a join whose moments are
+ * not instants makes no line, never a guessed number.
+ */
+export function late_alarm_line_words(set_at: string, rang_at: string): string | null {
+  const set_at_ms = Date.parse(set_at);
+  const rang_at_ms = Date.parse(rang_at);
+  if (!Number.isFinite(set_at_ms) || !Number.isFinite(rang_at_ms)) {
+    return null;
+  }
+  const seconds = Math.max(0, Math.round((rang_at_ms - set_at_ms) / 1000));
+  return `set an alarm · it rang ${seconds} s later · open`;
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -174,6 +190,12 @@ export type HomeScreenSlice = {
 
 /* ---------- run strip, map, compare ---------- */
 
+/** One late alarm's line on the attempt that set it: the words and the run it opens (:422). */
+export type LateAlarmLineForStrip = {
+  words: string;
+  alarm_recording_key: string;
+};
+
 export type RunStripScreenSlice = {
   recording_key: string;
   thing_kind_words: string;
@@ -198,6 +220,15 @@ export type RunStripScreenSlice = {
   scratch_trigger_words?: string | null;
   /** True when an open temporary run's whole record from 0 has no lines and the log service is reachable. */
   whether_temporary_run_lines_are_gone?: boolean;
+  /**
+   * RS10: how many lines arrived after this run's ending and were not kept, as the run store
+   * counted them. Absent when no store answered; the strip draws its note only when above 0.
+   */
+  how_many_later_lines_were_not_kept?: number;
+  /** The alarms this attempt set that rang afterwards, each opening its own kept run (:422). */
+  late_alarm_lines?: LateAlarmLineForStrip[];
+  /** On an alarm's own kept run: which attempt set it, in words, "set by attempt 3" (:422). */
+  set_by_words?: string;
 };
 
 export type RunMapLayoutSlice = {
@@ -237,6 +268,17 @@ export type AttemptFromCatalogForScreens = {
   note_plain_text: string;
 };
 
+/** One alarm join as the home catalog keeps it, for the two screens (DL42, :422). */
+export type LateAlarmJoinForScreens = {
+  alarm_object_id: string;
+  alarm_fire_at_epoch_ms: number;
+  joined_to_recording_key: string;
+  joined_to_attempt_number: number;
+  set_at: string;
+  alarm_recording_key: string;
+  rang_at: string;
+};
+
 export type ScreenPayloadBuildInput = {
   which_screen_is_visible: string;
   whether_home_rows_are_frozen: boolean;
@@ -245,6 +287,8 @@ export type ScreenPayloadBuildInput = {
   home?: HomeDayLineScreenChrome;
   lines_by_recording_key: Record<string, readonly DevLogLineForLayout[]>;
   all_attempts: readonly AttemptFromCatalogForScreens[];
+  /** Every alarm join the home catalog holds: the finished attempt's line and the alarm's set-by. */
+  late_alarm_joins?: readonly LateAlarmJoinForScreens[];
   opened_tabs: Array<{
     which_watched_recording_tier: "tier_1" | "tier_2";
     tab_key: string;
@@ -260,6 +304,8 @@ export type ScreenPayloadBuildInput = {
     trigger_words_for_temporary_run?: string;
     /** The inside lines of the call the person opened, after the highest number the page holds. */
     lines_inside_the_call_whose_inside_is_open?: readonly DevLogLineForLayout[];
+    /** RS10: the later lines the run store counted after this run's ending. */
+    how_many_later_lines_were_not_kept?: number;
     /** The build of the shown call's own program, read from the run store: it names the code record of the card. */
     build_id_of_the_shown_call?: string;
     /** The call whose card is shown: the answer carries its code, and no other tick carries code (:1129). */
@@ -594,6 +640,30 @@ export function build_home_bar_run_and_compare_screen_payloads(
         : ending_word === "running"
           ? "ending not known"
           : ending_word;
+    /* The alarm's join (:422): on the attempt that set an alarm which rang afterwards, one
+       line for each, opening the alarm's own kept run; on the alarm's run, which attempt set
+       it. Nothing is drawn into the map from here. */
+    const late_alarm_joins = input.late_alarm_joins ?? [];
+    const alarm_key = input.active_run.recording_key;
+    const late_alarm_lines = whether_temporary_run
+      ? []
+      : late_alarm_joins.flatMap((join) => {
+          if (
+            join.joined_to_recording_key !== alarm_key ||
+            !join.alarm_recording_key
+          ) {
+            return [];
+          }
+          const words = late_alarm_line_words(join.set_at, join.rang_at);
+          return words
+            ? [{ words, alarm_recording_key: join.alarm_recording_key }]
+            : [];
+        });
+    const alarm_that_set_this_run = whether_temporary_run
+      ? undefined
+      : late_alarm_joins.find(
+          (join) => join.alarm_recording_key === alarm_key,
+        );
     run_strip_screen_slice = {
       recording_key: input.active_run.recording_key,
       thing_kind_words: whether_temporary_run ? "" : kind === "story" ? "Story" : kind === "test" ? "Test" : "File",
@@ -601,6 +671,12 @@ export function build_home_bar_run_and_compare_screen_payloads(
       plain_words: null,
       attempt_number_for_thing: meta?.attempt_number_for_thing ?? 0,
       state_word,
+      ...(input.active_run.how_many_later_lines_were_not_kept !== undefined
+        ? {
+            how_many_later_lines_were_not_kept:
+              input.active_run.how_many_later_lines_were_not_kept,
+          }
+        : {}),
       error_message: meta?.outcome === "error" ? meta.outcome_error_message : null,
       previous_attempt_recording_key: at > 0 ? same_thing[at - 1]!.recording_key : null,
       next_attempt_recording_key:
@@ -615,6 +691,10 @@ export function build_home_bar_run_and_compare_screen_payloads(
         ? 0
         : same_thing.reduce((most, a) => Math.max(most, a.attempt_number_for_thing), 0) + 1,
       note_plain_text: meta?.note_plain_text ?? "",
+      ...(late_alarm_lines.length > 0 ? { late_alarm_lines } : {}),
+      ...(alarm_that_set_this_run
+        ? { set_by_words: `set by attempt ${alarm_that_set_this_run.joined_to_attempt_number}` }
+        : {}),
       ...(whether_temporary_run
         ? {
             whether_temporary_run: true,

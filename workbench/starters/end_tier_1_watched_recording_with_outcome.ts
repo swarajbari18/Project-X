@@ -20,6 +20,8 @@ export async function end_tier_1_watched_recording_with_outcome(
     outcome: "finished" | "error" | "stopped";
     error_message?: string;
   },
+  /** Fields the ending carries beside the outcome, such as an alarm's join (DL42, :422). */
+  extra_fields: Record<string, unknown> = {},
 ): Promise<void> {
   await wait_until_no_call_of_this_recording_is_open();
   make_one_line({
@@ -28,7 +30,7 @@ export async function end_tier_1_watched_recording_with_outcome(
     call: "0",
     called_by: "0",
     position: "0",
-    data: make_the_data_of_a_run_that_ended(outcome),
+    data: make_the_data_of_a_run_that_ended(outcome, extra_fields),
   });
   await send_the_held_lines_once_and_close_the_recording(env);
 }
