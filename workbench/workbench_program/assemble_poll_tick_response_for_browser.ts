@@ -163,7 +163,9 @@ export type PollFaultForOneGateRow =
   | "none"
   | "answer_without_the_laptop_time_zone"
   | "send_the_whole_run_as_the_inside"
-  | "resend_the_inside_whole";
+  | "resend_the_inside_whole"
+  | "say_the_log_service_when_only_the_run_store_is_down"
+  | "say_both_when_only_the_log_service_is_down";
 
 let poll_fault_for_the_gate_row: PollFaultForOneGateRow = "none";
 
@@ -474,18 +476,36 @@ export async function assemble_poll_tick_response_for_browser(
     compare,
   });
 
-  /* Each unreachable store names itself. Only the log service down says the log service
-     cannot be reached. Only the place runs are kept down says that. Both down names both. */
+  /* Each unreachable store names itself (screen §3.41). Only the log service down says the log
+     service cannot be reached. Only the place runs are kept down says that. Both down names both. */
+  const THE_LOG_SERVICE_ONLY_DOWN_WORDS =
+    "The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran.";
+  const THE_RUN_STORE_ONLY_DOWN_WORDS =
+    "The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
+  const BOTH_DOWN_WORDS =
+    "The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
   let reachability_message: string | undefined;
-  if (!dev_log_ok && run_store_ok) {
-    reachability_message =
-      "The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran.";
+  if (
+    poll_fault_for_the_gate_row === "say_both_when_only_the_log_service_is_down" &&
+    !dev_log_ok &&
+    run_store_ok
+  ) {
+    /* The gate row's broken version: the log service's outage alone is said with the both-down
+       words, so the sentence names a store that answered. */
+    reachability_message = BOTH_DOWN_WORDS;
+  } else if (
+    poll_fault_for_the_gate_row === "say_the_log_service_when_only_the_run_store_is_down" &&
+    !run_store_ok
+  ) {
+    /* The gate row's broken version: the run store's outage is said with the log service's
+       words, so the sentence names the wrong store (or collapses both into one). */
+    reachability_message = THE_LOG_SERVICE_ONLY_DOWN_WORDS;
+  } else if (!dev_log_ok && run_store_ok) {
+    reachability_message = THE_LOG_SERVICE_ONLY_DOWN_WORDS;
   } else if (!run_store_ok && dev_log_ok) {
-    reachability_message =
-      "The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
+    reachability_message = THE_RUN_STORE_ONLY_DOWN_WORDS;
   } else if (!run_store_ok && !dev_log_ok) {
-    reachability_message =
-      "The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
+    reachability_message = BOTH_DOWN_WORDS;
   }
 
   return {

@@ -5,11 +5,11 @@
  * walks that civil calendar and does not convert through UTC midnight.
  */
 
+/** The three choices above the rows (screen §3.1). A file run is temporary and never a home row. */
 export type HomeRowFilterOnWhiteboard =
   | "what_ran_this_day"
   | "all_stories"
-  | "other_tests"
-  | "files";
+  | "other_tests";
 
 export type HomeDayLineWhenVisibleOnPoll = {
   which_home_row_filter_is_on: HomeRowFilterOnWhiteboard;
@@ -187,7 +187,6 @@ export function parse_home_day_line_when_visible_from_poll_body(
     "what_ran_this_day",
     "all_stories",
     "other_tests",
-    "files",
   ];
   const which_home_row_filter_is_on = allowed.includes(
     filter as HomeRowFilterOnWhiteboard,

@@ -1,4 +1,7 @@
-import { append_tier_1_batch_to_run_store } from "./append_tier_1_batch_to_run_store";
+import {
+  append_tier_1_batch_to_run_store,
+  type WhatTheRunStoreAnswered,
+} from "./append_tier_1_batch_to_run_store";
 import { build_batch_acceptance_response } from "./build_batch_acceptance_response";
 import { enforce_active_profile_for_scratch } from "./enforce_active_profile_for_scratch";
 import {
@@ -36,6 +39,39 @@ function whether_the_gate_fault_saves_the_scratch_key(env: DevLogServiceReceiveE
   return (
     saved_ledger_fault_for_the_gate_row === "keep_the_scratch_key_in_the_ledger" ||
     env.WORKBENCH_GATE_FAULT_FOR_ONE_ROW === "keep_the_scratch_key_in_the_ledger"
+  );
+}
+
+/** The three endings the workbench knows (DL18). Anything else is kept and shows `ending not known`. */
+function whether_the_workbench_knows_the_ending(outcome: unknown): boolean {
+  return outcome === "finished" || outcome === "error" || outcome === "stopped";
+}
+
+/**
+ * One plain line when the ending this delivery carried is the one the run store kept, and its
+ * outcome is none of the three the workbench knows (DL18, RS10). A second ending changes
+ * nothing, so it is not announced again. The message is the workbench's own, not a test's.
+ */
+function say_when_the_kept_ending_is_one_the_workbench_does_not_know(
+  envelope: DevLogBatchEnvelope,
+  append: WhatTheRunStoreAnswered,
+): void {
+  const ending_line = envelope.lines.find(
+    (line) => line.moment === "run ended" || line.moment === "run_ended",
+  );
+  if (!ending_line) {
+    return;
+  }
+  const outcome = (ending_line.data as { outcome?: unknown } | undefined)?.outcome;
+  const stored_outcome = typeof outcome === "string" ? outcome : undefined;
+  if (append.stored_outcome !== stored_outcome) {
+    return;
+  }
+  if (whether_the_workbench_knows_the_ending(outcome)) {
+    return;
+  }
+  console.log(
+    `The program ${envelope.program} ended a run with an outcome that the workbench does not know. The run is kept and shows "ending not known".`,
   );
 }
 
@@ -83,6 +119,7 @@ export async function receive_dev_log_batch_from_watched_worker(
         later_lines_not_kept: append.later_lines_not_kept,
       });
     }
+    say_when_the_kept_ending_is_one_the_workbench_does_not_know(envelope, append);
     return answer;
   }
 

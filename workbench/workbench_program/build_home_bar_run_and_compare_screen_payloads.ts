@@ -11,6 +11,7 @@ import {
 } from "./build_call_tree_layout_from_dev_log_lines";
 import {
   HOME_ROW_MOST_SMALL_TILES,
+  ending_word_for_attempt_outcome,
   thing_kind_for_home_row,
   type HomeAttemptTileForPage,
   type HomeDayLineScreenChrome,
@@ -92,7 +93,7 @@ export type BarOpenedTab = {
   tab_key: string;
   thing_name: string;
   attempt_number_for_thing: number | null;
-  /** "error", "stopped" or "no ending record" once the run has ended another way (§2.18). */
+  /** "error", "stopped", "no ending record" or "ending not known" once the run has ended another way (§2.18). */
   ended_word: string | null;
   scratch_trigger_words: string | null;
 };
@@ -176,7 +177,7 @@ export type RunStripScreenSlice = {
   thing_name: string;
   plain_words: string | null;
   attempt_number_for_thing: number;
-  /** "running", "finished", "error", "stopped" or "no ending record" (§6.1). */
+  /** "running", "finished", "error", "stopped", "no ending record" or "ending not known" (§6.1). */
   state_word: string;
   error_message: string | null;
   previous_attempt_recording_key: string | null;
@@ -268,8 +269,21 @@ const FILTER_CHOICES: Array<{ filter_key: string; words: string }> = [
   { filter_key: "what_ran_this_day", words: "what ran today" },
   { filter_key: "all_stories", words: "all stories" },
   { filter_key: "other_tests", words: "other tests" },
-  { filter_key: "files", words: "files" },
 ];
+
+/**
+ * The fault a gate row switches on to prove its check: the filter line draws the files choice
+ * again, though a file run is temporary and can never show a row. Only a gate row calls this.
+ */
+export type HomeFilterFaultForOneGateRow = "none" | "draw_the_files_choice";
+
+let home_filter_fault_for_one_gate_row: HomeFilterFaultForOneGateRow = "none";
+
+export function switch_the_home_filter_fault_for_one_gate_row(
+  fault: HomeFilterFaultForOneGateRow,
+): void {
+  home_filter_fault_for_one_gate_row = fault;
+}
 
 function home_tile_for_page(
   tile: HomeAttemptTileForPage,
@@ -382,14 +396,19 @@ function home_screen_slice_from(
         : "Nothing ran on this day, and no day has runs yet."
       : null;
   return {
-    filter_choices: FILTER_CHOICES.map((choice) => ({
-      filter_key: choice.filter_key,
-      words:
-        choice.filter_key === "what_ran_this_day" && !home.whether_shown_day_is_today
-          ? "what ran this day"
-          : choice.words,
-      whether_on: choice.filter_key === home.which_home_row_filter_is_on,
-    })),
+    filter_choices: [
+      ...FILTER_CHOICES.map((choice) => ({
+        filter_key: choice.filter_key,
+        words:
+          choice.filter_key === "what_ran_this_day" && !home.whether_shown_day_is_today
+            ? "what ran this day"
+            : choice.words,
+        whether_on: choice.filter_key === home.which_home_row_filter_is_on,
+      })),
+      ...(home_filter_fault_for_one_gate_row === "draw_the_files_choice"
+        ? [{ filter_key: "files", words: "files", whether_on: false }]
+        : []),
+    ],
     shown_day_key: home.calendar_day_key_being_shown,
     today_day_key: home.today_calendar_day_key,
     day_words: home.day_label,
@@ -429,14 +448,14 @@ function running_tab_for(
   };
 }
 
+/**
+ * The bar's and the strip's word for an attempt's ending: null while it runs or when it finished
+ * (§2.18, §6.1). An outcome that is none of the three the workbench knows is kept and shows
+ * `ending not known`; it is never drawn as finished.
+ */
 function ended_word_for(outcome: string | null | undefined): string | null {
-  if (outcome === "error" || outcome === "stopped") {
-    return outcome;
-  }
-  if (outcome === "no_ending_record" || outcome === "no ending record") {
-    return "no ending record";
-  }
-  return null;
+  const word = ending_word_for_attempt_outcome(outcome);
+  return word === "running" || word === "finished" ? null : word;
 }
 
 export function build_home_bar_run_and_compare_screen_payloads(
@@ -527,13 +546,27 @@ export function build_home_bar_run_and_compare_screen_payloads(
     /* A temporary run has no thing: no name, no kind, no attempt number. */
     const thing_name = whether_temporary_run ? "" : (meta?.thing_name ?? input.active_run.recording_key);
     const kind = thing_kind_for_home_row(thing_name);
+    /* The strip's one state word (§6.1). A kept run reads its ending from its attempt row, or
+       from the run's own `run ended` line when no row says it; an ending none of the three is
+       `ending not known`, never finished. A temporary run's word is its own (`running` or
+       `finished`), never a `run ended` word. */
+    const ending_word = ending_word_for_attempt_outcome(
+      meta ? meta.outcome : run.run_outcome,
+    );
+    const state_word = whether_live
+      ? "running"
+      : whether_temporary_run
+        ? "finished"
+        : ending_word === "running"
+          ? "ending not known"
+          : ending_word;
     run_strip_screen_slice = {
       recording_key: input.active_run.recording_key,
       thing_kind_words: whether_temporary_run ? "" : kind === "story" ? "Story" : kind === "test" ? "Test" : "File",
       thing_name,
       plain_words: null,
       attempt_number_for_thing: meta?.attempt_number_for_thing ?? 0,
-      state_word: whether_live ? "running" : ended_word_for(meta?.outcome) ?? "finished",
+      state_word,
       error_message: meta?.outcome === "error" ? meta.outcome_error_message : null,
       previous_attempt_recording_key: at > 0 ? same_thing[at - 1]!.recording_key : null,
       next_attempt_recording_key:

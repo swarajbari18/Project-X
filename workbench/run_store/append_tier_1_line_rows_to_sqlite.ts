@@ -20,6 +20,20 @@ type StorageWithTransaction = {
   transactionSync: (work: () => void) => void;
 };
 
+/**
+ * The fault a gate row switches on to prove T16's check: the second ending replaces the first
+ * in the store. Only a gate row calls this; a real delivery never does.
+ */
+export type RunStoreEndingFaultForOneGateRow = "none" | "keep_the_second_ending";
+
+let run_store_ending_fault_for_one_gate_row: RunStoreEndingFaultForOneGateRow = "none";
+
+export function switch_the_run_store_ending_fault_for_one_gate_row(
+  fault: RunStoreEndingFaultForOneGateRow,
+): void {
+  run_store_ending_fault_for_one_gate_row = fault;
+}
+
 /** One delivery as the run store keeps it: the lines, their places, their values, and where the program hangs. */
 export type Tier1DeliveryForTheRunStore = {
   recording_key: string;
@@ -175,6 +189,20 @@ export function append_tier_1_line_rows_to_sqlite(
     // not kept and are counted.
     const ending_rows = sql.exec(`SELECT data_json FROM lines WHERE moment = 'run ended' LIMIT 1`).toArray();
     if (ending_rows.length > 0) {
+      const second_ending =
+        run_store_ending_fault_for_one_gate_row === "keep_the_second_ending"
+          ? delivery.lines.find((row) => row.moment === "run ended")
+          : undefined;
+      if (second_ending) {
+        // The fault: the second ending replaces the first, so T16 fails by its own words.
+        sql.exec(
+          `UPDATE lines SET data_json = ? WHERE moment = 'run ended'`,
+          JSON.stringify(second_ending.data ?? {}),
+        );
+        const outcome = (second_ending.data as { outcome?: unknown } | undefined)?.outcome;
+        stored_outcome = typeof outcome === "string" ? outcome : undefined;
+        return;
+      }
       run_closed = true;
       try {
         const outcome = (JSON.parse(String(ending_rows[0]!.data_json)) as { outcome?: unknown }).outcome;
@@ -197,6 +225,12 @@ export function append_tier_1_line_rows_to_sqlite(
       whether_the_ending_was_kept = true;
       return true;
     });
+    const kept_ending_row = lines_to_store.find((row) => row.moment === "run ended");
+    if (kept_ending_row) {
+      // What the store kept, so the log service can say when the kept ending's outcome is unknown.
+      const outcome = (kept_ending_row.data as { outcome?: unknown } | undefined)?.outcome;
+      stored_outcome = typeof outcome === "string" ? outcome : undefined;
+    }
     const existing = load_existing_rows_with_display(sql);
     const existing_keys = new Set(existing.map(row_identity_key));
     // A line sent twice in one delivery is stored once too (RS6).

@@ -22,7 +22,7 @@ export const HOME_ROW_MOST_SMALL_TILES = 6;
 export type HomeAttemptTileForPage = {
   recording_key: string;
   attempt_number_for_thing: number;
-  /** "error", "stopped" or "no ending record"; null when it finished or is running (§3.27). */
+  /** "error", "stopped", "no ending record" or "ending not known"; null when it finished or is running (§3.27). */
   outcome_word: string | null;
   whether_running: boolean;
   whether_note_exists: boolean;
@@ -81,9 +81,6 @@ function thing_matches_filter(
   filter: HomeRowFilterOnWhiteboard,
 ): boolean {
   const kind = thing_kind_for_home_row(thing_name);
-  if (filter === "files") {
-    return kind === "file";
-  }
   if (filter === "other_tests") {
     return kind === "test";
   }
@@ -93,16 +90,79 @@ function thing_matches_filter(
   return true;
 }
 
+/**
+ * The fault a gate row switches on to prove its check: a tile drawn as the old code drew it,
+ * either calling an unknown ending finished or ending a run that has no ending line. Only a
+ * gate row calls this; a real poll never does.
+ */
+export type EndingWordFaultForOneGateRow =
+  | "none"
+  | "unknown_shows_finished"
+  | "no_ending_line_ends_the_run";
+
+let ending_word_fault_for_one_gate_row: EndingWordFaultForOneGateRow = "none";
+
+export function switch_the_ending_word_fault_for_one_gate_row(
+  fault: EndingWordFaultForOneGateRow,
+): void {
+  ending_word_fault_for_one_gate_row = fault;
+}
+
+/**
+ * The one word for an attempt's ending (DL18, screen §3.27 and §6.1). `running` while no
+ * `run ended` line has come. `finished`, `error` or `stopped` from that line's outcome.
+ * `no ending record` when nothing of the run was kept. Any other outcome is kept and ends the
+ * run, and shows `ending not known`: it is never called finished.
+ */
+export type EndingWordForAttempt =
+  | "running"
+  | "finished"
+  | "error"
+  | "stopped"
+  | "no ending record"
+  | "ending not known";
+
+export function ending_word_for_attempt_outcome(
+  outcome: string | null | undefined,
+): EndingWordForAttempt {
+  if (outcome === null || outcome === undefined) {
+    return "running";
+  }
+  if (outcome === "finished") {
+    return "finished";
+  }
+  if (outcome === "error") {
+    return "error";
+  }
+  if (outcome === "stopped") {
+    return "stopped";
+  }
+  if (outcome === "no_ending_record" || outcome === "no ending record") {
+    return "no ending record";
+  }
+  return "ending not known";
+}
+
 function tile_from_catalog_row(
   attempt: ForeverKeptAttemptRowFromCatalog,
 ): HomeAttemptTileForPage {
-  const outcome = attempt.outcome;
-  const whether_running = outcome === null;
-  let outcome_word: string | null = null;
-  if (outcome === "error" || outcome === "stopped") {
-    outcome_word = outcome;
-  } else if (outcome === "no_ending_record" || outcome === "no ending record") {
-    outcome_word = "no ending record";
+  const ending_word = ending_word_for_attempt_outcome(attempt.outcome);
+  let whether_running = ending_word === "running";
+  let outcome_word: string | null =
+    ending_word === "running" || ending_word === "finished" ? null : ending_word;
+  if (
+    ending_word_fault_for_one_gate_row === "unknown_shows_finished" &&
+    ending_word === "ending not known"
+  ) {
+    // The fault: an unknown ending drawn as a finished one.
+    outcome_word = null;
+  } else if (
+    ending_word_fault_for_one_gate_row === "no_ending_line_ends_the_run" &&
+    ending_word === "running"
+  ) {
+    // The fault: a run with no ending line drawn as ended.
+    whether_running = false;
+    outcome_word = "finished";
   }
   return {
     recording_key: attempt.recording_key,

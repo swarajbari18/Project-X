@@ -754,7 +754,8 @@ button.day:hover {
 /* A run that did not finish: the word plus a heavier border. A running one: a dashed border plus the word (§3.26–27). */
 .attempt-tile.is-error,
 .attempt-tile.is-stopped,
-.attempt-tile.is-no-ending-record {
+.attempt-tile.is-no-ending-record,
+.attempt-tile.is-ending-not-known {
   border: 2.5px solid #111 !important;
 }
 

@@ -58,12 +58,15 @@ function outcome_class(tile: HomeTileForPage): string {
   if (tile.whether_running) {
     return "is-running";
   }
-  const word = tile.outcome_word ?? "finished";
+  const word = tile.outcome_word;
   if (word === "error") {
     return "is-error";
   }
   if (word === "stopped") {
     return "is-stopped";
+  }
+  if (word === "ending not known") {
+    return "is-ending-not-known";
   }
   if (word === "no ending record" || word === "no_ending_record") {
     return "is-no-ending-record";
@@ -76,7 +79,7 @@ function outcome_word_html(tile: HomeTileForPage): string {
     return `<span class="state-word">running</span>`;
   }
   const word = tile.outcome_word;
-  if (!word || word === "finished") {
+  if (!word) {
     return "";
   }
   return `<span class="state-word is-outlined">${escape_html(word === "no_ending_record" ? "no ending record" : word)}</span>`;
