@@ -8,10 +8,11 @@
  *   LW12  Before any story has run, Home has no row whose thing name is the story id.
  *   LW10  `npm run registrar-story -- --workbench-port <port>` twice: both exit 0, Home holds one
  *         row for the story with attempts 1 and 2 and two recording keys. Each attempt's map holds
- *         handle_registrar_watched_request, accept_situation_write and one function of each of
- *         write_checks, situation_save, save_path_freshness and notice_delivery. Both attempts are
- *         finished: the Home tile is not running and shows no ending word, and the `run ended`
- *         line carries data.outcome "finished".
+ *         handle_registrar_watched_request, accept_situation_write, one function of each of
+ *         write_checks, situation_save and save_path_freshness, and the step that stores the owed
+ *         notice and sets the alarm; the alarm's joined run holds the notice_delivery functions.
+ *         Both attempts are finished: the Home tile is not running and shows no ending word, and
+ *         the `run ended` line carries data.outcome "finished".
  *   LW11  For each attempt, the line with the highest display_line_number is `run ended`.
  *   the merged-call count: no call id holds two function_went_in lines.
  *   LW13  With the registrar stopped, `npm run registrar-story` exits 1 and the attempt ends as
@@ -73,15 +74,19 @@ import { REPOSITORY_ROOT_ABSOLUTE } from "./start_the_private_programs_around_a_
 const BLOOM_WRITE_STORY_ID = "bloom_write_story_checks_save_freshness_then_starts_delivery";
 
 /** LW10: the map of each attempt must hold these functions by name. */
-const FUNCTIONS_THE_MAP_MUST_HOLD = ["handle_registrar_watched_request", "accept_situation_write"] as const;
+const FUNCTIONS_THE_MAP_MUST_HOLD = [
+  "handle_registrar_watched_request",
+  "accept_situation_write",
+  // The step that stores the owed notice and sets the alarm, as the registrar's code names it.
+  "build_and_write_pending_notice_rows",
+  "arm_retry_alarm",
+] as const;
 
 /** LW10: at least one function declared in each of these registrar folders must be in the map. */
-const FOLDERS_THAT_MUST_EACH_SHOW_ONE_FUNCTION = [
-  "write_checks",
-  "situation_save",
-  "save_path_freshness",
-  "notice_delivery",
-] as const;
+const FOLDERS_THAT_MUST_EACH_SHOW_ONE_FUNCTION = ["write_checks", "situation_save", "save_path_freshness"] as const;
+
+/** LW10: the alarm's joined run must hold the functions of this folder. */
+const THE_ALARM_RUN_FOLDER = "notice_delivery" as const;
 
 /** One story run gets this long before its process group is stopped and the row fails. */
 const MILLISECONDS_BEFORE_A_STORY_RUN_GIVES_UP = 120_000;
@@ -437,14 +442,59 @@ async function run_row_lw10_one_attempt_draws_the_registrar_functions_and_is_fin
       : `Home never showed ${attempt.recording_key} as not running within 10 seconds${last_problem ? `; last poll problem: ${last_problem}` : ""}.`,
   );
 
+  /* LW10: the alarm the attempt set rings afterwards in its own kept run. The product's route to
+     that run is the alarm line on the finished attempt's strip; the join fields are on the alarm
+     run's `run ended`. */
+  const alarm_line = await wait_for_something_to_appear(async () => {
+    const fresh = await poll_the_run_tab_for_one_attempt(world, attempt.recording_key);
+    return (fresh.strip?.late_alarm_lines ?? [])[0];
+  });
+  let alarm_run_holds_notice_delivery = false;
+  let alarm_join_names_the_attempt = false;
+  if (alarm_line === undefined) {
+    seen_lines.push(
+      `The alarm line never appeared on the strip of ${attempt.recording_key} within 10 seconds, so the alarm's joined run was not read.`,
+    );
+  } else {
+    seen_lines.push(`Alarm line on ${attempt.recording_key}: ${JSON.stringify(alarm_line.words)}; it opens ${alarm_line.alarm_recording_key}`);
+    let alarm_read: RunTabAnswer | undefined;
+    const alarm_ending = await wait_for_something_to_appear(async () => {
+      const one = await poll_the_run_tab_for_one_attempt(world, alarm_line.alarm_recording_key);
+      const ending = one.lines.find((line) => String(line.moment ?? "") === "run ended");
+      if (ending === undefined) {
+        return undefined;
+      }
+      alarm_read = one;
+      return ending;
+    });
+    const notice_delivery_names = list_function_names_declared_in_registrar_folder(THE_ALARM_RUN_FOLDER);
+    const notice_delivery_shown = [
+      ...new Set(
+        (alarm_read?.map?.layout.boxes ?? [])
+          .filter((box) => box_shows_a_function_of_folder(box, THE_ALARM_RUN_FOLDER, notice_delivery_names))
+          .map((box) => box.function_name),
+      ),
+    ];
+    alarm_run_holds_notice_delivery = notice_delivery_shown.length > 0;
+    const join = alarm_ending === undefined ? null : data_of_line(alarm_ending);
+    alarm_join_names_the_attempt = String(join?.joined_to_recording_key ?? "") === attempt.recording_key;
+    seen_lines.push(
+      alarm_ending === undefined
+        ? `The alarm's kept run ${alarm_line.alarm_recording_key} never showed a run ended line within 10 seconds.`
+        : `The alarm's kept run ${alarm_line.alarm_recording_key} ended; its map shows from ${THE_ALARM_RUN_FOLDER}/: ${notice_delivery_shown.join(", ") || "none"}; its run ended joins to ${JSON.stringify(join?.joined_to_recording_key)} as attempt ${JSON.stringify(join?.joined_to_attempt_number)}`,
+    );
+  }
+
   return {
-    row_in_words: `LW10 attempt ${attempt.attempt_number_for_thing}: the map holds handle_registrar_watched_request, accept_situation_write and one function of each of write_checks, situation_save, save_path_freshness and notice_delivery; the attempt is finished`,
+    row_in_words: `LW10 attempt ${attempt.attempt_number_for_thing}: the map holds handle_registrar_watched_request, accept_situation_write, one function of each of write_checks, situation_save and save_path_freshness, and the step that stores the owed notice and sets the alarm; the alarm's joined run holds the notice_delivery functions; the attempt is finished`,
     passed:
       missing.length === 0 &&
       tile !== undefined &&
       tile.outcome_word === null &&
       run_ended_lines.length > 0 &&
-      data_outcomes.every((outcome) => outcome === "finished"),
+      data_outcomes.every((outcome) => outcome === "finished") &&
+      alarm_run_holds_notice_delivery &&
+      alarm_join_names_the_attempt,
     seen_lines,
   };
 }
@@ -1073,7 +1123,7 @@ export async function run_the_l1_rows_for_stories_on_home(world: CurlTabWorld): 
       attempt
         ? await run_row_lw10_one_attempt_draws_the_registrar_functions_and_is_finished(world, attempt)
         : {
-            row_in_words: `LW10 attempt ${expected_attempt}: the map holds the registrar functions and the attempt is finished`,
+            row_in_words: `LW10 attempt ${expected_attempt}: the map holds the registrar functions, the alarm's joined run holds the notice_delivery functions, and the attempt is finished`,
             passed: false,
             seen_lines: [`Attempt ${expected_attempt} never appeared on Home, so its run tab could not be read.`],
           },

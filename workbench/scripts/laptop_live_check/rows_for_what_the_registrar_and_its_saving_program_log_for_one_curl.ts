@@ -22,7 +22,13 @@ import {
 } from "./small_helpers_for_live_rows";
 
 const REGISTRAR_ROOT_ABSOLUTE = path.join(REPOSITORY_ROOT_ABSOLUTE, "situation_registrar");
-const FOLDERS_THAT_MUST_EACH_SHOW_ONE_FUNCTION = ["write_checks", "situation_save", "save_path_freshness", "notice_delivery"] as const;
+const FOLDERS_THAT_MUST_EACH_SHOW_ONE_FUNCTION = ["write_checks", "situation_save", "save_path_freshness"] as const;
+/**
+ * LW5: the step that stores the owed notice and sets the alarm, as the registrar's code names it:
+ * `build_and_write_pending_notice_rows` writes the pending-notice rows, and `arm_retry_alarm`
+ * sets the object's alarm for the wake that drains them.
+ */
+const THE_OWED_NOTICE_AND_ALARM_STEP_FUNCTION_NAMES = ["build_and_write_pending_notice_rows", "arm_retry_alarm"] as const;
 const READ_THROUGH_THE_PROBE = "seen through the probe; row not yet run as written";
 
 /** Names of the functions declared in the product files of one registrar folder, read from the original sources. */
@@ -65,7 +71,7 @@ export async function run_row_the_scratch_lines_include_went_in_for_the_registra
   read_lines: LineReader;
 }): Promise<LiveRowResult> {
   const row_in_words =
-    "The scratch lines hold function_went_in for handle_registrar_watched_request, accept_situation_write and at least one function from each of write_checks, situation_save, save_path_freshness and notice_delivery";
+    "The scratch lines hold function_went_in for handle_registrar_watched_request, accept_situation_write, at least one function from each of write_checks, situation_save and save_path_freshness, and the step that stores the owed notice and sets the alarm (build_and_write_pending_notice_rows, arm_retry_alarm)";
   const seen_lines: string[] = [];
   const names_by_folder = Object.fromEntries(
     FOLDERS_THAT_MUST_EACH_SHOW_ONE_FUNCTION.map((folder) => [folder, list_function_names_declared_in_registrar_folder(folder)]),
@@ -77,7 +83,7 @@ export async function run_row_the_scratch_lines_include_went_in_for_the_registra
   const missing_for = (lines: LineAsStoredByTheDevLogService[]): string[] => {
     const went_in = names_of_functions_that_went_in(lines);
     const missing: string[] = [];
-    for (const required of ["handle_registrar_watched_request", "accept_situation_write"]) {
+    for (const required of ["handle_registrar_watched_request", "accept_situation_write", ...THE_OWED_NOTICE_AND_ALARM_STEP_FUNCTION_NAMES]) {
       if (!went_in.has(required)) {
         missing.push(required);
       }
@@ -103,6 +109,10 @@ export async function run_row_the_scratch_lines_include_went_in_for_the_registra
       seen_lines.push(`From ${folder}/: ${shown.join(", ")}`);
     }
   }
+  // LW5 also reads the alarm's own run joined to this one; this script cannot open it.
+  seen_lines.push(
+    "The alarm's joined run is not reachable from this script: it reads scratch lines through the tee probe (tier 2 lines by scratch key), and the alarm line that opens the joined run is drawn on the finished attempt's run tab strip, which this script does not open.",
+  );
   return { row_in_words, passed: found !== undefined, seen_lines, how_it_was_read: READ_THROUGH_THE_PROBE };
 }
 
