@@ -119,8 +119,9 @@ function import_clause_for_a_named_export(name: string, specifier: string): stri
  *   `workbench.toml` names a story door file, it adds to the entry copy an adapter export
  *   named `RegistrarStoryEntrypoint` that extends the door's class and restores the recording
  *   from the wire the workbench sends; the door is never passed through the product-export wrap.
- * - It writes the settings of the active profile as one literal object, and hands the copy its
- *   place table and build id.
+ * - It writes the settings of the active profile as one literal object, hands the copy its
+ *   place table and build id, and hands the two limits (`maximum_loop_iterations_logged_per_loop`
+ *   and `maximum_moment_lines_per_watched_call`) down to `keep_within_the_limits`.
  */
 export function wrap_what_the_entry_file_exports(
   marked_entry_text: string,
@@ -313,6 +314,9 @@ export function wrap_what_the_entry_file_exports(
     `import { remember_the_places_and_build_of_this_program } from "${import_specifier_for_runtime_file("make_one_line", options.entry_relative_path, options.consumer_root_absolute)}";\n`,
   );
   runtime_import_lines.push(
+    `import { remember_the_limits_of_this_program } from "${import_specifier_for_runtime_file("keep_within_the_limits", options.entry_relative_path, options.consumer_root_absolute)}";\n`,
+  );
+  runtime_import_lines.push(
     `import { remember_the_code_record_of_this_program } from "${import_specifier_for_runtime_file("keep_the_code_record_of_this_program", options.entry_relative_path, options.consumer_root_absolute)}";\n`,
   );
   runtime_import_lines.push(
@@ -323,7 +327,8 @@ export function wrap_what_the_entry_file_exports(
   );
   runtime_import_lines.push(
     `remember_the_places_and_build_of_this_program(THE_PLACES_OF_THIS_BUILD, THE_BUILD_ID, THE_PART_OF_THIS_BUILD);\n` +
-      `remember_the_code_record_of_this_program(THE_CODE_RECORD_OF_THIS_BUILD);\n`,
+      `remember_the_code_record_of_this_program(THE_CODE_RECORD_OF_THIS_BUILD);\n` +
+      `remember_the_limits_of_this_program({ maximum_loop_iterations_logged_per_loop: ${JSON.stringify(options.settings.maximum_loop_iterations_logged_per_loop)}, maximum_moment_lines_per_watched_call: ${JSON.stringify(options.settings.maximum_moment_lines_per_watched_call)} });\n`,
   );
 
   return `${runtime_import_lines.join("")}${extra_imports.join("")}${statements.join("\n")}\n`;

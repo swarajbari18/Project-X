@@ -20,6 +20,7 @@ import {
   push_dev_log_batch_in_deliveries_and_say_which_lines_were_accepted,
   type DevLogServiceBindingEnv,
 } from "./push_dev_log_batch_to_dev_log_service";
+import { decide_what_happens_to_a_line_made_now } from "./keep_within_the_limits";
 
 export { cut_a_value_text_into_pieces_that_fit };
 import type {
@@ -97,6 +98,9 @@ export function remember_how_a_late_line_is_sent(
  * Holds one line. After the recording closed: a tier 1 line is dropped without a throw (the
  * story's last line must stay the last); a tier 2 line is held and sent by its own flush handed
  * to `waitUntil`, and is dropped when the platform no longer accepts that.
+ *
+ * Every line first meets the limits of its call (DL29): a line inside a round over the limit,
+ * or a line of a call over its line limit, is not recorded.
  */
 export function append_dev_log_line_row(row: DevLogLineRow): void {
   const buffer = getBuffer();
@@ -104,6 +108,9 @@ export function append_dev_log_line_row(row: DevLogLineRow): void {
     return;
   }
   buffer.lines_made += 1;
+  if (decide_what_happens_to_a_line_made_now(row) === "not_recorded") {
+    return;
+  }
   if (!buffer.closed) {
     buffer.lines.push(row);
     buffer.lines_added_while_open += 1;

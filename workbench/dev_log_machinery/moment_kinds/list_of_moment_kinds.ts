@@ -11,6 +11,18 @@ import { mark_a_getter_that_was_read } from "./getter_read/mark_this_kind_in_sou
 import { mark_a_setter_that_was_written } from "./setter_write/mark_this_kind_in_source";
 import { mark_a_field_that_changed } from "./field_changed/mark_this_kind_in_source";
 import { mark_a_local_that_changed } from "./local_changed/mark_this_kind_in_source";
+import { mark_a_branch_that_was_taken } from "./branch_taken/mark_this_kind_in_source";
+import { mark_a_loop_that_repeated } from "./loop_iteration/mark_this_kind_in_source";
+import { mark_a_loop_that_ended } from "./loop_ended/mark_this_kind_in_source";
+import { mark_a_wait_that_suspended } from "./await_suspended/mark_this_kind_in_source";
+import { mark_a_wait_that_resumed } from "./await_resumed/mark_this_kind_in_source";
+import { mark_a_yield_that_suspended } from "./yield_suspended/mark_this_kind_in_source";
+import { mark_a_yield_that_resumed } from "./yield_resumed/mark_this_kind_in_source";
+import { mark_a_throw } from "./threw/mark_this_kind_in_source";
+import { mark_a_catch_that_caught } from "./caught/mark_this_kind_in_source";
+import { mark_a_finally_that_ran } from "./finally_ran/mark_this_kind_in_source";
+import { mark_a_round_that_was_capped } from "./loop_iteration_capped/mark_this_kind_in_source";
+import { mark_a_moment_that_was_capped } from "./moment_cap_reached/mark_this_kind_in_source";
 
 /**
  * The only list of moment kinds (DL41). Each entry says how deep a view must be to draw it, the
@@ -99,6 +111,90 @@ export const LIST_OF_MOMENT_KINDS: readonly MomentKindEntry[] = [
     words_for_the_screen: "local changed",
     what_it_does_to_a_call: "neither",
     mark_this_kind_in_source: mark_a_local_that_changed,
+  },
+  {
+    moment_kind: "branch_taken",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "branch taken",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_branch_that_was_taken,
+  },
+  {
+    moment_kind: "loop_iteration",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "round",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_loop_that_repeated,
+  },
+  {
+    moment_kind: "loop_ended",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "loop ended",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_loop_that_ended,
+  },
+  {
+    moment_kind: "await_suspended",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "waited",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_wait_that_suspended,
+  },
+  {
+    moment_kind: "await_resumed",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "wait answered",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_wait_that_resumed,
+  },
+  {
+    moment_kind: "yield_suspended",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "gave out",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_yield_that_suspended,
+  },
+  {
+    moment_kind: "yield_resumed",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "came back",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_yield_that_resumed,
+  },
+  {
+    moment_kind: "threw",
+    least_view_depth_that_draws_it: "detail_1",
+    words_for_the_screen: "threw",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_throw,
+  },
+  {
+    moment_kind: "caught",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "caught",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_catch_that_caught,
+  },
+  {
+    moment_kind: "finally_ran",
+    least_view_depth_that_draws_it: "detail_2",
+    words_for_the_screen: "finally ran",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_finally_that_ran,
+  },
+  {
+    moment_kind: "loop_iteration_capped",
+    least_view_depth_that_draws_it: "detail_1",
+    words_for_the_screen: "rounds capped",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_round_that_was_capped,
+  },
+  {
+    moment_kind: "moment_cap_reached",
+    least_view_depth_that_draws_it: "detail_1",
+    words_for_the_screen: "limit reached",
+    what_it_does_to_a_call: "neither",
+    mark_this_kind_in_source: mark_a_moment_that_was_capped,
   },
 ];
 
