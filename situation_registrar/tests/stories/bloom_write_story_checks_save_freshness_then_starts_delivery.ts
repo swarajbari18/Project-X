@@ -10,8 +10,6 @@
  * whiteboard-visible evidence is the tier-1 run plus outer_chain / tip / drain.
  */
 
-import { runInDurableObject } from "cloudflare:test";
-
 import { begin_tier_1_watched_recording_for_thing } from "../../../workbench/starters/begin_tier_1_watched_recording_for_thing";
 import { end_tier_1_watched_recording_with_outcome } from "../../../workbench/starters/end_tier_1_watched_recording_with_outcome";
 import { load_fresh_bloom_and_bob_for_gate_and_stories } from "../../../simulated_businesses/fixture/load_fresh_bloom_and_bob_for_gate_and_stories";
@@ -101,35 +99,26 @@ function headers_for_a_store_object_request(
 }
 
 /**
- * This Vitest pool hands a Durable Object its id rebuilt from the id string, so
+ * The Vitest pool hands a Durable Object its id rebuilt from the id string, so
  * `state.id.name` is empty at the object even when the stub was made with the
  * create-door name; `getByName` answers the same empty name. The object-name
- * check is law, so the story puts the create-door name on each object’s own
- * state once, before the product path runs. Its storage, its env, and the
- * product code that answers stay the real ones.
+ * check is law, so the Vitest spec supplies this patch to put the create-door
+ * name on each object’s own state once, before the product path runs. A plain
+ * Wrangler Worker passes no patch and runs with the real `state.id.name`.
+ * Its storage, its env, and the product code that answers stay the real ones.
  */
-async function give_the_object_its_create_door_name(
+export type GiveTheObjectItsCreateDoorName = (
   stub: DurableObjectStub,
   object_name: string,
-): Promise<void> {
-  await runInDurableObject(stub, (_instance, state) => {
-    if (state.id.name === object_name) {
-      return;
-    }
-    const original_id = state.id;
-    Object.defineProperty(state, "id", {
-      value: {
-        name: object_name,
-        toString: () => original_id.toString(),
-        equals: (other: DurableObjectId) => original_id.equals(other),
-      },
-      configurable: true,
-    });
-  });
-}
+) => Promise<void>;
+
+export type BloomWriteStoryOptions = {
+  give_the_object_its_create_door_name?: GiveTheObjectItsCreateDoorName;
+};
 
 export async function run_bloom_write_story_checks_save_freshness_then_starts_delivery(
   env: BloomWriteStoryEnv,
+  options: BloomWriteStoryOptions = {},
 ): Promise<BloomWriteStoryResult> {
   const shops = load_fresh_bloom_and_bob_for_gate_and_stories();
   if (
@@ -191,18 +180,20 @@ export async function run_bloom_write_story_checks_save_freshness_then_starts_de
         const register_object = env.BUSINESS_REGISTER_STORE.get(
           env.BUSINESS_REGISTER_STORE.idFromName(created_register.value.object_name),
         );
-        await give_the_object_its_create_door_name(
-          situation_object,
-          created_situation.value.object_name,
-        );
-        await give_the_object_its_create_door_name(
-          person_file_object,
-          created_person_file.value.object_name,
-        );
-        await give_the_object_its_create_door_name(
-          register_object,
-          created_register.value.object_name,
-        );
+        if (options.give_the_object_its_create_door_name !== undefined) {
+          await options.give_the_object_its_create_door_name(
+            situation_object,
+            created_situation.value.object_name,
+          );
+          await options.give_the_object_its_create_door_name(
+            person_file_object,
+            created_person_file.value.object_name,
+          );
+          await options.give_the_object_its_create_door_name(
+            register_object,
+            created_register.value.object_name,
+          );
+        }
 
         const raw_write = build_fixture_situation_write_body({
           situation_id: BLOOM_SITUATION_ID,
