@@ -188,12 +188,20 @@ export type RunStripScreenSlice = {
   /** The number "Run with this input" would make (§12.4). */
   next_attempt_number_for_thing: number;
   note_plain_text: string;
+  /** True for a temporary run (a striped scratch tab): it has no thing, attempt, notes or compare. */
+  whether_temporary_run?: boolean;
+  /** What started a temporary run, in words; null when nothing says, and the strip then says "unknown trigger". */
+  scratch_trigger_words?: string | null;
+  /** True when an open temporary run's whole record from 0 has no lines and the log service is reachable. */
+  whether_temporary_run_lines_are_gone?: boolean;
 };
 
 export type RunMapLayoutSlice = {
   recording_key: string;
   whether_run_is_live: boolean;
   layout: CallTreeLayoutModel;
+  /** True for a temporary run: its input card has no editor and no "Run with this input". */
+  whether_temporary_run?: boolean;
 };
 
 export type CompareFlipScreenSlice = {
@@ -234,7 +242,10 @@ export type ScreenPayloadBuildInput = {
   running_attempts: readonly AttemptFromCatalogForScreens[];
   active_run?: {
     recording_key: string;
+    /** Left out means a kept run. A temporary run is drawn as a map and walk but has no thing or attempt. */
+    which_watched_recording_tier?: "tier_1" | "tier_2";
     lines: readonly DevLogLineForLayout[];
+    whether_temporary_run_lines_are_gone?: boolean;
   };
   compare?: {
     list_of_recording_keys_in_flip_order: string[];
@@ -480,9 +491,20 @@ export function build_home_bar_run_and_compare_screen_payloads(
   let run_strip_screen_slice: RunStripScreenSlice | undefined;
   let run_map_layout_slice: RunMapLayoutSlice | undefined;
   if (input.active_run && input.which_screen_is_visible === "run_tab") {
-    const meta = attempt_by_key.get(input.active_run.recording_key);
+    const whether_temporary_run = input.active_run.which_watched_recording_tier === "tier_2";
+    const whether_temporary_run_lines_are_gone =
+      whether_temporary_run && input.active_run.whether_temporary_run_lines_are_gone === true;
+    const meta = whether_temporary_run ? undefined : attempt_by_key.get(input.active_run.recording_key);
     const run = read_recorded_run_from_dev_log_lines(input.active_run.lines);
-    const whether_live = meta ? meta.outcome === null : !run.whether_run_ended;
+    /* A kept run is live until it ends. A temporary run has no ending record, so it is live while
+       any of its calls is still open. A temporary run whose lines are gone is not live. */
+    const whether_live = whether_temporary_run_lines_are_gone
+      ? false
+      : whether_temporary_run
+        ? run.calls_in_tree_order.length === 0 || run.calls_in_tree_order.some((call) => call.ended_step_index === null)
+        : meta
+          ? meta.outcome === null
+          : !run.whether_run_ended;
     const layout = build_run_map_layout_from_recorded_run(run, { whether_live });
     const same_thing = meta
       ? input.all_attempts
@@ -492,11 +514,12 @@ export function build_home_bar_run_and_compare_screen_payloads(
     const at = meta
       ? same_thing.findIndex((a) => a.recording_key === meta.recording_key)
       : -1;
-    const thing_name = meta?.thing_name ?? input.active_run.recording_key;
+    /* A temporary run has no thing: no name, no kind, no attempt number. */
+    const thing_name = whether_temporary_run ? "" : (meta?.thing_name ?? input.active_run.recording_key);
     const kind = thing_kind_for_home_row(thing_name);
     run_strip_screen_slice = {
       recording_key: input.active_run.recording_key,
-      thing_kind_words: kind === "story" ? "Story" : kind === "test" ? "Test" : "File",
+      thing_kind_words: whether_temporary_run ? "" : kind === "story" ? "Story" : kind === "test" ? "Test" : "File",
       thing_name,
       plain_words: null,
       attempt_number_for_thing: meta?.attempt_number_for_thing ?? 0,
@@ -511,14 +534,18 @@ export function build_home_bar_run_and_compare_screen_payloads(
           : null,
       total_walk_step_count: layout.steps.length,
       calendar_day_key_of_attempt: meta ? calendar_day_key_from_instant(meta.started_at) : "",
-      next_attempt_number_for_thing:
-        same_thing.reduce((most, a) => Math.max(most, a.attempt_number_for_thing), 0) + 1,
+      next_attempt_number_for_thing: whether_temporary_run
+        ? 0
+        : same_thing.reduce((most, a) => Math.max(most, a.attempt_number_for_thing), 0) + 1,
       note_plain_text: meta?.note_plain_text ?? "",
+      ...(whether_temporary_run ? { whether_temporary_run: true, scratch_trigger_words: null } : {}),
+      ...(whether_temporary_run_lines_are_gone ? { whether_temporary_run_lines_are_gone: true } : {}),
     };
     run_map_layout_slice = {
       recording_key: input.active_run.recording_key,
       whether_run_is_live: whether_live,
       layout,
+      ...(whether_temporary_run ? { whether_temporary_run: true } : {}),
     };
   }
 

@@ -1,7 +1,7 @@
 import {
   calendar_day_key_from_instant,
   calendar_month_key_from_day_key,
-  utc_calendar_day_key_for_today,
+  laptop_local_calendar_day_key_for_today,
   words_for_calendar_day_key,
   words_for_calendar_day_key_without_year,
   type HomeDayLineWhenVisibleOnPoll,
@@ -202,7 +202,7 @@ export function filter_home_rows_for_shown_calendar_day_and_row_filter(
   attempts: readonly ForeverKeptAttemptRowFromCatalog[],
   day_line: HomeDayLineWhenVisibleOnPoll,
 ): HomeDayLineScreenChrome {
-  const today = utc_calendar_day_key_for_today();
+  const today = laptop_local_calendar_day_key_for_today();
   const shown = day_line.calendar_day_key_being_shown;
   const whether_shown_day_is_today = shown === today;
   const words = words_for_calendar_day_key(shown);
