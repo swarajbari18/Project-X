@@ -14,8 +14,20 @@ name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
 [[durable_objects.bindings]]
-name = "SITUATION"
-class_name = "SituationDurableObject"
+name = "SITUATION_STORE"
+class_name = "SituationStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "PERSON_FILE_STORE"
+class_name = "PersonFileStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "ADDRESS_ENTRY_STORE"
+class_name = "AddressEntryStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "BUSINESS_REGISTER_STORE"
+class_name = "BusinessRegisterStoreDurableObject"
 
 [[migrations]]
 tag = "v1-registrar-stories"
@@ -25,8 +37,12 @@ new_sqlite_classes = [
 ]
 
 [[migrations]]
-tag = "v1-registrar-stories-situation"
-new_classes = ["SituationDurableObject"]
+tag = "v2-four-sqlite-stores"
+new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObject", "AddressEntryStoreDurableObject", "BusinessRegisterStoreDurableObject" ]
+
+[vars]
+TEND_SHOP = "bloom"
+TEND_AUTHOR = "conversation_manager"
 
 [[services]]
 binding = "WORKBENCH_PROGRAM"

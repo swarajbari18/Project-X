@@ -14,7 +14,13 @@ import workbench_program from "../../../workbench/workbench_program/serve_workbe
 export { Tier1RunStoreDurableObject } from "../../../workbench/run_store/tier_1_run_store_durable_object";
 export { WorkbenchHomeCatalogDurableObject } from "../../../workbench/workbench_program/workbench_home_catalog_durable_object";
 export { ReceiveDevLogLines } from "../../../workbench/dev_log_service/serve_dev_log_service_worker";
-export { SituationDurableObject } from "../../situation_durable_object";
+export {
+  AddressEntryStoreDurableObject,
+  BusinessRegisterStoreDurableObject,
+  PersonFileStoreDurableObject,
+  SituationDurableObject,
+  SituationStoreDurableObject,
+} from "../../situation_durable_object";
 
 type StoryEnv = {
   whether_scratch_watches_are_allowed?: boolean;
@@ -22,7 +28,12 @@ type StoryEnv = {
   RUN_STORE: DurableObjectNamespace;
   WORKBENCH_HOME_CATALOG: DurableObjectNamespace;
   WORKBENCH_PROGRAM: { fetch: typeof fetch };
-  SITUATION: DurableObjectNamespace;
+  SITUATION_STORE: DurableObjectNamespace;
+  PERSON_FILE_STORE: DurableObjectNamespace;
+  ADDRESS_ENTRY_STORE: DurableObjectNamespace;
+  BUSINESS_REGISTER_STORE: DurableObjectNamespace;
+  TEND_SHOP: string;
+  TEND_AUTHOR: string;
 };
 
 const settings_for_the_registrar_stories: RecordingSettingsInTheCopy = {
