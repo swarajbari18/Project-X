@@ -8,7 +8,7 @@ metadata:
 
 Swaraj, 1 December 2026: when asking for a maker / implementation prompt (from `implementation_prompt_template.md`), the deliverable is **always the copy-paste block in the chat**. He does **not** want files created for this. A prior agent wrote `implementation_prompt_piece_06.md` under the spec folder; he deleted it without copying and corrected the rule.
 
-**Why the mistake happened:** `feedback_handoff_prompts.md` still says a saved file is *optional* — the agent treated optional as helpful and mirrored an earlier repo path pattern (`implementation_prompt_piece_06.md` already existed from a prior session). That contradicts Swaraj’s habit: he copies from chat, not from disk (`feedback_he_has_read_nothing.md`).
+**Why the mistake happened:** the handoff rules called a saved file *optional* — the agent treated optional as helpful and mirrored an earlier repo path pattern (`implementation_prompt_piece_06.md` already existed from a prior session). That contradicts Swaraj’s habit: he copies from chat, not from disk (`feedback_he_has_read_nothing.md`).
 
 **How to apply:**
 
@@ -19,4 +19,4 @@ Swaraj, 1 December 2026: when asking for a maker / implementation prompt (from `
 
 Swaraj, 1 December 2026: wants the **complete** paste-in prompt in chat only (whole piece, not Phase A–E). `implementation_prompt_template.md` has no suggested-phases placeholder.
 
-Related: [[feedback-handoff-prompts]], [[feedback-he-has-read-nothing]], [[feedback-plan-made-from-conversation-never-pasted-back]], [[feedback-ask-before-acting]].
+Related: [[feedback-he-has-read-nothing]], [[feedback-ask-before-acting]].

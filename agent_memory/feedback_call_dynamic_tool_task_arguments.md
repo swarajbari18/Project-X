@@ -48,4 +48,4 @@ When spawning reflection subagents, the lead agent calls **CallDynamicTool** wit
 
 **Implement chats:** `implementation_prompt_template.md` requires respawn-after-failure and forbids bypassing explore Tasks when KB/spec conflicts arise. Same `arguments` shape applies.
 
-Related: [[feedback-subagent_usage]], [[feedback-explain-method-and-mechanism]], [[feedback-consultant-not-assistant]], [[feedback-level-3-before-open-items]].
+Related: [[feedback-subagent_usage]], [[feedback-explain-method-and-mechanism]], [[feedback-consultant-not-assistant]].
