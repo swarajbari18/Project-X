@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -16,7 +17,27 @@ export type WrappingTheEntryOptions = {
   settings: RecordingSettingsInTheCopy;
   build_id: string;
   place_count: number;
+  /**
+   * The story door file named by the consumer's workbench.toml, relative to the
+   * consumer root; empty text means the program has no story door.
+   */
+  story_door_file: string;
 };
+
+/**
+ * The product fault one gate row switches on, and then off again: the story
+ * door adapter is passed through the product-export wrap (`watch_an_exported_value`)
+ * instead of being exported as the adapter itself. Only a gate row calls this.
+ */
+export type StoryDoorFaultForOneGateRow = "none" | "wrap_the_story_door_as_a_product_export";
+
+let story_door_fault_for_one_gate_row: StoryDoorFaultForOneGateRow = "none";
+
+export function switch_the_story_door_fault_for_one_gate_row(
+  fault: StoryDoorFaultForOneGateRow,
+): void {
+  story_door_fault_for_one_gate_row = fault;
+}
 
 function import_specifier_for_runtime_file(
   runtime_file_without_extension: string,
@@ -39,6 +60,22 @@ function import_specifier_for_runtime_file(
 function import_specifier_for_the_place_table(from_relative_path: string): string {
   const from_dir = path.dirname(from_relative_path);
   let rel = path.posix.relative(from_dir.split(path.sep).join("/") || ".", "workbench_generated_place_table");
+  if (!rel.startsWith(".")) {
+    rel = `./${rel}`;
+  }
+  return rel;
+}
+
+/**
+ * The relative specifier from the entry file's folder to the story door file in the
+ * consumer, without the `.ts` extension, so the copy's entry imports the copy's door.
+ */
+function import_specifier_for_the_story_door(options: WrappingTheEntryOptions): string {
+  const door_absolute = path.resolve(options.consumer_root_absolute, options.story_door_file);
+  const entry_dir = path.dirname(
+    path.join(options.consumer_root_absolute, options.entry_relative_path),
+  );
+  let rel = path.relative(entry_dir, door_absolute).split(path.sep).join("/").replace(/\.ts$/, "");
   if (!rel.startsWith(".")) {
     rel = `./${rel}`;
   }
@@ -69,8 +106,10 @@ function import_clause_for_a_named_export(name: string, specifier: string): stri
  *   one) opens the recording for each request; a class is wrapped for the recording door.
  * - Every named export goes through `watch_an_exported_value`: a class is wrapped for the door,
  *   and anything else is returned unchanged.
- * - It reads `main` from `wrangler.toml` (the caller hands the entry path), and adds the story
- *   door there only (piece 10.3; this piece writes none).
+ * - It reads `main` from `wrangler.toml` (the caller hands the entry path), and when
+ *   `workbench.toml` names a story door file, it adds to the entry copy an adapter export
+ *   named `RegistrarStoryEntrypoint` that extends the door's class and restores the recording
+ *   from the wire the workbench sends; the door is never passed through the product-export wrap.
  * - It writes the settings of the active profile as one literal object, and hands the copy its
  *   place table and build id.
  */
@@ -202,6 +241,53 @@ export function wrap_what_the_entry_file_exports(
     }
 
     statements.push(printed);
+  }
+
+  /*
+   * The story door (low_level_spec.md line 623): when workbench.toml names one, the entry
+   * copy gets an export of the adapter that extends the door's RegistrarStoryEntrypoint. The
+   * adapter restores the recording from the wire the workbench sends, runs the story inside
+   * it, and drains. The door is never passed through the product-export wrap; a missing door
+   * file fails the build naming it.
+   */
+  if (options.story_door_file !== "") {
+    const door_absolute = path.resolve(options.consumer_root_absolute, options.story_door_file);
+    if (!fs.existsSync(door_absolute)) {
+      throw new Error(
+        `The story door file "${options.story_door_file}" named in workbench.toml does not exist under ${options.consumer_root_absolute}.`,
+      );
+    }
+    extra_imports.push(
+      `import { RegistrarStoryEntrypoint as RegistrarStoryEntrypoint_from_the_story_door } from ${JSON.stringify(import_specifier_for_the_story_door(options))};\n`,
+    );
+    extra_imports.push(
+      `import { run_entered_program_with_the_recording_from_the_door } from "${import_specifier_for_runtime_file("recording_door", options.entry_relative_path, options.consumer_root_absolute)}";\n`,
+    );
+    const adapter_body = [
+      "  async run_story(args: { story_id: string; recording_door_wire?: string }): Promise<unknown> {",
+      "    return run_entered_program_with_the_recording_from_the_door(",
+      "      args.recording_door_wire,",
+      "      {",
+      "        env: this.env,",
+      "        wait_until: this.ctx.waitUntil.bind(this.ctx),",
+      `        known_secret_field_names_for_redaction: ${JSON.stringify(options.settings.known_secret_field_names_for_redaction)},`,
+      `        names_that_are_not_secrets: ${JSON.stringify(options.settings.names_that_are_not_secrets)},`,
+      "      },",
+      "      () => super.run_story(args),",
+      "    );",
+      "  }",
+    ].join("\n");
+    if (story_door_fault_for_one_gate_row === "wrap_the_story_door_as_a_product_export") {
+      needs_watch_an_exported_value = true;
+      statements.push(
+        `class RegistrarStoryEntrypoint_before_watching extends RegistrarStoryEntrypoint_from_the_story_door {\n${adapter_body}\n}`,
+        `export const RegistrarStoryEntrypoint = watch_an_exported_value(RegistrarStoryEntrypoint_before_watching, ${settings_text});`,
+      );
+    } else {
+      statements.push(
+        `export class RegistrarStoryEntrypoint extends RegistrarStoryEntrypoint_from_the_story_door {\n${adapter_body}\n}`,
+      );
+    }
   }
 
   const runtime_import_lines: string[] = [];

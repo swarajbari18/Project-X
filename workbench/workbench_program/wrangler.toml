@@ -7,10 +7,18 @@ compatibility_flags = [ "nodejs_compat" ]
 name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
-# Until piece 10.3 the workbench program binds its own run-store class with no script_name, so
-# old saved runs stay readable from its own store.
+# Point E: on the laptop the dev log service owns the run-store class, and the program reads
+# the same store through this binding. Every new attempt row carries
+# run_kept_in = "shared run store" and is read only from here.
 [[durable_objects.bindings]]
 name = "RUN_STORE"
+class_name = "Tier1RunStoreDurableObject"
+script_name = "workbench-dev-log-service"
+
+# This program's own run-store class, with no script_name, so the old local run-store files
+# stay on disk and are readable. Only a run saved before the shared store is read here.
+[[durable_objects.bindings]]
+name = "OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM"
 class_name = "Tier1RunStoreDurableObject"
 
 [[migrations]]
@@ -24,6 +32,14 @@ new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurable
 binding = "DEV_LOG_SERVICE"
 service = "workbench-dev-log-service"
 entrypoint = "ReceiveDevLogLines"
+
+# The registrar's private story door (low_level_spec.md line 557). The story run calls
+# run_story through it; it is never bound in beta or production. Start the registrar beside it
+# (registrar-on-laptop does).
+[[services]]
+binding = "SITUATION_REGISTRAR_STORIES"
+service = "situation-registrar-watched-consumer"
+entrypoint = "RegistrarStoryEntrypoint"
 
 [dev]
 port = 8787

@@ -11,6 +11,10 @@ import {
   whether_thing_can_run_with_an_edited_input,
 } from "./things_the_workbench_can_run_again";
 import {
+  run_component_story_through_private_door,
+  type PrivateStoryDoorBinding,
+} from "./run_component_story_through_private_door";
+import {
   WHITEBOARD_INDEX_HTML,
   WHITEBOARD_LAYOUT_CSS,
 } from "../whiteboard/whiteboard_static_shell_bytes";
@@ -19,9 +23,13 @@ import { WHITEBOARD_CLIENT_BOOT_BUNDLE_JAVASCRIPT } from "../whiteboard/whiteboa
 export type WorkbenchProgramEnv = {
   WORKBENCH_HOME_CATALOG: DurableObjectNamespace;
   RUN_STORE: DurableObjectNamespace;
+  /** This program's own run-store class, for runs saved before the shared store. */
+  OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM?: DurableObjectNamespace;
   DEV_LOG_SERVICE?: { fetch: typeof fetch };
   WORKBENCH_PROGRAM?: { fetch: typeof fetch };
   WORKBENCH_ACTIVE_PROFILE?: string;
+  /** The registrar's private story door; never bound in beta or production. */
+  SITUATION_REGISTRAR_STORIES?: PrivateStoryDoorBinding;
 };
 
 const HOME_CATALOG_SINGLETON = "workbench_home_catalog_singleton";
@@ -164,6 +172,29 @@ export default {
         recording_key: result.recording_key,
         attempt_number_for_thing: result.attempt_number_for_thing,
       });
+    }
+
+    if (request.method === "POST" && pathname === "/workbench/run_component_story") {
+      const body = (await request.json()) as {
+        component?: string;
+        story_id?: string;
+        terminal_start_id?: string;
+      };
+      if (!env.DEV_LOG_SERVICE) {
+        return new Response("dev log service binding missing", { status: 503 });
+      }
+      // The list of ids is checked before any attempt opens; an unknown id answers error
+      // naming the known ids and opens nothing (low_level_spec.md line 1165).
+      const answer = await run_component_story_through_private_door(
+        { ...env, DEV_LOG_SERVICE: env.DEV_LOG_SERVICE },
+        {
+          component: String(body.component ?? ""),
+          story_id: String(body.story_id ?? ""),
+          terminal_start_id:
+            typeof body.terminal_start_id === "string" ? body.terminal_start_id : undefined,
+        },
+      );
+      return Response.json(answer);
     }
 
     if (

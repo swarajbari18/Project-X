@@ -20,6 +20,24 @@ import { end_tier_1_watched_recording_with_outcome } from "../starters/end_tier_
 export const LAPTOP_HOME_VISUAL_SEED_THING_NAME =
   "laptop_home_visual_seed_story";
 
+/**
+ * The fault a gate row switches on to prove its check: the seed's real ceremony with one thing
+ * changed, either appending to the run store directly instead of sending through
+ * DEV_LOG_SERVICE, or passing `stopped` to the starter. Only a gate row calls this.
+ */
+export type SeedFaultForOneGateRow =
+  | "none"
+  | "append_to_the_run_store_directly"
+  | "pass_stopped_to_the_starter";
+
+let seed_fault_for_one_gate_row: SeedFaultForOneGateRow = "none";
+
+export function switch_the_seed_fault_for_one_gate_row(
+  fault: SeedFaultForOneGateRow,
+): void {
+  seed_fault_for_one_gate_row = fault;
+}
+
 export type SeedOneFinishedTier1AttemptResult = {
   seeded: true;
   thing_name: string;
@@ -28,9 +46,9 @@ export type SeedOneFinishedTier1AttemptResult = {
 };
 
 /**
- * When workbench-on-laptop has no DEV_LOG_SERVICE service binding, flush still
- * needs to land lines in the run store. Route /batch to the same append door
- * the real log service uses for tier 1.
+ * Used only by a gate row's fault: route /batch to the same append door the real log
+ * service uses for tier 1, so the row can prove that a seed which skips DEV_LOG_SERVICE is
+ * caught. The seed's real path never falls back to the run store.
  */
 function run_store_append_dev_log_binding_for_laptop_visual_seed(
   env: { RUN_STORE: DurableObjectNamespace },
@@ -107,6 +125,12 @@ function record_seed_story_run(attempt_number_for_thing: number): void {
 
 export const WHITEBOARD_TOUR_SEED_THING_NAME = "whiteboard_tour_seed_story";
 
+/** The seed stories, in the order the seed route makes them. */
+export const SEED_STORY_NAMES = [
+  LAPTOP_HOME_VISUAL_SEED_THING_NAME,
+  WHITEBOARD_TOUR_SEED_THING_NAME,
+] as const;
+
 type SeedRunEnding = { outcome: "finished" } | { outcome: "error"; error_message: string } | { outcome: "stopped" };
 
 const THE_TOUR_ERROR_MESSAGE = "situation index is full: no room for situation S-7";
@@ -118,11 +142,12 @@ const THE_TOUR_ERROR_MESSAGE = "situation index is full: no room for situation S
  * 2, 6, 10… finishes differently: three calls instead of eight (not a pile); one call is not
  *           made; one call is made only here. Compare marks each.
  * 3, 7, 11… a call deep inside throws; the error leaves every call above it; the run ends in error.
- * 4, 8, 12… a call waits and never comes out; the run is stopped while it waits.
+ * 4, 8, 12… a call waits and never comes out; in this piece the run ends finished (the stopped
+ *           shape belongs to piece 10.7 with S11).
  * Every call is opened and closed by the frame helper, so call numbers, callers and order are the
  * ones real watched code gets, and an error that leaves a call writes `threw` and then `came_out`
  * for every call it leaves. A call that never comes out is a generator call that is never
- * finished, which keeps no work open, so the run can be stopped while it waits.
+ * finished, which keeps no work open.
  */
 function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedRunEnding {
   const shape = ((attempt_number_for_thing - 1) % 4) + 1;
@@ -134,10 +159,13 @@ function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedR
       undefined,
       false,
       () => [["part", "seed story"]],
-      () => the_tour_story_that_stops_while_it_waits(),
+      () => the_tour_story_that_waits_for_the_owner(),
     );
     the_story_that_waits.next();
-    return { outcome: "stopped" };
+    // The stopped shape belongs to piece 10.7 with S11, where a person stops it. The seed never
+    // passes `stopped` to the starter in this piece, so the run ends finished with the waiting
+    // call drawn as never came out.
+    return { outcome: "finished" };
   }
   try {
     run_call_inside_its_frame(
@@ -156,7 +184,7 @@ function record_whiteboard_tour_attempt(attempt_number_for_thing: number): SeedR
 }
 
 /** The tour story of shape 4: it runs its steps, then waits for the owner and is never resumed. */
-function* the_tour_story_that_stops_while_it_waits(): Generator<string, void, undefined> {
+function* the_tour_story_that_waits_for_the_owner(): Generator<string, void, undefined> {
   run_the_steps_of_the_tour_story(4);
   yield "waiting for the owner's reply";
 }
@@ -235,12 +263,14 @@ export async function run_one_seed_story_attempt(
   if (!record_one_attempt) {
     throw new Error(`${thing_name} is not a seed story.`);
   }
+  /* A seed story's lines travel through DEV_LOG_SERVICE like any watched program's: the seed
+     never falls back to the run store. Only the gate row's fault puts the direct append back. */
   const ceremony_env = {
     ...env,
-    DEV_LOG_SERVICE:
-      env.DEV_LOG_SERVICE ??
-      run_store_append_dev_log_binding_for_laptop_visual_seed(env),
-  };
+    ...(seed_fault_for_one_gate_row === "append_to_the_run_store_directly"
+      ? { DEV_LOG_SERVICE: run_store_append_dev_log_binding_for_laptop_visual_seed(env) }
+      : {}),
+  } as StartTier1AgainEnv & { DEV_LOG_SERVICE: { fetch: typeof fetch } };
   const started = await start_tier_1_thing_again_from_workbench(ceremony_env, {
     thing_name,
     how_started,
@@ -253,7 +283,12 @@ export async function run_one_seed_story_attempt(
       } catch (error) {
         ending = { outcome: "error", error_message: error instanceof Error ? error.message : String(error) };
       }
-      await end_tier_1_watched_recording_with_outcome(ceremony_env, ending);
+      await end_tier_1_watched_recording_with_outcome(
+        ceremony_env,
+        seed_fault_for_one_gate_row === "pass_stopped_to_the_starter"
+          ? { outcome: "stopped" }
+          : ending,
+      );
     },
   });
   return {
@@ -264,9 +299,21 @@ export async function run_one_seed_story_attempt(
   };
 }
 
-/** The laptop seed route: one more attempt of the first seed story. */
+/**
+ * The laptop seed route: one more attempt of each seed story, so Home shows attempt 1 of both.
+ * Its answer is the first seed story's result, as the route has always answered.
+ */
 export async function seed_one_finished_tier_1_attempt_for_laptop_home_visual(
   env: StartTier1AgainEnv & { RUN_STORE: DurableObjectNamespace },
 ): Promise<SeedOneFinishedTier1AttemptResult> {
-  return run_one_seed_story_attempt(env, LAPTOP_HOME_VISUAL_SEED_THING_NAME, "laptop_home_visual_seed");
+  let first: SeedOneFinishedTier1AttemptResult | undefined;
+  for (const thing_name of SEED_STORY_NAMES) {
+    const result = await run_one_seed_story_attempt(
+      env,
+      thing_name,
+      "laptop_home_visual_seed",
+    );
+    first ??= result;
+  }
+  return first!;
 }

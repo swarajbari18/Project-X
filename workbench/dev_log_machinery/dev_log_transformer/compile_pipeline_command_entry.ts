@@ -165,6 +165,7 @@ try {
       settings,
       build_id,
       place_count: places.length,
+      story_door_file: toml.story_door_file,
     }),
   );
 } catch (error) {
