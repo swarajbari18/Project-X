@@ -130,9 +130,9 @@ Root scripts (PR5) stay named `workbench-on-laptop`, `registrar-on-laptop`, `reg
 
 ---
 
-## Locked Vitest IDs — when each piece may use them
+## Locked test IDs — when each piece may use them
 
-From **Tests the conversation holds** in the law file (`Exact yet? = Yes` only). Do not add other IDs without spec or conversation lock.
+From **The tests of this plan** in the law file (`Exact yet? = Yes` only). Do not add other IDs without a spec lock.
 
 | Test ID | Rules | First piece that may implement |
 |---------|-------|--------------------------------|
@@ -142,43 +142,51 @@ From **Tests the conversation holds** in the law file (`Exact yet? = Yes` only).
 | CL3-a | CL3 | **4** |
 | RS3-a | RS3 | **5+** (needs sample paths; **6+** for real bundles) |
 | RS4-a, RS6-a | RS4, RS6 | **7** |
-| DL4-a, DL8-a | DL4, DL8 | **6** (Exact yet? = Yes in law table) |
-| DL1-a, DL11-a | DL1, DL11 | **6–7** when fixtures locked |
 | WB13-a | WB13 | **8** |
 | CFG2-a | CFG2, WB19 | **8** (profile → page visibility) |
 | SD4-a | DL6 deploy | **9** (partial; open item 10) |
+| LW4, LW7, LW8, LW9 | Laptop live watch G | **10.1** |
+| MK1, MK2, MK3, MK4, MK5, MK24, MK27 | DL36, DL22, WR7, DL11 | **10.2** |
+| T3, T4, T7, T8, T11, T12, T14, T15 | DL30, DL11, RS6, RS8, DL15, DL4, DL35, WR7 | **10.2** |
+| T17 | RS9 | **10.2** |
+| MAP1, MAP2, MAP3, MAP4 | screen §6, §7, §8 | **10.2** |
+| LW10, LW11, LW12, LW13 | Laptop live watch H | **10.3** |
+| T16 | DL18, RS10 | **10.3** |
+| MK28 | DL38 | **10.4** |
+| MK6–MK14, MK23, MK25, T22 | DL12, DL37, PR17 | **10.5** |
+| MK15–MK22, MK26 | DL25 | **10.6** |
+| T5, T6, T18 | DL29, DL41 | **10.6** |
+| T9, T10, T13, T19, T20, T23 | DL39, DL36, DL4, DL40, WR11, DL42 | **10.7** |
+| S1–S11 | DL18, DL43, WR12, RS10 | **10.7** |
+| T1, T2, T21 | DL8, DL31 | **10.8** laptop part |
+| LW2, LW3, LW6, LW14 | Laptop live watch A–C, D | **6–8** (true on the tree those pieces built; re-run at 10.1) |
+| LW5 | Laptop live watch D | **10.2** (re-proved on the new line-making path) |
+| LW1 | Laptop live watch D | **10.2** (first passes on the new line-making path) |
 
 ---
 
 ## Test readiness and deferrals
 
-Per piece, **`implementation_pieces.md` lists readiness under each Piece §** (authoritative for that piece). Summary for workbench spec 01:
-
-**Piece 6 — dev log**
-
 | Test ID | Readiness | Notes |
 |---------|-----------|--------|
-| DL4-a | **Ready now** | Spec **Exact yet? = Yes** — stub JSON body and 200 locked in test table |
-| DL8-a | **Ready now** | Spec **Exact yet? = Yes** — denylist substrings locked in test table |
-| DL1-a | **Deferred → piece 7** | Asserts lines in tier-1 run store; store and starters land in piece 7. |
-| DL11-a | **Deferred → piece 7** | Tier-1 display order; needs run store + fixtures (open items 2, 6). |
-| RS3-a | **Ready at 6+** when sample consumer bundle paths exist | Forbidden import scan; **Exact yet? = Yes** once sample exists. |
+| RS4-a, RS6-a, CL3-a, TS4-a, WB13-a, CFG2-a, ST5-a | Ready | Pieces 3–8 |
+| CL3-b, CL2-a, CL6-a, CL6-b, RS4-b, WB10-a, SD4-a | Not Exact yet? = Yes where the law says so | Open items 2 and 10 |
+| LW4, LW7, LW8, LW9 | Ready at 10.1 | Live rows |
+| MK1–MK28, T1–T23, S1–S11, MAP1–MAP4 | Ready at the piece named in **Locked test IDs** | Each names its broken version |
+| MK and T rows of a later piece | Deferred → that piece | `gate_test_deferrals.tsv` |
 
-**Piece 7 — run store** picks up **DL1-a**, **DL11-a**, **RS4-a**, **RS6-a** when fixtures and store exist.
-
-Deferral tracking (piece 5+): `gate_test_deferrals.tsv` until the test is added to `gate_test_manifest.tsv` and green. Gate manifest audit (`run_gate_manifest_audit.ts`) applies only to the manifest file, not deferrals.
+Deferral tracking (piece 5+): `gate_test_deferrals.tsv` until the test is added to `gate_test_manifest.tsv` and green.
 
 ---
 
 ## Manifest growth
 
-The spec test table is **incomplete** (open item 1). After **piece 5**:
+After **piece 5**:
 
-- Add manifest rows only when the spec row is **Exact yet? = Yes**, or Swaraj locks Given/When/Then in conversation (then add `test_id | input | expected` to `gate_test_manifest.tsv`).
-- Track not-yet-ready IDs in `gate_test_deferrals.tsv` (see [Implementation method](#implementation-method-stage-3--binds-code)).
-- Never add test IDs without spec or conversation law.
-
-**Per-piece detail:** Pieces 1–5 and 7–9 follow the same **Implementation method**; full **Spec modules** / **Test readiness** blocks are written out for **piece 6** first. Other pieces use **Locked Vitest IDs** + law module tables until refreshed in conversation.
+- Add manifest rows only when the spec row is **Exact yet? = Yes**.
+- Track not-yet-ready IDs in `gate_test_deferrals.tsv`.
+- Never add test IDs without spec law.
+- Live rows LW1–LW14 stay out of the Vitest manifest. They run on the three live programs.
 
 ---
 
@@ -186,15 +194,18 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 
 | Open item | Topic | Usually blocks |
 |-----------|--------|----------------|
-| 1 | Most gate tests not written | Expanding manifest before IDs locked |
-| 2 | Exact test values | Blocks **faithful test** for that ID until lock; does **not** block module implementation in the current piece |
-| 3 | Refusal copy | CL6-a, profile missing, empty batch, … |
-| 5 | SD3 alarms on real Cloudflare | **9** |
+| 1 | Tests for rules that still have no Exact row | Expanding the manifest before an ID is locked. MK, T, S and MAP rows are locked |
+| 2 | Exact test values | Blocks a **faithful test** for that ID until lock; does **not** block module implementation in the current piece |
+| 3 | Refusal copy | CL6-a, profile missing, clock not set, empty batch, a poll without its time zone |
+| 4 | Two timers at the same instant | First story that needs the order |
+| 5 | SD3 alarms on real Cloudflare | **10.8** owner step |
+| 6 | RS8 fallback path fixture | **10.2** when the new store writes |
+| 7 | Public contracts | Machinery contracts are the module tables |
 | 8 | WB19 backends | **8** phase 2 |
 | 9 | Story target for components other than the Situation Registrar | That component's own piece |
-| 10 | SD2 deploy gate | **9** |
-| 11 | Starter binding route path strings | **7–8** |
-| 12 | ULID vs UUID v7 | **7** translate |
+| 10 | SD2 deploy gate | **10.8** |
+| 11 | Starter binding route path strings | **7**, **10.3** |
+| 12 | Name and place of the pre-Registrar stub Worker | **5** |
 
 ---
 
