@@ -16,33 +16,55 @@
 
 import {
   create_business_register_door_calling_a_durable_object,
+  create_person_file_door_calling_a_durable_object,
   type BusinessRegisterDoor,
   type BusinessRegisterObjectStub,
-} from "../save_path_freshness/business_register_door";
-import {
-  create_person_file_door_calling_a_durable_object,
   type PersonFileDoor,
   type PersonFileObjectStub,
-} from "../save_path_freshness/person_file_door";
-import {
-  create_in_memory_delivery_retry_alarm_door,
-  type DeliveryRetryAlarmDoor,
-} from "../notice_delivery/delivery_retry_alarm_door";
+} from "../save_path_freshness/run_save_path_freshness";
 import {
   create_hearer_door_registry_reaching_the_situation_stores,
+  create_in_memory_delivery_retry_alarm_door,
   create_in_memory_hearer_door_registry,
+  type DeliveryRetryAlarmDoor,
   type HearerApplyResult,
   type HearerDoorRegistry,
   type HearerStandInBindings,
-} from "../notice_delivery/hearer_door";
+} from "../notice_delivery/run_deliver_pending_notices";
 import {
   create_product_review_recorder,
+  stage_from_configuration,
+  type ProductEvidencePoint,
   type ProductReviewRecorder,
 } from "../review_evidence/product_review_recorder";
 import {
   set_the_private_door_settings_header_on,
   type ThePrivateDoorSettings,
 } from "../the_private_doors_settings";
+
+export {
+  arm_retry_alarm,
+  create_in_memory_delivery_retry_alarm_door,
+  create_the_objects_own_alarm_door,
+  run_deliver_pending_notices,
+  type DeliveryRetryAlarmDoor,
+  type HearerApplyResult,
+  type HearerDoorRegistry,
+  type HearerServiceBinding,
+  type HearerStandInBindings,
+} from "../notice_delivery/run_deliver_pending_notices";
+export {
+  HEARER_PERSON_FILE,
+  HEARER_REGISTER,
+} from "../situation_save/run_situation_save";
+export type {
+  BusinessRegisterDoor,
+  BusinessRegisterObjectStub,
+  PersonFileDoor,
+  PersonFileObjectStub,
+  WriteCreatedRowIntoRegister,
+  WriteLinkRowsIntoRegister,
+} from "../save_path_freshness/run_save_path_freshness";
 
 export type RunningConsumerSituationDoors = {
   person_file: PersonFileDoor;
@@ -123,6 +145,10 @@ export function wire_situation_doors_for_running_consumer(input: {
   ) => DurableObjectStub | undefined;
   /** The settings an outgoing call carries; absent means it cannot be let in. */
   settings?: ThePrivateDoorSettings;
+  /** The running configuration the stage is read from (TEND_STAGE). */
+  configuration?: { TEND_STAGE?: unknown };
+  /** Level A sink writing each point beside the situation. */
+  append_level_a?: (point: ProductEvidencePoint) => void;
   /**
    * The hearer stand-in bindings found on this object’s env. When one is bound,
    * memory and knowledge is the stand-in program; when none is (the Vitest
@@ -161,8 +187,11 @@ export function wire_situation_doors_for_running_consumer(input: {
     review:
       input.review ??
       create_product_review_recorder({
-        stage: "local",
+        stage: stage_from_configuration(input.configuration ?? {}),
         level_b_recording: true,
+        ...(input.append_level_a !== undefined
+          ? { append_level_a: input.append_level_a }
+          : {}),
       }),
   };
 }
