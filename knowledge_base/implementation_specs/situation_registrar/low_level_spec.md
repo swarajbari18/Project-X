@@ -574,6 +574,23 @@ Each data-holding class has one create door: `create_situation_store_object` mak
 
 ---
 
+## The save as one flow
+
+One save, from the door to the answer. It covers failure, restart, a quiet pause, and two writers at once.
+
+1. **The private door.** The calling program’s settings name the shop and the author. The message body never does. The Situation object is reached by `<shop>:<situation_id>`. The object compares its own name with the id in the message and refuses a mismatch (`object_name_is_not_this_shops`, `id_shape_wrong`).
+2. **The body is read.** Broken JSON or a null body returns `shape_wrong` with a rule id, never an HTTP 500.
+3. **The checks run.** shape → parts → author → tip read → idempotency → person → state → base. First refuse wins.
+4. **The retry key is settled.** Finished before: answer with the same version. Saved but unfinished: go to step 6. Same key with different content: refuse. New key: continue.
+5. **One uninterrupted step.** Begin transaction → append version N+1 → apply waits → insert pending rows (hearer notices + owed writes) → arm the retry wake through `arm_retry_alarm` → commit. Nothing waits between the tip read and the commit, so a second writer’s base is stale and it is refused and reads again.
+6. **The owed writes finish.** Write the person file copy, the created row, the number rows, the link rows. An unassigned situation has no person file copy; its created row carries its team and the unassigned mark. Each copy keeps the highest version. Then answer.
+
+- **Failure before the commit:** nothing exists. The answer says nothing is saved, with the reason, and the writer may repeat the same request with the same key.
+- **Failure after the commit:** the version is saved. The answer is **saved, not finished**, naming the version and what is missing. The owed rows stay on disk and the alarm continues.
+- **Retry:** the same key finishes the missing writes first, then answers.
+- **Restart or quiet pause:** everything is on disk, and the alarm wakes the object from its stored next-try time.
+- **Two writers:** one commits; the other is refused `built_on_old_version` and reads again.
+- **Two situations recording the same number in the same second:** the register keeps both.
 
 ---
 
@@ -581,11 +598,11 @@ Each data-holding class has one create door: `create_situation_store_object` mak
 
 ### The problem
 
-When Meera texts Bloom on WhatsApp, Tend must know which business and which person, understand what she asked, and then either reply without opening work, answer from what Tend already holds, or open or attach a situation and wake the part that reasons. Intake and the situation worker never call each other. The registrar’s notice table is the change link. <!-- interaction 1; PL-10; Section 7 parts never call each other -->
+When Meera texts Bloom on WhatsApp, Tend must know which business and which person, understand what she asked, and then either reply without opening work, answer from what Tend already holds, or open or attach a situation and wake the part that reasons. Intake and the situation worker never call each other. The registrar’s notice table is the change link.
 
 ### Parts and containment
 
-The conversation manager holds intake, its arrival and update loops, and the communication layer. The situation worker is a separate part, outside the conversation manager. Communication does not contain the conversation manager. The Situation Registrar is a separate part: every situation write passes through it. <!-- CM-CONTAINS; build_view/conversation_manager.md -->
+The conversation manager holds intake, its arrival and update loops, and the communication layer. The situation worker is a separate part, outside the conversation manager. Communication does not contain the conversation manager. The Situation Registrar is a separate part: every situation write passes through it, and it keeps the four stores.
 
 ```mermaid
 flowchart TB
@@ -620,12 +637,12 @@ flowchart TB
 
 ### Given before an arrival runs
 
-- Each business has its own stores. There is no shop column on shared rows. <!-- decision 15 -->
+- Each business has its own stores. There is no shop column on shared rows.
 - The channel address either already points to a person, or intake creates one person for that address once.
 - One front door program (a Cloudflare Worker) per business receives the channel platform’s HTTPS webhook.
 - One conversation manager object per person owns that person’s arrival line.
 - Memory and knowledge can return a package for understanding.
-- The registrar accepts a write only when form, author, and base version pass fixed checks.
+- The registrar accepts a write only when form, parts, author, and base version pass fixed checks.
 
 ### SEQUENCE DIAGRAM — one WhatsApp arrival
 
@@ -651,7 +668,7 @@ sequenceDiagram
   Door->>CM: hand off arrival for that person
   CM->>CM: intake saves arrival drops repeat
   CM->>MK: ask for package
-  MK->>CM: package including open situations from person file
+  MK->>CM: package including this person's own situations from their file
   CM->>CM: understand arrival then fixed code chooses ending
   alt not about the business e.g. hi or capital of India
     CM->>CM: reply decision no situation
@@ -671,39 +688,32 @@ sequenceDiagram
   end
 ```
 
-<!-- sequence: interaction_view/the_interactions.md interaction 1; build_view/conversation_manager.md routing endings; PL-5 PL-6 PL-10 -->
-
 ### Three endings, as product rules
 
-**Ending A — not about the business.**  
-No situation version is written. The reply decision runs. Communication sends. Memory and knowledge does not learn from a non-business arrival as situation work. <!-- PL-7 PL-9 -->
+**Ending A — not about the business.** No situation version is written. The reply decision runs. Communication sends. Memory and knowledge does not learn from a non-business arrival as situation work.
 
-**Ending B — answered from what Tend holds.**  
-The conversation manager places the arrival on the matching situation, marked answered from what Tend holds. The registrar saves that version with its notice rows. Memory and knowledge hears so copies catch up. The situation worker is **not** woken to reason. The person is told now through communication. <!-- PL-10 -->
+**Ending B — answered from what Tend holds.** The conversation manager places the arrival on the matching situation, marked answered from what Tend holds. The registrar saves that version with its pending rows. Memory and knowledge hears so copies catch up. The situation worker is **not** woken to reason. The person is told now through communication.
 
-**Ending C — business work that needs a situation.**  
-The conversation manager attaches or opens a situation. The registrar saves the version with wait rows that belong with that save and with notice rows. The notice wakes the situation worker. The worker may later write more versions through the same door. <!-- PL-6; IB-2 -->
+**Ending C — business work that needs a situation.** The conversation manager attaches or opens a situation. The registrar saves the version with wait rows that belong with that save and with pending rows. The notice wakes the situation worker. The worker may later write more versions through the same door.
 
 ### Critical order on every situation save
 
-1. A writer calls `accept_situation_write` with a write that names the version it was built on, who wrote it, why, and an `idempotency_key`.
-2. The registrar checks form, author, partners, tip, same-key replay, state move, and base version. A completed same key returns existing-version success. A newer tip than built-on means refuse `built_on_old_version`; the writer must re-read and retry with a new key.
-3. The registrar saves **together:** version N+1, that situation’s wait changes for this save, and pending notice rows (hearer-table acting hearers plus freshness destinations).
-4. Before the work that caused the save ends, the causer’s person file (`causer_person_id`) holds that version. Before Tend tells a person about a version, that person’s file holds it. Each entry in `numbers_first_recorded` lists this situation under that number in the business register before the save counts as done (append even if other situations already share the number). Those freshness writes are pending rows too and are retried until they land. Writer success returns after required freshness.
-5. Each notice is delivered; the registrar retries until delivered. A second delivery changes nothing. Crash after commit leaves pending rows for alarm or restart.
+1. A writer calls `accept_situation_write` with a write that names the version it was built on, who wrote it, why, what caused it, and an `idempotency_key`.
+2. The registrar checks form, parts, author, tip, same-key replay, state move, and base version. A finished same key returns existing-version success. A newer tip than built-on means refuse `built_on_old_version`; the writer must re-read and retry with a new key.
+3. The registrar saves **together:** version N+1, that situation’s wait changes for this save, and pending rows (hearer-table acting hearers plus owed writes).
+4. The owed writes finish: the situation’s person file holds that version; each first-recorded number lists this situation under that number in the business register; the created row and the link rows are written. Writer success returns after these. The answer is saved-not-finished when any is missing.
+5. Each notice is delivered; the registrar retries with its own alarm until delivered. A second delivery changes nothing. Crash after commit leaves pending rows for the alarm or restart.
 6. A moment later, memory and knowledge’s indexer updates business-wide copies. Nothing decides on those copies alone when exact truth is required; exact work reads the situation the notice names.
-
-<!-- registrar Q9; decision 45; HC-1 notices with version -->
 
 ```text
 writer ──▶ write, built on version N
               │
               ├── wrong form, wrong author, or newer version? ──▶ refused
               ▼
-           saved together: version N+1, its waits, its notices
+           saved together: version N+1, its waits, its owed writes, its notices
               │
-              ├──▶ before work ends: causer person file; new number into register
-              ├──▶ each notice delivered; retry until done; second copy no-op
+              ├──▶ before save-done: person file; created row; number rows; link rows
+              ├──▶ each notice delivered; retry with the object's alarm; second copy no-op
               └──▶ a moment later: indexer updates business-wide copies
 ```
 
@@ -716,7 +726,7 @@ Every store or notice this Spec owns is judged by what neighbouring parts need: 
 | ID | Neighbour | Question | How often | How fresh | If late or down |
 |---|---|---|---|---|---|
 | N1 | Conversation manager / intake | Accept this arrival placement, answered-from-holds mark, completed, or platform-rule version? | Every arrival that places work; completions; rule wakes | Must succeed before that person’s work continues | Arrival held at the door or conversation manager; nothing that needs a save is decided or sent |
-| N2 | Situation worker | Did a notice wake me for work? Accept my conclusion version? | Routed or new work; worker conclusions; later timer wakes are separate | Wake must not be lost; situation object holds truth | Undelivered notices retry from the situation object; crash after save still has notice rows |
+| N2 | Situation worker | Did a notice wake me for work? Accept my conclusion version? | Routed or new work; worker conclusions; later timer wakes are separate | Wake must not be lost; situation object holds truth | Undelivered notices retry from the situation object with its alarm; crash after save still has pending rows |
 | N3 | Memory and knowledge | What changed so copies and the business-wide waits list can catch up? | Almost every version, including answered-from-holds | Index may lag a moment; exact decisions read the situation | Indexer retries from notice; never decide on a stale copy alone |
 | N4 | Communication — consent | Was this an opt-in or opt-out arrival? | Consent-shaped arrivals | Must hear before the next send that depends on consent | Missed notice → wrong send risk; notice retries |
 | N5 | Communication — send check | Has this person’s file taken in the version we are about to tell? | Before outbound that tells about a version | Before tell | Send waits; registrar writes the person file first, then send |
@@ -724,16 +734,24 @@ Every store or notice this Spec owns is judged by what neighbouring parts need: 
 | N7 | Owner view | Is this an owner-alert-shaped change? | When an alert-shaped change is saved | Screen may show last-updated; not decision truth | Owner sees lag; situation remains exact |
 | N8 | Tool layer | What irreversible starts are already saved? | Around irreversible actions | Must see truth on the situation | Wrong read → double-effect risk; tool layer’s own notes also guard |
 | N9 | Front door / address lookup | Which person owns this phone or email? | Every inbound | Address entry is truth | Unknown → create once; lookup down → hold webhook work |
-| N10 | Person file meeting point | What situations does this person have open, and what were they told? | Next message, package, send check | Causer version in file before work ends; told-before-send | Remolding this to “wait for a queue” is forbidden; Meera’s second message a second later must find the first situation |
-| N11 | Business register meeting point | Which situations already carry this order or incident number? | When a version first records a number | This situation’s id is listed under that number before this save counts as done | Until that write lands, a lookup by number can miss this situation; two situations may correctly share one number |
+| N10 | Person file meeting point | What situations does this person belong to, and what were they told? | Next message, package, send check | The situation’s person file holds the version before save-done; told-before-send | Remolding this to “wait for a queue” is forbidden; Meera’s second message a second later must find the first situation |
+| N11 | Business register meeting point | Which situations already carry this order or incident number? | When a version first records a number | This situation’s row is listed under that number before this save counts as done | Until that write lands, a lookup by number can miss this situation; two situations may correctly share one number |
 
-<!-- N1–N11; decision 45; registrar Q8 readers; same_order_number_not_same_person -->
+---
+
+## Links and numbers in the register
+
+- **A link is a register row.** It is written by the register door with the write that makes it: during a tool call (the save’s owed link row), or by memory and knowledge when a number matches. It never adds a version and wakes no acting part. Removal is a marked row, never a delete.
+- **Link reasons:** opened for, handed on from, central, same order, same incident, came before, split from, continues in, an employee’s word, found while gathering. One row per pair and reason. Removing “same order” does not remove “opened for”.
+- **A number row** holds the number, its kind, the situation, its source and who raised it and when, and whether it is marked wrong (by whom, when). Two situations may share a number.
+- **A number links only when it comes from a business system’s record or a person’s confirmed answer.** A stranger who types Meera’s number gets no link. A better source later is news: the row’s source is raised (a business system’s record or a confirmed answer over typed by sender) and memory and knowledge is told; no version is added and nobody wakes.
+- **The look rule.** A situation’s worker sees its own situation in full. It sees another situation’s typed fields (kind, status, numbers, waits) only when: the two share a person; or a number in this situation is tied to this situation’s person by a business system’s record or that person’s confirmed answer, and the other situation holds the same number; or one situation was opened for the other.
 
 ---
 
 ## Notice hearer table
 
-A fixed table names who hears which kind of change. Routing uses typed fields the writer set. It never reads a message’s meaning. A writer never hears about its own write. <!-- H-TABLE; build_view/situation_registrar.md Q8 -->
+A fixed table names who hears which kind of change. Routing uses typed fields the writer set. It never reads a message’s meaning. A writer never hears about its own write.
 
 | ID | When this is saved | Author | The notice goes to |
 |---|---|---|---|
