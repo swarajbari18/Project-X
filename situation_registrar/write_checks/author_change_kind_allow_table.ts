@@ -1,4 +1,4 @@
-import type { WrittenByPart } from "../shapes/situation_write_request";
+import type { WrittenByPart } from "../shapes/shapes_door";
 
 /** Author × change_kind allow table. Any other pair refuses author_not_allowed. */
 const CONVERSATION_MANAGER_KINDS = new Set([

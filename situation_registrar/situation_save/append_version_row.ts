@@ -1,8 +1,8 @@
-import type { SituationWriteRequest, WhereTheWorkStands } from "../shapes/situation_write_request";
+import type { SituationWriteRequest, WhereTheWorkStands } from "../shapes/shapes_door";
 import {
   create_situation_version_row,
   type SituationVersionRow,
-} from "../shapes/version_row_contract";
+} from "../shapes/shapes_door";
 import type { SituationSaveTransaction } from "../situation_store/situation_store_sqlite";
 
 export type AppendVersionRowInput = {

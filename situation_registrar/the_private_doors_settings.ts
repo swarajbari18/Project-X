@@ -1,8 +1,8 @@
 import {
   create_refused_write_result_with_rule_id,
   type RefusedOrFaultWriteResult,
-} from "./shapes/refuse_and_fault_result";
-import type { WrittenByPart } from "./shapes/situation_write_request";
+} from "./shapes/shapes_door";
+import type { WrittenByPart } from "./shapes/shapes_door";
 
 /**
  * The private door’s settings: which business and which Tend part is calling.

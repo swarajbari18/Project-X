@@ -1,11 +1,11 @@
-import type { NumberFirstRecorded } from "../shapes/situation_write_request";
+import type { NumberFirstRecorded } from "../shapes/shapes_door";
 import {
   ensure_the_one_row_belongs_to_table,
   the_store_object_has_been_used_before,
   type StoreBelongsToOutcome,
   type StoreReadOutcome,
   type StoreSqlExecutor,
-} from "../shapes/store_sql_executor";
+} from "../shapes/shapes_door";
 
 /**
  * The Person file store’s door: one object per person, one private SQLite.

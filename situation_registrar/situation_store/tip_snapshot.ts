@@ -1,4 +1,4 @@
-import type { WhereTheWorkStands } from "../shapes/situation_write_request";
+import type { WhereTheWorkStands } from "../shapes/shapes_door";
 
 /**
  * Tip read for write checks. Enough to decide replay, state move, and base race.

@@ -1,4 +1,4 @@
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
+import type { SituationWriteRequest } from "../shapes/shapes_door";
 
 /**
  * Named Tend parts that may appear as pending-notice hearers on this path.

@@ -1,8 +1,8 @@
 import {
   create_refused_write_result_with_rule_id,
   type RefusedOrFaultWriteResult,
-} from "../shapes/refuse_and_fault_result";
-import type { StoreSqlExecutor } from "../shapes/store_sql_executor";
+} from "../shapes/shapes_door";
+import type { StoreSqlExecutor } from "../shapes/shapes_door";
 
 /**
  * The send budget (R16): sends between two situations are capped at three per

@@ -1,7 +1,7 @@
-import type { PendingNoticeRow } from "../shapes/pending_notice_row";
-import type { BusinessRegisterDoor } from "../save_path_freshness/business_register_door";
-import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
-import type { RegistrarClock } from "../shapes/the_registrar_clock";
+import type { PendingNoticeRow } from "../shapes/shapes_door";
+import type { BusinessRegisterDoor } from "../save_path_freshness/run_save_path_freshness";
+import type { PersonFileDoor } from "../save_path_freshness/run_save_path_freshness";
+import type { RegistrarClock } from "../shapes/shapes_door";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import {
   HEARER_CONVERSATION_MANAGER,
@@ -9,9 +9,11 @@ import {
   HEARER_PERSON_FILE,
   HEARER_REGISTER,
   NOTICE_KIND_REGISTER_NUMBER_FRESHNESS,
-} from "../situation_save/change_kind_hearer_map";
-import { write_new_number_into_register } from "../save_path_freshness/write_new_number_into_register";
-import { write_version_into_person_file } from "../save_path_freshness/write_version_into_person_file";
+} from "../situation_save/run_situation_save";
+import {
+  write_new_number_into_register,
+  write_version_into_person_file,
+} from "../save_path_freshness/run_save_path_freshness";
 import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
 import type { HearerDoorRegistry } from "./hearer_door";
 import { the_longest_wait_for_a_hearer_to_answer_one_try as the_code_constant_for_the_longest_wait } from "./next_delivery_try_schedule";
@@ -106,7 +108,7 @@ export async function deliver_one_pending_notice(
   if (applied === undefined || !applied.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
-  input.review?.b_cross({
+  input.review?.record_builder_crossing({
     to_hearer: row.hearer,
     situation_id: row.situation_id,
     version_number: row.version_number,
@@ -179,7 +181,7 @@ async function deliver_person_file_freshness(
   if (!written.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
-  input.review?.b_cross({
+  input.review?.record_builder_crossing({
     to_hearer: HEARER_PERSON_FILE,
     situation_id: row.situation_id,
     version_number: row.version_number,
@@ -209,7 +211,7 @@ async function deliver_register_freshness(
   if (!written.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
-  input.review?.b_cross({
+  input.review?.record_builder_crossing({
     to_hearer: HEARER_REGISTER,
     situation_id: row.situation_id,
     version_number: row.version_number,
@@ -257,7 +259,7 @@ async function deliver_the_intake_row_for_the_central_situation(
   if (applied === undefined || !applied.ok) {
     return { ok: false, reason: "hearer_apply_failed" };
   }
-  input.review?.b_cross({
+  input.review?.record_builder_crossing({
     to_hearer: row.hearer,
     situation_id: row.situation_id,
     version_number: row.version_number,

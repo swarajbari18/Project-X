@@ -1,14 +1,14 @@
 import {
   create_refused_write_result_with_rule_id,
   type RefusedOrFaultWriteResult,
-} from "../shapes/refuse_and_fault_result";
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
-import type { StoredOpenedFor } from "../shapes/situation_write_request";
+} from "../shapes/shapes_door";
+import type { SituationWriteRequest } from "../shapes/shapes_door";
+import type { StoredOpenedFor } from "../shapes/shapes_door";
 import {
   partner_field_is_present,
   required_partner_fields_for_change_kind,
 } from "./partner_fields_required_table";
-import { PARTNER_WAIT_ADD_SET, PARTNER_WAIT_CANCEL_SET } from "../situation_save/change_kind_hearer_map";
+import { PARTNER_WAIT_ADD_SET, PARTNER_WAIT_CANCEL_SET } from "../situation_save/run_situation_save";
 import { link_reason_is_known } from "../business_register_store/business_register_store_sqlite";
 
 export type CheckPartsSavedTogetherResult =

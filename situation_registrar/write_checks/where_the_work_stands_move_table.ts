@@ -1,7 +1,7 @@
 import type {
   WhereTheWorkStands,
   WrittenByPart,
-} from "../shapes/situation_write_request";
+} from "../shapes/shapes_door";
 
 /**
  * State-machine table: tip × proposed × author → allow or deny (R47).

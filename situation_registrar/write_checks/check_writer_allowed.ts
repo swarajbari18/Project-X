@@ -1,8 +1,8 @@
 import {
   create_refused_write_result_with_rule_id,
   type RefusedOrFaultWriteResult,
-} from "../shapes/refuse_and_fault_result";
-import type { SituationWriteRequest, WrittenByPart } from "../shapes/situation_write_request";
+} from "../shapes/shapes_door";
+import type { SituationWriteRequest, WrittenByPart } from "../shapes/shapes_door";
 import { author_is_allowed_for_change_kind } from "./author_change_kind_allow_table";
 
 export type CheckWriterAllowedResult =

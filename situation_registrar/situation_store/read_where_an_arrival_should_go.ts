@@ -1,4 +1,4 @@
-import type { SituationVersionRow } from "../shapes/version_row_contract";
+import type { SituationVersionRow } from "../shapes/shapes_door";
 
 /**
  * R3: where an arrival for this situation should go.

@@ -1,10 +1,10 @@
 import {
   create_fault_write_result,
   type WriteChecksResult,
-} from "../shapes/refuse_and_fault_result";
-import type { WrittenByPart } from "../shapes/situation_write_request";
-import type { SituationTipStoreDoor } from "../situation_store/read_tip_snapshot_for_situation";
-import { read_tip_snapshot_for_situation } from "../situation_store/read_tip_snapshot_for_situation";
+} from "../shapes/shapes_door";
+import type { WrittenByPart } from "../shapes/shapes_door";
+import type { SituationTipStoreDoor } from "../situation_store/situation_store_sqlite";
+import { read_tip_snapshot_for_situation } from "../situation_store/situation_store_sqlite";
 import { check_base_version } from "./check_base_version";
 import { check_idempotency_replay } from "./check_idempotency_replay";
 import {
@@ -167,3 +167,5 @@ export function run_write_checks(
   };
 }
 
+
+export type { CheckPartsSavedTogetherReads } from "./check_parts_saved_together";

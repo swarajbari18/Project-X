@@ -1,9 +1,9 @@
 import {
   create_refused_write_result_with_rule_id,
   type RefusedOrFaultWriteResult,
-} from "../shapes/refuse_and_fault_result";
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
-import type { TipSnapshot } from "../situation_store/tip_snapshot";
+} from "../shapes/shapes_door";
+import type { SituationWriteRequest } from "../shapes/shapes_door";
+import type { TipSnapshot } from "../situation_store/situation_store_sqlite";
 import { state_move_is_allowed } from "./where_the_work_stands_move_table";
 
 export type CheckStateMoveAllowedResult =

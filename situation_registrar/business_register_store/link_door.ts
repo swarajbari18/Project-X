@@ -1,4 +1,4 @@
-import type { StoreSqlExecutor, StoreReadOutcome } from "../shapes/store_sql_executor";
+import type { StoreSqlExecutor, StoreReadOutcome } from "../shapes/shapes_door";
 import {
   link_reason_is_known,
   read_the_created_rows,

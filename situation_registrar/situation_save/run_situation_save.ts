@@ -1,12 +1,12 @@
 import {
   create_fault_write_result,
   type RefusedOrFaultWriteResult,
-} from "../shapes/refuse_and_fault_result";
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
-import type { SituationVersionRow } from "../shapes/version_row_contract";
-import type { SavedChangeEntry } from "../shapes/saved_change_record";
+} from "../shapes/shapes_door";
+import type { SituationWriteRequest } from "../shapes/shapes_door";
+import type { SituationVersionRow } from "../shapes/shapes_door";
+import type { SavedChangeEntry } from "../shapes/shapes_door";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
-import type { RegistrarClock } from "../shapes/the_registrar_clock";
+import type { RegistrarClock } from "../shapes/shapes_door";
 import { append_version_row } from "./append_version_row";
 import { build_and_write_pending_notice_rows } from "./build_and_write_pending_notice_rows";
 import { acting_hearers_for_checked_write } from "./change_kind_hearer_map";
@@ -277,3 +277,6 @@ export function run_situation_save(
     );
   }
 }
+
+export * from "./change_kind_hearer_map";
+export type { WriteWaitRowsInput } from "./write_wait_rows_for_this_save";

@@ -3,7 +3,7 @@
  * Second copy of an already-applied notice is a harmless no-op.
  */
 
-import { HEARER_MEMORY_AND_KNOWLEDGE } from "../situation_save/change_kind_hearer_map";
+import { HEARER_MEMORY_AND_KNOWLEDGE } from "../situation_save/run_situation_save";
 
 export type TypedNoticePayload = {
   situation_id: string;

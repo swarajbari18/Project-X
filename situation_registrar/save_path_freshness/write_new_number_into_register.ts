@@ -1,4 +1,4 @@
-import type { NumberFirstRecorded } from "../shapes/situation_write_request";
+import type { NumberFirstRecorded } from "../shapes/shapes_door";
 import type {
   BusinessRegisterDoor,
   BusinessRegisterWriteResult,

@@ -4,7 +4,7 @@ import {
   type StoreBelongsToOutcome,
   type StoreReadOutcome,
   type StoreSqlExecutor,
-} from "../shapes/store_sql_executor";
+} from "../shapes/shapes_door";
 
 /**
  * The Address entry store’s door: one object per phone number or email

@@ -2,8 +2,8 @@ import {
   create_situation_write_request,
   type CreateSituationWriteRequestResult,
   type SituationWriteRequest,
-} from "../shapes/situation_write_request";
-import type { RefusedOrFaultWriteResult } from "../shapes/refuse_and_fault_result";
+} from "../shapes/shapes_door";
+import type { RefusedOrFaultWriteResult } from "../shapes/shapes_door";
 
 export type CheckWriteShapeResult =
   | { ok: true; write: SituationWriteRequest }

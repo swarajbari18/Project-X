@@ -3,12 +3,12 @@ import {
   create_refused_write_result_with_rule_id,
   type AlreadySavedWriteResult,
   type RefusedOrFaultWriteResult,
-} from "../shapes/refuse_and_fault_result";
+} from "../shapes/shapes_door";
 import {
   the_content_of_a_write,
-} from "../shapes/version_row_contract";
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
-import type { TipSnapshot } from "../situation_store/tip_snapshot";
+} from "../shapes/shapes_door";
+import type { SituationWriteRequest } from "../shapes/shapes_door";
+import type { TipSnapshot } from "../situation_store/situation_store_sqlite";
 
 export type CheckIdempotencyReplayResult =
   | { ok: true; continue_pipeline: true }

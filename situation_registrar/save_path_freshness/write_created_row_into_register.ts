@@ -1,4 +1,4 @@
-import type { StoreReadOutcome } from "../shapes/store_sql_executor";
+import type { StoreReadOutcome } from "../shapes/shapes_door";
 import type { CreatedRow } from "../business_register_store/business_register_store_sqlite";
 
 export type RegisterCreatedRowWriteResult =

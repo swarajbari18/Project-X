@@ -1,9 +1,9 @@
-import type { SituationWriteRequest } from "../shapes/situation_write_request";
+import type { SituationWriteRequest } from "../shapes/shapes_door";
 import {
   create_situation_wait_row,
   type SituationWaitRow,
   type WaitAddNamedOnWrite,
-} from "../shapes/situation_wait_row";
+} from "../shapes/shapes_door";
 import {
   PARTNER_WAIT_ADD_SET,
   PARTNER_WAIT_CANCEL_SET,
