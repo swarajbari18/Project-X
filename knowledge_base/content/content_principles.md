@@ -65,6 +65,8 @@ A story is used because people new to something understand faster from one examp
 ## 6. Words and facts
 
 - **The words come from the buyer:** his own messages, his bad days, his objections. Never from the internal design.
+- **Start from real voices:** customers' messages, owners' complaints, competitors' own words, and what people report after trying a competitor.
+- **A concrete scene beats a summary line:** who wrote what, on which app, and what happened next. Longer is fine when it is clearer. An abstract line lets each reader imagine a different product. Swaraj, 24 November 2026: "I don't mind if something is verbose as long as it is providing clarity."
 - **The facts are checked against the design** before they are written: what the product does, what it never does alone, the price model.
 - **Stories may start from a situation in the product vision,** but they are retold in the buyer's words.
 - **Internal design names never appear in copy:** "situation", "registrar", "conversation manager", and "matter" or "case" used in their internal sense.
