@@ -16,4 +16,4 @@ A low-level spec file (`low_level_spec.md`) holds only what is agreed, written a
 - For a screen, write the look and the motion in words, completely: what each mark is, its border and fill described without colour names he has not chosen, where it sits, what words it carries, how it appears, how long each movement takes. Do not lean on a picture file to carry what the words leave out.
 - A gap found while writing is not written. It goes back to him as a short recommendation, and enters the file only after his yes.
 
-Related: [[feedback-iterate-without-writing-code]], [[feedback-plan-made-from-conversation-never-pasted-back]], [[project-plan-1-conversation]].
+Related: [[feedback-iterate-without-writing-code]], [[project-plan-1-conversation]].

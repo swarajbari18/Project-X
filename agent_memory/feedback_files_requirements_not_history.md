@@ -21,4 +21,4 @@ Plan files, `AGENTS.md`, `conversation with swaraj.md`, and agent memory notes a
 
 The public git history is the story. The file is the current contract.
 
-Related: [[feedback-plan-file-is-for-the-coding-agent]], [[feedback-plan-made-from-conversation-never-pasted-back]].
+Related: [[feedback-plan-file-is-for-the-coding-agent]].

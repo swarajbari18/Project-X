@@ -8,7 +8,7 @@ metadata:
   modified: 2026-11-12T14:07:46.703Z
 ---
 
-Swaraj Bari, 12 November 2026: "the best way to move fast is to iterate without even writing a single line of code." He called it "our main principle, which guides every other thing", and asked for it to be recorded as his principle. It is the first rule in `AGENTS.md`. (`CLAUDE.md` no longer exists; `AGENTS.md` is the file every session loads.)
+Swaraj Bari, 12 November 2026: "the best way to move fast is to iterate without even writing a single line of code." He called it "our main principle, which guides every other thing", and asked for it to be recorded as his principle. It is the first rule in `AGENTS.md`.
 
 His words the same day:
 - "I am not a reviewer. You do not hold that these are the exact words I'm going to change, and this is what I would write. You do not show that to me. We have a conversation about, oh, this is what it is, it has to be like this, it has to be like that, like a collaboration."
@@ -30,4 +30,4 @@ His words the same day:
 - Never hand a coding agent something to decide. If the plan leaves a choice open, the plan is not finished.
 - When recording what he said, keep his meaning whole. Check each written rule against his words for a narrower reading than he gave.
 
-Related: [[feedback-plan-made-from-conversation-never-pasted-back]], [[feedback-consultant-not-assistant]], [[feedback-recall-not-revisit]], [[project-factory-learning-first]], [[project-plan-1-conversation]].
+Related: [[feedback-consultant-not-assistant]], [[feedback-recall-not-revisit]], [[project-factory-learning-first]], [[project-plan-1-conversation]].
