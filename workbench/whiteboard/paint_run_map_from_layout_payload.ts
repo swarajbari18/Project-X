@@ -47,6 +47,8 @@ export type MapPaintContents = {
   attempt_number: number;
   thing_name: string;
   next_attempt_number: number;
+  /** A temporary run (striped tab): its input card shows the input but has no editor and no "Run with this input". */
+  whether_temporary_run?: boolean;
 };
 
 export type MapCallbacks = {
@@ -86,6 +88,7 @@ type MapInstance = {
   drag: { x: number; y: number; shift_x: number; shift_y: number } | null;
   minimap_dragging: boolean;
   last_follow_box_id: string | null;
+  last_walk_step_index: number | null;
 };
 
 const instances = new Map<string, MapInstance>();
@@ -403,6 +406,11 @@ function editable_input_html(c: MapPaintContents): string {
   </div>`;
 }
 
+/** The input card's body: editable for a kept run, read-only for a temporary run (it has no thing to run again). */
+export function input_card_body_html(c: MapPaintContents): string {
+  return c.whether_temporary_run ? io_block_html("input", c) : editable_input_html(c);
+}
+
 function pinned_card_html(inst: MapInstance, c: MapPaintContents): string {
   const close = `<button class="small-button" type="button" data-map-act="close-card">× close (Esc)</button>`;
   const pinned = inst.pinned;
@@ -410,7 +418,7 @@ function pinned_card_html(inst: MapInstance, c: MapPaintContents): string {
     return "";
   }
   if (pinned.kind === "input") {
-    return `<p class="card-top"><span class="pinned-tag">pinned</span>${close}</p>${editable_input_html(c)}`;
+    return `<p class="card-top"><span class="pinned-tag">pinned</span>${close}</p>${input_card_body_html(c)}`;
   }
   if (pinned.kind === "output") {
     return `<p class="card-top"><span class="pinned-tag">pinned</span>${close}</p>${io_block_html("output", c)}`;
@@ -485,11 +493,28 @@ function zoom_at(inst: MapInstance, new_scale: number, at_x: number, at_y: numbe
   apply_view(inst);
 }
 
+/** Scale that shows the whole run in the window. There is no 18% floor on this fit. */
+export function scale_of_the_whole_run_fit_with_no_eighteen_percent_floor(
+  world_width: number,
+  world_height: number,
+  window_width: number,
+  window_height: number,
+): number {
+  if (!(world_width > 0) || !(world_height > 0) || !(window_width > 0) || !(window_height > 0)) {
+    return 1;
+  }
+  const fitted = Math.min(window_width / world_width, window_height / world_height) * 0.95;
+  return Math.min(fitted, MAX_SCALE);
+}
+
 function whole_run_view(inst: MapInstance): { s: number; x: number; y: number } {
   const { w, h } = world_size(inst);
   const width = usable_width(inst);
   const height = inst.viewport.clientHeight;
-  const s = clamp(Math.min(width / w, height / h) * 0.95, MIN_SCALE, MAX_SCALE);
+  const s = scale_of_the_whole_run_fit_with_no_eighteen_percent_floor(w, h, width, height);
+  if (s === 1 && (!(w > 0) || !(h > 0) || !(width > 0) || !(height > 0))) {
+    return { s: 1, x: 20, y: 20 };
+  }
   return { s, x: (width - w * s) / 2, y: (height - h * s) / 2 };
 }
 
@@ -617,13 +642,28 @@ function place_card_beside(inst: MapInstance, anchor: Dom): void {
   inst.hover_card.style.top = `${top}px`;
 }
 
+/** Hover words on an input or output node. A temporary run never offers to change the input. */
+export function pin_words_when_the_pointer_rests_on_an_input_or_output_node(
+  target: "input" | "output",
+  whether_temporary_run: boolean,
+): string {
+  if (target === "input" && !whether_temporary_run) {
+    return "Click the node to pin this and change it.";
+  }
+  return "Click the node to pin this.";
+}
+
 function open_hover(inst: MapInstance, target: string, anchor: Dom): void {
   const c = inst.contents;
   if (!c) {
     return;
   }
   if (target === "input" || target === "output") {
-    inst.hover_card.innerHTML = `${io_block_html(target, c)}<p class="card-hint">Click the node to pin this${target === "input" ? " and change it" : ""}.</p>`;
+    const pin_words = pin_words_when_the_pointer_rests_on_an_input_or_output_node(
+      target,
+      c.whether_temporary_run === true,
+    );
+    inst.hover_card.innerHTML = `${io_block_html(target, c)}<p class="card-hint">${pin_words}</p>`;
   } else {
     const box = c.layout.boxes.find((b) => b.box_id === target);
     if (!box) {
@@ -781,6 +821,7 @@ function create_instance(name: string, host: Dom): MapInstance {
     drag: null,
     minimap_dragging: false,
     last_follow_box_id: null,
+    last_walk_step_index: null,
   };
   wire_instance(inst);
   return inst;
@@ -871,6 +912,9 @@ function wire_instance(inst: MapInstance): void {
   });
   minimap.addEventListener("pointerup", () => {
     inst.minimap_dragging = false;
+  });
+  minimap.addEventListener("click", (event: Dom) => {
+    jump_from_minimap(inst, event);
   });
 
   /* Hover: about a third of a second at rest opens the card; passing over opens nothing (§11.1, §7.31). */
@@ -1084,12 +1128,20 @@ export function paint_map_into_host(
       apply_view(inst);
     } else {
       show_whole_run(inst, true);
+      /* After the whole-run fit, follow must not move the map until the person walks or moves it. */
+      inst.following = false;
+      inst.follow_button.hidden = false;
     }
   } else if (was_live && !contents.whether_live) {
     apply_view(inst); // A finished run keeps its arrangement; it is never re-centred (§7.25).
   } else {
     draw_minimap(inst);
   }
+  if (!contents.whether_live && !contents.whether_at_rest && inst.last_walk_step_index !== contents.step_index) {
+    inst.following = true;
+    inst.follow_button.hidden = true;
+  }
+  inst.last_walk_step_index = contents.step_index;
   follow_now(inst);
 }
 
