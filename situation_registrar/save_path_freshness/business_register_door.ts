@@ -5,6 +5,16 @@
  * Every door to another Durable Object is asynchronous.
  */
 
+import {
+  check_a_stop_switch_throw,
+  write_stop_switch_settings_header_on,
+  type StopSwitchName,
+  type StopSwitchScope,
+  type StopSwitchSettings,
+  type StopSwitchUse,
+  type ThrowStopSwitchOutcome,
+} from "../stop_switches/the_two_stop_switches";
+
 export type BusinessRegisterWriteResult =
   | { ok: true; already_listed: boolean }
   | { ok: false; reason: "register_write_failed" };
@@ -79,6 +89,23 @@ export type BusinessRegisterDoor = {
       }
     | { ok: false; reason: "cannot_read" }
   >;
+  /** R93: read the effective stop-switch state once at the start of a save or delivery. */
+  read_stop_switches: () => Promise<
+    | {
+        ok: true;
+        stop_saving: boolean;
+        pause_notice_delivery: boolean;
+      }
+    | { ok: false; reason: "cannot_read" }
+  >;
+  /** R91/R92: throw one of the two stop switches in the register object. */
+  throw_stop_switch: (input: {
+    settings: StopSwitchSettings;
+    switch_name: unknown;
+    scope: unknown;
+    turned_on: unknown;
+    thrown_at: string;
+  }) => Promise<ThrowStopSwitchOutcome>;
 };
 
 export type InMemoryBusinessRegisterDoor = BusinessRegisterDoor & {
@@ -136,8 +163,24 @@ export function create_in_memory_business_register_door(): InMemoryBusinessRegis
   }[] = [];
   const created_rows_written = new Map<string, Record<string, unknown>>();
   const link_rows_written = new Map<string, Record<string, unknown>>();
+  const stop_switch_states = new Map<string, boolean>();
+  const stop_switch_uses: StopSwitchUse[] = [];
   let attempts = 0;
   let fail_once = false;
+
+  const switch_flags = (): {
+    stop_saving: boolean;
+    pause_notice_delivery: boolean;
+  } => {
+    let stop_saving = false;
+    let pause_notice_delivery = false;
+    for (const [key, is_on] of stop_switch_states) {
+      if (!is_on) continue;
+      if (key.startsWith("stop_saving|")) stop_saving = true;
+      if (key.startsWith("pause_notice_delivery|")) pause_notice_delivery = true;
+    }
+    return { stop_saving, pause_notice_delivery };
+  };
 
   return {
     async list_this_situation_under_number(input) {
@@ -238,6 +281,35 @@ export function create_in_memory_business_register_door(): InMemoryBusinessRegis
           reason: String(row.reason),
         }));
       return { ok: true, belongs_to_person_id: "", numbers, link_partners };
+    },
+    async read_stop_switches() {
+      return { ok: true as const, ...switch_flags() };
+    },
+    async throw_stop_switch(input) {
+      const checked = check_a_stop_switch_throw(input.settings, input);
+      if (!checked.ok) return checked;
+      stop_switch_states.set(
+        `${checked.switch_name}|${checked.scope}`,
+        checked.turned_on,
+      );
+      const use: StopSwitchUse = {
+        use_number: stop_switch_uses.length + 1,
+        switch_name: checked.switch_name as StopSwitchName,
+        scope: checked.scope as StopSwitchScope,
+        turned_on: checked.turned_on,
+        thrown_by_person_id: input.settings.person_id,
+        thrown_by_role: input.settings.role,
+        second_person_id: checked.second_person_id ?? "",
+        thrown_at: input.thrown_at,
+      };
+      stop_switch_uses.push(use);
+      return {
+        ok: true as const,
+        switch_name: checked.switch_name,
+        scope: checked.scope,
+        turned_on: checked.turned_on,
+        ...switch_flags(),
+      };
     },
     hearer_invoke_count: () => 0,
     note_a_created_situation(situation_id) {
@@ -392,6 +464,71 @@ export function create_business_register_door_calling_a_durable_object(input: {
       return (await response.json()) as Awaited<
         ReturnType<BusinessRegisterDoor["read_a_situation_for_a_look"]>
       >;
+    },
+    async read_stop_switches() {
+      try {
+        const response = await input.register_object().fetch(
+          new Request("https://register/read_stop_switches"),
+        );
+        if (!response.ok) {
+          return { ok: false, reason: "cannot_read" };
+        }
+        const body = (await response.json()) as {
+          ok?: boolean;
+          stop_saving?: unknown;
+          pause_notice_delivery?: unknown;
+        };
+        if (
+          body.ok !== true ||
+          typeof body.stop_saving !== "boolean" ||
+          typeof body.pause_notice_delivery !== "boolean"
+        ) {
+          return { ok: false, reason: "cannot_read" };
+        }
+        return {
+          ok: true,
+          stop_saving: body.stop_saving,
+          pause_notice_delivery: body.pause_notice_delivery,
+        };
+      } catch {
+        return { ok: false, reason: "cannot_read" };
+      }
+    },
+    async throw_stop_switch(throw_input) {
+      try {
+        const headers = new Headers({ "content-type": "application/json" });
+        write_stop_switch_settings_header_on(headers, throw_input.settings);
+        const response = await input.register_object().fetch(
+          new Request("https://register/throw_stop_switch", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              switch_name: throw_input.switch_name,
+              scope: throw_input.scope,
+              turned_on: throw_input.turned_on,
+            }),
+          }),
+        );
+        const body = (await response.json()) as ThrowStopSwitchOutcome;
+        if (body.ok !== undefined) return body;
+        return {
+          ok: false,
+          outcome: "fault",
+          reason_kind: "store_unavailable",
+          rule_id: "R93",
+          detail: `The register answered HTTP ${response.status} without a switch outcome.`,
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          outcome: "fault",
+          reason_kind: "store_unavailable",
+          rule_id: "R93",
+          detail: `The register could not be reached for the switch throw: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        };
+      }
     },
   };
 }

@@ -4,7 +4,7 @@ import {
   type StoreBelongsToOutcome,
   type StoreReadOutcome,
   type StoreSqlExecutor,
-} from "../shapes/store_sql_executor";
+} from "../shapes/shapes_door";
 
 /**
  * The Business register store’s door: one object per business, one private
@@ -123,6 +123,139 @@ export function create_the_business_register_store_tables(
          reason
        )`,
   );
+  executor.run(
+    `CREATE TABLE IF NOT EXISTS stop_switch_state (
+       switch_name TEXT NOT NULL,
+       scope TEXT NOT NULL,
+       is_on INTEGER NOT NULL DEFAULT 0,
+       thrown_by_person_id TEXT NOT NULL DEFAULT '',
+       thrown_by_role TEXT NOT NULL DEFAULT '',
+       second_person_id TEXT NOT NULL DEFAULT '',
+       thrown_at TEXT NOT NULL DEFAULT '',
+       PRIMARY KEY (switch_name, scope)
+     )`,
+  );
+  executor.run(
+    `CREATE TABLE IF NOT EXISTS stop_switch_use_log (
+       use_number INTEGER PRIMARY KEY AUTOINCREMENT,
+       switch_name TEXT NOT NULL,
+       scope TEXT NOT NULL,
+       turned_on INTEGER NOT NULL,
+       thrown_by_person_id TEXT NOT NULL,
+       thrown_by_role TEXT NOT NULL,
+       second_person_id TEXT NOT NULL DEFAULT '',
+       thrown_at TEXT NOT NULL
+     )`,
+  );
+}
+
+export type StopSwitchStateRow = {
+  switch_name: string;
+  scope: string;
+  is_on: number;
+  thrown_by_person_id: string;
+  thrown_by_role: string;
+  second_person_id: string;
+  thrown_at: string;
+};
+
+export type StopSwitchUseLogRow = {
+  use_number: number;
+  switch_name: string;
+  scope: string;
+  turned_on: number;
+  thrown_by_person_id: string;
+  thrown_by_role: string;
+  second_person_id: string;
+  thrown_at: string;
+};
+
+/** Write one switch state row per (switch, scope), updating the previous row. */
+export function write_stop_switch_state_row(
+  executor: StoreSqlExecutor,
+  row: {
+    switch_name: string;
+    scope: string;
+    is_on: boolean;
+    thrown_by_person_id: string;
+    thrown_by_role: string;
+    second_person_id: string;
+    thrown_at: string;
+  },
+): void {
+  executor.run(
+    `INSERT INTO stop_switch_state
+       (switch_name, scope, is_on, thrown_by_person_id, thrown_by_role,
+        second_person_id, thrown_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(switch_name, scope) DO UPDATE SET
+       is_on = excluded.is_on,
+       thrown_by_person_id = excluded.thrown_by_person_id,
+       thrown_by_role = excluded.thrown_by_role,
+       second_person_id = excluded.second_person_id,
+       thrown_at = excluded.thrown_at`,
+    row.switch_name,
+    row.scope,
+    row.is_on ? 1 : 0,
+    row.thrown_by_person_id,
+    row.thrown_by_role,
+    row.second_person_id,
+    row.thrown_at,
+  );
+}
+
+/** Append one use row for a switch throw. */
+export function append_stop_switch_use_row(
+  executor: StoreSqlExecutor,
+  row: {
+    switch_name: string;
+    scope: string;
+    turned_on: boolean;
+    thrown_by_person_id: string;
+    thrown_by_role: string;
+    second_person_id: string;
+    thrown_at: string;
+  },
+): { use_number: number } {
+  executor.run(
+    `INSERT INTO stop_switch_use_log
+       (switch_name, scope, turned_on, thrown_by_person_id, thrown_by_role,
+        second_person_id, thrown_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    row.switch_name,
+    row.scope,
+    row.turned_on ? 1 : 0,
+    row.thrown_by_person_id,
+    row.thrown_by_role,
+    row.second_person_id,
+    row.thrown_at,
+  );
+  const inserted = executor.read_one<{ use_number: number }>(
+    "SELECT last_insert_rowid() AS use_number",
+  );
+  return { use_number: inserted?.use_number ?? 0 };
+}
+
+export function read_stop_switch_state_rows(
+  executor: StoreSqlExecutor,
+): StopSwitchStateRow[] {
+  return executor.read_all<StopSwitchStateRow>(
+    `SELECT switch_name, scope, is_on, thrown_by_person_id, thrown_by_role,
+            second_person_id, thrown_at
+       FROM stop_switch_state
+      ORDER BY switch_name, scope`,
+  );
+}
+
+export function read_stop_switch_use_rows(
+  executor: StoreSqlExecutor,
+): StopSwitchUseLogRow[] {
+  return executor.read_all<StopSwitchUseLogRow>(
+    `SELECT use_number, switch_name, scope, turned_on, thrown_by_person_id,
+            thrown_by_role, second_person_id, thrown_at
+       FROM stop_switch_use_log
+      ORDER BY use_number ASC`,
+  );
 }
 
 const REQUIRED_REGISTER_TABLES: Record<string, string[]> = {
@@ -148,6 +281,25 @@ const REQUIRED_REGISTER_TABLES: Record<string, string[]> = {
     "first_situation_id",
     "second_situation_id",
     "reason",
+  ],
+  stop_switch_state: [
+    "switch_name",
+    "scope",
+    "is_on",
+    "thrown_by_person_id",
+    "thrown_by_role",
+    "second_person_id",
+    "thrown_at",
+  ],
+  stop_switch_use_log: [
+    "use_number",
+    "switch_name",
+    "scope",
+    "turned_on",
+    "thrown_by_person_id",
+    "thrown_by_role",
+    "second_person_id",
+    "thrown_at",
   ],
 };
 
@@ -492,3 +644,5 @@ export function read_one_number_row(
     };
   }
 }
+
+export * from "./link_door";

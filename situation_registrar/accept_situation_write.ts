@@ -1,40 +1,45 @@
 import {
   SAVE_CALL_CHAIN_FOLDER_NAMES,
+  create_fault_write_result_with_rule_id,
+  create_refused_write_result_with_rule_id,
+  type AlreadySavedWriteResult,
+  type RefusedOrFaultWriteResult,
   type SaveCallChainFolderName,
-} from "./shapes/save_call_chain_folders";
+  type SavedChangeEntry,
+  type SavedChangeRecord,
+  type SituationWriteRequest,
+  type WriteChecksResult,
+  type WrittenByPart,
+} from "./shapes/shapes_door";
+import type { RegistrarClock } from "./shapes/shapes_door";
 import type {
-  AlreadySavedWriteResult,
-  RefusedOrFaultWriteResult,
-  WriteChecksResult,
-} from "./shapes/refuse_and_fault_result";
-import type {
-  SituationWriteRequest,
-  WrittenByPart,
-} from "./shapes/situation_write_request";
-import type { SavedChangeEntry, SavedChangeRecord } from "./shapes/saved_change_record";
-import type { RegistrarClock } from "./shapes/the_registrar_clock";
-import type { SituationTipStoreDoor } from "./situation_store/read_tip_snapshot_for_situation";
-import type { TheSituationStoreDoor } from "./situation_store/situation_store_sqlite";
+  SituationTipStoreDoor,
+  TheSituationStoreDoor,
+} from "./situation_store/situation_store_sqlite";
 import {
   run_situation_save,
   type SituationSaveSuccess,
 } from "./situation_save/run_situation_save";
 import {
   run_write_checks,
+  type CheckPartsSavedTogetherReads,
   type WriteCheckStepName,
 } from "./write_checks/run_write_checks";
-import type { CheckPartsSavedTogetherReads } from "./write_checks/check_parts_saved_together";
-import type { BusinessRegisterDoor } from "./save_path_freshness/business_register_door";
-import type { PersonFileDoor } from "./save_path_freshness/person_file_door";
-import { run_save_path_freshness } from "./save_path_freshness/run_save_path_freshness";
-import type {
-  WriteCreatedRowIntoRegister,
-  WriteLinkRowsIntoRegister,
-} from "./save_path_freshness/write_created_row_into_register";
-import type { DeliveryRetryAlarmDoor } from "./notice_delivery/delivery_retry_alarm_door";
-import type { HearerDoorRegistry } from "./notice_delivery/hearer_door";
-import { arm_retry_alarm } from "./notice_delivery/arm_retry_alarm";
+import {
+  run_save_path_freshness,
+  type BusinessRegisterDoor,
+  type PersonFileDoor,
+  type WriteCreatedRowIntoRegister,
+  type WriteLinkRowsIntoRegister,
+} from "./save_path_freshness/run_save_path_freshness";
+import {
+  arm_retry_alarm,
+  type DeliveryRetryAlarmDoor,
+  type HearerDoorRegistry,
+} from "./notice_delivery/run_deliver_pending_notices";
 import type { ProductReviewRecorder } from "./review_evidence/product_review_recorder";
+
+export type { CheckPartsSavedTogetherReads };
 
 export type SituationWriteSaveDone = {
   ok: true;
@@ -164,8 +169,65 @@ export async function accept_situation_write(
   raw_write: unknown,
   options: AcceptSituationWriteOptions,
 ): Promise<AcceptSituationWriteResult> {
-  options.review?.b_door("accept_situation_write", "went_in");
-  options.record_outer_chain_step?.("write_checks");  options.review?.b_door("run_write_checks", "went_in");
+  options.review?.record_builder_door("accept_situation_write", "went_in");
+
+  // R93: the save entry reads the stop switches once at its start. An
+  // unreadable switch is never off: the write faults store_unavailable with
+  // nothing saved. While stop_saving is on a new write refuses stopped; a
+  // save already past the switch finishes (it passed this read).
+  let pause_notice_delivery_is_on = false;
+  if (options.register !== undefined) {
+    let switches:
+      | {
+          ok: true;
+          stop_saving: boolean;
+          pause_notice_delivery: boolean;
+        }
+      | { ok: false; reason: "cannot_read" };
+    if (typeof options.register.read_stop_switches !== "function") {
+      switches = { ok: false, reason: "cannot_read" };
+    } else {
+      try {
+        switches = await options.register.read_stop_switches();
+      } catch {
+        switches = { ok: false, reason: "cannot_read" };
+      }
+    }
+    if (!switches.ok) {
+      const fault = create_fault_write_result_with_rule_id(
+        "store_unavailable",
+        "R93",
+        "The stop switches could not be read at the save entry; nothing was saved.",
+      );
+      options.review?.record_level_a({
+        kind: "A-refuse",
+        reason_kind: "store_unavailable",
+        rule_id: "R93",
+      });
+      options.review?.record_builder_refusal("store_unavailable", "R93");
+      options.review?.record_builder_door("accept_situation_write", "came_out");
+      return fault;
+    }
+    if (switches.stop_saving === true) {
+      const refusal = create_refused_write_result_with_rule_id(
+        "stopped",
+        "R93",
+        "Stop saving is on for this business; the new write is refused and nothing was saved.",
+      );
+      options.review?.record_level_a({
+        kind: "A-refuse",
+        reason_kind: "stopped",
+        rule_id: "R93",
+      });
+      options.review?.record_builder_refusal("stopped", "R93");
+      options.review?.record_builder_door("accept_situation_write", "came_out");
+      return refusal;
+    }
+    pause_notice_delivery_is_on = switches.pause_notice_delivery === true;
+  }
+
+  options.record_outer_chain_step?.("write_checks");
+  options.review?.record_builder_door("run_write_checks", "went_in");
 
   const checks = await run_write_checks(raw_write, {
     tip_store: options.tip_store,
@@ -174,36 +236,42 @@ export async function accept_situation_write(
     record_step: options.record_step,
   });
 
-  options.review?.b_door("run_write_checks", "came_out");
+  options.review?.record_builder_door("run_write_checks", "came_out");
 
   if (!checks.ok) {
     options.review?.record_level_a({
       kind: "A-refuse",
       reason_kind: checks.reason_kind,
+      rule_id: checks.rule_id ?? "",
     });
-    options.review?.b_refuse(checks.reason_kind);
-    options.review?.b_door("accept_situation_write", "came_out");
+    options.review?.record_builder_refusal(checks.reason_kind, checks.rule_id);
+    options.review?.record_builder_door("accept_situation_write", "came_out");
     return checks;
   }
 
   if (!("outcome" in checks)) {
-    options.review?.b_door("accept_situation_write", "came_out");
+    options.review?.record_builder_door("accept_situation_write", "came_out");
     return checks;
   }
 
   if (checks.outcome === "already_saved") {
-    options.review?.b_door("accept_situation_write", "came_out");
+    options.review?.record_builder_door("accept_situation_write", "came_out");
     return checks;
   }
 
   if (checks.outcome === "finish_owed_writes_first") {
     // The key is saved but a required write is still owed: finish it first,
     // then answer. Nothing is appended.
-    return finish_the_owed_writes(checks.version_number, options, situation_id_named_by_the_raw_write(raw_write));
+    return finish_the_owed_writes(
+      checks.version_number,
+      options,
+      situation_id_named_by_the_raw_write(raw_write),
+      pause_notice_delivery_is_on,
+    );
   }
 
   if (checks.outcome !== "ready_for_save") {
-    options.review?.b_door("accept_situation_write", "came_out");
+    options.review?.record_builder_door("accept_situation_write", "came_out");
     return checks;
   }
 
@@ -211,7 +279,7 @@ export async function accept_situation_write(
 
   if (options.situation_store !== undefined) {
     options.record_outer_chain_step?.("situation_save");
-    options.review?.b_door("run_situation_save", "went_in");
+    options.review?.record_builder_door("run_situation_save", "went_in");
     const save = run_situation_save(checks.write, {
       situation_store: options.situation_store,
       clock: options.clock,
@@ -232,17 +300,18 @@ export async function accept_situation_write(
           }
         : {}),
     });
-    options.review?.b_door("run_situation_save", "came_out");
+    options.review?.record_builder_door("run_situation_save", "came_out");
     if (!save.ok) {
       options.review?.record_level_a({
         kind: "A-refuse",
         reason_kind: save.reason_kind,
+        rule_id: save.rule_id ?? "",
       });
-      options.review?.b_refuse(save.reason_kind);
-      options.review?.b_door("accept_situation_write", "came_out");
+      options.review?.record_builder_refusal(save.reason_kind, save.rule_id);
+      options.review?.record_builder_door("accept_situation_write", "came_out");
       return save;
     }
-    options.review?.b_changed("version_append");
+    options.review?.record_builder_change("version_append");
     // R105: the save’s change record reaches this answer as the same list.
     options.record_situation_save_record?.({
       changes_saved: save.changes_saved,
@@ -257,7 +326,7 @@ export async function accept_situation_write(
 
     if (options.person_file !== undefined && options.register !== undefined) {
       options.record_outer_chain_step?.("save_path_freshness");
-      options.review?.b_door("run_save_path_freshness", "went_in");
+      options.review?.record_builder_door("run_save_path_freshness", "went_in");
       const freshness = await run_save_path_freshness({
         situation_id: checks.write.situation_id,
         version_number: save.version_number,
@@ -268,8 +337,10 @@ export async function accept_situation_write(
         clock: options.clock,
         write_created_row_into_register: options.register_created_row_writer,
         write_link_rows_into_register: options.register_link_row_writer,
+        review: options.review,
+        pause_notice_delivery_is_on,
       });
-      options.review?.b_door("run_save_path_freshness", "came_out");
+      options.review?.record_builder_door("run_save_path_freshness", "came_out");
       if (!freshness.ok || !freshness.save_done) {
         // R65: the version is saved; the answer says so and names what is
         // missing. It is never “nothing saved” and never “done”.
@@ -285,15 +356,16 @@ export async function accept_situation_write(
         options.review?.record_level_a({
           kind: "A-refuse",
           reason_kind: "saved_not_finished",
+          rule_id: "R65",
         });
-        options.review?.b_door("accept_situation_write", "came_out");
+        options.review?.record_builder_door("accept_situation_write", "came_out");
         return saved_not_finished;
       }
       if (freshness.causer_person_file_written) {
-        options.review?.b_changed("person_file_version_taken_in");
+        options.review?.record_builder_change("person_file_version_taken_in");
       }
       if (freshness.register_written) {
-        options.review?.b_changed("register_number_row");
+        options.review?.record_builder_change("register_number_row");
       }
 
       const product_delivery_ready =
@@ -310,10 +382,11 @@ export async function accept_situation_write(
           situation_store: options.situation_store,
           delivery_retry_alarm: options.delivery_retry_alarm!,
           clock: options.clock,
+          pause_notice_delivery_is_on,
         });
       }
 
-      options.review?.b_door("accept_situation_write", "came_out");
+      options.review?.record_builder_door("accept_situation_write", "came_out");
       return {
         ok: true,
         outcome: "situation_write_save_done",
@@ -323,11 +396,11 @@ export async function accept_situation_write(
       };
     }
 
-    options.review?.b_door("accept_situation_write", "came_out");
+    options.review?.record_builder_door("accept_situation_write", "came_out");
     return save;
   }
 
-  options.review?.b_door("accept_situation_write", "came_out");
+  options.review?.record_builder_door("accept_situation_write", "came_out");
   return {
     ok: true,
     outcome: "checks_passed_save_not_run_in_piece_1",
@@ -356,6 +429,7 @@ async function finish_the_owed_writes(
   version_number: number,
   options: AcceptSituationWriteOptions,
   situation_id: string,
+  pause_notice_delivery_is_on: boolean,
 ): Promise<AcceptSituationWriteResult> {
   if (options.situation_store === undefined) {
     return {
@@ -384,6 +458,8 @@ async function finish_the_owed_writes(
     clock: options.clock,
     write_created_row_into_register: options.register_created_row_writer,
     write_link_rows_into_register: options.register_link_row_writer,
+    review: options.review,
+    pause_notice_delivery_is_on,
   });
   if (!freshness.ok || !freshness.save_done) {
     return {
@@ -403,6 +479,7 @@ async function finish_the_owed_writes(
       situation_store: options.situation_store,
       delivery_retry_alarm: options.delivery_retry_alarm,
       clock: options.clock,
+      pause_notice_delivery_is_on,
     });
   }
   // No transaction committed in this call, so there is no change record to
@@ -427,6 +504,7 @@ function arm_the_delivery_wake(input: {
   situation_store: TheSituationStoreDoor;
   delivery_retry_alarm: DeliveryRetryAlarmDoor;
   clock: RegistrarClock;
+  pause_notice_delivery_is_on: boolean;
 }): void {
   arm_retry_alarm({
     situation_id: input.situation_id,
@@ -437,6 +515,9 @@ function arm_the_delivery_wake(input: {
     delivery_retry_alarm: input.delivery_retry_alarm,
     situation_store: input.situation_store,
     clock: input.clock,
+    ...(input.pause_notice_delivery_is_on
+      ? { pause_notice_delivery_is_on: true }
+      : {}),
   });
 }
 

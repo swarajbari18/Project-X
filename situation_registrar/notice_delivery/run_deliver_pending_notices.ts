@@ -1,8 +1,8 @@
-import type { BusinessRegisterDoor } from "../save_path_freshness/business_register_door";
-import type { PersonFileDoor } from "../save_path_freshness/person_file_door";
-import type { RegistrarClock } from "../shapes/the_registrar_clock";
+import type { BusinessRegisterDoor } from "../save_path_freshness/run_save_path_freshness";
+import type { PersonFileDoor } from "../save_path_freshness/run_save_path_freshness";
+import type { RegistrarClock } from "../shapes/shapes_door";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
-import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_for_save";
+import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_sqlite";
 import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
 import { arm_retry_alarm } from "./arm_retry_alarm";
 import { deliver_one_pending_notice } from "./deliver_one_pending_notice";
@@ -39,6 +39,11 @@ export type RunDeliverPendingNoticesResult =
       ok: false;
       reason: "situation_write_transaction_still_open";
       detail: string;
+    }
+  | {
+      ok: false;
+      reason: "store_unavailable";
+      detail: string;
     };
 
 /**
@@ -58,10 +63,13 @@ export type RunDeliverPendingNoticesResult =
 export async function run_deliver_pending_notices(
   input: RunDeliverPendingNoticesInput,
 ): Promise<RunDeliverPendingNoticesResult> {
-  input.review?.b_door("run_deliver_pending_notices", "went_in");
+  input.review?.record_builder_door("run_deliver_pending_notices", "went_in");
 
   if (input.situation_store.has_open_situation_save_transaction()) {
-    input.review?.b_door("run_deliver_pending_notices", "came_out");
+    input.review?.record_builder_door(
+      "run_deliver_pending_notices",
+      "came_out",
+    );
     return {
       ok: false,
       reason: "situation_write_transaction_still_open",
@@ -69,9 +77,69 @@ export async function run_deliver_pending_notices(
     };
   }
 
+  // R93, R94: the delivery start reads the switches once. An unreadable
+  // switch (including a door without the method) is never off: deliver
+  // nothing and arm nothing. Paused: the pending rows stay, deliver nothing
+  // and arm nothing.
+  let switches:
+    | {
+        ok: true;
+        stop_saving: boolean;
+        pause_notice_delivery: boolean;
+      }
+    | { ok: false; reason: "cannot_read" };
+  if (typeof input.register.read_stop_switches !== "function") {
+    switches = { ok: false, reason: "cannot_read" };
+  } else {
+    try {
+      switches = await input.register.read_stop_switches();
+    } catch {
+      switches = { ok: false, reason: "cannot_read" };
+    }
+  }
+  if (!switches.ok) {
+    input.review?.record_builder_door(
+      "run_deliver_pending_notices",
+      "came_out",
+    );
+    return {
+      ok: false,
+      reason: "store_unavailable",
+      detail: `The stop switches could not be read for situation ${input.situation_id}; delivery delivered nothing and armed nothing.`,
+    };
+  }
+  if (switches.pause_notice_delivery === true) {
+    const pending = input.situation_store
+      .list_undelivered_pending_notice_rows(input.situation_id).length;
+    input.review?.record_builder_door(
+      "run_deliver_pending_notices",
+      "came_out",
+    );
+    return {
+      ok: true,
+      delivered_count: 0,
+      still_pending_count: pending,
+      retry_alarm_armed: false,
+    };
+  }
+
   const undelivered = input.situation_store.list_undelivered_pending_notice_rows(
     input.situation_id,
   );
+
+  const row_identity = (row: {
+    situation_id: string;
+    version_number: number;
+    hearer: string;
+    notice_kind: string;
+    from_situation_id?: string;
+  }): string =>
+    `${row.situation_id}\u0000${row.version_number}\u0000${row.hearer}\u0000${row.notice_kind}\u0000${row.from_situation_id ?? ""}`;
+
+  const failed_tries_by_row = new Map<
+    string,
+    { tried_at: string; failure_reason: string; attempt_count: number }
+  >();
 
   let delivered_count = 0;
   for (const row of undelivered) {
@@ -86,22 +154,22 @@ export async function run_deliver_pending_notices(
     if (!delivered.ok) {
       // The try failed: count it, keeping when it ran and why it failed
       // (R80, R104). Its row stays pending and the retry is armed below.
-      input.situation_store.count_the_failed_try_on_a_pending_notice({
+      const tried_at = input.clock?.now() ?? "";
+      const counted = input.situation_store.count_the_failed_try_on_a_pending_notice({
         situation_id: row.situation_id,
         version_number: row.version_number,
         hearer: row.hearer,
         notice_kind: row.notice_kind,
         from_situation_id: row.from_situation_id ?? "",
-        tried_at: input.clock?.now() ?? "",
+        tried_at,
         failure_reason: delivered.reason,
       });
-      input.review?.record_level_a({
-        kind: "A-notice",
-        situation_id: row.situation_id,
-        version_number: row.version_number,
-        hearer: row.hearer,
-        notice_kind: row.notice_kind,
-        status: "still_pending",
+      failed_tries_by_row.set(row_identity(row), {
+        tried_at,
+        failure_reason: delivered.reason,
+        attempt_count: counted.ok
+          ? counted.attempt_count
+          : row.attempt_count + 1,
       });
       continue;
     }
@@ -141,11 +209,65 @@ export async function run_deliver_pending_notices(
       : {}),
   });
 
-  input.review?.b_door("run_deliver_pending_notices", "came_out");
+  // R89 / :1105: each still-pending notice is recorded with the stored fields
+  // after arming stored the next-try time (attempt_count, last try time, last
+  // failure reason, next try time). Re-read after arming so the point carries
+  // the stored next_delivery_try_time.
+  const pending_after_arming =
+    input.situation_store.list_undelivered_pending_notice_rows(
+      input.situation_id,
+    );
+  for (const row of pending_after_arming) {
+    const failed = failed_tries_by_row.get(row_identity(row));
+    const attempt_count =
+      failed !== undefined
+        ? Math.max(1, row.attempt_count, failed.attempt_count)
+        : row.attempt_count;
+    const last_try_time =
+      row.last_try_time !== undefined && row.last_try_time.length > 0
+        ? row.last_try_time
+        : failed !== undefined && failed.tried_at.length > 0
+          ? failed.tried_at
+          : undefined;
+    const last_failure_reason =
+      row.last_failure_reason !== undefined &&
+      row.last_failure_reason.length > 0
+        ? row.last_failure_reason
+        : failed?.failure_reason;
+    input.review?.record_level_a({
+      kind: "A-notice",
+      situation_id: row.situation_id,
+      version_number: row.version_number,
+      hearer: row.hearer,
+      notice_kind: row.notice_kind,
+      status: "still_pending",
+      attempt_count,
+      ...(last_try_time !== undefined ? { last_try_time } : {}),
+      ...(last_failure_reason !== undefined
+        ? { last_failure_reason }
+        : {}),
+      ...(row.next_delivery_try_time !== undefined &&
+      row.next_delivery_try_time.length > 0
+        ? { next_delivery_try_time: row.next_delivery_try_time }
+        : {}),
+    });
+  }
+
+  input.review?.record_builder_door(
+    "run_deliver_pending_notices",
+    "came_out",
+  );
   return {
     ok: true,
     delivered_count,
-    still_pending_count: still_pending.length,
+    still_pending_count: pending_after_arming.length,
     retry_alarm_armed: arm.armed,
   };
 }
+
+export * from "./arm_retry_alarm";
+export * from "./deliver_one_pending_notice";
+export * from "./delivery_retry_alarm_door";
+export * from "./hearer_door";
+export * from "./mark_notice_delivered";
+export * from "./next_delivery_try_schedule";

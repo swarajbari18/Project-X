@@ -1,4 +1,4 @@
-import type { RegistrarClock } from "../shapes/the_registrar_clock";
+import type { RegistrarClock } from "../shapes/shapes_door";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import type { DeliveryRetryAlarmDoor } from "./delivery_retry_alarm_door";
 import { the_next_delivery_try_time } from "./next_delivery_try_schedule";
@@ -27,6 +27,11 @@ export type ArmRetryAlarmInput = {
    * re-armed exactly (R74).
    */
   a_try_has_just_finished?: boolean;
+  /**
+   * R94: delivery is paused. Nothing is armed or cleared and the stored
+   * next-try time stays as it is.
+   */
+  pause_notice_delivery_is_on?: boolean;
 };
 
 export type ArmRetryAlarmResult = { ok: true; armed: boolean };
@@ -71,6 +76,9 @@ function the_stored_next_try_time(
  * due-time signals for people or dates.
  */
 export function arm_retry_alarm(input: ArmRetryAlarmInput): ArmRetryAlarmResult {
+  if (input.pause_notice_delivery_is_on === true) {
+    return { ok: true, armed: false };
+  }
   if (!input.undelivered_remain) {
     input.situation_store?.clear_the_next_delivery_try_time(input.situation_id);
     input.delivery_retry_alarm.clear_delivery_retry_wake({

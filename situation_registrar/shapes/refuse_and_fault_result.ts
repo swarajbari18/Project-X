@@ -119,6 +119,24 @@ export function create_fault_write_result(
   return result;
 }
 
+/** A fault that also carries the numbered rule it follows. */
+export function create_fault_write_result_with_rule_id(
+  reason_kind: WriteReasonKind,
+  rule_id: string,
+  detail?: string,
+): RefusedOrFaultWriteResult {
+  const result: RefusedOrFaultWriteResult = {
+    ok: false,
+    outcome: "fault",
+    reason_kind,
+    rule_id,
+  };
+  if (detail !== undefined) {
+    result.detail = detail;
+  }
+  return result;
+}
+
 export function create_already_saved_write_result(
   version_number: number,
 ): AlreadySavedWriteResult {
