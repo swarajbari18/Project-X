@@ -98,7 +98,12 @@ export function describe_part_for_map_area(part: string): {
 
 /* ---------- reading calls and steps from the record ---------- */
 
-export type WalkStepKind = "went in" | "changed" | "came out" | "threw";
+/**
+ * What one step is, in the screen's words: the moment kind's own `words_for_the_screen` from the
+ * one list of moment kinds (DL41), such as "went in", "branch taken", "round" or "came out".
+ * An old saved run's `changed` line, which the list does not hold, keeps the word "changed".
+ */
+export type WalkStepKind = string;
 
 export type WalkStepFromRecord = {
   call_id: string;
@@ -261,7 +266,7 @@ function compare_calls_by_position_then_number_after_the_last_dash(
 
 /**
  * One pass over the record: calls from `function_went_in` lines, their tree from
- * `called_by` + `position` (DL11), and one walk step per record (screen §10.2).
+ * `called_by` + `position` (DL11), and one walk step per recorded moment (screen §10.2).
  * Machinery lines (call 0, `run ended`) are never boxes.
  */
 export function read_recorded_run_from_dev_log_lines(
@@ -270,6 +275,8 @@ export function read_recorded_run_from_dev_log_lines(
   const ordered = [...lines].sort(display_order);
   const by_call_id = new Map<string, RecordedCall>();
   const steps: WalkStepFromRecord[] = [];
+  /** Calls whose ending is a bare `threw` moment, which a later moment may undo (§10.2, RS9). */
+  const ended_by_a_bare_threw = new Set<string>();
   let whether_run_ended = false;
   let run_outcome: string | null = null;
   let run_error_message: string | null = null;
@@ -337,16 +344,14 @@ export function read_recorded_run_from_dev_log_lines(
     if (!call) {
       continue;
     }
-    if (whether_a_moment_closes_a_call(moment) || moment === "threw") {
-      if (call.ended_step_index !== null) {
-        continue;
-      }
+    if (whether_a_moment_closes_a_call(moment)) {
+      /* The real came-out line is the call's ending, also when a bare `threw` moment came
+         before it: a throw the call caught inside itself never ended it. */
+      ended_by_a_bare_threw.delete(call_id);
       call.ended_step_index = steps.length;
       call.came_out_data = data_or_payload(line);
-      // An error is also a came-out line that carries `left_by_error` (table 1.4); the old
-      // saved runs wrote a `threw` moment instead (RS9).
-      call.whether_threw =
-        moment === "threw" || call.came_out_data.left_by_error !== undefined;
+      // An error is also a came-out line that carries `left_by_error` (table 1.4).
+      call.whether_threw = call.came_out_data.left_by_error !== undefined;
       // `refused` is a mark on this line, not a moment of its own (DL12): the answer was a
       // refusal shaped { ok: false, outcome: "refused", reason_kind }, and make_this_line
       // stored the reason kind as data.refused.
@@ -357,11 +362,7 @@ export function read_recorded_run_from_dev_log_lines(
           words: words_for_the_owner_of_a_refusal_reason(refused_reason),
         };
       }
-      steps.push({
-        call_id,
-        call_number: 0,
-        kind: moment === "threw" ? "threw" : "came out",
-      });
+      steps.push({ call_id, call_number: 0, kind: "came out" });
       continue;
     }
     if (moment === "changed") {
@@ -385,17 +386,35 @@ export function read_recorded_run_from_dev_log_lines(
       };
       continue;
     }
-    // Every other kind of table 1.4 that lands in this call is kept in display order for its
-    // one line in the box (screen §7.5-6). The list of kinds is the one list (DL41): a moment
-    // it does not hold (an old name) is not drawn as a new kind.
+    // Every other kind of table 1.4 that lands in this call is one walk step (screen §10.2),
+    // and is kept in display order for its one line in the box (§7.5-6). The list of kinds is
+    // the one list (DL41): a moment it does not hold (an old name) is not drawn as a new kind.
     const kind_entry = moment_kind_entry(moment);
     if (kind_entry && kind_entry.what_it_does_to_a_call === "neither") {
+      if (moment === "threw") {
+        /* An old saved run wrote `threw` instead of a came-out line with `left_by_error`
+           (RS9), so it ends the call until the record says otherwise: a `caught` moment of
+           the same call, or its real came-out line, shows the throw was caught inside. */
+        if (call.ended_step_index === null || ended_by_a_bare_threw.has(call_id)) {
+          call.ended_step_index = steps.length;
+          call.came_out_data = data_or_payload(line);
+          call.whether_threw = true;
+          ended_by_a_bare_threw.add(call_id);
+        }
+      } else if (moment === "caught" && ended_by_a_bare_threw.has(call_id)) {
+        // A throw this call caught inside itself never ended it: it is alive again.
+        call.ended_step_index = null;
+        call.came_out_data = null;
+        call.whether_threw = false;
+        ended_by_a_bare_threw.delete(call_id);
+      }
       call.moments_of_other_kinds.push({
         moment,
         place_line: Number(line.place_row?.line ?? 0),
         data: data_or_payload(line),
         name: String(line.place_row?.name ?? ""),
       });
+      steps.push({ call_id, call_number: 0, kind: kind_entry.words_for_the_screen });
     }
   }
 

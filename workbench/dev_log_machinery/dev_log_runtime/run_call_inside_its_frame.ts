@@ -24,6 +24,28 @@ import {
 } from "./make_the_lines_of_what_changed";
 import { copy_a_value_for_a_line } from "./copy_a_value_for_a_line";
 import { write_the_recording_door_value } from "./recording_door";
+import {
+  note_a_branch_taken,
+  note_a_caught,
+  note_a_conditional_branch,
+  note_a_finally_ran,
+  note_a_loop_ended,
+  note_a_loop_iteration,
+  note_a_threw,
+  note_a_wait_resumed,
+  note_a_wait_suspended,
+  note_a_yield_resumed,
+  note_a_yield_suspended,
+  note_the_resume_of_a_suspended_yield,
+  throw_the_error_again,
+} from "./make_the_lines_of_how_it_decided_repeated_waited_and_failed";
+import {
+  finish_a_round_that_was_not_recorded,
+  note_a_call_closed_within_its_limits,
+  note_a_call_opened_within_its_limits,
+  note_a_round_within_its_limits,
+  take_the_counts_the_limit_did_not_record,
+} from "./keep_within_the_limits";
 
 export type KindsOfOneCall = {
   went_in_kind: string;
@@ -150,11 +172,46 @@ function take_the_line_of_the_call_being_made(caller_call_id: string): number | 
 /** The line each open call's answer will have left from, until its came-out line is written. */
 const left_from_line_by_call = new Map<string, () => number>();
 
+/* ---------- the limits of a call, DL29 ---------- */
+
+/**
+ * One round of a loop: the call's round counter goes up, and a round over the limit makes no
+ * line and stays open until the next round or the loop's ending finishes it.
+ */
+function note_a_loop_iteration_within_its_limits(
+  place: number,
+  round: number,
+  with_by_name: ReadonlyArray<readonly [string, unknown]>,
+): boolean {
+  return note_a_round_within_its_limits(place, () =>
+    note_a_loop_iteration(place, round, with_by_name),
+  );
+}
+
+/**
+ * A loop ended: the line carries the real rounds and recorded rounds the marked loop counted,
+ * and the saves, refusals and errors a limit hid, when it hid any.
+ */
+function note_a_loop_ended_within_its_limits(
+  place: number,
+  rounds: number,
+  ended_by: string,
+  rounds_recorded: number,
+): void {
+  note_a_loop_ended(
+    place,
+    rounds,
+    ended_by,
+    rounds_recorded,
+    take_the_counts_the_limit_did_not_record(),
+  );
+}
+
 /**
  * The frame helper with its call-line note beside it. Marked code imports the helper by name
  * and nothing else, so the note hangs on the helper it already imports. The five change kinds of
- * piece 10.5 hang here too, for the same reason: a marked file imports this helper already, and
- * no line of the mark step has to learn a new import for them.
+ * piece 10.5 and the ten kinds of piece 10.6 hang here too, for the same reason: a marked file
+ * imports this helper already, and no line of the mark step has to learn a new import for them.
  */
 export const run_call_inside_its_frame = Object.assign(run_one_call_inside_its_frame, {
   note_the_line_of_a_call_being_made,
@@ -166,6 +223,19 @@ export const run_call_inside_its_frame = Object.assign(run_one_call_inside_its_f
   note_a_field_write,
   note_a_declared_local,
   note_a_local_write,
+  note_a_branch_taken,
+  note_a_conditional_branch,
+  note_a_loop_iteration: note_a_loop_iteration_within_its_limits,
+  note_a_loop_ended: note_a_loop_ended_within_its_limits,
+  finish_a_round_that_was_not_recorded,
+  note_a_wait_suspended,
+  note_a_wait_resumed,
+  note_a_yield_suspended,
+  note_a_yield_resumed,
+  note_a_threw,
+  note_a_caught,
+  note_a_finally_ran,
+  throw_the_error_again,
 });
 
 /**
@@ -318,6 +388,7 @@ function open_the_call_and_write_its_went_in_line(options: {
     options.counts_as_open_work ?? true,
     options.whether_an_outside_call ?? false,
   );
+  note_a_call_opened_within_its_limits(frame, caller_frame, options.place);
   try {
     const data = options.make_the_data(frame);
     if (options.kinds.went_in_kind === "function_went_in" && called_at_line !== undefined) {
@@ -334,12 +405,16 @@ function open_the_call_and_write_its_went_in_line(options: {
       data,
     });
     if (!written) {
-      close_the_frame_of_a_call(frame);
+      if (close_the_frame_of_a_call(frame)) {
+        note_a_call_closed_within_its_limits(frame);
+      }
       return undefined;
     }
     return frame;
   } catch {
-    close_the_frame_of_a_call(frame);
+    if (close_the_frame_of_a_call(frame)) {
+      note_a_call_closed_within_its_limits(frame);
+    }
     return undefined;
   }
 }
@@ -483,7 +558,9 @@ function write_that_the_call_came_out_and_close_it(
     // Logging never changes what the product does.
   } finally {
     try {
-      close_the_frame_of_a_call(frame);
+      if (close_the_frame_of_a_call(frame)) {
+        note_a_call_closed_within_its_limits(frame);
+      }
     } catch {
       // Logging never changes what the product does.
     }
@@ -624,7 +701,13 @@ function replace_the_generator_method_with_one_that_runs_in_the_frame(
       control.a_sync_resume_is_running = true;
     }
     try {
-      result = run_inside_the_frame_of_a_call(frame, () => Reflect.apply(original, this, args));
+      result = run_inside_the_frame_of_a_call(frame, () => {
+        // A `throw` or a `return` into a suspended yield never reaches the marked source's own
+        // note of what came back, so the resume writes the error or the closing value here,
+        // before the body runs. A `next` writes nothing: the marked source writes its value.
+        note_the_resume_of_a_suspended_yield(frame, method_name, args[0]);
+        return Reflect.apply(original, this, args);
+      });
     } catch (error) {
       control.a_sync_resume_is_running = false;
       write_that_the_call_came_out_and_close_it(frame, kinds, place, receiver, whether_it_is_a_method, { left_by_error: error });
