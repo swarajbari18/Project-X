@@ -1302,7 +1302,7 @@ Answers apply to **workbench plan 1 only**, not Tend product components. Full T-
 2. **Actors and data:** Builder browser → workbench program Worker → bindings → run store / dev log service / catalog DO. Tend product code never talks to the page. Watched Workers push batches; page never appends (ST5, RS3).
 3. **Cross-shop failure (plan 1):** TS4 Bloom must not read Bob's store. Unrelated to whiteboard poll; gate enforces simulated business modules.
 4. **AI as attacker (plan 1 scope):** No product AI in plan 1. Risk is **implementing agent** weakening ST5 or minting keys in the page — rejected by WB10, GT5, WR3.
-5. **Kill switch:** CFG profile off; `whether_all_moment_kinds_are_recorded` off (DL8); stop dev log service; disable scratch (WR8). Simulation WB19 Stop — behaviour open item 8.
+5. **Kill switch:** CFG profile off; `whether_all_moment_kinds_are_recorded` off (DL16); stop dev log service; disable scratch (WR8). Simulation WB19 Stop — behaviour open item 8. A stuck story is stopped by the owner from the terminal or with a Stop button on the page (WR12). No clock stops it.
 6. **New outward reach:** Workbench must not add public Internet batch URLs (DL35), browser run-store access, or Playwright (forbidden).
 
 **Controls locked in this plan:** ST5 facade; catalog and run-store DO doors binding-only; tier 2 scratch delete on tab close; reachability copy when bindings fail (screen §3.41); forbidden imports in ST table; shape validation on dev log batches at service door.
@@ -1323,37 +1323,95 @@ Answers apply to **workbench plan 1 only**, not Tend product components. Full T-
 - A workbench-only CLI product separate from Wrangler (PR5, PR12).
 - The page opening the run store or tier 2 buffer directly.
 
-**Open inside structure.** What a pre-Registrar stub Worker is called and where it lives. Whether that stub is a module under `workbench/tests/gate/`, under `starters/`, or a small practice entry beside the gate manifest, is not locked yet.
-
 ---
 
-## Tests the conversation holds
+## The tests of this plan
 
-These are all the tests the conversation wrote. The test IDs were given when this file was written, because the conversation gave none. "Exact yet?" says whether the expected result is a value a machine can compare.
+These are the tests this plan holds. "Exact yet?" says whether the expected result is a value a machine can compare. Every row measures the effect itself and names the broken version it must fail on.
 
-| Test ID | Checks | Given | When | Then | Exact yet? |
-|---|---|---|---|---|---|
-| RS4-a | RS4, allowed | The run store holds line 1 `went in`, line 2 `changed`, line 3 `came out` | The page asks what comes after number 1 | Exactly line 2, then line 3 | Yes |
-| RS4-b | RS4, edge | The same three lines | The page asks what comes after number 3, the last line | Not written. Swaraj's own exercise | No |
-| CL3-a | CL3, forbidden | `business_calendar_clock_for_priya` is Thursday 09:00. `wait_timer_clock_for_same_situation` is Thursday 08:00 | Only the first clock is advanced to Thursday 10:00 | The second clock still reads Thursday 08:00 | Yes |
-| CL3-b | CL3 and CL4 | As CL3-a, with one follow-up tied to the first clock | The first clock is advanced to 10:00, and the alarms tied to it are fired | That follow-up fires once. Nothing tied only to the second clock fires | Needs the names of the things that fire |
-| CL2-a | CL2, allowed | The clock is Thursday 09:59. A follow-up is scheduled for 10:00 | The clock is advanced to Thursday 10:00, and the alarm is fired by the test helper | The clock reports 10:00, and the alarm handler ran once, on a stub Worker | Needs the clock's name and a date |
-| CL6-a | CL6, forbidden | `business_calendar_clock_for_priya` is Thursday 10:00. No story flag | The clock is moved to Thursday 09:00 | Refused | Needs the exact words |
-| CL6-b | CL6, allowed | The same, with a story ID that the plan lists as allowing backward time on that clock | The same step | Accepted, and the result matches the story | No such story is named |
-| TS4-a | TS4, forbidden | Bloom and Bob are loaded. Bob has record `B-1`, only in Bob's store | Test code acting as Bloom asks for `B-1` | **Refused** with product refusal (`outcome: refused`). Nothing of Bob's is in the response | Yes |
-| DL1-a | DL1, allowed | Logging is on | A made-up call is logged | Its lines are in the run store with the right fields | Needs the field values |
-| DL4-a | DL4, something downstream failing | Gate Vitest pool uses a minimal watched stub Worker: development-shaped profile, logging on, `env.DEV_LOG_SERVICE` bound. **Healthy case:** service accepts batches (or a test double that simulates accept). **Down case:** the same binding rejects every batch POST (simulated outage). Stub **business** handler returns HTTP **200** with body exactly `{"outcome":"ok","gate_probe":"dl4_logging_must_not_change_http_answer"}` (JSON, no extra whitespace). | One `GET` (or plan-defined method) hits the wrapped stub; the request path produces at least one dev log batch attempt | **Status 200.** Response body byte-identical to the healthy case body above (same JSON string). Measured healthy status on 9 November: 200 | Yes |
-| DL8-a | DL8 | A reference consumer Worker is built **production-shaped** (`whether_instrumentation_runs` false and/or `WRANGLER_COMMAND` deploy per DL31; minify on) | Gate script reads the emitted bundle file as UTF-8 text | None of these substrings appear: `record_dev_log_moment`, `push_dev_log_batch_to_dev_log_service`, `hold_dev_log_lines_until_send`, `apply_dev_log_depth_and_stage_gate`, `record_semantic_dev_log_line` | Yes |
-| DL11-a | DL11, allowed | A child call ends before its parent, so the child's lines arrive first | The run store is read in display order | The order matches the tree from `called_by` and `position`, not arrival | Needs named lines |
-| RS3-a | RS3, forbidden | A component's code. In this plan, sample code | The scan reads its imports | No import of the run store | Yes, once the sample exists |
-| RS6-a | RS6 | One run | 300 lines are sent | 300 are stored, with no duplicates | Yes |
-| WB10-a | WB10, forbidden | The run store cannot be reached | The same request is sent as when the store is healthy | The same status and body. No waiting on the store | Needs the status and body |
-| WB13-a | WB13, edge | A finished run with many walk steps | Client apply path runs once (Vitest, no browser) | Wall time from handler entry to DOM patch complete ≤ 100 ms | Yes (threshold in test) |
-| CFG2-a | CFG2 and WB19 | The quiet laptop profile, then the full simulation profile | The whiteboard is opened under each | Hidden under the first, shown under the second | Yes |
-| ST5-a | ST5, forbidden | Whiteboard client modules under `workbench/whiteboard/` | Gate scans imports and HTTP call sites | No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes (`/workbench/…`) | Yes |
-| SD4-a | DL6 on the deploy | The deployed simulation | A batch is sent with `ctx.waitUntil`; and one without | With: the lines are in the run store. Without: the conversation says it "must fail review" | The second half is not a machine check yet |
-
-**How RS4-a was judged.** It was checked against three broken versions of the code. "Some lines came back" passed all three. Only the exact answer caught every one.
+| Test ID | Checks | Given | When | Then | Exact yet? | Broken version |
+|---|---|---|---|---|---|---|
+| RS4-a | RS4, allowed | The run store holds line 1 `went in`, line 2 `changed`, line 3 `came out` | The page asks what comes after number 1 | Exactly line 2, then line 3 | Yes | A reader that returns some lines but not exactly line 2 then line 3 |
+| RS4-b | RS4, edge | The same three lines | The page asks what comes after number 3, the last line | Not written. The owner's own exercise | No | A reader that returns line 3 again |
+| CL3-a | CL3, forbidden | `business_calendar_clock_for_priya` is Thursday 09:00. `wait_timer_clock_for_same_situation` is Thursday 08:00 | Only the first clock is advanced to Thursday 10:00 | The second clock still reads Thursday 08:00 | Yes | One shared clock |
+| CL3-b | CL3 and CL4 | As CL3-a, with one follow-up tied to the first clock | The first clock is advanced to 10:00, and the alarms tied to it are fired | That follow-up fires once. Nothing tied only to the second clock fires | Needs the names of the things that fire | A follow-up that fires twice, or a follow-up tied only to the second clock |
+| CL2-a | CL2, allowed | The clock is Thursday 09:59. A follow-up is scheduled for 10:00 | The clock is advanced to Thursday 10:00, and the alarm is fired by the test helper | The clock reports 10:00, and the alarm handler ran once, on a stub Worker | Needs the clock's name and a date | The handler does not run, or runs twice |
+| CL6-a | CL6, forbidden | `business_calendar_clock_for_priya` is Thursday 10:00. No story flag | The clock is moved to Thursday 09:00 | Refused | Needs the exact words | The clock moves backward with no story flag |
+| CL6-b | CL6, allowed | The same, with a story ID that the plan lists as allowing backward time on that clock | The same step | Accepted, and the result matches the story | No such story is named | The allowed story is refused |
+| TS4-a | TS4, forbidden | Bloom and Bob are loaded. Bob has record `B-1`, only in Bob's store | Test code acting as Bloom asks for `B-1` | **Refused** with product refusal (`outcome: refused`). Nothing of Bob's is in the response | Yes | Empty rows instead of a refusal |
+| MK1 | DL36, DL11 | Watched copy runs `rename("rose")` | The stored `function_went_in` row for that call | `data.given` holds `flower "rose"` | Yes | Names only |
+| MK2 | DL36 | An async function answers `"paid"` | The stored `function_came_out` row | `data.answer` is `"paid"` | Yes | The answer is the promise |
+| MK3 | DL22 | `.filter(callback)` on rose, lily | The stored callback lines | rose → `true`, lily → `false`, both under the filter call | Yes | Callbacks left out |
+| MK4 | DL36 | `JSON.parse('{"flower":"rose"}')` | The stored outside-call lines | in: the text; out: `{flower:"rose"}` | Yes | One line only |
+| MK5 | DL36 | `JSON.parse("not json")` | The stored `function_came_out` or outside-call ending | left by `SyntaxError` with its message | Yes | Error missing |
+| MK6 | DL36 | `basket.set("rose", 12)` | The stored lines around that call | before `lily 2`; after `lily 2, rose 12` | Yes | No "after" |
+| MK7 | PR17, DL37 | `Order.create("rose", 1299)` | The stored `constructor_born` row | `Order #1`, made through `Order.create`, checked by `price_is_a_number` | Yes | Check not named |
+| MK8 | DL37 | `new FlowerShop("Pune")` on a subclass | The stored `constructor_born` rows | one line: city, name, flowers | Yes | Logged too early |
+| MK9 | DL37 | Two orders, each changed | The stored object numbers | `#1` and `#2`, each 10 → 12 | Yes | No object numbers |
+| MK10 | DL22 | `order.total` | The stored getter lines | one line, 2598 | Yes | Two lines |
+| MK11 | DL36 | `order.new_price = 999` | The stored `setter_write` row | given 999 | Yes | Value missing |
+| MK12 | DL36 | `delete order.discount` | The stored `field_changed` row | old 100, deleted | Yes | Looks like "nothing" |
+| MK13 | DL36 | `shown` set, then changed | The stored `local_changed` rows | `"red"`; then `"red"` → `"red rose"` | Yes | Old value read late |
+| MK14 | DL36 | nested `add_one` changes `calls` | The stored `local_changed` row | 0 → 1, belongs to call 1 | Yes | Owner missing |
+| MK15 | DL25 | `switch (status)` with `"new"` | The stored `branch_taken` row | way `default` | Yes | Way missing |
+| MK16 | DL25 | `? :` with 5 | The stored `branch_taken` row | `built_on === 6` is `false` | Yes | Not logged |
+| MK17 | DL25 | `greet()` with a default | The stored line of that call | default used: `"friend"` | Yes | Not logged |
+| MK18 | DL25 | A loop left by `break` | The stored `loop_ended` row | 2 rounds, `break` | Yes | No reason |
+| MK19 | DL25 | A wait that fails | The stored `await_suspended` and `await_resumed` rows | waits, then "card refused" | Yes | Failure missing |
+| MK20 | DL25 | `yield 101`, answered, closed early | The stored yield rows | 101, `"thanks"`, 102, `"stop"` | Yes | Value back or closing missing |
+| MK21 | DL25 | Thrown on line 72, caught on line 77 | The stored `threw` and `caught` rows | the same error `#1` in both | Yes | `caught` missing |
+| MK22 | DL25 | `finally` after a return | The stored `finally_ran` row | ran after a return | Yes | Always "the end" |
+| MK23 | DL12 | A refusing answer | The stored answer line | `refused: built_on_old_version` | Yes | Mark missing |
+| MK24 | WR7 | A call through `env` | The stored outside-call lines | the address in; 200 out | Yes | One line only |
+| MK25 | DL12 | `UPDATE orders…` | The stored `saved` mark | `status`: `new` → `paid` | Yes | Old read after the save |
+| MK26 | DL25 | `price_of` inside itself | The stored `function_went_in` rows | levels 1, 2, 3 | Yes | No level |
+| MK27 | DL11 | Two calls at once | The stored `called_by` fields | rose under call 2, lily under call 3 | Yes | One shared caller |
+| MK28 | DL38 | A list at the top of a file | The stored code record of that build | kept once with the code | Yes | Not kept |
+| T1 | DL8 | The registrar, built by real `wrangler deploy --dry-run --minify` | A machine reads the built file | 0 workbench files among its sources; none of these texts in the built file: `DEV_LOG_SERVICE`, `workbench-dev-log-service`, `x-workbench-recording-door`, `recording_context_snapshot`, `make_one_line`, `watch_a_program_entry`, `ReceiveDevLogLines`, `$stored_value`, and every moment-kind name in `list_of_moment_kinds.ts` | Yes | Today's entry file |
+| T2 | DL8 | Run that built file and send one request | Count requests to the log service | 0 requests to the log service | Yes | A product file imports a workbench module |
+| T3 | DL30 | `payment_key` holds a made-up key; the same key appears in a sentence; one of the program's own secrets, with an unknown shape, appears in a link | Read the stored rows | None of the three is stored | Yes | Each way of hiding switched off in turn |
+| T4 | DL30 | Make hiding throw | Read the stored value | The whole value is hidden | Yes | The value is stored |
+| T5 | DL29 | A loop of 1,200 rounds, each making one call | Read the stored rows | 500 rounds and 500 inner calls stored; one limit line; `loop_ended` says 1,200 | Yes | 1,200 stored, as today |
+| T6 | DL29 | `.map` over 1,200 items | Read the stored callback rows | 500 callbacks stored | Yes | Callbacks not counted |
+| T7 | DL11, RS8 | A fixture of exactly 13,879 lines. A test driver loop, not watched, runs 3,469 rounds; each round calls one watched function `t7_middle`, which calls one watched function `t7_inner`, and each call makes exactly its `function_went_in` and `function_came_out` (4 lines a round). Then the driver calls watched `t7_last`, which makes its 2 lines and calls nothing. The run's starter writes `run ended`. The lines are sent in 3 deliveries: 5,000, 5,000 and 3,879. | Read display order and which RS8 path ran | Order as made: for each round, `t7_middle` went in, `t7_inner` went in, `t7_inner` came out, `t7_middle` came out; then `t7_last` in and out; then `run ended`. Fast path each time. | Yes | Each call's own lines placed before its inner calls |
+| T8 | RS6 | Send one delivery twice; also cut the answer off after the save | Read the stored rows | Each line stored once | Yes | No unique key |
+| T9 | DL39 | The service fails twice for delivery 2 of 3 | Read stored rows and the page words | Deliveries 1 and 3 stored; the page names the exact number missing | Yes | Dropped silently |
+| T10 | DL36 | The delivery that carries value 7 is dropped; a later line uses the same value | Read the later delivery and the page | Value 7 is sent again and shown | Yes | The line points to nothing |
+| T11 | DL15 | One 3 MB text | Read the stored pieces back | 6 pieces or more, read back byte for byte | Yes | Cut inside a character |
+| T12 | DL4 | Log the function that receives a request, then read its body in the product | Read what the product received | The product reads the whole body | Yes | Copying reads the body first |
+| T13 | DL4 | Service down, slow, or answering 400 | Compare status, body and product rows | Same status, same body, and the same rows in the product's own database | Yes | The error reaches the product |
+| T14 | DL35 | POST a delivery to the service's open port | Read the answer and the store | 404, nothing stored | Yes | Today's door accepts it |
+| T15 | WR7 | Send a forged door header | Read the inner program's recording | The inner program gets the real value, or none | Yes | The forged value passes |
+| T16 | DL18, RS10 | End a story twice | Read the stored `run ended` | The first outcome stays | Yes | The second overwrites it |
+| T17 | RS9 | Open a run saved before the new form | Read the drawn map | The same boxes as before | Yes | The old table is not read |
+| T18 | DL41 | Add a made-up kind | Count changed files and read the page | One folder and one list line change; the line appears on the page | Yes | Another file must change |
+| T19 | DL40 | Make 40 MiB of lines with no wait | Read the product answer and the stored rows | The product answers the same; a limit line is stored | Yes | The program runs out of memory |
+| T20 | WR11 | Fill temporary memory, then send a curl | Read old buckets and the page words | Old runs stay; the page says memory is full | Yes | An old run disappears |
+| T21 | DL31 | Deploy with no stage; with `simulation`; with `beta` | Read which sources the build used | No copy used; copy used; build fails | Yes | The copy is deployed to beta |
+| T22 | PR17 | Create a data object with a wrong input | Catch the throw and look for the object | `create` throws, and no object exists | Yes | Public constructor |
+| T23 | DL42 | A story sets an alarm for 30 seconds later, the story ends, then the alarm rings | Read the finished attempt's stored rows, the alarm run's stored rows, and the two screens | The finished attempt's stored lines are unchanged. Its screen shows exactly: set an alarm · it rang 30 s later · open. Opening that line shows one kept run whose stored lines are only the alarm's. That run's screen says: set by attempt 3. The alarm run holds `joined_to_recording_key`, `joined_to_attempt_number`, `set_at` and `rang_at`. | Yes | Only `fetch` is wrapped; or the alarm's lines are appended to the finished attempt |
+| S1 | DL43 | Start a story whose third function never answers, then poll while it waits | Read the stored rows | `function_went_in` of that function is stored within 1 s; the run is "running" | Yes | Lines sent only at the end, as today |
+| S2 | WR12 | Ctrl+C on S1 | Read the stored `run ended` and the exit code | One `run ended: stopped`; exit code 1 | Yes | The run stays running |
+| S3 | WR12 | Press Stop on S1 while a terminal waits | Read the stored line and the terminal | The same stored line; the terminal returns within 2 s with exit code 1 | Yes | The terminal hangs |
+| S4 | RS10 | Send `finished` and `stopped` at the same moment, 50 times | Read the store, the page and the terminal | Exactly one ending each time; page, terminal and store agree | Yes | The last one wins |
+| S5 | WR12 | Stop the registrar process, then press Stop | Read the stored ending | `stopped` | Yes | Stop waits for the registrar |
+| S6 | WR12 | Stop the log service, then press Stop | Read the page words and the run state | "Could not stop: the log service is not running. Start it with `npm run workbench-on-laptop`."; the run is still running; Stop works after a restart | Yes | It says "stopped" although nothing was stored |
+| S7 | RS10 | Press Stop twice within 100 ms | Read the stored endings and the second answer | One ending; the second answer is "already ended: stopped" | Yes | Two endings |
+| S8 | RS10 | Deliver 12 lines after the ending | Read stored rows, the count, and the sender's answer | 0 stored; the count is 12; the sender gets 200 and does not retry | Yes | They are stored after the ending |
+| S9 | WR12 | Ctrl+C before the attempt opens | Read the ending once the attempt opens | The attempt ends as `stopped` | Yes | It runs on |
+| S10 | DL18 | Leave S1 for 10 minutes | Read the run state | Still "running" | Yes | A clock ends it |
+| S11 | WR12 | Start a story, restart the workbench program, then press Stop on the old run still shown as running | Read the stored ending and the page | One `run ended: stopped`; the page says stopped; the open call shows "never came out" | Yes | The restarted program cannot stop the old run, or a second run is opened |
+| MAP1 | screen §6.9; machine check on the page code | A finished run whose whole picture is wider than the map | Read the opening zoom and the drawn boxes | The run opens at 100 percent zoom, with step 1's box at the top left of the map's visible area. It is not shrunk to fit the whole run. 100 percent is the zoom at which a box's name is drawn at the page's normal text size. | Yes | Opens showing the whole run, scaled to fit |
+| MAP2 | screen §8.14; machine check on the page code | Click "follow the run" on a finished run | Read the walk step and the zoom | Follow goes to step 1 at 100 percent zoom | Yes | Follow keeps the opening zoom |
+| MAP3 | screen §7.4; machine check on the page code | A function name that needs three lines | Read the box size and the drawn name | Every box has the same width and height, tall enough for a name on three lines. The name wraps and is never cut off. | Yes | A name is cut off, or boxes differ in size |
+| MAP4 | screen §6.16; machine check on the page code | Open a finished run | Read the small whole-run picture's width | The small picture is wider than the picture piece 10.1 draws | Yes | The 10.1 width stays |
+| RS3-a | RS3, forbidden | A component's code. In this plan, sample code | The scan reads its imports | No import of the run store | Yes, once the sample exists | A sample that imports the run store |
+| RS6-a | RS6 | One run | 300 lines are sent | 300 are stored, with no duplicates | Yes | A second send of the same lines stores them again |
+| WB10-a | WB10, forbidden | The run store cannot be reached | The same request is sent as when the store is healthy | The same status and body. No waiting on the store | Needs the status and body | The product waits on the store, or answers differently |
+| WB13-a | WB13, edge | A finished run with many walk steps | Client apply path runs once (Vitest, no browser) | Wall time from handler entry to DOM patch complete ≤ 100 ms | Yes (threshold in test) | An apply path slower than 100 ms |
+| CFG2-a | CFG2 and WB19 | The quiet laptop profile, then the full simulation profile | The whiteboard is opened under each | Hidden under the first, shown under the second | Yes | Simulation controls shown under the quiet profile |
+| ST5-a | ST5, forbidden | Whiteboard client modules under `workbench/whiteboard/` | Gate scans imports and HTTP call sites | No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes (`/workbench/…`) | Yes | A client module that calls the log service |
+| SD4-a | DL6 on the deploy | The deployed simulation | A batch is sent with `ctx.waitUntil`; and one without | With: the lines are in the run store. Without: the lines are missing, and the send path fails review | The second half is not a machine check yet | A send with `ctx.waitUntil` whose lines never reach the run store |
 
 ---
 
@@ -1361,13 +1419,13 @@ These are all the tests the conversation wrote. The test IDs were given when thi
 
 | Gap | Ruling in the conversation |
 |---|---|
-| The same dev log batch arrives twice | No duplicate lines in the run store (RS6). How a repeat is recognised is Open 6 |
-| An empty batch | "Refused or no-op"; it must not crash. Not picked (Open 5) |
+| The same dev log batch arrives twice | No duplicate lines in the run store (RS6). The store decides "already saved" in the same transaction as the save (DL32, T8). |
+| An empty batch | Answered 204. Nothing is stored. |
 | A clock is not set in the Given | The test fails at set-up, at once |
-| Two timers fire at the same instant on one clock | The order is locked "when first story needs it" (Open 10) |
+| Two timers fire at the same instant on one clock | The order is locked when the first story needs it (open item 4) |
 | A test loads Bloom without Bob | TS1 fails the gate |
 | The profile's file is missing | The workbench refuses to start, with a plain error that names `which_simulation_profile_is_active` |
-| A line over 2 MB | Split across rows (DL15) |
+| A value over 2 MB | Cut into pieces of at most 512 KiB. One delivery is at most 2 MiB. Nothing is refused or lost for its size (DL15, T11). |
 | WB19 under the quiet profile | Hidden. Shown under the full profile (CFG2) |
 | A backward step on the wrong clock; a story allows clock A but the test moves clock B; two stories conflict | Each backward case cites one story ID in its locked Given (CL6) |
 | The dev log service goes down in the middle of a run | Named. No rule or test written |
@@ -1413,7 +1471,7 @@ The workbench has two screens: the home screen and the run page. This section sa
 2. Names and data are shown exactly as they are in the code and in the records. Nothing is renamed, summarised or reworded. The only change allowed is where a line breaks.
 3. The page does the least work. It asks the workbench's program, and it shows the answer. The program does all the working out: it groups runs into rows, numbers attempts, counts, decides where every box goes, and draws every tiny picture.
 4. The page asks the program for what has changed about twice a second. Nobody reloads a page to see something new.
-5. Nothing jumps. What is already on the screen does not move or change place by itself. The one exception is in part 7, point 26. Folding (part 9) moves boxes only when the user clicks.
+5. Nothing jumps. What is already on the screen does not move or change place by itself. There are two exceptions: the opened-tab group scrolls inside the bar (part 2, point 2), and the picture case in part 7, point 26. Nothing else on the screen moves by itself. Folding (part 9) moves boxes only when the user clicks.
 6. Every state is shown by a word, together with a border style or a pattern. No state is shown by colour alone. The screens must read correctly in greys.
 7. Everything that comes from the code or the records is set in a fixed-width typeface: class names, function names, file names and data. Words that the workbench itself says are set in the ordinary typeface.
 8. The screens are made for a wide laptop screen. There is no layout for a phone.
@@ -1426,7 +1484,7 @@ The same bar is at the top of the home screen, of every run page, and of the com
 **What is in it, from left to right.**
 
 1. The home button. It reads "⌂ Home". It always opens the home screen.
-2. The tabs that were opened. Each run page that is opened becomes one tab, and so does each compare tab and each scratch watch.
+2. The tabs that were opened. Each run page that is opened becomes one tab, and so does each compare tab and each scratch watch. Those opened tabs sit in one group that scrolls sideways inside the bar. The page never scrolls sideways. "nothing running" or the running count stays at the right edge. A scratch tab that opens by itself is brought into that group's visible part, and the screen already showing does not change.
 3. Pushed to the far right edge: what is running now. First a count, then one tab for each running tier 1 run, at most three.
 
 **An opened tab.**
@@ -1440,7 +1498,7 @@ The same bar is at the top of the home screen, of every run page, and of the com
 **Scratch watch tabs.**
 
 9. A tier 2 scratch watch opens as a tab in the bar by itself. The whole tab is filled with thin diagonal grey stripes, and it stays striped when it is the tab being looked at. No other tab or mark on any screen uses that pattern. The tab reads `scratch` in the ordinary typeface on a light backing, then the command or trigger text in fixed-width type when the workbench knows it, otherwise the words `unknown trigger`. The tab does not show the word `attempt` or an attempt number.
-10. A scratch watch tab may be open at the same time as tier 1 tabs. It stays open after the request it watched has finished. Closing a scratch watch tab deletes its ephemeral watch key and its in-memory lines. The home screen rows do not change when a scratch tab opens or closes.
+10. A scratch watch tab may be open at the same time as tier 1 tabs. It stays open after the request it watched has finished. Closing a scratch watch tab waits for the delete of its ephemeral watch key and its in-memory lines. Only when that delete succeeds does the tab leave. If the delete fails, the tab stays and the page says: The close did not finish. The home screen rows do not change when a scratch tab opens or closes. A scratch tab whose lines are gone stays until the owner closes it. Its strip says exactly: This temporary run's lines are gone. Close the tab. The map shows no boxes. Watching that key stops. The page still asks for new keys.
 
 **What is running now.**
 
@@ -1459,7 +1517,7 @@ The same bar is at the top of the home screen, of every run page, and of the com
 
 **How a tier 2 scratch watch ends.**
 
-20. Tier 2 does not use `run ended`. Watching ends when the user closes the scratch tab. The workbench program deletes the ephemeral buffer and stops polling it (WR11). Closing the tab does not change home rows.
+20. Tier 2 does not use `run ended`. Watching ends when the user closes the scratch tab, after the delete succeeds. The workbench program deletes the ephemeral buffer and stops polling it (WR11). Closing the tab does not change home rows. No Stop button is shown on a temporary run.
 
 ### 3. The home screen
 
@@ -1467,10 +1525,10 @@ The home screen shows what ran on one day, and it is where a thing is started ag
 
 **The line above the rows.**
 
-1. On the left it says which rows are showing. There are four choices, written side by side: "what ran today", "all stories", "other tests" and "files". The one in use is bold and dark. The others are lighter. On a day that is not today, the first choice reads "what ran this day".
+1. On the left it says which rows are showing. There are three choices, written side by side: "what ran today", "all stories" and "other tests". The one in use is bold and dark. The others are lighter. On a day that is not today, the first choice reads "what ran this day". Until piece 10.3 the line also offers "files", which can never show a row; piece 10.3 removes it, and 10.3-files-filter fails until then.
 2. On the right are the day controls, in this order: a button "‹" for one day back; the day being shown, written out in words in large bold type, such as "Tuesday 10 November 2026"; a button "›" for one day forward; and a button "calendar ▾".
 3. When the day being shown is today, the words "· today" follow the date, and the "›" button is faint and does nothing.
-4. When the day being shown is not today, two things sit just before the day controls: the words "This is not today." in a small filled label, and a button "Back to today".
+4. When the day being shown is not today, the date is shown underlined. Clicking that date goes back to today. There is no "This is not today." sentence and no "Back to today" button.
 5. The home screen opens on today.
 
 **The calendar.**
@@ -1479,23 +1537,23 @@ The home screen shows what ran on one day, and it is where a thing is started ag
 7. The calendar is a white card with a dark border, rounded corners and a deep shadow. It shows one month. Its top line holds "‹", the month and year in bold, such as "November 2026", and "›".
 8. Under that is a grid of seven columns, Monday to Sunday, with the short names of the days above it.
 9. Each day shows its number. A day that had runs also shows, in small type under the number, how many, such as "17 runs".
-10. A day that had runs is in a box with a light fill, and its number is bold. It can be picked.
-11. A day that had no runs is faint, has no box, and cannot be picked. A day that has not come yet looks the same.
+10. A day that had runs is in a box with a light fill, its number is bold, and it shows how many runs it had. That stronger look stays. It can be picked.
+11. Today and every past calendar day can be picked, even when that day had no runs. A past day with no runs has no box, its number is not bold, and it shows no count. A day that has not come yet cannot be picked.
 12. The day being shown is filled dark, with light type.
 13. Today has a heavy dark border, and the word "today" follows its count.
 14. A day of the month before or after, shown to fill the grid, is fainter. If it had runs, its box is dashed.
-15. Under the grid, one line explains the marks: "A day in a box had runs. A faint day had none and cannot be picked."
+15. Under the grid, one line explains the marks: "A day in a box had runs. Past days with no runs can still be opened. Future days cannot be picked."
 16. Picking a day closes the calendar and shows that day.
 
 **A row.**
 
-17. One row is one thing that ran: a story, a small test, or a file. All the runs of that thing on the day being shown sit in its row.
+17. One row is one thing that ran: a story, or a small test. All the runs of that thing on the day being shown sit in its row. A file run is temporary and never becomes a home row.
 18. The program decides which runs share a row by one test only: the same name is the same thing. A run that nothing names is named by the first function that was entered.
 19. Each row is a block with a thin border and rounded corners. The gap between two rows is larger than the gap between two attempts inside a row, so the eye reads each row as one group.
 20. The left part of a row has a fixed width of about 220 pixels. From top to bottom it holds:
-    - the kind of thing, in small capitals: "STORY", "TEST" or "FILE";
-    - its name, large, bold and fixed-width, such as "NEW-13" or "main.ts";
-    - its line of plain words, such as "Bloom's code path is handed Bob's situation ID". For a file, this is its path;
+    - the kind of thing, in small capitals: "STORY" or "TEST";
+    - its name, large, bold and fixed-width, such as "NEW-13";
+    - its line of plain words, such as "Bloom's code path is handed Bob's situation ID";
     - on one line, a button "Run again", then a count in a lighter tone, such as "3 attempts today · 12 in all". On a day that is not today the count reads "3 attempts this day · 12 in all". "Run again" is quiet: a thin grey border and no fill. It fills dark with light type when the pointer rests on it.
 21. The row whose latest attempt is newest is on top.
 
@@ -1525,15 +1583,15 @@ The home screen shows what ran on one day, and it is where a thing is started ag
 **Which rows are shown.**
 
 35. "what ran today" shows a row for each thing that ran on the day being shown.
-36. "all stories" shows a row for every story that has run at least once. A story that has never run has no row. "other tests" shows a row for every small test. "files" shows a row for every file that has run at least once, from anywhere.
+36. "all stories" shows a row for every story that has run at least once. A story that has never run has no row. "other tests" shows a row for every small test.
 37. A "Run again" button that cannot run is never shown.
 
 **Staying current.**
 
 38. While the home screen is open, its rows do not move or change by themselves.
 39. When new attempts exist that the rows do not show, a quiet line above the rows says so, such as "2 new attempts, show them". Clicking it brings the rows up to date. The rows are also brought up to date each time the home screen is returned to from another tab.
-40. On a day with no runs, the screen says in one sentence that nothing ran, and names the last day that had runs.
-41. If the dev log service cannot be reached, the screen says that. It never shows an empty screen that could be read as "nothing ran".
+40. On a day with no runs, the screen says in one sentence that nothing ran, and names the last day that had runs. Today, and the day a kept run belongs to, is the laptop's local civil day. There is no setting.
+41. Each unreachable store names itself. Only the log service down: "The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran." Only the run store down: "The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran." Both down: "The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran." When the page cannot reach the workbench program: "Poll to the workbench program failed; try again when the bench is up." The screen never shows an empty screen that could be read as "nothing ran". When temporary memory is full, new lines are refused and the page says memory is full (WR11, T20).
 
 **Starting a thing again, and keeping runs.**
 
@@ -1581,33 +1639,38 @@ Comparing tier 1 runs always uses distinct attempts. Each selected attempt has i
 
 ### 6. The run page: what is on it
 
-The run page shows one attempt.
+The run page shows one attempt, or one temporary run. The assemble job and the poll draw only the tab being looked at.
 
 **The strip.** Under the bar is a strip. From left to right it holds:
 
 1. The state of the run, as one word in a small label. A running run has "running" in a dark filled label. A finished run has "finished" in a light grey label with dark type. A run that ended another way has "error", "stopped" or "no ending record".
-2. Which thing this is: "Story", "Test" or "File" in bold, then its name, then its line of plain words.
+2. Which thing this is: "Story" or "Test" in bold, then its name, then its line of plain words.
 3. The attempt number, with a button "◂" before it for the previous attempt of the same thing, and a button "▸" after it for the next. A button with nowhere to go is faint and does nothing. These buttons change the attempt shown in this same tab.
 4. For a finished run, the walking controls of part 10. While a run is live they are not shown.
 5. For a running run, how long ago the last record came, in the same words as the tab, for example "last record 45 s ago".
 6. On the far right, two buttons: "Notes" and "Compare with…".
+7. From piece 10.7, a running story's strip has a **Stop** button, left of "Notes". It reads "Stopping…" and cannot be pressed until the next answer (WR12). A temporary run has no Stop button.
+
+**The strip of a temporary run.** From left to right it holds: the state word (`running` or `finished`), then `scratch`, then the trigger in fixed-width type, then the walking controls when no call is open, or "last record N s ago" while a call is open. Until piece 10.2 the trigger is `unknown trigger`. A machine check that expects the drawn tab and strip of the locked curl to show `POST /situation/accept_write` fails until piece 10.2, because they still show `unknown trigger`. From piece 10.2 the trigger is the command the workbench knows. For the locked curl that command is `POST /situation/accept_write`. When the workbench does not know the command, the trigger is `unknown trigger`. Not shown: Story/Test/File, an attempt number, the two attempt buttons, Notes, Compare with…. A temporary run is `running` while it has no call yet, or while any of its calls is still open. It is `finished` when every call has come out. A temporary run whose lines are gone is not `running`; its strip says exactly: This temporary run's lines are gone. Close the tab. The state word `finished` is not a `run ended` line (WR11).
+
+**An alarm that rings after its story has ended.** From piece 10.7, the finished attempt's screen shows one line: "set an alarm · it rang 30 s later · open". Clicking it opens the alarm's own kept run. That run's screen says "set by attempt 3". The finished attempt's map stays as it was when the attempt ended.
 
 **The map.**
 
-7. Under the strip, the map fills the rest of the screen, edge to edge. There are no side columns. The input and the output are round nodes on the map (part 7, points 27 to 31).
-8. A finished run's page opens showing the whole run, scaled to fit the screen.
-9. When a finished run is opened, three seconds are enough to see its real input, its real final output, and the path between them. The input and output are read from the one-line previews under their nodes. The run page never shows a large "passed" or "failed" headline.
+8. Under the strip, the map fills the rest of the screen, edge to edge. There are no side columns. The map stays one column, laid out as part 7 says. The input and the output are round nodes on the map (part 7, points 27 to 31).
+9. From piece 10.2: 100 percent zoom is `scale` 1: the zoom the readout shows as `100%` and at which a box's name is drawn at the page's normal text size. A finished run opens at `scale` 1 with step 1's box at the top left of the visible map, and "follow the run" goes to step 1 at `scale` 1. It is not shrunk to fit the whole run. Readability comes before seeing the whole run at once. The small whole-run picture at the bottom left gives the whole shape. The test that fails until 10.2 is MAP1.
+10. When a finished run is opened, three seconds are enough to see its real input, its real final output, and the path between them. The input and output are read from the one-line previews under their nodes. The run page never shows a large "passed" or "failed" headline.
 
 **Moving around the map.**
 
-10. Two fingers on a trackpad slide the map in any direction. A mouse slides it by dragging the empty background, and Shift with the mouse wheel slides it sideways.
-11. A pinch zooms the map only, around the point under the fingers. The bar, the strip and the cards keep their size. The page catches the pinch, so the browser never zooms the whole page. Ctrl with the mouse wheel does the same as a pinch.
-12. At the top left of the map, a small group of tools holds: "whole run", "−", the zoom in percent, "+", and in words what the zoom shows. The keys "+" and "−" zoom, and "0" shows the whole run. Double-clicking a box zooms to it.
-13. The map has three zoom levels. Below 45%, it shows names only: each box shows its number and its function name in large type, and the names of the parts grow so that they stay readable. From 45% to 80%, it shows names and tags: the class name, the function name, and the labels "error" and "refused". From 80%, it shows names and data: the box's moments, as in part 7. A box keeps one size on the map at every zoom; only what it shows inside changes.
-14. The arrows keep the same thickness on the screen at every zoom.
-15. At the bottom left of the map sits the whole run, small: its areas and boxes, and a rectangle with a dark edge for the part the screen shows now. Clicking or dragging in it moves the map there. While walking, the box of the current step is filled dark in it.
-16. The map's background has a faint grid of dots, which shows the map moving while it slides.
-17. A sideways swipe that reaches the edge of the map never makes the browser go back a page.
+11. Two fingers on a trackpad slide the map in any direction. A mouse slides it by dragging the empty background, and Shift with the mouse wheel slides it sideways.
+12. A pinch zooms the map only, around the point under the fingers. The bar, the strip and the cards keep their size. The page catches the pinch, so the browser never zooms the whole page. Ctrl with the mouse wheel does the same as a pinch.
+13. At the top left of the map, a small group of tools holds: "whole run", "−", the zoom in percent, "+", and in words what the zoom shows. The keys "+" and "−" zoom, and "0" shows the whole run. Double-clicking a box zooms to it.
+14. The map has three zoom levels. Below 45%, it shows names only: each box shows its number and its function name in large type, and the names of the parts grow so that they stay readable. From 45% to 80%, it shows names and tags: the class name, the function name, and the labels "error" and "refused". From 80%, it shows names and data: the box's moments, as in part 7. From piece 10.2, every box has the same width and height, tall enough for a name on three lines. A name wraps and is never cut off. A box keeps one size on the map at every zoom; only what it shows inside changes. Until piece 10.2 boxes may differ in size, because a box grows for its own name. The test that fails until 10.2 is MAP3.
+15. The arrows keep the same thickness on the screen at every zoom.
+16. At the bottom left of the map sits the whole run, small: its areas and boxes, and a rectangle with a dark edge for the part the screen shows now. Clicking or dragging in it moves the map there. While walking, the box of the current step is filled dark in it. From piece 10.2 this small picture is wider than the picture piece 10.1 draws. The test that fails until 10.2 is MAP4.
+17. The map's background has a faint grid of dots, which shows the map moving while it slides.
+18. A sideways swipe that reaches the edge of the map never makes the browser go back a page.
 
 ### 7. The run page: the picture
 
@@ -1616,11 +1679,12 @@ The run page shows one attempt.
 1. A box is one call of one function. A function that is called twice gives two boxes.
 2. A box is a white rectangle with a thin dark border and slightly rounded corners.
 3. Its first line holds its number, in a small dark filled label with light type, then the name of its class in small, lighter, fixed-width type. The number is the order in which the call went in. The first call of the run is 1.
-4. Its second line holds the name of its function, in bold fixed-width type. A name too long for the box wraps onto the next line. It is never cut off.
-5. Under a thin rule come its moments, one to a line. Each line starts with a small lighter label and continues with the data in fixed-width type:
+4. Its second line holds the name of its function, in bold fixed-width type. A name too long for the box wraps onto the next line, and it is never cut off. From piece 10.2 every box is the same width and height, tall enough for a name on three lines; until then a box grows for its own name. The test that fails until 10.2 is MAP3.
+5. Until piece 10.2 a box shows names only. From piece 10.2, under a thin rule come its moments, one to a line. Each line starts with a small lighter label and continues with the data in fixed-width type:
    - "went in": the data the call was given;
-   - "changed": what the call saved, written as the field, what it was, an arrow, and what it became, such as `businesses_loaded: [] → ["bloom","bob"]`. This line is present only when the call saved a change;
+   - "changed": what the call saved, written as the field, what it was, an arrow, and what it became, such as `businesses_loaded: [] → ["bloom","bob"]`. This line is present only when the call saved a change. Until piece 10.5 this line is a stand-in. The test that fails until 10.5 is MK25;
    - "came out": the data the call gave back.
+   The test that fails until 10.2 is MK1, because a box still shows names only.
 6. In a box, each moment takes one line. Data too long for the line is cut at its end with "…". The whole of it is in the card of part 11.
 
 **A line.**
@@ -1683,7 +1747,7 @@ The run page shows one attempt.
 11. The input node appears together with the first call.
 12. Until the first call comes out, the output node is faint, as part 7, point 30 says. When the first call comes out, its line shows the output.
 13. When the run finishes, the word "running" in the strip becomes "finished", the run's tab leaves the running group of the bar, and the walking controls appear.
-14. The map follows the call that is working: it glides, over about a quarter of a second, to keep that call's box on the screen. When the map is slid or zoomed by hand, following stops, and a button "follow the run (F)" appears at the bottom middle of the map. Clicking it, or pressing F, starts the following again.
+14. The map follows the call that is working: it glides, over about a quarter of a second, to keep that call's box on the screen. When the map is slid or zoomed by hand, following stops, and a button "follow the run (F)" appears at the bottom middle of the map. Clicking it, or pressing F, starts the following again. From piece 10.2, "follow the run" goes to step 1 at 100 percent zoom. Until piece 10.2, follow keeps the zoom the run opened at. The test that fails until 10.2 is MAP2.
 
 ### 9. Calls that end badly, folded calls, and piles
 
@@ -1702,15 +1766,15 @@ The run page shows one attempt.
 
 **A pile.**
 
-8. When one caller calls the same function more than 5 times in a row, those calls are drawn as one box, called a pile.
+8. Calls of one function by one caller become one pile, drawn as one box.
 9. A pile looks like a pile of cards: behind the box, two more edges show, each shifted a little down and to the right.
-10. A pile's number label holds the range of the calls' numbers, such as "3 to 14". It shows the class and the function once. In place of the moments it reads, in bold, how many times, such as "called 12 times in a row", and then an underlined mark: "▸ open to see each one".
+10. A pile's number label holds the range of the calls' numbers, such as "3 to 14". It shows the class and the function once. In place of the moments it reads, in bold, how many times, such as "called 12 times", and then an underlined mark: "▸ open to see each one".
 11. Clicking that mark draws each call as its own box.
 
 ### 10. Walking a finished run
 
 1. A finished run opens complete, at its last step, with every box drawn and nothing faint.
-2. A step is one record: a call going in, a change being saved, or a call coming out. A run with 23 calls and one saved change has 47 steps.
+2. A step is one recorded moment of table 1.4, in DL11 order. A save is a mark on a line, not a step of its own (DL12). Until piece 10.5 a step is a moment of the kinds piece 10.2 marks. From piece 10.5 until piece 10.6 a step also includes the kinds piece 10.5 marks. Until piece 10.6 the kinds that piece 10.6 adds are not yet steps. The test that fails until 10.6 is MK15, which needs a `branch_taken` step.
 3. The walking controls sit together in the strip, inside one outline, so that they are the strongest thing in the strip. From left to right: a button "◂ previous"; a counter in bold, such as "step 42 of 47"; a button "next ▸"; and a button "to the end ▸▸". The counter always says **step**, never **line** or poll **N** (RS4 **N** is `display_line_number` on the wire only).
 4. Beside them, the strip says in words what the step is, such as "Step 42: call 22 went in."
 5. "previous" goes back one step, and "next" goes forward one step. The left and right arrow keys do the same. "to the end" goes to the last step and shows the whole run.
@@ -1760,7 +1824,7 @@ The run page shows one attempt.
 
 **Changing the input and running again.**
 
-1. Clicking the input node pins its card (part 11). The input in it is already a text box holding the recorded input. There is no "Edit" button.
+1. Clicking the input node pins its card (part 11). The input in it is already a text box holding the recorded input. There is no "Edit" button. The input card of a temporary run has no editor and no "Run with this input".
 2. Above the box, one line reads "✎ Type in the box to change the input, then run again with it." The box shows a text cursor. It has a dashed outline while the pointer rests on it, and a soft ring while typing in it.
 3. Under the box, from left to right: a button "Run with this input", filled dark when it can be pressed; a button "Undo changes"; and, at the right in a lighter tone, "Ctrl+Enter runs".
 4. "Run with this input" is greyed out and does nothing until the text differs from the recorded input and is valid JSON. One line under the buttons always says why, in words: "Nothing changed yet, so there is nothing new to run."; or "Not valid JSON yet, so it cannot run: " followed by the reader's message about where the text is wrong; or "Changed. Running makes attempt 15 of NEW-13 with this input. Attempt 14 stays exactly as it is.", with the real numbers and name.
