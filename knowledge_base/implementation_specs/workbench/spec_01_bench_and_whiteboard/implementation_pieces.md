@@ -109,7 +109,7 @@ For **piece N**:
 |--------|-------------------------------|--------|
 | **1** | `npm run workbench-gate` | Runs `@project-x/workbench` `gate` → `tsc --noEmit` + piece-1 layout script until piece 5 replaces it |
 | **2–4** | `npm run workbench-gate` | Same entry; `workbench` `gate` script grows per piece (document in piece reports) |
-| **10** | `npm run laptop-live-check` | Also runs the two gates and the registrar story checks; see piece 10 |
+| **10** | `npm run laptop-live-check` | Starts the three programs and checks LW1 to LW14; runs no Vitest. The two gates and the registrar story checks stay separate commands |
 | **5+** | `npm run workbench-gate` | Must run full gate: manifest audit, flip check, forbidden imports, Vitest Workers pool (GT6, GT9) |
 
 Root scripts (PR5) stay named `workbench-on-laptop`, `workbench-gate`, `workbench-story`; only what `workbench-gate` **does** changes at piece 5.
@@ -455,7 +455,7 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 | 3 | One call tree across programs: id prefix, reserved crossing position, numbering kept across flushes, screen numbers from tree order | `maintain_call_tree_state_for_run.ts`; `hold_dev_log_lines_until_send.ts`; `assign_display_line_number_for_incoming_dev_log_rows.ts`; `build_call_tree_layout_from_dev_log_lines.ts` | LW6 after step 4 |
 | 4 | The saving program logs: door wire, class wrapper, flush | `build_recording_door_wire.ts`; `call_durable_object_with_recording_door.ts`; `restore_recording_context_at_durable_object_door.ts`; `registrar_watched_worker_entry.ts`, which exports the wrapped class | LW5, LW6, LW14 |
 | 5 | The whiteboard reads the right places: `RUN_STORE` with `script_name`, `DEV_LOG_SERVICE` binding, `workbench-on-laptop` starts both programs | `workbench_program/wrangler.toml`; `workbench/package.json`; `workbench/scripts/start_workbench_programs_on_laptop.mjs` | A tier 1 line accepted by the dev log service comes back from the workbench poll |
-| 6 | The curl tab opens by itself: key discovery, poll fields, client opening, closed tabs | `dev_log_service/`; `workbench_program/`; `whiteboard/` | LW4, LW7, LW8, LW9 |
+| 6 | The curl tab opens by itself: key discovery, poll fields, client opening, closed tabs. The poll reads the whole scratch bucket from display number 0 every poll, and the scratch tab draws the whole record the poll returns; the cursor decides nothing that is drawn. | `dev_log_service/`; `workbench_program/`; `whiteboard/` | LW4, LW7, LW8, LW9 |
 | 7 | The story runs live: private door, story route, terminal command, "Run again", rows only after a run | `registrar_story_entrypoint_for_workbench.ts`; `run_component_story_through_private_door.ts`; `things_the_workbench_can_run_again.ts`; `filter_home_rows_for_shown_calendar_day_and_row_filter.ts`; `story_runner/` | LW10 to LW13 |
 | 8 | `npm run laptop-live-check` holds LW1 to LW14 | `workbench/scripts/`; root `package.json` | The whole check passes twice in a row |
 
