@@ -83,7 +83,7 @@ describe("the poll's boxes, inside reads and trigger words", () => {
 
   it("10.2-boxes-only: the answer carries the open call's lines, not every line inside every call", async () => {
     const recordingKey = "boxes-row";
-    await seed_a_run_with_two_calls(env.RUN_STORE.get(env.RUN_STORE.idFromName(recordingKey)));
+    await seed_a_run_with_two_calls(env, recordingKey, "10.2-boxes-only");
     const wholeRun = await poll_the_workbench_program(env, {
       open_watch_tabs: [one_open_tab(recordingKey)],
     });
@@ -114,7 +114,7 @@ describe("the poll's boxes, inside reads and trigger words", () => {
 
   it("10.2-inside-not-resent: the second poll holds no line the first already sent", async () => {
     const recordingKey = "inside-row";
-    await seed_a_run_with_two_calls(env.RUN_STORE.get(env.RUN_STORE.idFromName(recordingKey)));
+    await seed_a_run_with_two_calls(env, recordingKey, "10.2-inside-not-resent");
     const firstNumbers = inside_numbers_of(
       (await poll_the_workbench_program(env, {
         open_watch_tabs: [
@@ -148,7 +148,7 @@ describe("the poll's boxes, inside reads and trigger words", () => {
 
   it("10.2-dedupe-after-a-display-shift: a line the page already holds is not drawn twice", async () => {
     const recordingKey = "dedupe-row";
-    await seed_a_run_with_two_calls(env.RUN_STORE.get(env.RUN_STORE.idFromName(recordingKey)));
+    await seed_a_run_with_two_calls(env, recordingKey, "10.2-dedupe-after-a-display-shift");
     const known = { program: "gate-program-", number: 1 };
     const pollWith = () =>
       poll_the_workbench_program(env, {

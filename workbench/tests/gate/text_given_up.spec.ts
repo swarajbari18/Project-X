@@ -18,7 +18,12 @@ import {
   stored_value_text_held_by_the_page,
 } from "../../whiteboard/hold_open_tabs_and_poll_cursor_state";
 import { one_open_tab, poll_the_workbench_program } from "./poll_boxes_and_trigger";
-import { a_delivery, a_line, append_a_delivery } from "./harness_for_run_store_rows";
+import {
+  a_delivery,
+  a_line,
+  append_a_delivery,
+  record_a_marked_attempt_row,
+} from "./harness_for_run_store_rows";
 import {
   assert_a_text_with_one_piece_missing_is_not_shown_as_whole,
   assert_the_box_and_card_say_the_text_was_not_saved,
@@ -291,6 +296,8 @@ describe("10.2-text-given-up", () => {
         if (!response.ok) {
           throw new Error(`Seeding one piece of a two-piece value failed: ${response.status}.`);
         }
+        // The attempt row names the store the lines were seeded into (point E, :1950, :923).
+        await record_a_marked_attempt_row(env, "10.2-text-given-up one piece", recording_key);
         create_empty_whiteboard_client_session();
         open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key);
         await poll_and_apply(recording_key, [{ program, value_number: 1 }]);

@@ -130,6 +130,11 @@ const LAW_ROWS: Record<
     when: "Read the answer.",
     then: "Every line whose display number is above N and that the page does not hold is there, and no line it holds comes a second time.",
   },
+  "10.1-down": {
+    given: "Measures two of the four reachability cases.",
+    when: "Log service only down: poll. Page cannot reach the workbench program: poll.",
+    then: "The two cases' words are exactly the law's words; the run store stays reachable while only the log service is down; the run store only down and both down cases are measured at piece 10.3 by 10.3-run-store-down and 10.3-both-down.",
+  },
 };
 
 function normalizeManifestField(text: string): string {

@@ -184,6 +184,30 @@ async function main() {
     );
   }
 
+  /* ---- story_door_file is read exactly as written, and a missing key is empty text ---- */
+  {
+    const consumer = make_a_consumer("reader_with_story_door", {
+      "workbench.toml": `component_name = "Story Door Consumer"\nwhether_instrumentation_runs = true\nstory_door_file = "doors/story_door.ts"   # the private door\n`,
+    });
+    const read = read_the_reader(consumer);
+    expect_that(
+      "The reader returns story_door_file exactly as written",
+      read.ok && read.value.story_door_file === "doors/story_door.ts",
+      read.ok ? JSON.stringify(read.value) : read.message,
+    );
+  }
+  {
+    const consumer = make_a_consumer("reader_without_story_door", {
+      "workbench.toml": `component_name = "No Story Door"\nwhether_instrumentation_runs = true\n# story_door_file = "commented_out.ts"  (a comment, not a key)\n`,
+    });
+    const read = read_the_reader(consumer);
+    expect_that(
+      "A missing story_door_file is empty text, meaning no story door",
+      read.ok && read.value.story_door_file === "",
+      read.ok ? JSON.stringify(read.value) : read.message,
+    );
+  }
+
   /* ---- a missing or empty component_name stops the build and names the toml ---- */
   for (const [how, toml_text] of [
     ["missing", `whether_instrumentation_runs = true\n`],

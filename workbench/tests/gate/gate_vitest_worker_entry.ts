@@ -8,11 +8,21 @@ import type { DevLogBatchEnvelope } from "../../dev_log_machinery/dev_log_runtim
 import workbench_program from "../../workbench_program/serve_workbench_program_worker";
 import { locked_http_body_when_logging_probe_runs } from "./logging_must_not_change_http_answer_when_dev_log_fails";
 
-export { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
+import { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
+
+export { Tier1RunStoreDurableObject };
 export { WorkbenchHomeCatalogDurableObject } from "../../workbench_program/workbench_home_catalog_durable_object";
 export { ReceiveDevLogLines } from "../../dev_log_service/serve_dev_log_service_worker";
 export { NamedClockAlarmProbeDurableObject } from "./gate_vitest_named_clock_alarm_probe_durable_object";
 export { NamedClockAlarmScheduleLedgerDurableObject } from "../../clocks/named_clock_alarm_schedule_ledger_durable_object";
+
+/**
+ * The workbench program's own run store (binding table: OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM).
+ * On the laptop it is a different Worker's store from the shared one the dev log service owns,
+ * so it gets a class of its own: the gate pool keys a Durable Object namespace by worker and
+ * class name, and two bindings of one class would be one namespace.
+ */
+export class OldRunStoreInTheWorkbenchProgramDurableObject extends Tier1RunStoreDurableObject {}
 
 export const gate_watched_recording_settings: RecordingSettingsInTheCopy = {
   whether_all_moment_kinds_are_recorded: true,

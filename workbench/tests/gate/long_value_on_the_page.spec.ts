@@ -23,7 +23,12 @@ import {
 } from "../../whiteboard/hold_open_tabs_and_poll_cursor_state";
 import { watch_one_fetch_handler } from "../../dev_log_machinery/dev_log_runtime/watch_a_program_entry";
 import { one_open_tab, poll_the_workbench_program } from "./poll_boxes_and_trigger";
-import { a_delivery, a_line, append_a_delivery } from "./harness_for_run_store_rows";
+import {
+  a_delivery,
+  a_line,
+  append_a_delivery,
+  record_a_marked_attempt_row,
+} from "./harness_for_run_store_rows";
 
 import {
   assert_a_long_text_inside_another_value_is_shown_in_its_place,
@@ -327,6 +332,8 @@ describe("10.2-long-value-on-the-page", () => {
             throw new Error(`Seeding ${program} value 1 failed: ${response.status}.`);
           }
         }
+        // The attempt row names the store the lines were seeded into (point E, :1950, :923).
+        await record_a_marked_attempt_row(env, "10.2-long-value-on-the-page two programs", recording_key);
         create_empty_whiteboard_client_session();
         open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key);
         await poll_and_apply(recording_key, []);
@@ -397,6 +404,8 @@ describe("10.2-long-value-on-the-page", () => {
         if (!response.ok) {
           throw new Error(`Seeding the lookalike marks failed: ${response.status}.`);
         }
+        // The attempt row names the store the lines were seeded into (point E, :1950, :923).
+        await record_a_marked_attempt_row(env, "10.2-long-value-on-the-page lookalike marks", recording_key);
         create_empty_whiteboard_client_session();
         open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key);
         await poll_and_apply(recording_key, []);

@@ -7,6 +7,14 @@ compatibility_flags = [ "nodejs_compat" ]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
 
+# The workbench program's own run store, for a row without the run_kept_in mark
+# (low_level_spec point E; binding table: OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM).
+# Its own class: on the laptop it is a different Worker's store from the shared one, and the
+# gate pool would make two bindings of one class a single namespace.
+[[durable_objects.bindings]]
+name = "OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM"
+class_name = "OldRunStoreInTheWorkbenchProgramDurableObject"
+
 [[durable_objects.bindings]]
 name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
@@ -30,6 +38,10 @@ new_sqlite_classes = [
 [[migrations]]
 tag = "v2-named-clock-alarm-schedule-ledger"
 new_sqlite_classes = ["NamedClockAlarmScheduleLedgerDurableObject"]
+
+[[migrations]]
+tag = "v3-old-run-store-in-the-workbench-program"
+new_sqlite_classes = ["OldRunStoreInTheWorkbenchProgramDurableObject"]
 
 
 [[services]]

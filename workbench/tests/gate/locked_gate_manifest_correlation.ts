@@ -42,6 +42,15 @@ export const gate_vitest_specs_bound_to_locked_manifest_rows = [
   { plan_test_id: "10.2-text-before-its-line", vitest_spec_relative_path: "tests/gate/text_before_its_line.spec.ts" },
   { plan_test_id: "10.2-text-given-up", vitest_spec_relative_path: "tests/gate/text_given_up.spec.ts" },
   { plan_test_id: "10.2-came-out-the-whole-way", vitest_spec_relative_path: "tests/gate/came_out_the_whole_way.spec.ts" },
+  { plan_test_id: "10.3-story-ids-match", vitest_spec_relative_path: "tests/gate/story_ids_match.spec.ts" },
+  { plan_test_id: "10.3-run-kept-in", vitest_spec_relative_path: "tests/gate/story_lines_from_the_right_store.spec.ts" },
+  { plan_test_id: "10.3-run-store-down", vitest_spec_relative_path: "tests/gate/story_lines_from_the_right_store.spec.ts" },
+  { plan_test_id: "10.3-both-down", vitest_spec_relative_path: "tests/gate/story_lines_from_the_right_store.spec.ts" },
+  { plan_test_id: "10.1-down", vitest_spec_relative_path: "tests/gate/story_lines_from_the_right_store.spec.ts" },
+  { plan_test_id: "10.3-seed-runs-end", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
+  { plan_test_id: "10.3-ending-not-known", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
+  { plan_test_id: "T16", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
+  { plan_test_id: "10.3-files-filter", vitest_spec_relative_path: "tests/gate/story_on_home_rows.spec.ts" },
 ] as const;
 
 /**

@@ -1,5 +1,11 @@
 import workbenchProgram from "../../workbench_program/serve_workbench_program_worker";
-import { a_delivery, a_line, append_a_delivery } from "./harness_for_run_store_rows";
+import {
+  a_delivery,
+  a_line,
+  append_a_delivery,
+  record_a_marked_attempt_row,
+  type GateEnvForSeeding,
+} from "./harness_for_run_store_rows";
 
 /** The poll answer the gate reads: the map slice and the inside lines it carries. */
 export type PollAnswerForGate = {
@@ -15,8 +21,11 @@ export type PollAnswerForGate = {
 };
 
 export async function seed_a_run_with_two_calls(
-  stub: { fetch: (input: string, init?: RequestInit) => Promise<Response> },
+  env: GateEnvForSeeding,
+  recordingKey: string,
+  thingName: string,
 ): Promise<void> {
+  await record_a_marked_attempt_row(env, thingName, recordingKey);
   const delivery = a_delivery([
     a_line({ number: 1, moment: "function_went_in", call: "1", position: "0" }),
     a_line({ number: 2, moment: "function_went_in", call: "2", called_by: "1", position: "1" }),
@@ -24,7 +33,10 @@ export async function seed_a_run_with_two_calls(
     a_line({ number: 4, moment: "function_came_out", call: "2", position: "3" }),
     a_line({ number: 5, moment: "function_came_out", call: "1", position: "4" }),
   ]);
-  const response = await append_a_delivery(stub, delivery);
+  const response = await append_a_delivery(
+    env.RUN_STORE.get(env.RUN_STORE.idFromName(recordingKey)),
+    delivery,
+  );
   if (!response.ok) {
     throw new Error("Seeding the run for the inside reads failed.");
   }
