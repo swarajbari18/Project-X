@@ -179,8 +179,8 @@ The repair pieces in `implementation_pieces.md` rewrite these paths. The rename 
 
 **`knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md`**
 
-- `:1900` (the locked curl) → the full new line, shape 3: `N=$(date +%s%N); curl -X POST http://localhost:8789/situation/accept_write -H 'content-type: application/json' -d '{"when":"t1","raw_write":{"shape_version":3,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","belongs_to_person_id":"person-bloom-meera","caused_by":{"kind":"person","person_id":"person-bloom-meera"},"numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'` — **applied in registrar piece 6.1**.
-- `:1968` (LW4) "Send the locked curl" → "Send the locked curl (shape 3)" — **applied in registrar piece 6.1**.
+- `:1900` (the locked curl) → the full new line, shape 3: `N=$(date +%s%N); curl -X POST http://localhost:8789/situation/accept_write -H 'content-type: application/json' -d '{"when":"t1","raw_write":{"shape_version":3,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","belongs_to_person_id":"person-bloom-meera","caused_by":{"kind":"person","person_id":"person-bloom-meera"},"numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'` — **applied in workbench piece 10.2**.
+- `:1968` (LW4) "Send the locked curl" → "Send the locked curl (shape 3)" — **applied in workbench piece 10.2**.
 - `:1969` (LW5) → **applied in registrar piece 6.3**:
 
   > | LW5 | Poll again with that key open; then poll the alarm's own run joined to it | The curl's recording includes `function_went_in` for `handle_registrar_watched_request`, `accept_situation_write`, at least one function from each of `write_checks`, `situation_save` and `save_path_freshness`, and the step that stores the owed notice and sets the alarm; the alarm's joined run holds the `notice_delivery` functions. |
@@ -193,7 +193,7 @@ The repair pieces in `implementation_pieces.md` rewrite these paths. The rename 
 
 **`workbench/scripts/laptop_live_check/send_the_locked_curl_to_the_registrar_copy.ts`**
 
-- `:12` (the locked curl text) → `LOCKED_CURL_TEXT` becomes (placeholders kept): `N=$(date +%s%N); curl -sS -X POST http://localhost:{PORT}/situation/accept_write -H 'content-type: application/json' {EXTRA_HEADER}-d '{"when":"t1","raw_write":{"shape_version":3,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","belongs_to_person_id":"person-bloom-meera","caused_by":{"kind":"person","person_id":"person-bloom-meera"},"numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'` — **applied in registrar piece 6.1**.
+- `:12` (the locked curl text) → `LOCKED_CURL_TEXT` becomes (placeholders kept): `N=$(date +%s%N); curl -sS -X POST http://localhost:{PORT}/situation/accept_write -H 'content-type: application/json' {EXTRA_HEADER}-d '{"when":"t1","raw_write":{"shape_version":3,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","belongs_to_person_id":"person-bloom-meera","caused_by":{"kind":"person","person_id":"person-bloom-meera"},"numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'` — **applied in workbench piece 10.2**.
 
 ---
 

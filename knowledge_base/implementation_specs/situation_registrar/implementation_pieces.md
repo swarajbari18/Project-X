@@ -82,7 +82,7 @@ Use root `consultation_prompt_template.md` / `implementation_prompt_template.md`
 | 3 | Save-path freshness | Person file; first-time register; save-done after required writes | R21, R61–R70 | [Piece 3](#piece-3--save-path-freshness) |
 | 4 | Notice delivery and outer door | Deliver / retry / second-copy; full `accept_situation_write` chain; Level A/B points | R23, R33, R71–R80, R86–R90 | [Piece 4](#piece-4--notice-delivery-and-outer-door) |
 | 5 | Watched workbench consumer (laptop) | Registrar under `wrangler dev` + `workbench.toml`; Bloom write + read stories on whiteboard | Workbench consumer PR8–PR12 / PR18; packaging Gate only | [Piece 5](#piece-5--watched-workbench-consumer-laptop) |
-| 6 | Four real stores, with a restart proof | The four classes are real Durable Objects with their own SQLite, kept apart by shop, and a saved situation survives a restart | R1, R6–R7, R28–R30, R35, R37–R39, R63, R81–R82, R84, R97, R101; EX-R1, EX-R6–R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101 | [Piece 6.1](#piece-61--four-real-stores-with-a-restart-proof) |
+| 6 | Four real stores, with a restart proof | The four classes are real Durable Objects with their own SQLite, kept apart by shop, and a saved situation survives a restart | R1, R6–R7, R28–R30, R35, R37–R39, R63, R81–R82, R84, R97, R101, R103; EX-R1, EX-R6, EX-R6b, EX-R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101, EX-R103 | [Piece 6.1](#piece-61--four-real-stores-with-a-restart-proof) |
 | 7 | The save as one flow | One uninterrupted save, owed writes finished before the answer, saved-not-finished when they are not, same-key retry finishes first | R2–R5, R8–R21, R24–R27, R34, R41–R52, R53–R62, R64–R69, R81–R84; EX-R2–R5, EX-R3b, EX-R8–R15, EX-R12b, EX-R18–R20, EX-R21b, EX-R24–R27, EX-R34, EX-R43, EX-R46b, EX-R52, EX-R60 | [Piece 6.2](#piece-62--the-save-as-one-flow) |
 | 8 | Telling other parts, with a real alarm | The object wakes itself and retries; a stopped hearer gets its notice after restart with no new save; tries are counted; sends are budgeted and asks withdrawn and returned | R16–R17, R23, R40, R71–R80; EX-R16–R17, EX-R23, EX-R40, EX-R71–R80, EX-R71b, EX-R80b | [Piece 6.3](#piece-63--telling-other-parts-with-a-real-alarm) |
 | 9 | Evidence and the two stop switches | A refusal can be read after a restart with its rule number; Bloom can be stopped while Bob continues; telling can be paused while saving continues; the folder map is checked | R31–R32, R89–R94; EX-R31–R32, EX-R89–R94, EX-R90b | [Piece 6.4](#piece-64--evidence-and-the-two-stop-switches) |
@@ -135,7 +135,7 @@ From **Exact** in `low_level_spec.md` (**Exact yet? = Yes** unless noted). Do no
 | **3** | EX-R21, EX-R61–R62, EX-R64–R69 |
 | **4** | EX-R33, EX-R87 |
 | **5** | No Exact IDs from `low_level_spec.md` Exact tables. Packaging Gate / stories only. |
-| **6.1** | EX-R1, EX-R6–R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101 |
+| **6.1** | EX-R1, EX-R6, EX-R6b, EX-R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101, EX-R103 |
 | **6.2** | EX-R2–R5, EX-R3b, EX-R8–R15, EX-R12b, EX-R18–R20, EX-R21b, EX-R24–R27, EX-R34, EX-R43, EX-R46b, EX-R52, EX-R60 |
 | **6.3** | EX-R16–R17, EX-R23, EX-R40, EX-R71–R80, EX-R71b, EX-R80b |
 | **6.4** | EX-R31–R32, EX-R89–R94, EX-R90b |
@@ -371,14 +371,15 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 ### Piece 6.1 — Four real stores, with a restart proof
 
-**Rule families (orientation):** R1, R6–R7, R28–R30, R35, R37–R39, R63, R81–R82, R84, R97, R101.
+**Rule families (orientation):** R1, R6–R7, R28–R30, R35, R37–R39, R63, R81–R82, R84, R97, R101, R103.
 
 **What the owner sees:** Save a change on a situation, stop the program, start it again, and read the same situation back with its history, waits and unsent notices still there. Bloom’s saves are not visible through Bob’s door, and Bob cannot write into Bloom’s object. The locked workbench curl saves with the new write shape.
 
-**Law lines it must satisfy:** R1, R6, R7, R28, R29, R30, R35, R37, R38, R39, R63, R81, R82, R84, R97, R101. Exact: EX-R1, EX-R6–R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101.
+**Law lines it must satisfy:** R1, R6, R7, R28, R29, R30, R35, R37, R38, R39, R63, R81, R82, R84, R97, R101, R103. Exact: EX-R1, EX-R6, EX-R6b, EX-R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101, EX-R103.
 
 **Files created**
 
+- `situation_registrar/the_private_doors_settings.ts` (the settings shape, the two names, the reader from props or vars, never mixed, the header name, its writer and reader)
 - `situation_registrar/situation_store/situation_store_sqlite.ts` (the Situation class’s SQLite-backed door)
 - `situation_registrar/person_file_store/person_file_store_sqlite.ts`
 - `situation_registrar/address_entry_store/address_entry_store_sqlite.ts`
@@ -391,7 +392,7 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 **Files changed**
 
-- `situation_registrar/wrangler.toml` (replace lines 36–42):
+- `situation_registrar/wrangler.toml` (replace lines 36–42; `[vars]` `TEND_SHOP = "bloom"`, `TEND_AUTHOR = "conversation_manager"`; `watch_dir` gains `the_private_doors_settings.ts`):
 
   ```toml
   [[durable_objects.bindings]]
@@ -416,15 +417,16 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
   ```
 
   The old class is neither deleted nor renamed, and `situation_registrar/.wrangler/state/` is not wiped: the new classes start their own storage in the same persist folder.
-- `situation_registrar/situation_durable_object.ts` — the constructor keeps `state` and `env`; routes for the four classes; the object name check
-- `situation_registrar/registrar_watched_worker_entry.ts` — exports the four classes; the object name comes from the calling program’s settings
+- `situation_registrar/situation_durable_object.ts` — the constructor keeps `state` and `env`; routes for the four classes; the object-name check reads the settings header only, in this order: the object’s own name split at its first `:` (an empty part refuses `id_shape_wrong`); the settings header present and complete (else `private_door_settings_missing`); the settings’ shop equals the object’s own shop (else `object_name_is_not_this_shops`); the id in the message is one bare token (else `id_shape_wrong`); the settings’ shop plus the id equals the object’s own name (else `object_name_is_not_this_shops`); then the belongs-to row: a different shop refuses `object_name_is_not_this_shops`, and an absent row is written at first use
+- `situation_registrar/registrar_watched_worker_entry.ts` — exports the four classes; reads the settings from exactly one source (props when the binding supplies them, else vars; never mixed), forms the object name `<shop>:<situation_id>` from `TEND_SHOP` and the bare message id, addresses by the id the object will check (body for a write, query for a read), not `x-situation-id`, and always writes the `x-tend-private-door-settings` header, overwriting an incoming one
 - `situation_registrar/situation_store/situation_store_for_save.ts` — test hooks leave product code
 - `situation_registrar/save_path_freshness/person_file_door.ts` and `business_register_door.ts` — doors to the real classes
 - `situation_registrar/shapes/situation_write_request.ts`, `write_shape_versions.ts` and `version_row_contract.ts` — the write body becomes shape 3 (previous 2): `belongs_to_person_id` and `caused_by`; a body carrying `causer_person_id` refuses `shape_wrong`
-- every file the grep for `causer_person_id` finds besides the shapes and the files already listed: `situation_registrar/situation_save/append_version_row.ts`; `situation_registrar/notice_delivery/deliver_one_pending_notice.ts`; `situation_registrar/save_path_freshness/run_save_path_freshness.ts`; `situation_registrar/tests/gate/assert_write_checks_piece_1_exact_rows.ts`; `situation_registrar/tests/gate/write_checks_and_shapes_piece_1.spec.ts`; `situation_registrar/tests/gate/assert_situation_save_piece_2_exact_rows.ts`; `situation_registrar/tests/gate/assert_save_path_freshness_piece_3_exact_rows.ts`; `situation_registrar/tests/gate/assert_notice_delivery_piece_4_exact_rows.ts`; `situation_registrar/tests/gate/build_fixture_situation_write_body.ts`; `situation_registrar/tests/stories/bloom_write_story_checks_save_freshness_then_starts_delivery.ts`; `situation_registrar/tests/stories/bloom_read_story_tip_and_person_file_hold_for_version.ts`
-- `situation_registrar/tests/stories/wrangler_for_registrar_stories.toml` (delete `v1-registrar-stories-situation` with `new_classes = ["SituationDurableObject"]`; add `[[migrations]] tag = "v2-four-sqlite-stores"` with the four classes under `new_sqlite_classes`; bindings `SITUATION_STORE`, `PERSON_FILE_STORE`, `ADDRESS_ENTRY_STORE`, `BUSINESS_REGISTER_STORE`)
+- every file the grep for `causer_person_id` finds besides the shapes and the files already listed: `situation_registrar/situation_save/append_version_row.ts`; `situation_registrar/notice_delivery/deliver_one_pending_notice.ts`; `situation_registrar/save_path_freshness/run_save_path_freshness.ts`; `situation_registrar/tests/gate/assert_write_checks_piece_1_exact_rows.ts`; `situation_registrar/tests/gate/write_checks_and_shapes_piece_1.spec.ts`; `situation_registrar/tests/gate/assert_situation_save_piece_2_exact_rows.ts`; `situation_registrar/tests/gate/assert_save_path_freshness_piece_3_exact_rows.ts`; `situation_registrar/tests/gate/assert_notice_delivery_piece_4_exact_rows.ts`; `situation_registrar/tests/gate/build_fixture_situation_write_body.ts`
+- `situation_registrar/tests/stories/bloom_write_story_checks_save_freshness_then_starts_delivery.ts`, `bloom_read_story_tip_and_person_file_hold_for_version.ts` (address `bloom:<id>` and send the settings header from env; drop `causer_person_id`)
+- `situation_registrar/tests/stories/wrangler_for_registrar_stories.toml` (delete `v1-registrar-stories-situation` with `new_classes = ["SituationDurableObject"]`; add `[[migrations]] tag = "v2-four-sqlite-stores"` with the four classes under `new_sqlite_classes`; bindings `SITUATION_STORE`, `PERSON_FILE_STORE`, `ADDRESS_ENTRY_STORE`, `BUSINESS_REGISTER_STORE`; `[vars]` `TEND_SHOP = "bloom"`, `TEND_AUTHOR = "conversation_manager"`)
 - `situation_registrar/tests/stories/registrar_stories_worker_entry.ts` (export the four classes; type the four bindings)
-- `situation_registrar/cloudflare_vitest_story_ambient_types.d.ts` (the four bindings)
+- `situation_registrar/cloudflare_vitest_story_ambient_types.d.ts` (the four bindings; `TEND_SHOP`, `TEND_AUTHOR`)
 - `situation_registrar/scripts/run_piece_5_packaging_layout_checks.ts` (the old class name `SituationDurableObject` → the four new class names it must check)
 - `situation_registrar/scripts/run_registrar_structure_and_manifest_checks.ts` (`READY_EXACT_IDS` is exactly the manifest’s id set and the deferrals’ complement)
 - `situation_registrar/situation_store/tip_snapshot.ts`, `read_tip_snapshot_for_situation.ts` (`belongs_to_person_id` in the tip and its copy)
@@ -432,21 +434,19 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 - `situation_registrar/notice_delivery/run_deliver_pending_notices.ts` (awaits each delivery)
 - `situation_registrar/situation_save/change_kind_hearer_map.ts`
 - `situation_registrar/save_path_freshness/write_version_into_person_file.ts`, `write_new_number_into_register.ts` (the asynchronous store writes)
-- `workbench/scripts/laptop_live_check/send_the_locked_curl_to_the_registrar_copy.ts` (`LOCKED_CURL_TEXT` becomes, placeholders kept: `N=$(date +%s%N); curl -sS -X POST http://localhost:{PORT}/situation/accept_write -H 'content-type: application/json' {EXTRA_HEADER}-d '{"when":"t1","raw_write":{"shape_version":3,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","belongs_to_person_id":"person-bloom-meera","caused_by":{"kind":"person","person_id":"person-bloom-meera"},"numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'`)
-- `knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md` (the locked curl at `:1900` and the LW4 row at `:1968`, to shape 3)
 - `situation_registrar/tests/gate/gate_test_manifest.tsv`, `situation_registrar/tests/gate/gate_test_deferrals.tsv`
 
 **Files forbidden**
 
-- every path under `knowledge_base/` except the two workbench spec lines named under Files changed
-- `workbench/` except the locked curl text file named under Files changed
+- every path under `knowledge_base/`
+- `workbench/` (the workbench's piece 10.2 sends the shape-3 locked curl)
 - `situation_registrar/write_checks/` (piece 6.2)
 - `situation_registrar/situation_save/` except the files named under Files changed (its own piece is 6.2)
 - `situation_registrar/notice_delivery/` except `deliver_one_pending_notice.ts`, `run_deliver_pending_notices.ts` and `hearer_door.ts`
 - `situation_registrar/tests/stories/` except the two story files and the story harness toml and entry named under Files changed
 - `situation_registrar/accept_situation_write.ts` beyond what the real store doors need
 
-**Classes, bindings and create doors.** Classes: `SituationStoreDurableObject`, `PersonFileStoreDurableObject`, `AddressEntryStoreDurableObject`, `BusinessRegisterStoreDurableObject`. Bindings: `SITUATION_STORE`, `PERSON_FILE_STORE`, `ADDRESS_ENTRY_STORE`, `BUSINESS_REGISTER_STORE`. Create doors: `create_situation_store_object` makes `<shop>:<situation_id>`; `create_person_file_store_object` makes `<shop>:person:<person_id>`; `create_address_entry_store_object` makes `<shop>:address:<address>`; `create_business_register_store_object` makes `<shop>:register`. A name or constructor not made by the door is refused `id_shape_wrong`. Every refusal site it builds passes its rule id: the create doors’ `id_shape_wrong` (R30) and the object-name refusals (R35).
+**Classes, bindings and create doors.** Classes: `SituationStoreDurableObject`, `PersonFileStoreDurableObject`, `AddressEntryStoreDurableObject`, `BusinessRegisterStoreDurableObject`. Bindings: `SITUATION_STORE`, `PERSON_FILE_STORE`, `ADDRESS_ENTRY_STORE`, `BUSINESS_REGISTER_STORE`. Create doors: `create_situation_store_object` makes `<shop>:<situation_id>`; `create_person_file_store_object` makes `<shop>:person:<person_id>`; `create_address_entry_store_object` makes `<shop>:address:<address>`; `create_business_register_store_object` makes `<shop>:register`. A name or constructor not made by the door is refused `id_shape_wrong`. Every refusal site it builds passes its rule id: the create doors’ `id_shape_wrong` (R30), the object-name refusals (R35), and the missing settings (`private_door_settings_missing`, R103).
 
 **Read routes.** `/read_tip` returns the newest version, its state and the stored person id; `read_open_waits` returns waits; undelivered rows have no public route (only the drain’s `list_undelivered_pending_notice_rows`), which is why 6.3 proves them by the delivery effect.
 
@@ -454,7 +454,7 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 1. **Restart proof (EX-R1, EX-R84b):** each of the four classes writes a row through its own door; save two versions and a wait on s-50 with its stored person id; stop `wrangler dev`; check the port is closed; start again with the same `--persist-to`; each row reads back from its own object, and the tip shows the newest version, its state, its waits and the stored person id. **Broken version:** today’s JS Map store — after restart the newest version is 0 and no row survives. The test must fail on it.
 2. **Quiet pause (EX-R84b):** save, wait quietly with no requests, read. **Broken version:** today’s object forgets after about 15 seconds. The test must fail on it.
-3. **Shops kept apart (EX-R6, EX-R7, EX-R35):** the same situation id in Bloom and Bob; Bob’s id through Bloom’s door; a forged shop in the body; a saved register row is read. **Broken version:** today’s object is named by situation id only and takes the id from the address, and a shop column sits on the row instead of the one-row “belongs to” table. The test must fail on it.
+3. **Shops kept apart (EX-R6, EX-R7, EX-R35):** the same situation id in Bloom and Bob, each door with its own settings; Bob’s id sent with Bloom’s settings; a forged shop in the body; a saved register row is read. **Broken version:** today’s object is named by situation id only and takes the id from the address, and a shop column sits on the row instead of the one-row “belongs to” table. The test must fail on it.
 4. **Highest version wins (EX-R63):** person file holds 7; write 6. **Broken version:** `person_file_door.ts:66` stores the last number. The test must fail on it.
 5. **Create doors (EX-R30):** each of the four classes is created through its named door; a raw constructor is refused. **Broken version:** the address entry class does not exist. The test must fail on it.
 6. **Wake check (EX-R28):** an object with saved tables wakes for a request; a request that needs an unreadable table gets a typed failure, not a wrong answer. **Broken version:** a store that answers from an unread cache. The test must fail on it.
@@ -467,7 +467,9 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 11. **Wrangler declarations (EX-R101):** parse `situation_registrar/wrangler.toml`; refuse when a data class is missing from `new_sqlite_classes` or present in `new_classes`. **Broken version:** today’s file with `new_classes = ["SituationDurableObject"]`. The test must fail on it.
 12. **The write body is shape 3 (EX-R81, EX-R82, EX-R84b):** LW4 sends the locked curl; the answer is `situation_write_save_done`; restart; the stored version reads back its `belongs_to_person_id`. A body with every Write request field (including `team`, which `build_fixture_situation_write_body.ts` carries) is accepted with `shape_version` 3 and with 2, and the version row records the number sent; a body with `causer_person_id` refuses `shape_wrong` at both. `create_situation_write_request_as_old_code` reads `PREVIOUS_SITUATION_WRITE_SHAPE_VERSION` (2), not a local `PREVIOUS_FOR_OLD_CODE = 1`. **Broken version:** the shape-2 text (its answer is a refusal, not `situation_write_save_done`), and a body with `causer_person_id` accepted. The test must fail on it.
 13. **Story harness:** `npm run registrar-story` green after the doubles wiring file is deleted. **Broken version:** today’s story toml and entry after the doubles file is deleted. The test must fail on it.
-14. **Manifest ids:** `npx tsx situation_registrar/scripts/run_registrar_structure_and_manifest_checks.ts`. The manifest’s ids are the Spec’s ids: every row is renumbered to the Spec Exact id of the test it describes; rows that hold two ids are split (for example today’s EX-R2 holds EX-R22 and EX-R53); rows that hold one are merged (old EX-R1 and old EX-R37 both describe EX-R33). `READY_EXACT_IDS` is exactly the manifest’s id set and the deferrals’ complement: pieces 1–4’s Spec ids plus 6.1’s (EX-R1, EX-R6–R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101); every other Spec id is in `gate_test_deferrals.tsv` with its piece. Verified examples: manifest EX-R6 → EX-R25, EX-R1 → EX-R33, EX-R72 → EX-R81, EX-R73 → EX-R82. **Broken version:** today’s manifest, where EX-R6 describes EX-R25’s test and two tests share one Spec id. The test must fail on it.
+14. **Manifest ids:** `npx tsx situation_registrar/scripts/run_registrar_structure_and_manifest_checks.ts`. The manifest’s ids are the Spec’s ids: every row is renumbered to the Spec Exact id of the test it describes; rows that hold two ids are split (for example today’s EX-R2 holds EX-R22 and EX-R53); rows that hold one are merged (old EX-R1 and old EX-R37 both describe EX-R33). `READY_EXACT_IDS` is exactly the manifest’s id set and the deferrals’ complement: pieces 1–4’s Spec ids plus 6.1’s (EX-R1, EX-R6, EX-R6b, EX-R7, EX-R28–R30, EX-R35, EX-R37–R39, EX-R63, EX-R81–R82, EX-R84b, EX-R97, EX-R101, EX-R103); every other Spec id is in `gate_test_deferrals.tsv` with its piece. Verified examples: manifest EX-R6 → EX-R25, EX-R1 → EX-R33, EX-R72 → EX-R81, EX-R73 → EX-R82. **Broken version:** today’s manifest, where EX-R6 describes EX-R25’s test and two tests share one Spec id. The test must fail on it.
+15. **The caller’s settings header never reaches the object (EX-R6b):** a caller sends its own `x-tend-private-door-settings` header naming Bob; it calls Bloom’s laptop door; the object sees Bloom’s settings, the caller’s header never reaches the object, and the write is saved in `bloom:<id>` only. **Broken version:** the entry forwards the caller’s header unchanged. The test must fail on it.
+16. **No settings, no save (EX-R103):** a request reaches the object with no settings header; it refuses `private_door_settings_missing` with rule id R103 and nothing is saved. **Broken version:** the object falls back to a default shop. The test must fail on it.
 
 **Tests due later**
 
@@ -482,7 +484,7 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 - Notice delivery, the alarm, stop switches, evidence changes.
 - The person-join path, erasure, or the business-wide waits copy.
-- Workbench changes other than the two spec lines named under Files changed.
+- Workbench changes: the workbench's piece 10.2 changes the locked curl text, the curl script and the workbench spec's curl line and LW4 row.
 - Any test switch in product code.
 - The person check on `belongs_to_person_id` (`person_mismatch` is 6.2’s): 6.1 stores the column, it does not check it.
 - A deploy to Cloudflare: 6.1 changes the laptop consumer only.

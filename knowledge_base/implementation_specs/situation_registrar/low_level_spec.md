@@ -855,6 +855,7 @@ Expected refuses and soft faults are **return values**, not throws. Each carries
 | `person_mismatch` | The write names a different person than the situation belongs to. |
 | `object_name_is_not_this_shops` | The object’s name is not this shop’s id. |
 | `id_shape_wrong` | An id has the wrong shape. |
+| `private_door_settings_missing` | The private door settings are missing or incomplete. |
 | `opened_for_situation_unknown` | The situation an opened-for write asks for is not listed in this shop’s register. |
 | `opened_for_itself` | An opened-for write names its own situation. |
 | `send_budget_spent` | The three sends per pair in 24 hours are used up. |
@@ -885,6 +886,7 @@ Exact may lock display strings later; `reason_kind` is the contract.
 | `wait_id_reused` | add with an existing wait id | R50 |
 | `person_mismatch` | `belongs_to_person_id` differs | R52 |
 | `object_name_is_not_this_shops` | object name vs message id | R35 |
+| `private_door_settings_missing` | settings header missing or incomplete at the object | R103 |
 | `id_shape_wrong` | object name vs message id | R35 |
 | `id_shape_wrong` | create door given a raw name or constructor | R30 |
 | `opened_for_situation_unknown` | asking situation not in this shop’s register | R46 |
@@ -1112,7 +1114,7 @@ Present-tense must / must-not / when / order sentences. Exact rows below trace t
 | R3 | When one person has two situations for one problem, the later one closes as “continues in <situation>”: it sends what it holds to the first, ends its own waits, and later arrivals addressed to it pass on to the one it continues in. Both histories stay readable. A situation that closed as “continues in” may reopen whole; when it reopens, passing on stops and its own waits are its own again. The registrar records it: the closing version carries `outcome` `continues_in` and partner `continues_in_situation_id`; the same transaction ends every open wait of this situation, keeping its description, end condition and due time and naming the ending version; one `continues in` link row is an owed write of that save. A `reopened` version clears both. Passing an arrival on and sending what the situation holds are the conversation manager’s and the situation worker’s steps. |
 | R4 | Memory and knowledge sees the whole business through the register and the links. The situation worker and the conversation manager serve only their own person. A person file holds only that person’s own situations. |
 | R5 | A situation may exist before it has a person. Its first version carries either the person it belongs to or the team that owns it (`team`). It shows its team and “unassigned” until the first person accepts; then that person is its person. |
-| R6 | The door takes the shop from the calling program’s settings, never from the message body. Each object records its shop at first use and refuses any other shop. |
+| R6 | The door takes the shop from the calling program’s settings, never from the message body. The settings are `TEND_SHOP` and `TEND_AUTHOR`: a Tend part that calls over a service binding supplies them as the binding’s props (`ctx.props`), and a running Worker (the laptop watched consumer, the story harness) supplies them as its vars. Bloom’s settings are `TEND_SHOP = "bloom"` and `TEND_AUTHOR = "conversation_manager"`. There is no default shop. The message’s `situation_id` is bare, and the door reaches `<shop>:<situation_id>` formed from `TEND_SHOP`. Each object records its shop at first use and refuses any other shop. |
 | R7 | Each object stores its shop and its own id once, in a one-row “belongs to” table, written at first use. No other row carries a shop column; the business is fixed by which object runs. |
 | R8 | Links live in the business register. A link never changes a situation’s versions and wakes no acting part. Link and unlink are written by the register door, not by a situation write. |
 | R9 | The link reasons are: opened for, handed on from, central, same order, same incident, came before, split from, continues in, an employee’s word, found while gathering. There is one row per pair and reason. |
@@ -1149,6 +1151,7 @@ Present-tense must / must-not / when / order sentences. Exact rows below trace t
 | R33 | `accept_situation_write` alone chains checks → save → freshness → start of delivery. No alternate write door bypasses it. |
 | R34 | Only Tend’s parts call the registrar, through private doors. The calling program’s settings name the shop and the author; the message body never decides them. A body `written_by` that differs from the settings’ author refuses `author_not_allowed`. |
 | R35 | The object compares its own name with the id in the message and refuses a mismatch (`object_name_is_not_this_shops`, `id_shape_wrong`). |
+| R103 | The entry passes the private door’s settings to the Durable Object in one header, `x-tend-private-door-settings`, and always writes that header itself, overwriting any incoming header of the same name. The object reads the settings only from that header, never from the body. The Durable Object has no web address: every door into it is a route on its fetch, and the recording door already uses the same pattern. A missing or incomplete setting refuses `private_door_settings_missing`. |
 | R36 | Broken JSON or a null body returns a refusal with a rule id, never an HTTP 500. |
 | R37 | The read doors are: newest version, one version, full history, open waits, a person’s file, situations under a number, a team’s unassigned situations, the situation’s current understanding, another situation’s typed fields, where an arrival for this situation should go, and the register’s created rows. A read that cannot answer returns a typed “cannot read”, never an empty list as an error. |
 | R38 | A reader sees the state before a save or after it, never half of it. |
@@ -1261,7 +1264,8 @@ Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) a
 | EX-R3b | R3 | both | Meera’s s-58 closed as “continues in s-50” | s-58 reopens | It reopens whole: a later arrival addressed to s-58 stays with s-58, and its own waits are its own again; s-50’s history is unchanged. |
 | EX-R4 | R4 | both | Person file of Meera holds s-50 | Memory and knowledge asks for Meera’s open situations | The answer comes from Meera’s file and holds only Meera’s situations; Kabir’s file is not read. |
 | EX-R5 | R5 | both | Situation s-60 is created with team “Bloom support” and no person | It shows, and the first person accepts | It shows its team and “unassigned”; after the accept its person is that person, and the person file copy lands before save-done; a first version with neither refuses `shape_wrong`, and a later version carrying a team refuses `shape_wrong`. |
-| EX-R6 | R6 | both | Bloom’s and Bob’s doors with their own settings | A message forges a shop name, and Bob’s id is sent through Bloom’s door | The shop comes only from the settings; the forged field refuses `shape_wrong`; Bob’s object refuses Bloom with `object_name_is_not_this_shops`; Bloom’s data reads unchanged. |
+| EX-R6 | R6 | both | Bloom’s and Bob’s doors with their own settings | A message forges a shop name, and Bob’s id is sent with Bloom’s settings | The shop comes only from the settings; the forged field refuses `shape_wrong`; Bob’s object refuses Bloom’s settings with `object_name_is_not_this_shops`; Bloom’s data reads unchanged. |
+| EX-R6b | R6, R103 | both | A caller that sends its own `x-tend-private-door-settings` header naming Bob | It calls Bloom’s laptop door | The object sees Bloom’s settings, the caller’s header never reaches the object, and the write is saved in `bloom:<id>` only. |
 | EX-R7 | R7 | both | Register row for number 8830 | It is read | The row has no shop column; the business is the object that holds it. |
 | EX-R8 | R8 | both | A link s-50–s-61 “opened for” | It is made through the register door, then a worker saves on s-50 | s-50’s version count is unchanged, no hearer wakes, and the row is readable in the register. |
 | EX-R9 | R9 | both | Links under reason “same order” and “opened for” | “Same order” is removed | The “same order” row is marked removed; the “opened for” row stays; one row per pair and reason. |
@@ -1385,7 +1389,7 @@ Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) a
 | EX-R95 | R95 | both | Writes stopped or the store unreachable | An arrival comes in | It is held where it came in; nothing is lost. |
 | EX-R96 | R96 | Mechanism | Product code | It is searched for test switches (seed, set tip, fail next, fixed counters) | None is in product code; the test-only behaviour lives in test code. |
 
-### Exact Group 7 — R97–R101
+### Exact Group 7 — R97–R103
 
 | ID | Checks | Tier | Given | When | Then |
 |---|---|---|---|---|---|
@@ -1394,6 +1398,7 @@ Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) a
 | EX-R99 | R99 | both | Marks valued `true`, `"false"`, `0`, `null`, `""` and a missing field | The hearer map reads them | Only `true` is present; the rest are absent, also in change_kind_hearer_map.ts:113-128. |
 | EX-R100 | R100 | both | A write whose partners and payload hold nested objects | The version saves, then the caller changes its nested objects | The stored version is unchanged, including its nested partners and payload (version_row_contract.ts:68-69 stores a deep copy). |
 | EX-R101 | R101 | both | `situation_registrar/wrangler.toml` | It is parsed | Each of the four data classes is under `new_sqlite_classes` in one migration and none under `new_classes`; a class deployed without SQLite is never switched in place. |
+| EX-R103 | R103 | both | A request reaching the object with no settings header | The route is called | It refuses `private_door_settings_missing` with rule id R103; nothing is saved. |
 
 ---
 
