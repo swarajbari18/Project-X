@@ -18,8 +18,8 @@ Swaraj decided on 4 November 2026 that locked implementation law lives in the kn
 
 **Where the method lives**
 
-- `knowledge_base/software_factory_with_coding_agents.md` — learn, write spec, **implement spec**, review; teachings (Stage 5) separate from spec folders.
-- Cursor **`/code`** skill — one piece per invocation; read spec + `implementation_pieces.md`.
+- `core/workflow.md` — learn, write spec, **implement spec**, review; teachings (Stage 5) separate from spec folders.
+- `skills/code/SKILL.md` — canonical `/code` skill; one piece per invocation; read spec + `implementation_pieces.md`.
 
 **Components here**
 
@@ -27,4 +27,4 @@ Swaraj decided on 4 November 2026 that locked implementation law lives in the kn
 |--------|------------|
 | `workbench/` | Developer tooling; spec 01 bench + whiteboard; not part of Tend |
 | `situation_registrar/` | First Tend component specs (when written) |
-| `shared_language_model_allowance/` | Tend: how every caller shares one provider allowance; spec 01 send times and saved steps |
+| `knowledge_base/archive/shared_language_model_allowance/` | Archived (DO NOT BUILD): old shared allowance spec 01; see its `ARCHIVED.md` |

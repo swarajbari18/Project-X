@@ -3,7 +3,7 @@
 **Component:** the Situation Registrar.  
 **This Spec:** the four stores and the versions-and-notices path as one Spec. <!-- SR-SPEC-SCOPE -->
 
-This file is law for the coding agent. <!-- feedback_plan_file_is_for_the_coding_agent; feedback_files_requirements_not_history -->
+This file is law for the coding agent. <!-- core/collaboration.md: Files hold requirements, not history -->
 
 ---
 
@@ -726,7 +726,7 @@ writer ──▶ write, built on version N
 
 ## Neighbour rules for versions and notices
 
-Every store or notice this Spec owns is judged by what neighbouring parts need: the question, how often, how fresh, and what happens if the answer is late or the store is down. <!-- feedback_judge_a_part_by_its_neighbours -->
+Every store or notice this Spec owns is judged by what neighbouring parts need: the question, how often, how fresh, and what happens if the answer is late or the store is down. <!-- core/law.md: Judge a part by its neighbours -->
 
 | ID | Neighbour | Question | How often | How fresh | If late or down |
 |---|---|---|---|---|---|

@@ -473,7 +473,7 @@ The data of a step is read from its own line (RS5).
 
 ### 8. The whiteboard (WB)
 
-These rules come from the requirements in `environments_simulation_and_whiteboard.md`. What the two screens show, and how, is in "The screens: what they do".
+These rules come from the requirements in `core/environments.md`. What the two screens show, and how, is in "The screens: what they do".
 
 | ID | Rule | Check |
 |---|---|---|
@@ -1327,7 +1327,7 @@ No extra on-map copy is required for `surface` in plan 1 (part 13, DL10 table). 
 
 ## Plan 1 workbench security block (factory six questions)
 
-Answers apply to **workbench plan 1 only**, not Tend product components. Full T-A/T-B suites grow when Situation Registrar exists. `knowledge_base/software_factory_with_coding_agents.md` holds the complete factory security index.
+Answers apply to **workbench plan 1 only**, not Tend product components. Full T-A/T-B suites grow when Situation Registrar exists. `core/workflow.md` holds the complete factory security index.
 
 1. **Branches touched (of 17):** 1 (input to whiteboard — edited JSON on run-again; XSS if DOM building is unsafe), 7 (network — same-origin poll and actions only; DL35 binding-only batch path), 8 (Bloom/Bob isolation — gate tests TS; workbench catalog is not multi-tenant product data), 9 (build — Wrangler pipeline, no agent-written secrets in repo), 11 (audit — dev log lines are builder evidence, not customer PII in plan 1 fixtures), 17 (builder UI — workbench is operator tooling).
 2. **Actors and data:** Builder browser → workbench program Worker → bindings → run store / dev log service / catalog DO. Tend product code never talks to the page. Watched Workers push batches; page never appends (ST5, RS3).
@@ -2107,11 +2107,11 @@ Criteria: PR2 one address; ST5; WB20 server layout; DL35 binding-only batches; P
 
 **Law for product rules, tests, modules, and folders** is this `low_level_spec.md`, not chat history.
 
-**How to implement (methodology, not in this file):** read `implementation_pieces.md` in this folder (§ **Implementation method** and the active **Piece N** §), then `knowledge_base/software_factory_with_coding_agents.md` **Stage 3**, then the Cursor **`/code`** skill (`knowledge_base/skills/implement-spec-piece/SKILL.md`). Do not treat this section as a second copy of Stage 3.
+**How to implement (methodology, not in this file):** read `implementation_pieces.md` in this folder (§ **Implementation method** and the active **Piece N** §), then `core/workflow.md` **Stage 3**, then the **`/code`** skill (`skills/code/SKILL.md`). Do not treat this section as a second copy of Stage 3.
 
 **Must read in full for the active piece:** this `low_level_spec.md`; for piece 8+, section **The screens: what they do** and part **14** mapping to `screen_tries/`.
 
-**Must not read as law:** old handoffs; `try_02`–`try_05` unless part 14 names them; `project_plan_1_conversation.md` over this file; `environments_simulation_and_whiteboard.md` where this spec wins on conflict.
+**Must not read as law:** old handoffs; `try_02`–`try_05` unless part 14 names them; `agent_memory/notes/project_plan_1_conversation.md` over this file; `core/environments.md` where this spec wins on conflict.
 
 **Open before whole-repo green:** open items **1–12** in **What the conversation has not locked**. **Whiteboard client** may start once root **PR5** scripts exist.
 
@@ -2158,10 +2158,10 @@ Measured on the laptop with wrangler 4.157.0 on 5 and 9 November 2026. The test 
 
 ## Sources
 
-- `environments_simulation_and_whiteboard.md`, at the root: "The dev log (9 November 2026)", "How the whiteboard works (5 November 2026)", "What each line says", "Whiteboard requirements", "Conditions to test later, and when".
-- `knowledge_base/software_factory_with_coding_agents.md`: "Stage 2 — Low-level spec" (how tests come from rules), "Stage 3 — Implement the spec" (the gate, golden walkthrough, what green means).
+- `core/environments.md`: "Whiteboard and logs" (dev log, what each line says, whiteboard requirements, conditions to test later).
+- `core/workflow.md`: "Test extraction and Exact" (how tests come from rules), "Stage 3 — Implement" (the gate, golden walkthrough, what green means).
 - `story_registry.md`, at the root: the stories. NEW-13 is the story of Bloom's path being handed Bob's ID.
-- `agent_memory/feedback_product_names.md`: names say what a thing is in product terms.
+- `core/law.md` and `skills/code/SKILL.md`: names say what a thing is in product terms.
 - `agent_memory/teachings/`: lesson 3 (what a test is), lesson 4 (reading TypeScript), lesson 6 (a Cloudflare project).
 - `knowledge_base/implementation_specs/workbench/README.md`: the workbench specs index.
 - `screen_tries/`, beside this file: the scrappy pages that show the screens.

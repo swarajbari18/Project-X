@@ -1,8 +1,8 @@
 # Workbench spec 01 — implementation pieces
 
-**Purpose.** This file is **translation choreography** for spec 01 only. It does **not** change law. Law lives in `low_level_spec.md`. The implementing agent uses this file plus the `/code` skill (`knowledge_base/skills/implement-spec-piece/SKILL.md` or `.cursor/skills/code/SKILL.md`) to build **one piece at a time**, run the gate for that piece, and stop for a human checkpoint.
+**Purpose.** This file is **translation choreography** for spec 01 only. It does **not** change law. Law lives in `low_level_spec.md`. The implementing agent uses this file plus the `/code` skill (`skills/code/SKILL.md`; generated harness copies under `.agents/.cursor/.claude/skills/code/`) to build **one piece at a time**, run the gate for that piece, and stop for a human checkpoint.
 
-**Method:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3 (implement the spec).
+**Method:** `core/workflow.md` — Stage 3 (implement the spec).
 
 ---
 
@@ -49,7 +49,7 @@ These rules bind humans and `/code`:
 | Rules, module specs, locked tests | `low_level_spec.md` | — |
 | Piece order, gate commands, human checkpoint | **This file** | — |
 | Workbench vs Tend routing | `knowledge_base/implementation_specs/ROUTING.md` | `knowledge_base/architecture/` (Tend product only) |
-| Factory method | `software_factory_with_coding_agents.md` — Stage 3 | — |
+| Factory method | `core/workflow.md` — Stage 3 | — |
 | Registrar product behaviour | `knowledge_base/architecture/…` | Only when a piece watches a Tend component |
 
 **High-level Tend context (not workbench law):** read architecture when a piece touches Registrar concepts — `knowledge_base/architecture/constructed_architecture_from_section12/build_view/` and related section files. The workbench is **not** part of Tend product architecture.
@@ -1099,7 +1099,7 @@ Do **not** write `record.md` in this folder. Factory Stage 5 for implementation 
 
 ## Maintaining this file
 
-To **regenerate or extend** choreography from a `low_level_spec.md`, use the skill **`knowledge_base/skills/create-implementation-pieces/SKILL.md`** (derive piece sections from build-order table, rules, tests, open items, and module folders — never replace law in the spec file).
+To **regenerate or extend** choreography from a `low_level_spec.md`, use the skill **`skills/create-implementation-pieces/SKILL.md`** (derive piece sections from build-order table, rules, tests, open items, and module folders — never replace law in the spec file).
 
 
 ---

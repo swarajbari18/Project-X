@@ -11,4 +11,4 @@
 
 **Piece-by-piece implementation:** [implementation_pieces.md](spec_01_bench_and_whiteboard/implementation_pieces.md) for spec 01. Invoke Cursor **`/code`** with that file and `low_level_spec.md`.
 
-**Whiteboard design context:** `environments_simulation_and_whiteboard.md` at repository root; **spec wins** on conflict.
+**Whiteboard design context:** `core/environments.md` (Whiteboard and logs); **spec wins** on conflict.

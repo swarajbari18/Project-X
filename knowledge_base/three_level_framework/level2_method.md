@@ -4,7 +4,7 @@ This is a small companion to `3_level_framework.md` in this same folder.
 
 The framework says *what the three levels are*. This file says *how we actually work through a Level 2 category* — one of the 19 Engineering Question sections in `Level1_Problem_Framing_or_Expansion.md`.
 
-`conversation with swaraj.md` (the base) always applies to how we talk. This file is an optional add-on: use it when the work is "think through a Level 2 category together." When the result has to be written into the knowledge base, also use `file_writing_instruction.md`.
+`core/collaboration.md` (the base) always applies to how we talk. This file is an optional add-on: use it when the work is "think through a Level 2 category together." When the result has to be written into the knowledge base, also follow the audit order in `core/workflow.md` (Phase F).
 
 These are methods we discovered through conversation. They are not formal architecture language. They keep the reasoning shared and the cognitive load manageable.
 
@@ -59,14 +59,14 @@ Never jump from the question list straight to solving.
 
 ## 7. When writing
 
-- Follow `file_writing_instruction.md`.
+- Follow the Phase F audit order in `core/workflow.md`.
 - Follow the existing Level 2 folder conventions: a conversation/discoveries record, an `understanding_all_..._questions.md` map, and one document per question.
 - Cross-reference the shared spine once and let other documents link to it, so two categories never hold two different definitions of the same concept.
 - Update `STRUCTURE.md` when a meaningful subfolder is added.
 
 ## 8. End of batch
 
-- Write a handoff by following `handoff_writing_instructions.md` at the project root. It carries the undecided items and the next batch, so the next chat starts from the truth.
+- Write a handoff by following `core/templates/handoff.md`. It carries the undecided items and the next batch, so the next chat starts from the truth.
 
 ## Level 3
 

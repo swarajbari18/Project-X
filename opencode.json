@@ -1,4 +1,15 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["agent_memory/MEMORY.md"]
+  "instructions": [
+    "agent_memory/MEMORY.md"
+  ],
+  "skills": [
+    "skills"
+  ],
+  "commands": {
+    "code": {
+      "description": "Implement a locked spec piece using the code skill",
+      "template": "@code\n\nImplement the requested locked spec piece. Follow the code skill, the task manifest, and core/workflow.md Stage 3. $ARGUMENTS"
+    }
+  }
 }

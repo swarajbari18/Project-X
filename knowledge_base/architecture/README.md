@@ -116,7 +116,7 @@ Any part can force revision elsewhere. That is why [`construction_record.md`](co
 
 - Method: [`three_level_framework/architecture_contruction.md`](../three_level_framework/architecture_contruction.md)
 - Framework: [`three_level_framework/3_level_framework.md`](../three_level_framework/3_level_framework.md)
-- Conversation constitution: [`conversation with swaraj.md`](../../conversation%20with%20swaraj.md) (repo root)
+- Conversation constitution: [`core/collaboration.md`](../../core/collaboration.md) (repo root)
 - Harness study (Level 3 hints, not Level 2 truth): [`agent_harness_study.md`](../agent_harness_study.md)
 
 ## Added 2026-10-12

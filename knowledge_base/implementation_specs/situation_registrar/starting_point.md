@@ -231,7 +231,7 @@ The factory's rule: a plan describes one module, which is a piece of code small 
 | 6 | Erasure and ageing | A confirmed erasure through every version; the erasure's record; hot, warm and cold; a business's export | Priya's erasure |
 | 7 | The full replay | Every story, scripted; the campaign under load; every failure injected; in the simulation environment | Every non-None row of the story registry |
 
-**Each plan also adds its own piece of the simulation and the whiteboard,** as `environments_simulation_and_whiteboard.md` describes.
+**Each plan also adds its own piece of the simulation and the whiteboard,** as `core/environments.md` describes.
 
 **Before plan 1 comes the factory's Learn stage,** where Swaraj is taught what each plan needs. The factory proposes "what a table is" as the first lesson, because everything rests on it.
 

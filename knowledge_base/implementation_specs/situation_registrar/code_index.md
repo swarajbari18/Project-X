@@ -4,11 +4,11 @@
 
 | Hidden note | Plain meaning | Source |
 |---|---|---|
-| SR-SPEC-SCOPE | One rolling Spec for versions + notices; not Spec 01 vs Spec 02 folders | `agent_memory/feedback_one_spec_many_implementation_pieces.md`; Stage 2 chat lock 9 Dec 2026 |
-| feedback_plan_file_is_for_the_coding_agent | Spec = present-tense rules only | `agent_memory/feedback_plan_file_is_for_the_coding_agent.md` |
-| feedback_files_requirements_not_history | No edit diaries or status theatre in Spec | `agent_memory/feedback_files_requirements_not_history.md` |
-| feedback_judge_a_part_by_its_neighbours | Neighbour four-fields before / during store design | `agent_memory/feedback_judge_a_part_by_its_neighbours.md` |
-| feedback_one_spec_many_implementation_pieces | Spec vs implementation pieces | same memory note |
+| SR-SPEC-SCOPE | One rolling Spec for versions + notices; not Spec 01 vs Spec 02 folders | `core/workflow.md` — Stages; Stage 2 chat lock 9 Dec 2026 |
+| plan-file rule | Spec = present-tense rules only | `core/collaboration.md` — Files hold requirements, not history |
+| files-requirements rule | No edit diaries or status theatre in Spec | `core/collaboration.md` — Files hold requirements, not history |
+| neighbours rule | Neighbour four-fields before / during store design | `core/law.md` — Principle and product frame |
+| one-spec-many-pieces rule | Spec vs implementation pieces | `core/workflow.md` — Stages |
 | PL-1 / PL-5 / PL-6 / PL-7 / PL-9 / PL-10 | Product loop codes: stages, endings, answered-from-holds | `knowledge_base/Level 2/the_product_loop/`; CM and interaction build files |
 | IB-2 | Notice wakes worker when ending needs work | interaction / behaviour views |
 | HC-1 | Notices saved with version | constraint / registrar build |

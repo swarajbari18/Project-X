@@ -1,5 +1,7 @@
 # Lines to change outside this folder
 
+> **Historical checklist.** This list predates the instruction-system migration. Old memory paths now live under `agent_memory/notes/`; the old factory file is archived at `harness/archive/software_factory_with_coding_agents.md` (old line numbers in entries below are historical). Use `core/` for active rules; this file is kept as the record of that cleanup.
+
 The decided model is: four Durable Object classes, each with its own SQLite (Situation, Person file, Address entry, Business register); no D1 and no central database; a situation belongs to one person; no situation is merged into another; a later situation for the same problem ends as "continues in <situation>"; a person file holds only that person's own situations; a link is a register row, never a situation version.
 
 This file lists the lines outside `knowledge_base/implementation_specs/situation_registrar/` that still say the old model, with the sentence each needs. Nothing here is edited by this writer. Grep terms used: `merge`, `merged`, `merging`, `central database`, `D1`, `copy of each situation`, `causer`, `every watcher`, `everyone else on the situation`, `other people on the situation`, `people on each situation`, `caused a version`. The command is `grep -rniE` with those terms joined by `|`, excluding `node_modules` and the generated `.workbench-instrumented/` copies; a line counts once however many terms it holds.
@@ -133,9 +135,9 @@ Each entry: the line now, then the replacement sentence.
 
 ## 2. Agent memory
 
-- `agent_memory/project_situation_record_rulings.md:11` "it writes links, splits and merges that other parts decide" → "it writes links and the splits and reroutes that other parts decide."
-- `agent_memory/project_same_order_number_not_same_person.md:8` "contact-merge reading" → "contact-join reading."
-- `agent_memory/project_same_order_number_not_same_person.md:12` "do not treat 'two situations share 8830' as forced merge" → keep; it agrees.
+- `agent_memory/notes/project_situation_record_rulings.md:11` "it writes links, splits and merges that other parts decide" → "it writes links and the splits and reroutes that other parts decide."
+- `agent_memory/notes/project_same_order_number_not_same_person.md:8` "contact-merge reading" → "contact-join reading."
+- `agent_memory/notes/project_same_order_number_not_same_person.md:12` "do not treat 'two situations share 8830' as forced merge" → keep; it agrees.
 
 The teaching lessons about D1 (`engineering_lesson_01`, `_12`, the learning record) explain what D1 is and why Tend left it; they are lessons, not the data model, and stay as written.
 
@@ -199,8 +201,8 @@ The repair pieces in `implementation_pieces.md` rewrite these paths. The rename 
 
 ## 5. Root documents
 
-- `knowledge_base/software_factory_with_coding_agents.md:766` "The business's D1 keeps the registry: the list of situations, people, links, and the shared list of waits." → "The business's register keeps the list of situations, people, links, and numbers; since 5 December it is a Durable Object of Tend's own code, not D1." (Line 768 already records the later decision.)
-- `knowledge_base/software_factory_with_coding_agents.md:843` "merge" in the subagent rules → keep; it means combining reports, not situations.
+- `harness/archive/software_factory_with_coding_agents.md` (old line 766) "The business's D1 keeps the registry: the list of situations, people, links, and the shared list of waits." → "The business's register keeps the list of situations, people, links, and numbers; since 5 December it is a Durable Object of Tend's own code, not D1." (Line 768 already records the later decision.)
+- `harness/archive/software_factory_with_coding_agents.md` (old line 843) "merge" in the subagent rules → keep; it means combining reports, not situations.
 
 `research_insights.md` and `agent_harness_study.md` are research records about D1 as a technology; they stay.
 

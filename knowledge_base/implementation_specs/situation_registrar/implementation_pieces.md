@@ -4,7 +4,7 @@
 
 **Cut.** Pieces 1 to 5 are the save path and its laptop packaging. Pieces 6.1 to 6.5 are the repair cut that makes the decided data model real: four stores, the save as one flow, telling other parts with a real alarm, evidence and two stop switches, and all failures. A piece 6.x rule replaces a piece 1–5 rule where they disagree; the Spec wins over both.
 
-**Method:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3.
+**Method:** `core/workflow.md` — Stage 3.
 
 ---
 
@@ -43,9 +43,9 @@ The gate runs on the laptop for this Spec (`npm run registrar-gate`), and the li
 |------|------|
 | Rules, module specs, Exact tests, open items | `low_level_spec.md` (same folder) |
 | Piece order, gate commands, human checkpoint | **This file** |
-| Factory method | `knowledge_base/software_factory_with_coding_agents.md` — Stage 3 |
-| Implement skill | `knowledge_base/skills/implement-spec-piece/SKILL.md` or `/code` |
-| One Spec vs pieces | `agent_memory/feedback_one_spec_many_implementation_pieces.md` |
+| Factory method | `core/workflow.md` — Stage 3 |
+| Implement skill | `skills/code/SKILL.md` or `/code` |
+| One Spec vs pieces | `core/workflow.md` — Stages |
 | Piece 5 consumer packaging pattern | Workbench Spec `PR8`–`PR12` / `PR18` — packaging only; does not override registrar Exact |
 
 Do **not** use workbench folder law or `ROUTING.md` workbench trees for this Spec’s **product** paths. Piece 5 reads workbench consumer rules for packaging only.
@@ -67,7 +67,7 @@ If the piece number is missing, **stop** and ask which piece (1–5, 6.1–6.5).
 
 ### Briefing first (recommended for a fresh chat)
 
-Use root `consultation_prompt_template.md` / `implementation_prompt_template.md` with the law and pieces paths above. Briefing only — no product edits until Swaraj says go.
+Use `core/templates/consultation.md` / `core/templates/implementation.md` with the law and pieces paths above. Briefing only — no product edits until Swaraj says go.
 
 **One `/code` or one focused chat = one piece**, unless Swaraj names two pieces explicitly.
 
@@ -333,7 +333,7 @@ Law locks the folder names of `low_level_spec.md` Structure: `write_checks`, `si
 
 **Rule families (orientation):** Workbench consumer packaging (PR8–PR12, PR18). Registrar product Exact stays with the Spec. This piece makes the product path **watchable** on the laptop.
 
-**Law to read:** registrar `low_level_spec.md` Structure / outer door / public contracts; workbench Spec consumer rules for `wrangler.toml`, `workbench.toml`, compile pipeline, tier 1 starters; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`.
+**Law to read:** registrar `low_level_spec.md` Structure / outer door / public contracts; workbench Spec consumer rules for `wrangler.toml`, `workbench.toml`, compile pipeline, tier 1 starters; `core/environments.md` (Road to customers and Whiteboard/logs for local stage; Workbench and registrar environment rules).
 
 **Repo paths:** Watched **consumer root** is **`situation_registrar/`**. Files: `wrangler.toml`; `workbench.toml`; Worker entry exporting `fetch`; situation Durable Object class that calls `accept_situation_write`; person-file / register / hearer **doors**; Bloom via `simulated_businesses/`; registrar stories under `situation_registrar/tests/stories/`.
 
