@@ -8,9 +8,14 @@
  *   - workbench program, dev log service, the real registrar copy and the story runner, on the
  *     live-check ports (base, base+1, base+2, base+3),
  *     each a real wrangler dev program with this row's own --persist-to and one registry folder;
- *   - the story runner (the last live-check port, base+3) imports the Bloom write story and hands the situation Durable
- *     Object the recording door value with the product's own `write_the_recording_door_value()`,
- *     so the DO's lines join the story's recording as the mark would do in the instrumented copy.
+ *   - the story runner (the last live-check port, base+3) imports the Bloom write story and hands
+ *     each of the four situation store Durable Objects the recording door value with the product's
+ *     own `write_the_recording_door_value()`, so the store objects' lines join the story's
+ *     recording as the mark would do in the instrumented copy. It hosts the four store classes
+ *     from the registrar's built instrumented copy as its own Durable Objects, because a Wrangler
+ *     dev Durable Object binding to another dev session goes through the outbound proxy and drops
+ *     `state.id.name` (the store classes check their own name, R35); hosted in one Worker the real
+ *     `state.id.name` path runs.
  * The story's kept run is stored by the dev log service under its own --persist-to folder. The
  * attempt is opened by reading that run from the run store through the runner's own binding and
  * drawing it with the product's layout function, before and after the log service is restarted
@@ -61,15 +66,29 @@ import { run_bloom_write_story_checks_save_freshness_then_starts_delivery } from
 import { RECORDING_DOOR_HEADER_NAME, write_the_recording_door_value } from "../../workbench/dev_log_machinery/dev_log_runtime/recording_door";
 
 /**
- * The story calls the situation Durable Object in another program. The instrumented copy's mark
- * would write the recording door value on that call; this runner is not instrumented, so it
+ * The four store classes come from the registrar's built instrumented copy. The registrar process
+ * built that copy before this story runner started. Hosting them here keeps the real
+ * state.id.name the store classes check (R35): a Wrangler dev Durable Object binding to another
+ * dev session forwards the id as its hex string through the outbound proxy, so the name arrives
+ * empty.
+ */
+export {
+  AddressEntryStoreDurableObject,
+  BusinessRegisterStoreDurableObject,
+  PersonFileStoreDurableObject,
+  SituationStoreDurableObject,
+} from "../../situation_registrar/.workbench-instrumented/registrar_watched_worker_entry";
+
+/**
+ * Every store Durable Object the story calls lives in another program. The instrumented copy's
+ * mark would write the recording door value on that call; this runner is not instrumented, so it
  * writes the same product value itself, for the story's recording only.
  */
-function the_situation_binding_that_carries_the_recording(situation) {
+function the_store_binding_that_carries_the_recording(store) {
   return {
-    idFromName: (name) => situation.idFromName(name),
+    idFromName: (name) => store.idFromName(name),
     get: (id) => {
-      const stub = situation.get(id);
+      const stub = store.get(id);
       return {
         fetch: (input, init) => {
           const door_value = write_the_recording_door_value();
@@ -84,14 +103,28 @@ function the_situation_binding_that_carries_the_recording(situation) {
   };
 }
 
+const THE_FOUR_STORE_BINDING_NAMES = [
+  "SITUATION_STORE",
+  "PERSON_FILE_STORE",
+  "ADDRESS_ENTRY_STORE",
+  "BUSINESS_REGISTER_STORE",
+];
+
+function with_the_recording_on_every_store_binding(env) {
+  const with_the_recording = { ...env };
+  for (const binding_name of THE_FOUR_STORE_BINDING_NAMES) {
+    if (env[binding_name]) {
+      with_the_recording[binding_name] = the_store_binding_that_carries_the_recording(env[binding_name]);
+    }
+  }
+  return with_the_recording;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/run_bloom_story") {
-      const env_with_the_recording_on_the_call = {
-        ...env,
-        SITUATION: the_situation_binding_that_carries_the_recording(env.SITUATION),
-      };
+      const env_with_the_recording_on_the_call = with_the_recording_on_every_store_binding(env);
       try {
         const answer = await run_bloom_write_story_checks_save_freshness_then_starts_delivery(env_with_the_recording_on_the_call);
         return Response.json({ ran: true, answer });
@@ -120,6 +153,11 @@ main = "story_runner.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = [ "nodejs_compat" ]
 
+[vars]
+TEND_SHOP = "bloom"
+TEND_AUTHOR = "conversation_manager"
+TEND_STAGE = "local"
+
 [[services]]
 binding = "WORKBENCH_PROGRAM"
 service = "workbench-program"
@@ -130,9 +168,29 @@ service = "workbench-dev-log-service"
 entrypoint = "ReceiveDevLogLines"
 
 [[durable_objects.bindings]]
-name = "SITUATION"
-class_name = "SituationDurableObject"
-script_name = "situation-registrar-watched-consumer"
+name = "SITUATION_STORE"
+class_name = "SituationStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "PERSON_FILE_STORE"
+class_name = "PersonFileStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "ADDRESS_ENTRY_STORE"
+class_name = "AddressEntryStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "BUSINESS_REGISTER_STORE"
+class_name = "BusinessRegisterStoreDurableObject"
+
+[[migrations]]
+tag = "v1-places-restart-four-stores"
+new_sqlite_classes = [
+  "SituationStoreDurableObject",
+  "PersonFileStoreDurableObject",
+  "AddressEntryStoreDurableObject",
+  "BusinessRegisterStoreDurableObject",
+]
 
 [[durable_objects.bindings]]
 name = "RUN_STORE"
