@@ -39,7 +39,20 @@ import { create_minimal_whiteboard_document } from "../../whiteboard/minimal_dom
 import type { MinimalDocument } from "../../whiteboard/minimal_dom_for_whiteboard_tests";
 import { run_one_poll_tick_against_workbench_program } from "../../whiteboard/run_poll_loop_against_workbench_program";
 import { a_delivery, a_line, append_a_delivery, read_lines_after } from "./harness_for_run_store_rows";
+import {
+  append_lines_to_run_store,
+  poll_home,
+  poll_the_run_tab,
+  read_one_attempt_row,
+  record_an_attempt_row as record_an_attempt_row_with_env,
+  type GateEnvForStoryOnHomeRows,
+} from "./story_on_home_rows";
 import { count_the_broken_version_failed_only_by_the_rows_own_words } from "./count_the_broken_version_failed_only_by_the_rows_own_words";
+import {
+  ENV_NAME_OF_THE_ONE_BROKEN_VERSION,
+  run_one_row_with_its_broken_version,
+  type OneBrokenVersionInMemory,
+} from "./one_broken_version_in_memory";
 
 /** Screen 3.41 (:1622), only the run store down. */
 const RUN_STORE_ONLY_DOWN_WORDS =
@@ -58,6 +71,12 @@ const WORKBENCH_PROGRAM_UNREACHABLE_WORDS =
   "Poll to the workbench program failed; try again when the bench is up.";
 
 const HOME_CATALOG_SINGLETON = "workbench_home_catalog_singleton";
+
+const bindings = env as unknown as Record<string, string | undefined>;
+const raw_broken_version = bindings[ENV_NAME_OF_THE_ONE_BROKEN_VERSION] ?? "";
+const wanted: OneBrokenVersionInMemory | undefined = raw_broken_version
+  ? (JSON.parse(raw_broken_version) as OneBrokenVersionInMemory)
+  : undefined;
 
 /**
  * A switch the product exports for one gate row. It is read by name at run time: while the
@@ -226,6 +245,26 @@ function a_binding_that_cannot_be_reached(): { fetch: () => Promise<Response> } 
       throw new Error("this binding cannot be reached in this row");
     },
   };
+}
+
+/**
+ * A real home-catalog Durable Object namespace whose poll singleton is a fresh catalog
+ * object, holding only the attempt of the cached-answer scenario. The gate pool shares
+ * storage across rows (`isolatedStorage: false`), so older rows' still-running attempts
+ * would otherwise be read on the both-down poll and mark the run store unreachable on
+ * their own, masking the reused cached answer. The real namespace and its real object
+ * class still answer every call.
+ */
+function a_catalog_that_holds_only_the_cached_answer_scenario(): DurableObjectNamespace {
+  const the_real_catalog = env.WORKBENCH_HOME_CATALOG;
+  const fresh_singleton_name = `${HOME_CATALOG_SINGLETON}_for_the_cached_ended_attempt_row`;
+  return {
+    idFromName: (name: string) =>
+      the_real_catalog.idFromName(
+        name === HOME_CATALOG_SINGLETON ? fresh_singleton_name : name,
+      ),
+    get: (id: Parameters<typeof the_real_catalog.get>[0]) => the_real_catalog.get(id),
+  } as unknown as DurableObjectNamespace;
 }
 
 describe("the run store a kept run is read from, and the words when one is down", () => {
@@ -444,28 +483,129 @@ describe("the run store a kept run is read from, and the words when one is down"
   });
 
   it("10.3-both-down: the poll names both stores when both are down", async () => {
-    await record_an_attempt_row("10.3-both-down", "both-down-row");
-    const env_with_both_down = {
-      ...env,
-      RUN_STORE: a_run_store_that_cannot_be_reached(),
-      DEV_LOG_SERVICE: a_binding_that_cannot_be_reached(),
-    };
-    const the_poll_words_must_name_both = async (): Promise<void> => {
-      const answer = await poll_one_kept_run(env_with_both_down, "both-down-row");
-      assert_the_poll_words(answer, BOTH_DOWN_WORDS, "When both stores are down");
-    };
-    await the_poll_words_must_name_both();
-    const switch_the_poll_fault = a_fault_switch_named(
-      the_poll_module,
-      "switch_the_poll_fault_for_one_gate_row",
-      "10.3-both-down",
-    );
-    await the_broken_version_must_fail_by_its_own_words(
-      switch_the_poll_fault,
-      "say_the_log_service_when_only_the_run_store_is_down",
-      the_poll_words_must_name_both,
-      ["When both stores are down"],
-      "the poll collapsing both stores' outage into one sentence",
-    );
+    let env_with_both_down: Record<string, unknown> | undefined;
+    let answer_with_both_down: PollTickResponseBody | undefined;
+    let answer_from_the_cached_ended_attempt_with_both_down:
+      | PollTickResponseBody
+      | undefined;
+
+    await run_one_row_with_its_broken_version(wanted, {
+      prepare: async () => {
+        await record_an_attempt_row("10.3-both-down", "both-down-row");
+        env_with_both_down = {
+          ...env,
+          RUN_STORE: a_run_store_that_cannot_be_reached(),
+          DEV_LOG_SERVICE: a_binding_that_cannot_be_reached(),
+        };
+        answer_with_both_down = await poll_one_kept_run(
+          env_with_both_down,
+          "both-down-row",
+        );
+
+        /* Second scenario: an ended attempt's whole-record answer was cached while the real
+           run store answered, then both stores become unreachable for the same attempt and
+           identity. The cached answer must not make the poll report the run store reachable. */
+        const cached_answer_thing = "T24-a";
+        const cached_answer_key = "both-down-cached-ended-row";
+        const env_for_the_cached_answer_scenario = {
+          ...env,
+          WORKBENCH_HOME_CATALOG: a_catalog_that_holds_only_the_cached_answer_scenario(),
+        } as unknown as GateEnvForStoryOnHomeRows;
+        await record_an_attempt_row_with_env(env_for_the_cached_answer_scenario, {
+          thing_name: cached_answer_thing,
+          recording_key: cached_answer_key,
+          started_at: "2026-12-22T00:00:00.000Z",
+        });
+        const cached_answer_seed = await append_lines_to_run_store(
+          env_for_the_cached_answer_scenario,
+          cached_answer_key,
+          [
+            a_line({
+              number: 1,
+              moment: "function_went_in",
+              call: "1",
+              position: "0",
+              data: { store_marker: "cached ended attempt" },
+            }),
+            a_line({
+              number: 2,
+              moment: "run ended",
+              call: "0",
+              position: "0",
+              data: { outcome: "finished" },
+            }),
+          ],
+        );
+        if (!cached_answer_seed.ok) {
+          throw new Error(
+            `10.3-both-down: seeding the cached-attempt scenario's run ended line failed (${cached_answer_seed.status}: ${await cached_answer_seed.text()}).`,
+          );
+        }
+        await poll_the_run_tab(env_for_the_cached_answer_scenario, cached_answer_key);
+        const catalog_row_after_the_tab_poll = await read_one_attempt_row(
+          env_for_the_cached_answer_scenario,
+          cached_answer_key,
+        );
+        if (catalog_row_after_the_tab_poll?.outcome !== "finished") {
+          throw new Error(
+            `10.3-both-down: after the run tab read the stored run ended line, the catalog attempt outcome must be finished so Home reads and caches the ended attempt's answer; it is ${JSON.stringify(catalog_row_after_the_tab_poll?.outcome ?? null)}.`,
+          );
+        }
+        await poll_home(env_for_the_cached_answer_scenario, {
+          calendar_day_key: "2026-12-22",
+        });
+        const env_with_both_stores_down_after_the_answer_was_cached = {
+          ...env_for_the_cached_answer_scenario,
+          RUN_STORE: a_run_store_that_cannot_be_reached(),
+          DEV_LOG_SERVICE: a_binding_that_cannot_be_reached(),
+        } as unknown as GateEnvForStoryOnHomeRows;
+        answer_from_the_cached_ended_attempt_with_both_down = await poll_home(
+          env_with_both_stores_down_after_the_answer_was_cached,
+          { calendar_day_key: "2026-12-22" },
+        );
+      },
+      expect_the_row: async () => {
+        assert_the_poll_words(
+          answer_with_both_down!,
+          BOTH_DOWN_WORDS,
+          "When both stores are down",
+        );
+        const the_poll_words_must_name_both = async (): Promise<void> => {
+          const answer = await poll_one_kept_run(
+            env_with_both_down!,
+            "both-down-row",
+          );
+          assert_the_poll_words(answer, BOTH_DOWN_WORDS, "When both stores are down");
+        };
+        const switch_the_poll_fault = a_fault_switch_named(
+          the_poll_module,
+          "switch_the_poll_fault_for_one_gate_row",
+          "10.3-both-down",
+        );
+        await the_broken_version_must_fail_by_its_own_words(
+          switch_the_poll_fault,
+          "say_the_log_service_when_only_the_run_store_is_down",
+          the_poll_words_must_name_both,
+          ["When both stores are down"],
+          "the poll collapsing both stores' outage into one sentence",
+        );
+
+        const answer = answer_from_the_cached_ended_attempt_with_both_down!;
+        const run_store_reachable = answer.reachability.whether_run_store_binding_reachable;
+        const dev_log_service_reachable =
+          answer.reachability.whether_dev_log_service_binding_reachable;
+        const reachability_words = answer.reachability.reachability_message_for_page;
+        if (run_store_reachable !== false || dev_log_service_reachable !== false) {
+          throw new Error(
+            `When the ended attempt answer is reused from cache and the run store is unreachable, the poll must report whether_run_store_binding_reachable false and whether_dev_log_service_binding_reachable false; it reports run store ${String(run_store_reachable)}, log service ${String(dev_log_service_reachable)} and reachability_message_for_page ${JSON.stringify(reachability_words ?? null)}.`,
+          );
+        }
+        assert_the_poll_words(
+          answer,
+          BOTH_DOWN_WORDS,
+          "When the ended attempt answer is reused from cache and the run store is unreachable",
+        );
+      },
+    });
   });
 });

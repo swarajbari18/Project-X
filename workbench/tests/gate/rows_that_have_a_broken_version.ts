@@ -213,6 +213,25 @@ const broken_versions_of_the_refused_row: BrokenVersionOfThisRow[] = [
 ];
 
 /**
+ * 10.3-both-down's broken version for the cached ended attempt: the live run-store check of the
+ * reused answer is skipped, so the poll trusts the cached answer and reports the run store
+ * reachable while it is unreachable.
+ */
+const broken_versions_of_the_both_down_row: BrokenVersionOfThisRow[] = [
+  {
+    name: "the cached ended attempt answer skips the live run store check",
+    broken_version: {
+      file: "workbench_program/assemble_poll_tick_response_for_browser.ts",
+      text: "await check_the_chosen_run_store_is_reachable(env, tile.recording_key, kept_answer.which_run_store_keeps_the_attempt)",
+      by: "true",
+      piece: "expression",
+    },
+    the_words_the_row_fails_with:
+      "When the ended attempt answer is reused from cache and the run store is unreachable",
+  },
+];
+
+/**
  * GT3: every row here is run once as it is, and once for each broken version it names, each
  * alone, by `scripts/run_gate_rows_with_their_broken_versions.ts`. A broken version that waits
  * for product code is listed with its joint and is not run until that code exists.
@@ -296,6 +315,16 @@ export const rows_that_have_a_broken_version: OneRowThatHasABrokenVersion[] = [
     spec_relative_to_workbench: "tests/gate/card_blocks_of_the_new_kinds.spec.ts",
     joints_in_order: joints_of_the_card_blocks_row_in_order,
     broken_versions: broken_versions_of_the_card_blocks_row,
+  },
+  {
+    row_id: "10.3-both-down",
+    spec_relative_to_workbench: "tests/gate/story_lines_from_the_right_store.spec.ts",
+    joints_in_order: [
+      "When both stores are down",
+      "When the ended attempt answer is reused from cache and the run store is unreachable",
+    ],
+    broken_versions: broken_versions_of_the_both_down_row,
+    test_name_pattern: "10.3-both-down:",
   },
   {
     row_id: "T22",

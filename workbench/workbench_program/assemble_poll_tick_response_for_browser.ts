@@ -1,4 +1,5 @@
 import {
+  check_the_chosen_run_store_is_reachable,
   error_message_on_run_ended_row,
   read_the_ending_state_for_one_attempt,
   read_tier_1_or_tier_2_watch_lines_for_page,
@@ -764,6 +765,12 @@ export async function assemble_poll_tick_response_for_browser(
         const identity = identity_of_an_ended_attempt(tile);
         const kept_answer = ended_attempt_answer_by_identity.get(identity);
         if (kept_answer) {
+          /* The run store is not read again for the cached answer, but the store its attempt
+             row chose is still asked the cheap live check (point E, RS9, screen §3.41). */
+          const whether_the_cached_answers_run_store_answers = await check_the_chosen_run_store_is_reachable(env, tile.recording_key, kept_answer.which_run_store_keeps_the_attempt);
+          if (!whether_the_cached_answers_run_store_answers) {
+            run_store_ok = false;
+          }
           use_one_whole_record_answer(tile.recording_key, kept_answer);
           continue;
         }

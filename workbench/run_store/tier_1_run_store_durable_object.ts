@@ -26,6 +26,11 @@ export class Tier1RunStoreDurableObject {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname.endsWith("/check_reachable")) {
+      /* A poll reusing a cached ended-attempt answer asks only whether this store answers:
+         the route reads no row and does not touch SQLite. */
+      return Response.json({ reachable: true });
+    }
     const sql = this.state.storage.sql;
     if (this.env.WORKBENCH_GATE_FAULT_FOR_ONE_ROW === "serve_the_place_names_from_memory_only") {
       switch_the_run_store_read_fault_for_one_gate_row("serve_the_place_names_from_memory_only");

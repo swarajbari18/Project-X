@@ -87,3 +87,28 @@ export async function call_run_store_binding_for_the_ending_state(
         : 0,
   };
 }
+
+/**
+ * A cheap live reachability check of the chosen run-store binding, for a cached ended-attempt
+ * answer (10.7): one small request to the store's own `/check_reachable` route, which reads no
+ * row. An absent binding, a thrown fetch or a refused answer is unreachable; the other store
+ * is never tried (point E, RS9).
+ */
+export async function call_run_store_binding_for_a_reachability_check(
+  run_store_binding: DurableObjectNamespace | undefined,
+  recording_key: string,
+): Promise<boolean> {
+  if (!run_store_binding) {
+    return false;
+  }
+  try {
+    const id = run_store_binding.idFromName(recording_key);
+    const stub = run_store_binding.get(id);
+    const response = await stub.fetch("https://run-store/check_reachable", {
+      method: "POST",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

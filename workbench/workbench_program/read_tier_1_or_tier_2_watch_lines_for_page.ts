@@ -1,4 +1,5 @@
 import {
+  call_run_store_binding_for_a_reachability_check,
   call_run_store_binding_for_the_ending_state,
   call_run_store_binding_for_tier_1_read_after_n,
   type RunStoreReadEnv,
@@ -66,7 +67,7 @@ export function switch_the_run_store_choice_fault_for_one_gate_row(
   run_store_choice_fault_for_one_gate_row = fault;
 }
 
-type WhichRunStoreKeepsTheAttempt =
+export type WhichRunStoreKeepsTheAttempt =
   | "shared run store"
   | "old run store in the workbench program"
   | "the catalog cannot be read";
@@ -186,6 +187,12 @@ export type WatchLinesReadResult = {
    * that could not be reached), so a missing answer never reads as "none came".
    */
   how_many_later_lines_were_not_kept: number | null;
+  /**
+   * The store the attempt row's `run_kept_in` mark chose for this tier-1 read (point E, RS9),
+   * remembered with a cached ended-attempt answer so its reachability can be checked each poll
+   * without reading the catalog again. Null for a temporary (tier-2) run.
+   */
+  which_run_store_keeps_the_attempt: WhichRunStoreKeepsTheAttempt | null;
 };
 
 export async function read_tier_1_or_tier_2_watch_lines_for_page(
@@ -211,6 +218,7 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
   let dev_log_service_reachable = true;
   /** RS9: the old-form join is for the old store's runs only. */
   let lines_came_from_the_old_run_store = false;
+  let chosen_run_store: WhichRunStoreKeepsTheAttempt | null = null;
 
   const read_question = {
     display_number_n: after,
@@ -223,6 +231,7 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
   try {
     if (tab.which_watched_recording_tier === "tier_1") {
       const which_store = await which_run_store_keeps_the_attempt(env, watch_key);
+      chosen_run_store = which_store;
       if (which_store === "the catalog cannot be read") {
         /* Not a missing row: no store is guessed, and the failure is shown (RS9, point E). */
         run_store_reachable = false;
@@ -383,7 +392,29 @@ export async function read_tier_1_or_tier_2_watch_lines_for_page(
     whether_any_line_of_the_run_is_kept,
     how_many_lines_of_the_run_were_not_saved,
     how_many_later_lines_were_not_kept,
+    which_run_store_keeps_the_attempt: chosen_run_store,
   };
+}
+
+/**
+ * Point E and RS9: asks the store the attempt row chose whether it still answers, with one
+ * cheap request that reads no row. The cached ended-attempt answer remembers the choice it was
+ * read from, so no catalog read is made and the other store is never tried; an absent,
+ * unreachable or failed chosen store is unreachable (screen §3.41).
+ */
+export async function check_the_chosen_run_store_is_reachable(
+  env: RunStoreReadEnv,
+  recording_key: string,
+  which_store: WhichRunStoreKeepsTheAttempt | null,
+): Promise<boolean> {
+  if (which_store === null || which_store === "the catalog cannot be read") {
+    return false;
+  }
+  const chosen_run_store =
+    which_store === "shared run store"
+      ? env.RUN_STORE
+      : env.OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM;
+  return call_run_store_binding_for_a_reachability_check(chosen_run_store, recording_key);
 }
 
 export type EndingStateReadResult = {
