@@ -353,88 +353,55 @@ After **piece 5**:
 
 ### Piece 6 — The dev log
 
-**Rule families (orientation):** DL1–DL35, PR8, PR8a–PR8b, PR18, DL22.
+**Rule families (orientation):** DL, PR8, PR8a–PR8b, PR18.
 
-**Law to read:** **The dev log (DL)**; **Structure inside `workbench/dev_log_machinery/`** module specs; **Wrangler binding names**; DL35.
+**Law lines:** **The dev log (DL)** as it stood for this piece; machinery folder tables; **Wrangler binding names**. Pieces 10.2 onward replace the line shape, the marks, the private door and the coordinator (10.2-scratch-key-not-saved). This piece’s code is the stand-in those pieces remove.
 
-**Repo paths:** `workbench/dev_log_machinery/`, `workbench/dev_log_service/`; consumer `[build].command` uses bin (PR8).
+**Files created:** `workbench/dev_log_machinery/`, `workbench/dev_log_service/`.
 
-**Spec modules (required this piece):** Full `dev_log_machinery/` (transformer + runtime + `dev_log_call`) and `dev_log_service/` per law module tables — including tier-2 scratch path, coordinator DO, tier-1 **append adapter** to run-store binding ( **`RUN_STORE` Durable Object implementation is piece 7** ; piece 6 wires the binding and adapter only). Pipeline **no longer DL31 skip-only**.
+**Files changed:** consumer `[build].command` uses the bin (PR8).
 
-**Conversation locks (piece 6, December 2026):**
-
-- **WR10 generator:** UUID version 7 only, in `mint_time_ordered_unique_string.ts` (tier-2 ephemeral keys in piece 6; tier-1 recording keys use the same module from starters in piece 7).
-- **Tier-1 persistence:** no SQLite run store in piece 6; DL4-a gate stub uses **tier-2 scratch** so batches need not hit `RUN_STORE`.
-- **Gate harness placement (open item 9 partial):** one mini consumer project per job under `workbench/tests/gate/harness/<product-purpose-name>/` (`wrangler.toml`, `workbench.toml`, `main` — not under `dev_log_machinery/`). DL4-a minimal watched stub; DL8-a reference consumer for production-shaped bundle scan.
-- **Open item 7:** module spec tables in the law are the public contract for piece 6 exports; no separate contract doc required to start.
-
-**Test readiness:**
-
-- **Ready now (law Exact yet? = Yes):** DL4-a, DL8-a — test-first; see [Test readiness](#test-readiness-and-deferrals).
-- **Deferred to piece 7:** DL1-a, DL11-a — rows in `gate_test_deferrals.tsv` only (not manifest) until piece 7 pickup.
-- **Ready when sample paths exist:** RS3-a (6+).
+**Files forbidden:** Tend product files importing the workbench.
 
 **Gate / machine:**
 
-- `npm run workbench-gate` (piece 5+ full gate).
-- DL4-a and DL8-a green in manifest when ready tests pass; DL1-a and DL11-a remain deferred per `gate_test_deferrals.tsv`.
-- Production-shaped bundle scan (DL8); dev log service Worker (DL3); instrumentation per DL31.
+- `npm run workbench-gate`.
+- Production-shaped bundle scan and the dev log service Worker of this piece.
 
-**You see:** batches, not printf (DL2); watched Worker → `env.DEV_LOG_SERVICE.fetch` only (DL35).
+**What the owner sees:** batches, not printf (DL2); a watched Worker reaches the log service through `DEV_LOG_SERVICE`.
 
-**Integration:** watched Worker batch append via service binding, not public HTTP.
+**Tests due now:** this piece’s locked rows that the later base rebuild does not replace.
 
-**Not in scope:** tier-1 lines provably in SQLite (DL19 proof), starters ceremony (GT10), full DL11-a gate — **piece 7**, not “skip dev log modules.”
+**Tests due later:** MK1–MK28, T1–T23 and the new delivery shape at pieces 10.2–10.8.
 
-**Blocks piece 6 “done”:** none for **module** work if ready tests and modules above are met.
-
-**Carry-forward to piece 7 (repository state after piece 6 translate — not law):**
-
-- **Gate at piece 6 checkpoint:** `npm run workbench-gate` green with manifest rows **TS4-a**, **CL3-a**, **RS3-a**, **DL4-a**, **DL8-a**; **DL1-a** and **DL11-a** remain only in `workbench/tests/gate/gate_test_deferrals.tsv` (not manifest).
-- **`workbench/run_store/`:** `tier_1_run_store_durable_object.ts` is a **binding placeholder** (accepts append POST, no SQLite). Piece 7 **replaces** this with law module specs (`initialize_run_store_sqlite_schema.ts`, `append_tier_1_line_rows_to_sqlite.ts`, `read_tier_1_lines_after_display_number.ts`, …). Do not add a second tier-1 store path.
-- **`workbench/starters/`:** not built in piece 6; piece 7 owns all six starter modules and **GT10** gate harness ceremony before product code in tier-1 tests.
-- **Tier-1 dev log path:** `dev_log_service/append_tier_1_batch_to_run_store.ts` and `RUN_STORE` binding in `dev_log_service/wrangler.toml` exist; real persistence waits on piece 7 run store.
-- **Compile transformer:** `inject_went_in_and_came_out_calls.ts` implements a **first slice** of DL25 (e.g. `function_went_in` on function declarations). Full catalog hooks remain law work when consumers need them; piece 7 does not require completing every hook unless a piece-7 test or gate row demands it.
-- **DL8-a machine path:** `scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts` runs compile-pipeline skip (`whether_instrumentation_runs = false` / `WRANGLER_COMMAND=deploy`) then **esbuild** minified bundle of `tests/gate/harness/reference_consumer_for_production_shaped_bundle_scan/`. Wrangler `deploy --dry-run` on that harness failed (static-assets detection); gate uses emitted bundle text, not wrangler outdir alone.
-- **DL4-a machine path:** Vitest pool + `gate_vitest_worker_entry.ts` routes; wrapped handler + tier-2 scratch; **mock** `DEV_LOG_SERVICE` healthy vs outage (no full multi-Worker dev log service required in pool for DL4-a).
-- **WR10:** `mint_time_ordered_unique_string.ts` uses **UUID v7** (`uuid` package); tier-1 recording keys in starters must call the same module (open item 12 partial lock).
-
-**/code scope:** Workbench spec 01 piece 6 only. Spec-complete dev log modules + test-ready-first; defer DL1-a/DL11-a to piece 7 per implementation_pieces.md. Harness under `tests/gate/harness/`; UUID v7; tier-1 store piece 7. Done = § Piece 6 (modules + ready tests + You see). Law + Pieces paths.
+**What it must not build:** the new line shape, `moment_kinds/`, the private receive door, or removal of the coordinator (10.2-scratch-key-not-saved). Those belong to piece 10.2.
 
 ---
 
 ### Piece 7 — The run store
 
-**Rule families (orientation):** RS1–RS8, WR1–WR11, GT10.
+**Rule families (orientation):** RS, WR, GT10.
 
-**Law to read:** **The run store (RS)**; **WR** rules; `workbench/starters/` module specs; open items 11–12 (tier-1 recording keys use same **UUID v7** generator locked in piece 6).
+**Law lines:** **The run store (RS)**; **WR**; `workbench/starters/` module specs. Piece 10.2 replaces the table with `schema_version` 2 and keeps old runs readable.
 
-**Repo paths:** `workbench/run_store/`; `workbench/starters/` (six modules per law).
+**Files created:** `workbench/run_store/`; `workbench/starters/`.
 
-**Pickup from piece 6 (deferrals — mandatory):**
+**Files changed:** log-service append path to the real Durable Object.
 
-1. Read `workbench/tests/gate/gate_test_deferrals.tsv` for `deferred_until_piece` = **7** (today: **DL1-a**, **DL11-a**).
-2. Lock any remaining **Then** values in conversation; update law test rows if needed (open items 2, 6).
-3. **Test-first:** implement Vitest; add manifest rows; remove deferral rows; gate green for each id before piece 7 checkpoint.
-
-**Assumes from piece 6 (read before `/code` — see piece 6 § Carry-forward):**
-
-- Replace **placeholder** `run_store/tier_1_run_store_durable_object.ts` with SQLite-backed law modules; wire existing `append_tier_1_batch_to_run_store` to the real DO export.
-- Build **`workbench/starters/`** (six modules); tier-1 gate tests use starters ceremony (GT10), not inline harness duplication.
-- Pick up **DL1-a** and **DL11-a** from deferrals after **Then** locks; extend manifest and `locked_gate_manifest_correlation.ts` like piece 6 did for DL4-a / DL8-a.
-- Do not assume tier-1 paths were exercised at piece 6 checkpoint (DL4-a used tier-2 scratch + mocked service binding).
-- UUID **v7** generator already lives in `dev_log_machinery/dev_log_runtime/mint_time_ordered_unique_string.ts`.
+**Files forbidden:** a second tier-1 store path.
 
 **Gate / machine:**
 
-- **RS4-a**, **RS6-a** on real SQLite-backed Durable Object.
-- **DL1-a**, **DL11-a** from deferrals pickup above.
-- **DL11-a** when fixtures named (open item 6).
-- Gate harness uses starters ceremony (GT10) before product code in tests.
+- **RS4-a**, **RS6-a** on the SQLite-backed Durable Object.
+- Gate harness uses starters ceremony (GT10).
 
-**You see:** tier 1 lines after display number N on poll path (RS4).
+**What the owner sees:** tier 1 lines after display number N on the poll path (RS4).
 
-**Integration:** dev log append → run store object per recording key.
+**Tests due now:** RS4-a, RS6-a.
+
+**Tests due later:** T7, T8, T17 at piece 10.2; T16 at piece 10.3.
+
+**What it must not build:** the shared laptop store of point E or the story door (piece 10.3); `schema_version` 2 belongs to piece 10.2.
 
 ---
 
@@ -442,51 +409,60 @@ After **piece 5**:
 
 **Rule families (orientation):** WB1–WB21, PR2, ST5, CFG2-a.
 
-**Law to read:** **The whiteboard (WB)**; **The screens: what they do** and part **14** mapping; `workbench/whiteboard/` poll JSON tables; `workbench_program/` module specs.
+**Law lines:** **The whiteboard (WB)**; **The screens: what they do**; poll JSON tables; `workbench_program/` module specs. Calendar days that had no runs, future days, and the not-today date follow screen §3 points 4, 10, 11 and 15 as the law now writes them.
 
-**Repo paths:** `workbench/whiteboard/`, `workbench/workbench_program/`.
+**Files created:** `workbench/whiteboard/`, `workbench/workbench_program/`.
+
+**Files changed:** none outside those folders except the page bundle script.
+
+**Files forbidden:** the page calling the run store or the log service (ST5); Playwright.
 
 **Gate / machine:**
 
-- **WB13-a**, **CFG2-a** (Vitest client path, profile switch).
-- ST5 poll facade; screen rules where locked tests exist.
+- **WB13-a**, **CFG2-a**.
+- ST5 poll facade.
 
-**You see:** home and run page via **workbench program** only, not direct DO (ST5).
+**What the owner sees:** home and run page via the **workbench program** only.
 
-**Golden:** hand walk when tier 1 run exists; stories after piece 9 target.
+**Tests due now:** WB13-a, CFG2-a.
 
-**Not in scope:** WB19 live Start/Stop/agents (open item 8 — stub “not available yet” per WB19).
+| ID | Kind | Check |
+|---|---|---|
+| 8-calendar | machine | Today's day line shows `· today`, and the `›` button is faint and does nothing; a past day with `run_count` 0 can be picked; a future day cannot; a day with runs has the stronger look; a day that is not today has an underlined date, and clicking it returns to today; the calendar legend is exactly `A day in a box had runs. Past days with no runs can still be opened. Future days cannot be picked.` Broken version: a past empty day cannot be picked, a future day can, the date is not underlined, or the legend words differ. |
+
+**EYE CHECK:** Open Home. Look at the day line: today shows “· today”. Pick a past day with no runs: that day opens. Look at a future day: it cannot be picked. On a day that is not today, look at the date: it is underlined, and clicking it returns to today. There is no “This is not today.” sentence and no “Back to today” button. Look at the legend under the calendar: “A day in a box had runs. Past days with no runs can still be opened. Future days cannot be picked.”
+
+**Tests due later:** map readability MAP1–MAP4 at piece 10.2; Stop at piece 10.7.
+
+**What it must not build:** WB19 live Start/Stop/agents (open item 8); the curl tab (piece 10.1); map readability of piece 10.2.
 
 ---
 
-### Piece 9 — Simulation deploy (extended)
+### Piece 9 — Simulation deploy
 
-**Rule families (orientation):** SD1–SD5; plus conversation-locked carry-ins below (open items **5**, **9**, **10**; GT11; DL25 injector beyond Phase A; coordinator dedupe durability).
+**Rule families (orientation):** SD1–SD5; GT11; story runner.
 
-**Law to read:** **The first deploy to the simulation (SD)**; open items **5**, **9**, **10**; DL25 / transformer inject; DL32 coordinator; GT11; story runner / `workbench-story`.
+**Law lines:** **The first deploy to the simulation (SD)**; open items **5**, **9**, **10**; GT11.
 
-**Repo paths:** Wrangler deploy targets; tests tagged `requires_simulation` when SD2 locked; `workbench/story_runner/`; `workbench/tests/stories/`; `workbench/dev_log_machinery/dev_log_transformer/`; `workbench/dev_log_service/` (coordinator); gate scripts for GT11.
+**Files created:** Wrangler deploy targets; `workbench/story_runner/`; `workbench/tests/stories/`.
 
-**Gate / machine (base SD):**
+**Files changed:** gate scripts for GT11.
 
-- **SD4-a** when deploy path exists; **SD2** when addresses locked (open item 10).
-- Movable clocks still on simulation (SD3 — real alarm evidence open item 5).
+**Files forbidden:** beta or production deploy; Playwright.
 
-**Gate / machine (EXTRA — required for piece 9 done, 2 December 2026 conversation):**
+**Gate / machine:**
 
-- **GT11** machine check present and green (instrumented-glob / production-shaped bundle vs law).
-- Story runner / `workbench-story` no longer exit-stub; at least one story path runnable; `workbench/tests/stories/` not empty `.gitkeep`-only.
-- Dev-log inject path past Phase A toward locked DL25 catalog when recording flags are on (mechanism audit, not “file exists”).
-- Dev-log coordinator dedupe ledger durable per DL32 intent (not only an in-memory Set that dies with the isolate).
-- Manifest / deferrals updated for any new ready Exact rows; mid-module mechanism audits on each EXTRA module.
+- **SD4-a** when the deploy path exists; **SD2** when addresses are locked (open item 10).
+- GT11 machine check.
+- Story runner no longer an exit stub.
 
-**You see:** same code on Cloudflare simulation; clocks still movable in tests; laptop seed still works (`npm run workbench-seed-laptop-home-visual`); story can be started for golden.
+**What the owner sees:** the same code on Cloudflare simulation, when a deploy has been made. Piece 10.8 rebuilds stage, dry-run and the production test, and leaves the real deploy as the owner’s last step.
 
-**Golden:** one story on simulation whiteboard with notes; Hybrid D re-walk Home→run on simulation after deploy (piece 8 Visual try-fidelity already completed with Opus — this is regression/re-walk, not first Visual build).
+**Tests due now:** the SD rows this piece locked.
 
-**Not in scope:** WB19 live Start/Stop/agents (open item 8 — stub “not available yet” unless Swaraj unlocks); beta/production; load measurement (SD5); reopening piece 7 RS8/run_store numberer; second Visual rebuild of whiteboard painters.
+**Tests due later:** T1, T2, T21 at piece 10.8.
 
-**Blocks piece 9 “done”:** open items **5** and **10** until locked then tested; EXTRA bullets above until green + mechanism PASS; empty story stub left in place.
+**What it must not build:** WB19 live agents; load measurement (SD5).
 
 ---
 
