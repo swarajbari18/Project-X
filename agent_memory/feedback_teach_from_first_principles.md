@@ -17,11 +17,6 @@ Swaraj is learning computer science from zero, on purpose. Teach him as a new CS
 - 1 November, in the factory: "since I told you about SOLID and YAGNI and DSA you packed that up."
 - 4 November, in the learning record: "A jargon-heavy first explanation", and "You lost me at bindings."
 
-**Why it kept failing (checked 5 November):**
-- `CLAUDE.md`, the one file every session loads, held only a pointer. The rule sat in files an agent opens only for certain work.
-- The constitution states the principle, but gives no check to run on a draft. Its scope line also says it is "not the default constitution for implementation work", and the failures came in test reports.
-- Reading the rule did not change the drafts. The assistant wrote in the words it had just used, and never reread as the reader.
-
 Swaraj, 23 November 2026: the "arts student" persona is wrong for him. He is learning computer science from zero on purpose. Do not compress into glossary tables, pattern names, or "advantages/disadvantages" lists unless each row is unpacked in plain steps first. Long explanations in chat are required when he asks for depth; a short summary is not a substitute.
 
 **How to apply:**

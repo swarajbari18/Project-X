@@ -18,7 +18,7 @@ And: "It's your job to teach me everything. Not teach me, but show me the knowle
 - Explain each term from zero the first time a message uses it, including Tend, situation and the Registrar.
 - Never answer with "read this file or section". Bring its content into the message.
 - Do not publish a page or make a document for him to read unless he asks. The conversation window is where he reads.
-- This is about the knowledge he needs for the step in hand. It never means pasting a file you have just written into the chat (11 November 2026). See [[feedback-plan-made-from-conversation-never-pasted-back]].
+- This is about the knowledge he needs for the step in hand. It never means pasting a file you have just written into the chat (11 November 2026)..
 - Treat anything he remembers as a bonus, and never rely on it.
 - A long reply is fine when he asks to be shown something. Each sentence still carries one idea, and each message still asks one question.
 

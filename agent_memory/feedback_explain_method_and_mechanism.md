@@ -15,10 +15,10 @@ When teaching or reporting a finding, say what was done, how it was done, and wh
 His doubt was right on every fact, and testing it exposed a real bug: the lesson's page had no heartbeat.
 
 **How to apply:**
-- Give the steps of the experiment: what ran, what was measured, and how that shows the claim.
+- Give the steps taken: what was read or run, what it showed, and how that supports the claim.
 - Give the mechanism in real terms: which process, which connection, which line of code.
 - Connect new things to what he already knows: Python, Kubernetes, pods, and Pydantic.
-- When his experience clashes with a claim, test the clash. Do not defend the claim.
+- When his experience clashes with a claim, check the sources again. Do not defend the claim.
 - A metaphor may be added after the mechanism, and never instead of it. Better still, leave it out, and show the real bytes or the real output. Swaraj, the same day: "What are you explaining about one-way radio and two-way radio? Explain me how, why, exactly. This is not how you teach me stuff."
 - Say plainly what could not be tested.
 
