@@ -55,7 +55,8 @@ function seed_tip_at_version(
         idempotency_key: `seed-${situation_id}-${n}`,
         written_by: "conversation_manager",
         change_kind: "arrival_needs_work",
-        causer_person_id: "person-meera",
+        belongs_to_person_id: "person-meera",
+        caused_by: { kind: "person", person_id: "person-meera" },
         numbers_first_recorded: [],
         why: "seed",
         when: `t${n}`,
@@ -95,7 +96,7 @@ function product_accept_options(input: {
 }
 
 /** Folder layout for notice_delivery Spec modules. */
-export function assert_notice_delivery_folder_layout_exists(): void {
+export async function assert_notice_delivery_folder_layout_exists(): Promise<void> {
   const folder = join(COMPONENT_ROOT, "notice_delivery");
   for (const file of [
     "run_deliver_pending_notices.ts",
@@ -110,7 +111,7 @@ export function assert_notice_delivery_folder_layout_exists(): void {
 }
 
 /** EX-R31 — Conversation manager containment map. */
-export function assert_conversation_manager_containment_map(): void {
+export async function assert_conversation_manager_containment_map(): Promise<void> {
   const held = [...CONVERSATION_MANAGER_HELD_PARTS].sort().join("|");
   if (
     held !==
@@ -132,14 +133,14 @@ export function assert_conversation_manager_containment_map(): void {
  * EX-R1 / EX-R37 — Full accept chain through start of delivery; intake never
  * calls the situation worker directly.
  */
-export function assert_accept_chains_checks_save_freshness_then_starts_delivery(): void {
+export async function assert_accept_chains_checks_save_freshness_then_starts_delivery(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
   const steps: string[] = [];
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-ending-c-chain",
     }),
@@ -178,8 +179,8 @@ export function assert_accept_chains_checks_save_freshness_then_starts_delivery(
 }
 
 /** EX-R79 — Entry is accept; no alternate write door bypasses the chain. */
-export function assert_accept_is_only_write_door_and_full_chain_order(): void {
-  assert_accept_chains_checks_save_freshness_then_starts_delivery();
+export async function assert_accept_is_only_write_door_and_full_chain_order(): Promise<void> {
+  await assert_accept_chains_checks_save_freshness_then_starts_delivery();
   const accept_source = readFileSync(
     join(COMPONENT_ROOT, "accept_situation_write.ts"),
     "utf8",
@@ -200,7 +201,7 @@ export function assert_accept_is_only_write_door_and_full_chain_order(): void {
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".ts"))) {
       const source = readFileSync(join(dir, file), "utf8");
       if (
-        /export function accept_situation_write|alternate_situation_write_door/.test(
+        /export (async )?function accept_situation_write|alternate_situation_write_door/.test(
           source,
         )
       ) {
@@ -216,9 +217,9 @@ export function assert_accept_is_only_write_door_and_full_chain_order(): void {
  * Product writer path vs harness — Exact that names accept return / full chain
  * supplies both freshness doors and starts delivery.
  */
-export function assert_product_writer_path_supplies_freshness_doors_and_starts_delivery(): void {
+export async function assert_product_writer_path_supplies_freshness_doors_and_starts_delivery(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const harness = accept_situation_write(
+  const harness = await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-harness-save-only",
     }),
@@ -239,7 +240,7 @@ export function assert_product_writer_path_supplies_freshness_doors_and_starts_d
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const product = accept_situation_write(
+  const product = await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-product-full-path",
     }),
@@ -256,22 +257,22 @@ export function assert_product_writer_path_supplies_freshness_doors_and_starts_d
       `Product writer path with both freshness doors must return situation_write_save_done; got ${JSON.stringify(product)}.`,
     );
   }
-  if (store2.notice_deliver_count() < 1) {
+  if (hearers.total_invoke_count() < 1) {
     fail(
-      "Product writer path must start notice delivery after freshness; deliver counter must move.",
+      "Product writer path must start notice delivery after freshness; a hearer must be invoked.",
     );
   }
 }
 
 /** EX-R78 — Writer success after required freshness; delivery may still run. */
-export function assert_writer_success_after_freshness_while_delivery_may_still_run(): void {
+export async function assert_writer_success_after_freshness_while_delivery_may_still_run(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   hearers.fail_hearer_next(HEARER_SITUATION_WORKER);
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-success-while-delivery-open",
     }),
@@ -288,7 +289,7 @@ export function assert_writer_success_after_freshness_while_delivery_may_still_r
       "Writer success must return after required freshness even when an acting hearer still fails.",
     );
   }
-  if (person_file.version_held_for_situation("person-meera", "S-meera-1") !== 1) {
+  if ((await person_file.version_held_for_situation("person-meera", "S-meera-1")) !== 1) {
     fail("Required causer freshness must have landed before writer success.");
   }
   const undelivered = store
@@ -303,14 +304,14 @@ export function assert_writer_success_after_freshness_while_delivery_may_still_r
 }
 
 /** EX-R3 — First deliver marks; second changes nothing. */
-export function assert_deliver_once_then_again_marks_delivered_and_second_copy_changes_nothing(): void {
+export async function assert_deliver_once_then_again_marks_delivered_and_second_copy_changes_nothing(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 5);
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const saved = accept_situation_write(
+  const saved = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 5,
       idempotency_key: "idem-deliver-twice-v6",
@@ -339,7 +340,7 @@ export function assert_deliver_once_then_again_marks_delivered_and_second_copy_c
     fail("First successful deliver must mark the memory notice delivered.");
   }
   const applies_before = hearers.apply_count_for(HEARER_MEMORY_AND_KNOWLEDGE);
-  const again = run_deliver_pending_notices({
+  const again = await run_deliver_pending_notices({
     situation_id: "S-meera-1",
     situation_store: store,
     hearer_doors: hearers,
@@ -364,13 +365,13 @@ export function assert_deliver_once_then_again_marks_delivered_and_second_copy_c
 }
 
 /** EX-R18 — Crash after commit; restart drain; second copy no-op. */
-export function assert_crash_after_commit_still_drains_and_second_deliver_is_noop(): void {
+export async function assert_crash_after_commit_still_drains_and_second_deliver_is_noop(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 5);
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   // Harness: save + freshness without starting delivery (simulate crash before deliver).
-  const checks_path = accept_situation_write(
+  const checks_path = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 5,
       idempotency_key: "idem-crash-before-deliver",
@@ -396,7 +397,7 @@ export function assert_crash_after_commit_still_drains_and_second_deliver_is_noo
   }
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const drain = run_deliver_pending_notices({
+  const drain = await run_deliver_pending_notices({
     situation_id: "S-meera-1",
     situation_store: store,
     hearer_doors: hearers,
@@ -412,7 +413,7 @@ export function assert_crash_after_commit_still_drains_and_second_deliver_is_noo
     fail("Version 6 must remain after crash-and-drain.");
   }
   const first_effects = hearers.effect_count_for(HEARER_MEMORY_AND_KNOWLEDGE);
-  run_deliver_pending_notices({
+  await run_deliver_pending_notices({
     situation_id: "S-meera-1",
     situation_store: store,
     hearer_doors: hearers,
@@ -426,14 +427,14 @@ export function assert_crash_after_commit_still_drains_and_second_deliver_is_noo
 }
 
 /** EX-R64 — Drain path; zero undelivered → no deliver and no alarm. */
-export function assert_drain_marks_successes_leaves_failures_pending_and_arms_iff_remain(): void {
+export async function assert_drain_marks_successes_leaves_failures_pending_and_arms_iff_remain(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   hearers.fail_hearer_always(HEARER_SITUATION_WORKER);
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const saved = accept_situation_write(
+  const saved = await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-drain-p1-p2",
     }),
@@ -485,7 +486,7 @@ export function assert_drain_marks_successes_leaves_failures_pending_and_arms_if
   const empty_store = create_in_memory_situation_store_for_save();
   const empty_hearers = create_in_memory_hearer_door_registry();
   const empty_alarm = create_in_memory_delivery_retry_alarm_door();
-  const empty = run_deliver_pending_notices({
+  const empty = await run_deliver_pending_notices({
     situation_id: "S-empty",
     situation_store: empty_store,
     hearer_doors: empty_hearers,
@@ -505,7 +506,7 @@ export function assert_drain_marks_successes_leaves_failures_pending_and_arms_if
 }
 
 /** EX-R65 — Hearer failure: version stays; pending stays; alarm armed. */
-export function assert_failed_hearer_leaves_pending_arms_retry_without_rolling_back_version(): void {
+export async function assert_failed_hearer_leaves_pending_arms_retry_without_rolling_back_version(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 6);
   const person_file = create_in_memory_person_file_door();
@@ -513,7 +514,7 @@ export function assert_failed_hearer_leaves_pending_arms_retry_without_rolling_b
   const hearers = create_in_memory_hearer_door_registry();
   hearers.fail_hearer_always(HEARER_MEMORY_AND_KNOWLEDGE);
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const saved = accept_situation_write(
+  const saved = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 6,
       idempotency_key: "idem-fail-hearer-v7",
@@ -551,14 +552,14 @@ export function assert_failed_hearer_leaves_pending_arms_retry_without_rolling_b
 }
 
 /** EX-R66 — Arm iff remain; not a wait time-signal. */
-export function assert_alarm_arms_only_when_undelivered_remain_and_is_not_wait_time_signal(): void {
-  assert_drain_marks_successes_leaves_failures_pending_and_arms_iff_remain();
+export async function assert_alarm_arms_only_when_undelivered_remain_and_is_not_wait_time_signal(): Promise<void> {
+  await assert_drain_marks_successes_leaves_failures_pending_and_arms_iff_remain();
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-all-delivered-no-alarm",
       change_kind: "answered_from_holds",
@@ -591,7 +592,7 @@ export function assert_alarm_arms_only_when_undelivered_remain_and_is_not_wait_t
 }
 
 /** EX-R67 — Direct invoke; no platform queue required day one. */
-export function assert_day_one_transport_is_direct_invoke_not_platform_queue(): void {
+export async function assert_day_one_transport_is_direct_invoke_not_platform_queue(): Promise<void> {
   const sources = read_notice_delivery_sources();
   if (
     /platform_queue|enqueue_notice_to_queue|require_queue_day_one/.test(sources)
@@ -611,7 +612,8 @@ export function assert_day_one_transport_is_direct_invoke_not_platform_queue(): 
       idempotency_key: "seed-s1-1",
       written_by: "conversation_manager",
       change_kind: "answered_from_holds",
-      causer_person_id: "person-meera",
+      belongs_to_person_id: "person-meera",
+      caused_by: { kind: "person", person_id: "person-meera" },
       numbers_first_recorded: [],
       why: "seed",
       when: "t1",
@@ -629,7 +631,7 @@ export function assert_day_one_transport_is_direct_invoke_not_platform_queue(): 
   const register = create_in_memory_business_register_door();
   const alarm = create_in_memory_delivery_retry_alarm_door();
   const live = create_in_memory_situation_store_for_save();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       situation_id: "S1",
       idempotency_key: "idem-direct-invoke",
@@ -662,12 +664,12 @@ export function assert_day_one_transport_is_direct_invoke_not_platform_queue(): 
 }
 
 /** EX-R68 — No deliver before commit; hearer from row only. */
-export function assert_deliver_does_not_run_before_commit_and_uses_row_hearer_only(): void {
+export async function assert_deliver_does_not_run_before_commit_and_uses_row_hearer_only(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const tx = store.begin_situation_save_transaction("S-open");
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const blocked = run_deliver_pending_notices({
+  const blocked = await run_deliver_pending_notices({
     situation_id: "S-open",
     situation_store: store,
     hearer_doors: hearers,
@@ -688,7 +690,7 @@ export function assert_deliver_does_not_run_before_commit_and_uses_row_hearer_on
   const register = create_in_memory_business_register_door();
   const live_hearers = create_in_memory_hearer_door_registry();
   const live_alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-row-hearer-only",
       change_kind: "answered_from_holds",
@@ -720,7 +722,7 @@ export function assert_deliver_does_not_run_before_commit_and_uses_row_hearer_on
 }
 
 /** EX-R69 — Only memory invoked for a memory pending row. */
-export function assert_deliver_one_invokes_only_named_memory_hearer(): void {
+export async function assert_deliver_one_invokes_only_named_memory_hearer(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const hearers = create_in_memory_hearer_door_registry();
   const row = {
@@ -731,7 +733,7 @@ export function assert_deliver_one_invokes_only_named_memory_hearer(): void {
     delivered: false,
     attempt_count: 0,
   };
-  const result = deliver_one_pending_notice({
+  const result = await deliver_one_pending_notice({
     pending_row: row,
     hearer_doors: hearers,
     person_file: create_in_memory_person_file_door(),
@@ -758,13 +760,13 @@ export function assert_deliver_one_invokes_only_named_memory_hearer(): void {
 }
 
 /** EX-R70 — Mark path only in notice_delivery; no side jobs. */
-export function assert_mark_delivered_only_from_notice_delivery_without_side_jobs(): void {
+export async function assert_mark_delivered_only_from_notice_delivery_without_side_jobs(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-mark-path",
       change_kind: "answered_from_holds",
@@ -817,13 +819,13 @@ export function assert_mark_delivered_only_from_notice_delivery_without_side_job
 }
 
 /** EX-R21 deliver half — needs-work delivers to worker + memory. */
-export function assert_needs_work_delivers_to_worker_and_memory(): void {
+export async function assert_needs_work_delivers_to_worker_and_memory(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-needs-work-deliver",
     }),
@@ -844,13 +846,13 @@ export function assert_needs_work_delivers_to_worker_and_memory(): void {
 }
 
 /** EX-R22 deliver half — answered-from-holds → memory only. */
-export function assert_answered_from_holds_delivers_to_memory_only_not_worker(): void {
+export async function assert_answered_from_holds_delivers_to_memory_only_not_worker(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-answered-deliver",
       change_kind: "answered_from_holds",
@@ -877,17 +879,18 @@ export function assert_answered_from_holds_delivers_to_memory_only_not_worker():
 /**
  * EX-R61 deliver half — leftover freshness drain; second apply harmless.
  */
-export function assert_leftover_freshness_rows_drain_and_second_apply_is_harmless(): void {
+export async function assert_leftover_freshness_rows_drain_and_second_apply_is_harmless(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 8);
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   // Freshness lands without marking pending rows (piece 3 shape) via skip delivery.
-  const saved = accept_situation_write(
+  const saved = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 8,
       idempotency_key: "idem-leftover-freshness-v9",
-      causer_person_id: "person-meera",
+      belongs_to_person_id: "person-meera",
+      caused_by: { kind: "person", person_id: "person-meera" },
       change_kind: "answered_from_holds",
       partners: { what_was_told_mark: "held_answer" },
     }),
@@ -902,7 +905,7 @@ export function assert_leftover_freshness_rows_drain_and_second_apply_is_harmles
   if (!saved.ok || !("version_number" in saved) || saved.version_number !== 9) {
     fail("Fixture must commit version 9 with freshness landed.");
   }
-  if (person_file.version_held_for_situation("person-meera", "S-meera-1") !== 9) {
+  if ((await person_file.version_held_for_situation("person-meera", "S-meera-1")) !== 9) {
     fail("Person file must already hold version 9 before leftover drain.");
   }
   const leftover = store
@@ -920,7 +923,7 @@ export function assert_leftover_freshness_rows_drain_and_second_apply_is_harmles
   }
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  const drain = run_deliver_pending_notices({
+  const drain = await run_deliver_pending_notices({
     situation_id: "S-meera-1",
     situation_store: store,
     hearer_doors: hearers,
@@ -943,7 +946,7 @@ export function assert_leftover_freshness_rows_drain_and_second_apply_is_harmles
     fail("Leftover person-file freshness row must be marked delivered after drain.");
   }
   const attempts_before = person_file.write_attempt_count();
-  run_deliver_pending_notices({
+  await run_deliver_pending_notices({
     situation_id: "S-meera-1",
     situation_store: store,
     hearer_doors: hearers,
@@ -951,7 +954,7 @@ export function assert_leftover_freshness_rows_drain_and_second_apply_is_harmles
     person_file,
     register,
   });
-  if (person_file.version_held_for_situation("person-meera", "S-meera-1") !== 9) {
+  if ((await person_file.version_held_for_situation("person-meera", "S-meera-1")) !== 9) {
     fail("Person file must still show version 9 once after second drain.");
   }
   // Second drain should not find undelivered freshness rows to re-apply.
@@ -963,8 +966,8 @@ export function assert_leftover_freshness_rows_drain_and_second_apply_is_harmles
 }
 
 /** EX-R32 — Co-save + delivery/retry/second-copy in this Spec. */
-export function assert_save_then_deliver_coexists_with_second_copy_noop(): void {
-  assert_deliver_once_then_again_marks_delivered_and_second_copy_changes_nothing();
+export async function assert_save_then_deliver_coexists_with_second_copy_noop(): Promise<void> {
+  await assert_deliver_once_then_again_marks_delivered_and_second_copy_changes_nothing();
   const sources = read_notice_delivery_sources();
   if (/separate_notices_spec|delivery_only_spec/.test(sources)) {
     fail(
@@ -974,7 +977,7 @@ export function assert_save_then_deliver_coexists_with_second_copy_noop(): void 
 }
 
 /** Rejected strategies must not ship. */
-export function assert_rejected_delivery_strategies_are_not_shipped(): void {
+export async function assert_rejected_delivery_strategies_are_not_shipped(): Promise<void> {
   const sources = `${read_notice_delivery_sources()}\n${readFileSync(
     join(COMPONENT_ROOT, "accept_situation_write.ts"),
     "utf8",
@@ -995,7 +998,7 @@ export function assert_rejected_delivery_strategies_are_not_shipped(): void {
 }
 
 /** EX-R81 — Level A: version, refuse, notice status. */
-export function assert_level_a_holds_version_refuse_and_notice_status(): void {
+export async function assert_level_a_holds_version_refuse_and_notice_status(): Promise<void> {
   const review = create_product_review_recorder({
     stage: "local",
     level_b_recording: true,
@@ -1005,7 +1008,7 @@ export function assert_level_a_holds_version_refuse_and_notice_status(): void {
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-level-a-ok",
     }),
@@ -1018,7 +1021,7 @@ export function assert_level_a_holds_version_refuse_and_notice_status(): void {
       review,
     }),
   );
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-level-a-refuse",
       written_by: "situation_worker",
@@ -1053,7 +1056,7 @@ export function assert_level_a_holds_version_refuse_and_notice_status(): void {
 }
 
 /** EX-R82 — Level B on for workbench; off in beta/production; not business DB. */
-export function assert_level_b_off_in_beta_production_and_not_business_db(): void {
+export async function assert_level_b_off_in_beta_production_and_not_business_db(): Promise<void> {
   const local = create_product_review_recorder({
     stage: "local",
     level_b_recording: true,
@@ -1075,8 +1078,8 @@ export function assert_level_b_off_in_beta_production_and_not_business_db(): voi
 }
 
 /** EX-R83 — Level A unchanged across Level B depth settings. */
-export function assert_level_a_unchanged_when_level_b_depth_changes(): void {
-  function run_with(level_b_recording: boolean) {
+export async function assert_level_a_unchanged_when_level_b_depth_changes(): Promise<void> {
+  async function run_with(level_b_recording: boolean) {
     const review = create_product_review_recorder({
       stage: "local",
       level_b_recording,
@@ -1086,7 +1089,7 @@ export function assert_level_a_unchanged_when_level_b_depth_changes(): void {
     const register = create_in_memory_business_register_door();
     const hearers = create_in_memory_hearer_door_registry();
     const alarm = create_in_memory_delivery_retry_alarm_door();
-    accept_situation_write(
+    await accept_situation_write(
       build_fixture_situation_write_body({
         idempotency_key: `idem-a-vs-b-${level_b_recording}`,
       }),
@@ -1101,8 +1104,8 @@ export function assert_level_a_unchanged_when_level_b_depth_changes(): void {
     );
     return review.level_a_points().map((point) => JSON.stringify(point));
   }
-  const surface = run_with(false);
-  const detail = run_with(true);
+  const surface = await run_with(false);
+  const detail = await run_with(true);
   if (surface.join("\n") === "") {
     fail("Level A points must exist.");
   }
@@ -1116,7 +1119,7 @@ export function assert_level_a_unchanged_when_level_b_depth_changes(): void {
 }
 
 /** EX-R84 — Only three Level A kinds. */
-export function assert_level_a_kinds_are_only_ledger_refuse_and_notice(): void {
+export async function assert_level_a_kinds_are_only_ledger_refuse_and_notice(): Promise<void> {
   if (
     [...LEVEL_A_KINDS].sort().join("|") !==
     ["A-notice", "A-refuse", "A-version"].sort().join("|")
@@ -1130,7 +1133,7 @@ export function assert_level_a_kinds_are_only_ledger_refuse_and_notice(): void {
     level_b_recording: true,
   });
   const store = create_in_memory_situation_store_for_save();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-a-kinds",
     }),
@@ -1153,7 +1156,7 @@ export function assert_level_a_kinds_are_only_ledger_refuse_and_notice(): void {
 }
 
 /** EX-R85 — B-door / B-refuse / B-changed / B-cross when recording on. */
-export function assert_level_b_doors_refuse_changed_and_cross_when_recording_on(): void {
+export async function assert_level_b_doors_refuse_changed_and_cross_when_recording_on(): Promise<void> {
   const review = create_product_review_recorder({
     stage: "local",
     level_b_recording: true,
@@ -1163,7 +1166,7 @@ export function assert_level_b_doors_refuse_changed_and_cross_when_recording_on(
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-level-b-doors",
     }),
@@ -1176,7 +1179,7 @@ export function assert_level_b_doors_refuse_changed_and_cross_when_recording_on(
       review,
     }),
   );
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-level-b-refuse",
       written_by: "situation_worker",
@@ -1222,13 +1225,13 @@ export function assert_level_b_doors_refuse_changed_and_cross_when_recording_on(
 }
 
 /** EX-R86 — Private helpers need no Level B line. */
-export function assert_private_helper_needs_no_level_b_line(): void {
+export async function assert_private_helper_needs_no_level_b_line(): Promise<void> {
   const review = create_product_review_recorder({
     stage: "local",
     level_b_recording: true,
   });
   const store = create_in_memory_situation_store_for_save();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-private-helper-b",
     }),
@@ -1256,13 +1259,13 @@ export function assert_private_helper_needs_no_level_b_line(): void {
 }
 
 /** Stronger anti-cheat: writer-omit on legal pairs. */
-export function assert_writer_omit_filter_on_legal_pairs(): void {
+export async function assert_writer_omit_filter_on_legal_pairs(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-omit-worker-writer",
       written_by: "situation_worker",
@@ -1285,7 +1288,7 @@ export function assert_writer_omit_filter_on_legal_pairs(): void {
   }
   const store2 = create_in_memory_situation_store_for_save();
   const hearers2 = create_in_memory_hearer_door_registry();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       situation_id: "S-cm-omit",
       idempotency_key: "idem-omit-cm-writer",
@@ -1312,13 +1315,13 @@ export function assert_writer_omit_filter_on_legal_pairs(): void {
 }
 
 /** Stronger anti-cheat: overlay Exact asserts only the additive hearer. */
-export function assert_overlay_additive_hearer_only_for_outside_system_wait_mark(): void {
+export async function assert_overlay_additive_hearer_only_for_outside_system_wait_mark(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
-  accept_situation_write(
+  await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-overlay-status-check",
       written_by: "situation_worker",

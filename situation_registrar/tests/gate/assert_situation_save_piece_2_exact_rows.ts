@@ -67,7 +67,8 @@ function seed_tip_at_version(
         idempotency_key: `seed-${situation_id}-${n}`,
         written_by: "conversation_manager",
         change_kind: "arrival_needs_work",
-        causer_person_id: "person-meera",
+        belongs_to_person_id: "person-meera",
+        caused_by: { kind: "person", person_id: "person-meera" },
         numbers_first_recorded: [],
         why: "seed",
         when: `t${n}`,
@@ -96,7 +97,7 @@ function ready_checked_write(
 }
 
 /** EX-R2 — co-save version + wait + pending; TX order; crash-after leaves pending. */
-export function assert_commit_lands_version_wait_and_pending_together_with_locked_tx_order(): void {
+export async function assert_commit_lands_version_wait_and_pending_together_with_locked_tx_order(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 5);
   store.clear_save_steps_recorded();
@@ -167,9 +168,9 @@ export function assert_commit_lands_version_wait_and_pending_together_with_locke
 }
 
 /** EX-R4 / EX-R22 — answered_from_holds → memory only. */
-export function assert_answered_from_holds_pending_names_memory_only_not_worker(): void {
+export async function assert_answered_from_holds_pending_names_memory_only_not_worker(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       change_kind: "answered_from_holds",
       partners: { [PARTNER_WHAT_WAS_TOLD_MARK]: "held_answer" },
@@ -191,9 +192,9 @@ export function assert_answered_from_holds_pending_names_memory_only_not_worker(
 }
 
 /** EX-R5 / EX-R21 — arrival_needs_work → worker + memory. */
-export function assert_arrival_needs_work_pending_names_worker_and_memory(): void {
+export async function assert_arrival_needs_work_pending_names_worker_and_memory(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       change_kind: "arrival_needs_work",
       idempotency_key: "idem-needs-work",
@@ -213,13 +214,14 @@ export function assert_arrival_needs_work_pending_names_worker_and_memory(): voi
 }
 
 /** EX-R16 — H1 acting + causer person-file freshness; no register when empty. */
-export function assert_needs_work_builds_h1_acting_and_causer_freshness_without_register(): void {
+export async function assert_needs_work_builds_h1_acting_and_causer_freshness_without_register(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const write = ready_checked_write(
     store,
     build_fixture_situation_write_body({
       change_kind: "arrival_needs_work",
-      causer_person_id: "person-meera",
+      belongs_to_person_id: "person-meera",
+      caused_by: { kind: "person", person_id: "person-meera" },
       numbers_first_recorded: [],
       idempotency_key: "idem-ex-r16",
     }),
@@ -246,7 +248,7 @@ export function assert_needs_work_builds_h1_acting_and_causer_freshness_without_
 }
 
 /** EX-R20 — writer omitted; rows from map + typed fields only. */
-export function assert_worker_conclusion_omits_writer_as_acting_hearer(): void {
+export async function assert_worker_conclusion_omits_writer_as_acting_hearer(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
   const write = ready_checked_write(
@@ -277,9 +279,9 @@ export function assert_worker_conclusion_omits_writer_as_acting_hearer(): void {
 }
 
 /** EX-R23 — opt-in includes communication consent. */
-export function assert_opt_in_pending_includes_communication_consent(): void {
+export async function assert_opt_in_pending_includes_communication_consent(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       change_kind: "opt_in",
       idempotency_key: "idem-opt-in",
@@ -299,9 +301,9 @@ export function assert_opt_in_pending_includes_communication_consent(): void {
 }
 
 /** EX-R24 — platform_rule_version → worker + memory. */
-export function assert_platform_rule_version_pending_names_worker_and_memory(): void {
+export async function assert_platform_rule_version_pending_names_worker_and_memory(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       change_kind: "platform_rule_version",
       idempotency_key: "idem-platform-rule",
@@ -321,10 +323,10 @@ export function assert_platform_rule_version_pending_names_worker_and_memory(): 
 }
 
 /** EX-R25 — completed → worker + memory. */
-export function assert_completed_pending_names_worker_and_memory(): void {
+export async function assert_completed_pending_names_worker_and_memory(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       change_kind: "completed",
       built_on_version: 1,
@@ -347,10 +349,10 @@ export function assert_completed_pending_names_worker_and_memory(): void {
 }
 
 /** EX-R26 — worker conclusion → CM + memory. */
-export function assert_worker_conclusion_pending_names_conversation_manager_and_memory(): void {
+export async function assert_worker_conclusion_pending_names_conversation_manager_and_memory(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "facts",
@@ -373,10 +375,10 @@ export function assert_worker_conclusion_pending_names_conversation_manager_and_
 }
 
 /** EX-R27 — outside-system wait also status-check. */
-export function assert_outside_system_wait_pending_also_names_status_check(): void {
+export async function assert_outside_system_wait_pending_also_names_status_check(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "step_started_unknown",
@@ -413,10 +415,10 @@ export function assert_outside_system_wait_pending_also_names_status_check(): vo
 }
 
 /** EX-R28 — owner-alert-shaped also owner view. */
-export function assert_owner_alert_shaped_pending_also_names_owner_view(): void {
+export async function assert_owner_alert_shaped_pending_also_names_owner_view(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "outcomes",
@@ -440,10 +442,10 @@ export function assert_owner_alert_shaped_pending_also_names_owner_view(): void 
 }
 
 /** EX-R29 — outreach also intake. */
-export function assert_outreach_pending_also_names_intake(): void {
+export async function assert_outreach_pending_also_names_intake(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "outreach_person_situation_version",
@@ -466,10 +468,10 @@ export function assert_outreach_pending_also_names_intake(): void {
 }
 
 /** EX-R30 — link/unlink → no acting hearers. */
-export function assert_link_or_unlink_creates_no_acting_hearer_rows(): void {
+export async function assert_link_or_unlink_creates_no_acting_hearer_rows(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "memory_link_keeper",
       change_kind: "link",
@@ -499,7 +501,7 @@ export function assert_link_or_unlink_creates_no_acting_hearer_rows(): void {
 }
 
 /** EX-R51 — mid-TX pending failure rolls back; success order locked. */
-export function assert_pending_insert_failure_rolls_back_and_success_keeps_tx_order(): void {
+export async function assert_pending_insert_failure_rolls_back_and_success_keeps_tx_order(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 2);
   store.fail_next_pending_notice_insert();
@@ -532,6 +534,15 @@ export function assert_pending_insert_failure_rolls_back_and_success_keeps_tx_or
     build_fixture_situation_write_body({
       built_on_version: 2,
       idempotency_key: "idem-ok-pending",
+      partners: {
+        [PARTNER_WAIT_ADD_SET]: [
+          {
+            wait_id: "W-order-b",
+            what_it_waits_on: "outside_tool",
+            what_ends_it: "tool_result",
+          },
+        ],
+      },
     }),
   );
   const ok = run_situation_save(write_b, { situation_store: store });
@@ -556,7 +567,7 @@ export function assert_pending_insert_failure_rolls_back_and_success_keeps_tx_or
 }
 
 /** EX-R52 — crash before commit leaves nothing; after commit pending remain. */
-export function assert_crash_before_commit_leaves_nothing_after_commit_leaves_pending(): void {
+export async function assert_crash_before_commit_leaves_nothing_after_commit_leaves_pending(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 6);
   const write_before = ready_checked_write(
@@ -610,7 +621,7 @@ export function assert_crash_before_commit_leaves_nothing_after_commit_leaves_pe
 }
 
 /** EX-R53 — append-only; old version payload unchanged. */
-export function assert_append_only_leaves_old_version_payload_unchanged(): void {
+export async function assert_append_only_leaves_old_version_payload_unchanged(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 3, "12 MG Road");
   // Re-seed v3 with the address explicitly (seed helper already put it on tip version).
@@ -642,7 +653,7 @@ export function assert_append_only_leaves_old_version_payload_unchanged(): void 
 }
 
 /** EX-R54 — wait cancel co-saved; no business-wide waits / time-signals here. */
-export function assert_wait_cancel_lands_in_same_commit_without_business_wide_copy(): void {
+export async function assert_wait_cancel_lands_in_same_commit_without_business_wide_copy(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
   store.seed_wait_row({
@@ -691,7 +702,7 @@ export function assert_wait_cancel_lands_in_same_commit_without_business_wide_co
 }
 
 /** EX-R55 — CM acting + causer freshness; no worker acting; one table. */
-export function assert_worker_save_pending_includes_cm_and_causer_freshness_not_worker(): void {
+export async function assert_worker_save_pending_includes_cm_and_causer_freshness_not_worker(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
   const write = ready_checked_write(
@@ -700,7 +711,8 @@ export function assert_worker_save_pending_includes_cm_and_causer_freshness_not_
       written_by: "situation_worker",
       change_kind: "next_step",
       built_on_version: 1,
-      causer_person_id: "P1",
+      belongs_to_person_id: "P1",
+      caused_by: { kind: "person", person_id: "P1" },
       where_the_work_stands_after: "running",
       idempotency_key: "idem-ex-r55",
     }),
@@ -729,7 +741,7 @@ export function assert_worker_save_pending_includes_cm_and_causer_freshness_not_
 }
 
 /** EX-R56 — Rejected strategies not shipped on situation_save path. */
-export function assert_situation_save_rejects_deliver_person_register_ai_outside_tx_broadcast(): void {
+export async function assert_situation_save_rejects_deliver_person_register_ai_outside_tx_broadcast(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const write = ready_checked_write(
     store,
@@ -770,7 +782,7 @@ export function assert_situation_save_rejects_deliver_person_register_ai_outside
 }
 
 /** EX-R75 append round-trip. */
-export function assert_version_append_round_trip_leaves_prior_version_unchanged(): void {
+export async function assert_version_append_round_trip_leaves_prior_version_unchanged(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S1", 4);
   const write = ready_checked_write(
@@ -799,7 +811,7 @@ export function assert_version_append_round_trip_leaves_prior_version_unchanged(
 }
 
 /** EX-R76 insert uniqueness round-trip. */
-export function assert_pending_notice_insert_preserves_four_tuple_uniqueness(): void {
+export async function assert_pending_notice_insert_preserves_four_tuple_uniqueness(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S1", 5);
   const write = ready_checked_write(
@@ -838,14 +850,15 @@ export function assert_pending_notice_insert_preserves_four_tuple_uniqueness(): 
 }
 
 /** Register freshness destination when numbers_first_recorded is non-empty (R16). */
-export function assert_first_recorded_numbers_create_register_freshness_row(): void {
+export async function assert_first_recorded_numbers_create_register_freshness_row(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   const write = ready_checked_write(
     store,
     build_fixture_situation_write_body({
       change_kind: "arrival_needs_work",
-      causer_person_id: "person-meera",
-      numbers_first_recorded: [{ number_kind: "order", number: "ORD-1" }],
+      belongs_to_person_id: "person-meera",
+      caused_by: { kind: "person", person_id: "person-meera" },
+      numbers_first_recorded: [{ number_kind: "order", number: "ORD-1", source: "business_system" }],
       idempotency_key: "idem-register-freshness",
     }),
   );
@@ -861,9 +874,9 @@ export function assert_first_recorded_numbers_create_register_freshness_row(): v
 }
 
 /** Conversation lock Option 2 — update_worth_telling → memory + communication layer. */
-export function assert_update_worth_telling_pending_names_memory_and_communication_layer(): void {
+export async function assert_update_worth_telling_pending_names_memory_and_communication_layer(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       change_kind: "update_worth_telling",
       idempotency_key: "idem-worth-telling",
@@ -883,9 +896,9 @@ export function assert_update_worth_telling_pending_names_memory_and_communicati
 }
 
 /** Conversation lock — erasure refused on this path. */
-export function assert_erasure_carry_out_refuses_author_not_allowed_on_this_save_path(): void {
+export async function assert_erasure_carry_out_refuses_author_not_allowed_on_this_save_path(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "memory_cleaner",
       change_kind: "erasure_carry_out",
@@ -908,10 +921,10 @@ export function assert_erasure_carry_out_refuses_author_not_allowed_on_this_save
 }
 
 /** LOCK 2 — handoff uses H6 set. */
-export function assert_handoff_pending_names_conversation_manager_and_memory(): void {
+export async function assert_handoff_pending_names_conversation_manager_and_memory(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 1);
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "handoff",
@@ -934,7 +947,7 @@ export function assert_handoff_pending_names_conversation_manager_and_memory(): 
   );
 }
 
-export function assert_situation_save_folder_layout_exists(): void {
+export async function assert_situation_save_folder_layout_exists(): Promise<void> {
   const folder = join(COMPONENT_ROOT, "situation_save");
   for (const file of [
     "run_situation_save.ts",

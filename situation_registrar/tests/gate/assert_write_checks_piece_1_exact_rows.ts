@@ -58,10 +58,10 @@ function assert_nothing_saved(
   }
 }
 
-export function assert_form_valid_write_is_not_refused_for_business_merit_and_no_ai_on_path(): void {
+export async function assert_form_valid_write_is_not_refused_for_business_merit_and_no_ai_on_path(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const before = tip_store.saved_version_count();
-  const result = accept_situation_write(build_fixture_situation_write_body(), {
+  const result = await accept_situation_write(build_fixture_situation_write_body(), {
     tip_store,
   });
   if (!result.ok || result.outcome !== "checks_passed_save_not_run_in_piece_1") {
@@ -79,12 +79,12 @@ export function assert_form_valid_write_is_not_refused_for_business_merit_and_no
   }
 }
 
-export function assert_missing_required_fields_refuse_shape_wrong_through_outer_door(): void {
+export async function assert_missing_required_fields_refuse_shape_wrong_through_outer_door(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const before = tip_store.saved_version_count();
   const body = build_fixture_situation_write_body();
-  delete body.causer_person_id;
-  const result = accept_situation_write(body, { tip_store });
+  delete body.caused_by;
+  const result = await accept_situation_write(body, { tip_store });
   if (
     result.ok ||
     result.outcome !== "refused" ||
@@ -97,7 +97,7 @@ export function assert_missing_required_fields_refuse_shape_wrong_through_outer_
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_situation_worker_completed_refuses_author_not_allowed_and_stops_before_save(): void {
+export async function assert_situation_worker_completed_refuses_author_not_allowed_and_stops_before_save(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -141,7 +141,7 @@ export function assert_situation_worker_completed_refuses_author_not_allowed_and
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_completed_idempotency_key_returns_existing_version_without_save(): void {
+export async function assert_completed_idempotency_key_returns_existing_version_without_save(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -153,7 +153,7 @@ export function assert_completed_idempotency_key_returns_existing_version_withou
   });
   const before = tip_store.saved_version_count();
   let save_called = false;
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 6,
       idempotency_key: "idem-meera-1",
@@ -181,7 +181,7 @@ export function assert_completed_idempotency_key_returns_existing_version_withou
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_stale_built_on_refuses_built_on_old_version_and_tip_stays(): void {
+export async function assert_stale_built_on_refuses_built_on_old_version_and_tip_stays(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -192,7 +192,7 @@ export function assert_stale_built_on_refuses_built_on_old_version_and_tip_stays
     },
   });
   const before = tip_store.saved_version_count();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 5,
       idempotency_key: "idem-new-stale",
@@ -213,7 +213,7 @@ export function assert_stale_built_on_refuses_built_on_old_version_and_tip_stays
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_refuse_is_return_value_not_throw_with_locked_reason_kind(): void {
+export async function assert_refuse_is_return_value_not_throw_with_locked_reason_kind(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   let threw = false;
   let result;
@@ -233,7 +233,7 @@ export function assert_refuse_is_return_value_not_throw_with_locked_reason_kind(
   }
 }
 
-export function assert_save_call_chain_top_folders_are_exactly_four_named_folders(): void {
+export async function assert_save_call_chain_top_folders_are_exactly_four_named_folders(): Promise<void> {
   const names = situation_write_save_call_chain_folder_names();
   if (names.length !== 4) {
     fail("Save call chain must name exactly four top folders.");
@@ -250,7 +250,7 @@ export function assert_save_call_chain_top_folders_are_exactly_four_named_folder
   }
 }
 
-export function assert_rejected_top_maps_are_not_the_component_structure(): void {
+export async function assert_rejected_top_maps_are_not_the_component_structure(): Promise<void> {
   const top = readdirSync(COMPONENT_ROOT);
   if (top.includes("versions") && top.includes("notices")) {
     fail(
@@ -268,7 +268,7 @@ export function assert_rejected_top_maps_are_not_the_component_structure(): void
   }
 }
 
-export function assert_tip_store_is_outside_four_folder_map_and_checks_never_open_sqlite(): void {
+export async function assert_tip_store_is_outside_four_folder_map_and_checks_never_open_sqlite(): Promise<void> {
   if (SAVE_CALL_CHAIN_FOLDER_NAMES.includes("situation_store" as never)) {
     fail("Tip / situation-store must not be a fifth top folder on the save chain.");
   }
@@ -284,7 +284,7 @@ export function assert_tip_store_is_outside_four_folder_map_and_checks_never_ope
   }
 }
 
-export function assert_write_checks_never_saves_and_refuses_from_fixed_tables_only(): void {
+export async function assert_write_checks_never_saves_and_refuses_from_fixed_tables_only(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const before = tip_store.saved_version_count();
   const result = run_write_checks(
@@ -300,7 +300,7 @@ export function assert_write_checks_never_saves_and_refuses_from_fixed_tables_on
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_reply_that_failed_to_cancel_wait_is_not_refused_for_that_alone(): void {
+export async function assert_reply_that_failed_to_cancel_wait_is_not_refused_for_that_alone(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -330,7 +330,7 @@ export function assert_reply_that_failed_to_cancel_wait_is_not_refused_for_that_
   }
 }
 
-export function assert_first_refuse_wins_and_later_checks_do_not_run(): void {
+export async function assert_first_refuse_wins_and_later_checks_do_not_run(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const steps: WriteCheckStepName[] = [];
   const result = run_write_checks(
@@ -371,7 +371,7 @@ export function assert_first_refuse_wins_and_later_checks_do_not_run(): void {
 }
 
 /** Flip belief for mechanism Exact: later checks still run after first refuse. */
-export function assert_flip_wrong_belief_that_later_checks_still_run_after_first_refuse(): void {
+export async function assert_flip_wrong_belief_that_later_checks_still_run_after_first_refuse(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const steps: WriteCheckStepName[] = [];
   run_write_checks(
@@ -402,7 +402,7 @@ export function assert_flip_wrong_belief_that_later_checks_still_run_after_first
   }
 }
 
-export function assert_idempotency_hit_skips_state_base_and_save(): void {
+export async function assert_idempotency_hit_skips_state_base_and_save(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -438,7 +438,7 @@ export function assert_idempotency_hit_skips_state_base_and_save(): void {
   }
 }
 
-export function assert_plain_check_functions_and_rejected_checker_designs(): void {
+export async function assert_plain_check_functions_and_rejected_checker_designs(): Promise<void> {
   const runner = readFileSync(
     join(COMPONENT_ROOT, "write_checks/run_write_checks.ts"),
     "utf8",
@@ -468,10 +468,10 @@ export function assert_plain_check_functions_and_rejected_checker_designs(): voi
   }
 }
 
-export function assert_unknown_extra_field_refuses_shape_wrong(): void {
+export async function assert_unknown_extra_field_refuses_shape_wrong(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const before = tip_store.saved_version_count();
-  const result = accept_situation_write(
+  const result = await accept_situation_write(
     build_fixture_situation_write_body({ mystery_extra: true }),
     { tip_store },
   );
@@ -485,7 +485,7 @@ export function assert_unknown_extra_field_refuses_shape_wrong(): void {
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_tip_unavailable_returns_store_unavailable_fault(): void {
+export async function assert_tip_unavailable_returns_store_unavailable_fault(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({ unavailable: true });
   const before = tip_store.saved_version_count();
   const result = run_write_checks(build_fixture_situation_write_body(), {
@@ -503,7 +503,7 @@ export function assert_tip_unavailable_returns_store_unavailable_fault(): void {
   assert_nothing_saved(tip_store, before);
 }
 
-export function assert_author_table_allows_manager_completed_and_denies_worker_completed(): void {
+export async function assert_author_table_allows_manager_completed_and_denies_worker_completed(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -544,7 +544,7 @@ export function assert_author_table_allows_manager_completed_and_denies_worker_c
   }
 }
 
-export function assert_parts_missing_for_completed_without_outcome_and_pass_for_work_item_with_owner(): void {
+export async function assert_parts_missing_for_completed_without_outcome_and_pass_for_work_item_with_owner(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -585,7 +585,7 @@ export function assert_parts_missing_for_completed_without_outcome_and_pass_for_
   }
 }
 
-export function assert_worker_blocked_to_completed_refused_and_manager_completed_allowed(): void {
+export async function assert_worker_blocked_to_completed_refused_and_manager_completed_allowed(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -636,7 +636,7 @@ export function assert_worker_blocked_to_completed_refused_and_manager_completed
   }
 }
 
-export function assert_base_old_and_missing_refuse_without_already_saved(): void {
+export async function assert_base_old_and_missing_refuse_without_already_saved(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -676,7 +676,7 @@ export function assert_base_old_and_missing_refuse_without_already_saved(): void
   }
 }
 
-export function assert_same_key_replays_and_new_key_rechecks_base(): void {
+export async function assert_same_key_replays_and_new_key_rechecks_base(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
@@ -686,7 +686,7 @@ export function assert_same_key_replays_and_new_key_rechecks_base(): void {
       },
     },
   });
-  const replay = accept_situation_write(
+  const replay = await accept_situation_write(
     build_fixture_situation_write_body({
       built_on_version: 7,
       idempotency_key: "K1",
@@ -724,7 +724,7 @@ export function assert_same_key_replays_and_new_key_rechecks_base(): void {
   }
 }
 
-export function assert_required_write_fields_include_causer_and_numbers_list(): void {
+export async function assert_required_write_fields_include_causer_and_numbers_list(): Promise<void> {
   const with_state = create_situation_write_request(
     build_fixture_situation_write_body({
       where_the_work_stands_after: "running",
@@ -743,15 +743,15 @@ export function assert_required_write_fields_include_causer_and_numbers_list(): 
     fail("Non-state-moving write may omit where_the_work_stands_after.");
   }
   if (
-    !("causer_person_id" in without_state.write) ||
+    !("caused_by" in without_state.write) ||
     !Array.isArray(without_state.write.numbers_first_recorded)
   ) {
-    fail("Write must carry causer_person_id and numbers_first_recorded.");
+    fail("Write must carry caused_by and numbers_first_recorded.");
   }
   const missing_causer = create_situation_write_request(
     (() => {
       const body = build_fixture_situation_write_body();
-      delete body.causer_person_id;
+      delete body.caused_by;
       return body;
     })(),
   );
@@ -759,11 +759,11 @@ export function assert_required_write_fields_include_causer_and_numbers_list(): 
     missing_causer.ok ||
     missing_causer.reason_kind !== "shape_wrong"
   ) {
-    fail("Missing causer_person_id must refuse shape_wrong.");
+    fail("Missing caused_by must refuse shape_wrong.");
   }
 }
 
-export function assert_new_code_accepts_current_and_previous_shape_versions_old_code_refuses_newer(): void {
+export async function assert_new_code_accepts_current_and_previous_shape_versions_old_code_refuses_newer(): Promise<void> {
   const current = create_situation_write_request(
     build_fixture_situation_write_body({
       shape_version: CURRENT_SITUATION_WRITE_SHAPE_VERSION,
@@ -793,7 +793,7 @@ export function assert_new_code_accepts_current_and_previous_shape_versions_old_
   }
 }
 
-export function assert_write_goes_through_named_create_door(): void {
+export async function assert_write_goes_through_named_create_door(): Promise<void> {
   const shape_source = readFileSync(
     join(COMPONENT_ROOT, "write_checks/check_write_shape.ts"),
     "utf8",
@@ -811,7 +811,7 @@ export function assert_write_goes_through_named_create_door(): void {
   }
 }
 
-export function assert_version_row_shape_contract_fields_and_increasing_number(): void {
+export async function assert_version_row_shape_contract_fields_and_increasing_number(): Promise<void> {
   const row4 = create_situation_version_row({
     situation_id: "S1",
     version_number: 4,
@@ -820,7 +820,8 @@ export function assert_version_row_shape_contract_fields_and_increasing_number()
     idempotency_key: "k4",
     written_by: "conversation_manager",
     change_kind: "arrival_needs_work",
-    causer_person_id: "P1",
+    belongs_to_person_id: "P1",
+    caused_by: { kind: "person", person_id: "P1" },
     numbers_first_recorded: [],
     why: "earlier",
     when: "t4",
@@ -846,7 +847,7 @@ export function assert_version_row_shape_contract_fields_and_increasing_number()
   }
 }
 
-export function assert_pending_notice_uniqueness_contract_four_tuple(): void {
+export async function assert_pending_notice_uniqueness_contract_four_tuple(): Promise<void> {
   const key = create_pending_notice_uniqueness_key({
     situation_id: "S1",
     version_number: 6,
@@ -873,7 +874,7 @@ export function assert_pending_notice_uniqueness_contract_four_tuple(): void {
   }
 }
 
-export function assert_refuse_and_fault_result_shape_uses_locked_reason_kinds(): void {
+export async function assert_refuse_and_fault_result_shape_uses_locked_reason_kinds(): Promise<void> {
   for (const kind of LOCKED_WRITE_REASON_KINDS) {
     if (!reason_kind_is_from_locked_set(kind)) {
       fail(`Locked reason_kind ${kind} must be recognized.`);
