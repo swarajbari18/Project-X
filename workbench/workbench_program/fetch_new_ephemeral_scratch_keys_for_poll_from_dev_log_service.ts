@@ -1,0 +1,70 @@
+import type { DevLogServiceBindingEnv } from "./call_dev_log_service_binding_for_tier_2_read_or_delete";
+
+/**
+ * What the page last knew about temporary run keys, as it sent it in the poll: the generation and
+ * the log service's start id from the last answer it applied, and the keys of striped tabs the
+ * person closed during this browser session.
+ */
+export type WhatThePageKnowsAboutTemporaryRunKeys = {
+  last_generation: number | undefined;
+  last_start_id: string | undefined;
+  keys_closed_by_the_person_this_session: readonly string[];
+};
+
+export type NewTemporaryRunKeysForPoll = {
+  new_ephemeral_watch_keys_to_open_tabs_for: string[];
+  poll_generation_for_scratch_discovery: number;
+  dev_log_service_start_id: string;
+  dev_log_service_reachable: boolean;
+};
+
+/**
+ * Asks the dev log service, through its binding, which temporary run keys are new since the page's
+ * generation, and leaves out the keys the person closed. When the log service cannot be reached (or
+ * answers in a shape that is not the answer), no keys are returned and the page's own generation and
+ * start id are given back unchanged, so the page keeps what it knew and loses nothing.
+ */
+export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service(
+  env: DevLogServiceBindingEnv,
+  page_knows: WhatThePageKnowsAboutTemporaryRunKeys,
+): Promise<NewTemporaryRunKeysForPoll> {
+  const page_knowledge_given_back_unchanged: NewTemporaryRunKeysForPoll = {
+    new_ephemeral_watch_keys_to_open_tabs_for: [],
+    poll_generation_for_scratch_discovery: page_knows.last_generation ?? 0,
+    dev_log_service_start_id: page_knows.last_start_id ?? "",
+    dev_log_service_reachable: false,
+  };
+  try {
+    const response = await env.DEV_LOG_SERVICE.fetch(
+      new Request("https://dev-log-service/", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "list_new_ephemeral_watch_keys_for_poll_since_generation",
+          last_generation: page_knows.last_generation ?? 0,
+          last_start_id: page_knows.last_start_id,
+        }),
+      }),
+    );
+    if (!response.ok) {
+      return page_knowledge_given_back_unchanged;
+    }
+    const answer = (await response.json()) as {
+      new_ephemeral_watch_keys?: unknown;
+      generation?: unknown;
+      start_id?: unknown;
+    };
+    if (!Array.isArray(answer.new_ephemeral_watch_keys) || typeof answer.generation !== "number" || typeof answer.start_id !== "string") {
+      return page_knowledge_given_back_unchanged;
+    }
+    const closed = new Set(page_knows.keys_closed_by_the_person_this_session);
+    return {
+      new_ephemeral_watch_keys_to_open_tabs_for: answer.new_ephemeral_watch_keys.map(String).filter((key) => !closed.has(key)),
+      poll_generation_for_scratch_discovery: answer.generation,
+      dev_log_service_start_id: answer.start_id,
+      dev_log_service_reachable: true,
+    };
+  } catch {
+    return page_knowledge_given_back_unchanged;
+  }
+}
