@@ -321,6 +321,7 @@ export function wrap_a_class_for_the_recording_door<
     known_secret_field_names_for_redaction: string[];
     names_that_are_not_secrets: string[];
     maximum_unsent_bytes_held_by_one_program?: number;
+    alarm_trigger_words?: string;
   },
 ): C {
   class DurableObjectWithRecordingDoor extends OriginalClass {
@@ -399,7 +400,10 @@ export function wrap_a_class_for_the_recording_door<
         return run_a_late_alarm_with_its_own_kept_run({
           state: state as DurableObjectStateSeenByTheAlarm,
           env: env as LateAlarmEnv,
-          settings,
+          settings: {
+            ...settings,
+            alarm_trigger_words: settings.alarm_trigger_words,
+          },
           scheduled_time_epoch_ms:
             typeof scheduled_time === "number" && Number.isFinite(scheduled_time)
               ? scheduled_time

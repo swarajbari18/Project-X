@@ -17,6 +17,7 @@ type KeyListInMemory = {
   start_id: string;
   newest_generation_given: number;
   generation_given_to_each_listed_key: Map<string, number>;
+  trigger_words_given_to_each_listed_key: Map<string, string>;
   keys_removed_for_good: Set<string>;
 };
 
@@ -28,6 +29,7 @@ function key_list_made_on_first_use(): KeyListInMemory {
       start_id: mint_time_ordered_unique_string(),
       newest_generation_given: 0,
       generation_given_to_each_listed_key: new Map(),
+      trigger_words_given_to_each_listed_key: new Map(),
       keys_removed_for_good: new Set(),
     };
   }
@@ -37,16 +39,25 @@ function key_list_made_on_first_use(): KeyListInMemory {
 export type WhatRecordingAKeyDid = "key_is_now_listed" | "key_was_already_listed" | "key_was_removed_for_good_so_it_stays_unlisted";
 
 /** Called when a delivery for a temporary run has been accepted and its lines are stored. */
-export function record_ephemeral_watch_key_for_poll_discovery(ephemeral_watch_key: string): WhatRecordingAKeyDid {
+export function record_ephemeral_watch_key_for_poll_discovery(
+  ephemeral_watch_key: string,
+  trigger_words = "",
+): WhatRecordingAKeyDid {
   const list = key_list_made_on_first_use();
   if (list.keys_removed_for_good.has(ephemeral_watch_key)) {
     return "key_was_removed_for_good_so_it_stays_unlisted";
   }
   if (list.generation_given_to_each_listed_key.has(ephemeral_watch_key)) {
+    if (!list.trigger_words_given_to_each_listed_key.get(ephemeral_watch_key) && trigger_words) {
+      list.trigger_words_given_to_each_listed_key.set(ephemeral_watch_key, trigger_words);
+    }
     return "key_was_already_listed";
   }
   list.newest_generation_given += 1;
   list.generation_given_to_each_listed_key.set(ephemeral_watch_key, list.newest_generation_given);
+  if (trigger_words) {
+    list.trigger_words_given_to_each_listed_key.set(ephemeral_watch_key, trigger_words);
+  }
   return "key_is_now_listed";
 }
 
@@ -54,6 +65,7 @@ export function record_ephemeral_watch_key_for_poll_discovery(ephemeral_watch_ke
 export function remove_ephemeral_watch_key_for_good_until_the_service_stops(ephemeral_watch_key: string): void {
   const list = key_list_made_on_first_use();
   list.generation_given_to_each_listed_key.delete(ephemeral_watch_key);
+  list.trigger_words_given_to_each_listed_key.delete(ephemeral_watch_key);
   list.keys_removed_for_good.add(ephemeral_watch_key);
 }
 
@@ -65,7 +77,11 @@ export type EphemeralWatchKeyListForPoll = {
   start_id: string;
   newest_generation_given: number;
   /** Every listed key with the generation it was given, oldest first. */
-  listed_keys_oldest_first: Array<{ ephemeral_watch_key: string; generation: number }>;
+  listed_keys_oldest_first: Array<{
+    ephemeral_watch_key: string;
+    generation: number;
+    trigger_words_for_temporary_run: string;
+  }>;
 };
 
 export function read_the_ephemeral_watch_key_list_for_poll_discovery(): EphemeralWatchKeyListForPoll {
@@ -74,7 +90,12 @@ export function read_the_ephemeral_watch_key_list_for_poll_discovery(): Ephemera
     start_id: list.start_id,
     newest_generation_given: list.newest_generation_given,
     listed_keys_oldest_first: [...list.generation_given_to_each_listed_key.entries()]
-      .map(([ephemeral_watch_key, generation]) => ({ ephemeral_watch_key, generation }))
+      .map(([ephemeral_watch_key, generation]) => ({
+        ephemeral_watch_key,
+        generation,
+        trigger_words_for_temporary_run:
+          list.trigger_words_given_to_each_listed_key.get(ephemeral_watch_key) ?? "",
+      }))
       .sort((left, right) => left.generation - right.generation),
   };
 }

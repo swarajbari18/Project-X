@@ -29,8 +29,9 @@ export type DevLogLineRow = {
 /**
  * What the runtime knows about the recording it is inside. It travels on every delivery so the
  * service can route the lines without asking a ledger. `trigger_words_for_temporary_run` is the
- * method and path of the request that opened a temporary run, such as `POST /situation/accept_write`;
- * it is empty for a kept run.
+ * method and path of the request that opened a temporary run, such as `POST /situation/accept_write`,
+ * or the component-declared alarm trigger words and situation id for a retry alarm that no story
+ * started (fallback `alarm retry`); it is empty for a kept run.
  */
 export type WatchedRecordingContextSnapshot = {
   which_watched_recording_tier: WhichWatchedRecordingTier;

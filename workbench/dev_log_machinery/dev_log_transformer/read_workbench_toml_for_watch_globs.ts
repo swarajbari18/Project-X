@@ -13,6 +13,8 @@ export type WorkbenchTomlReadResult = {
   names_that_are_not_secrets: string[];
   /** The file holding the story door, empty when the program has none. */
   story_door_file: string;
+  /** Component-owned words for a retry/alarm temporary run's trigger; empty when none declared. */
+  alarm_trigger_words: string;
 };
 
 type TomlValue = string | boolean | TomlValue[] | { other: string };
@@ -240,6 +242,10 @@ export function read_workbench_toml_for_watch_globs(
   if (storyDoor !== undefined && typeof storyDoor !== "string") {
     throw new Error(`${tomlPath}: story_door_file must be text, for example story_door_file = "story_entry.ts"`);
   }
+  const alarmTriggerWords = keys.get("alarm_trigger_words");
+  if (alarmTriggerWords !== undefined && typeof alarmTriggerWords !== "string") {
+    throw new Error(`${tomlPath}: alarm_trigger_words must be text, for example alarm_trigger_words = "notice delivery retry"`);
+  }
   return {
     component_name: name.trim(),
     whether_instrumentation_runs: whetherInstrumentationRuns,
@@ -248,5 +254,6 @@ export function read_workbench_toml_for_watch_globs(
     paths_never_watched: a_list_of_strings(keys.get("paths_never_watched"), "paths_never_watched", tomlPath),
     names_that_are_not_secrets: a_list_of_strings(keys.get("names_that_are_not_secrets"), "names_that_are_not_secrets", tomlPath),
     story_door_file: storyDoor ?? "",
+    alarm_trigger_words: alarmTriggerWords ?? "",
   };
 }

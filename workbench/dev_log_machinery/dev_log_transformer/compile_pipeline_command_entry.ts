@@ -125,6 +125,7 @@ const settings: RecordingSettingsInTheCopy = {
   known_secret_field_names_for_redaction: (profile.known_secret_field_names_for_redaction as string[]) ?? [],
   names_that_are_not_secrets: toml.names_that_are_not_secrets,
   paths_never_watched: toml.paths_never_watched,
+  alarm_trigger_words: toml.alarm_trigger_words,
 };
 
 const build_id = mint_time_ordered_unique_string();

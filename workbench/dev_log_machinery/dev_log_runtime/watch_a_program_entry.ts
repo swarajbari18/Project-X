@@ -34,6 +34,8 @@ export type RecordingSettingsInTheCopy = {
   known_secret_field_names_for_redaction: string[];
   names_that_are_not_secrets: string[];
   paths_never_watched: string[];
+  /** Component-owned words for the trigger of an alarm-origin temporary run. */
+  alarm_trigger_words?: string;
 };
 
 type EnvWithScratchSwitch = DevLogServiceBindingEnv & {
@@ -144,6 +146,7 @@ export function watch_one_exported_class(
     names_that_are_not_secrets: settings.names_that_are_not_secrets,
     maximum_unsent_bytes_held_by_one_program:
       settings.maximum_unsent_bytes_held_by_one_program,
+    alarm_trigger_words: settings.alarm_trigger_words,
   });
 }
 

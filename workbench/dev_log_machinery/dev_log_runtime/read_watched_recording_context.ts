@@ -15,9 +15,11 @@ const recordingContextStorage =
  * - `thing_name_for_home_row`: a tier 1 test id or story id (WR4); empty for a temporary run.
  * - `attempt_number_for_thing`: a tier 1 integer of 1 or more (WR2); 0 for a temporary run.
  * - `how_this_run_was_started_when_known`: tier 1 `from_a_terminal`, `from_vs_code`,
- *   `from_the_workbench`, `by_a_coding_agent`, or `gate`; tier 2 `scratch_http_fetch` or empty.
+ *   `from_the_workbench`, `by_a_coding_agent`, or `gate`; tier 2 `scratch_http_fetch`, `alarm_retry`, or empty.
  * - `trigger_words_for_temporary_run`: the method and path that opened a temporary run, such as
- *   `POST /situation/accept_write`; empty for a kept run.
+ *   `POST /situation/accept_write`, or the component-declared alarm trigger words and the
+ *   situation id for a retry alarm that no story started (fallback `alarm retry`); empty for a
+ *   kept run.
  */
 export class WatchedRecordingContext {
   readonly which_watched_recording_tier: WhichWatchedRecordingTier;

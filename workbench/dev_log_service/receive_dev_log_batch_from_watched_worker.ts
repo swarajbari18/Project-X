@@ -225,7 +225,10 @@ export async function receive_dev_log_batch_from_watched_worker(
   // The key joins the poll's list only now that its lines are stored, so a poll that lists the
   // key can already read them.
   if (accepted > 0) {
-    record_ephemeral_watch_key_for_poll_discovery(ephemeral_watch_key);
+    record_ephemeral_watch_key_for_poll_discovery(
+      ephemeral_watch_key,
+      envelope.recording.trigger_words_for_temporary_run,
+    );
   }
   if (whether_the_gate_fault_saves_the_scratch_key(env)) {
     // The fault a gate row switches on: the temporary run's key is saved as if it were a kept

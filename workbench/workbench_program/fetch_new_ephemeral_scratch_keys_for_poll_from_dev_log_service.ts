@@ -13,6 +13,8 @@ export type WhatThePageKnowsAboutTemporaryRunKeys = {
 
 export type NewTemporaryRunKeysForPoll = {
   new_ephemeral_watch_keys_to_open_tabs_for: string[];
+  /** The trigger words of each newly listed key, so its tab shows them on the very first paint. */
+  trigger_words_for_new_ephemeral_watch_keys: Record<string, string>;
   poll_generation_for_scratch_discovery: number;
   dev_log_service_start_id: string;
   dev_log_service_reachable: boolean;
@@ -32,6 +34,7 @@ export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_ser
 ): Promise<NewTemporaryRunKeysForPoll> {
   const page_knowledge_given_back_unchanged: NewTemporaryRunKeysForPoll = {
     new_ephemeral_watch_keys_to_open_tabs_for: [],
+    trigger_words_for_new_ephemeral_watch_keys: {},
     poll_generation_for_scratch_discovery: page_knows.last_generation ?? 0,
     dev_log_service_start_id: page_knows.last_start_id ?? "",
     dev_log_service_reachable: false,
@@ -54,6 +57,7 @@ export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_ser
     }
     const answer = (await response.json()) as {
       new_ephemeral_watch_keys?: unknown;
+      trigger_words_by_new_ephemeral_watch_key?: unknown;
       generation?: unknown;
       start_id?: unknown;
       memory_is_full?: unknown;
@@ -62,8 +66,19 @@ export async function fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_ser
       return page_knowledge_given_back_unchanged;
     }
     const closed = new Set(page_knows.keys_closed_by_the_person_this_session);
+    const trigger_words_by_key =
+      answer.trigger_words_by_new_ephemeral_watch_key &&
+      typeof answer.trigger_words_by_new_ephemeral_watch_key === "object"
+        ? (answer.trigger_words_by_new_ephemeral_watch_key as Record<string, unknown>)
+        : {};
+    const fresh_keys = answer.new_ephemeral_watch_keys.map(String).filter((key) => !closed.has(key));
     return {
-      new_ephemeral_watch_keys_to_open_tabs_for: answer.new_ephemeral_watch_keys.map(String).filter((key) => !closed.has(key)),
+      new_ephemeral_watch_keys_to_open_tabs_for: fresh_keys,
+      trigger_words_for_new_ephemeral_watch_keys: Object.fromEntries(
+        fresh_keys
+          .filter((key) => typeof trigger_words_by_key[key] === "string" && trigger_words_by_key[key])
+          .map((key) => [key, String(trigger_words_by_key[key])]),
+      ),
       poll_generation_for_scratch_discovery: answer.generation,
       dev_log_service_start_id: answer.start_id,
       dev_log_service_reachable: true,

@@ -66,7 +66,26 @@ export type LateAlarmEnv = {
 
 export type LateAlarmSettings = SecretHidingSettingsForOneRecording & {
   maximum_unsent_bytes_held_by_one_program?: number;
+  /** Component-owned words for the trigger label of an alarm-origin temporary run. */
+  alarm_trigger_words?: string;
 };
+
+/**
+ * The trigger shown for an alarm that no story set: the component's own words and the
+ * situation id from the Durable Object's name (the part after the first colon when the name
+ * carries its shop prefix). Never blank: an alarm-origin temporary run never says "unknown trigger".
+ */
+export function trigger_words_of_an_alarm_without_a_story(
+  alarm_trigger_words: string | undefined,
+  state: { id?: { name?: string; toString?: () => string } } | undefined,
+): string {
+  const component_words = String(alarm_trigger_words ?? "").trim() || "alarm retry";
+  const raw_name = String(state?.id?.name || state?.id?.toString?.() || "").trim();
+  const situation_id = raw_name.includes(":")
+    ? raw_name.slice(raw_name.indexOf(":") + 1).trim()
+    : raw_name;
+  return situation_id ? `${component_words} · ${situation_id}` : component_words;
+}
 
 async function read_the_alarm_safely(
   state: DurableObjectStateSeenByTheAlarm | undefined,
@@ -396,8 +415,11 @@ async function run_the_alarm_as_temporary_work(options: {
     ephemeral_watch_key_for_tier_2: mint_time_ordered_unique_string(),
     thing_name_for_home_row: "",
     attempt_number_for_thing: 0,
-    how_this_run_was_started_when_known: "",
-    trigger_words_for_temporary_run: "",
+    how_this_run_was_started_when_known: "alarm_retry",
+    trigger_words_for_temporary_run: trigger_words_of_an_alarm_without_a_story(
+      options.settings.alarm_trigger_words,
+      options.state,
+    ),
   });
   const binding: DevLogServiceBindingEnv = { DEV_LOG_SERVICE: dev_log_service };
   return run_with_dev_log_batch_buffer(

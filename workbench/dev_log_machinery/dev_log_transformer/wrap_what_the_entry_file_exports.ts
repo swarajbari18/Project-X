@@ -100,6 +100,7 @@ function settings_literal(settings: RecordingSettingsInTheCopy): string {
     ["known_secret_field_names_for_redaction", settings.known_secret_field_names_for_redaction],
     ["names_that_are_not_secrets", settings.names_that_are_not_secrets],
     ["paths_never_watched", settings.paths_never_watched],
+    ["alarm_trigger_words", settings.alarm_trigger_words ?? ""],
   ];
   return `{ ${fields.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join(", ")} }`;
 }
