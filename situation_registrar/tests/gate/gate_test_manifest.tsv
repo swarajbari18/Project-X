@@ -109,3 +109,10 @@ EX-R91	The two stop switches; stop saving is thrown; then pause notice delivery;
 EX-R92	A configurator throws stop saving for Bloom; a product-team member tries it for all alone, then with a second.	Bloom stops; the alone try is refused; the two-person try works; each use is recorded with who, when, switch and business.
 EX-R93	Saving stopped for Bloom; a write arrives; a read arrives; a save already past the switch finishes.	The write refuses stopped; the read answers; the earlier save finishes.
 EX-R94	Delivery paused; a save commits; the alarm fires.	The pending rows stay; no new alarm is armed; saving continues.
+EX-R36	A body that is not JSON, and a null body.	The route is called: a refusal with rule id R36 returns; no HTTP 500; nothing saved or half-read.
+EX-R70	Live person files and register number rows, and the register’s created rows.	Each created situation is read and its person-file copy and number rows are derived from its versions; the derived copies and rows match the live ones, including the current understanding from the highest version carrying payload.current_understanding; this is a check, not a replay.
+EX-R95	Writes stopped or the store unreachable.	An arrival comes in: it is held where it came in; nothing is lost. The refused write carries stopped R93 and leaves nothing half-saved; after unstop the same arrival saves.
+EX-R96	Product code.	It is searched for test switches (seed, set tip, fail next, fixed counters): none is in product code; the test-only behaviour lives in test code.
+EX-R98	A save whose notice has been delivered.	The save’s reply lists pending rows: the delivered hearer is not listed; a hearer appears only while its pending row is undelivered.
+EX-R99	Marks valued true, "false", 0, null, "" and a missing field.	The hearer map reads them: only true is present; the rest are absent.
+EX-R100	A write whose partners and payload hold nested objects.	The version saves, then the caller changes its nested objects: the stored version is unchanged, including its nested partners and payload (a deep copy).
