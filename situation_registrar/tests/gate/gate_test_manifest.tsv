@@ -1,84 +1,41 @@
-EX-R6	Form-valid author-allowed base-fresh write on accept_situation_write.	No refuse for business merit; no AI invoked on the save path.
-EX-R12	Write missing required fields through accept_situation_write.	Refuse shape_wrong; nothing saved. Entry is the outer door.
-EX-R13	Situation worker + completed through run_write_checks.	Refuse author_not_allowed; situation_save not called; first refuse wins.
-EX-R14	Version 6 already committed under idempotency key idem-meera-1; retry same key.	ok true version_number 6; situation_save not called.
-EX-R15	Tip newest 6; write built on 5 with new key.	Refuse built_on_old_version; tip still 6; nothing saved.
-EX-R34	Write that fails a named check.	Result is a return value not a throw; reason_kind from locked set.
-EX-R35	Situation Registrar component map for this Spec.	Top folders on save chain are write_checks situation_save save_path_freshness notice_delivery.
-EX-R36	Proposed Rejected top map labels.	Rejected versions-vs-notices; one-folder-per-DO person/register pull; callers stitching four doors.
-EX-R38	write_checks needs a tip.	Tip store is not a fifth top folder; tip via situation store door; checks never open SQLite.
-EX-R39	Refuse or pass from run_write_checks.	Nothing saved in write_checks; refuse reasons from fixed tables only.
-EX-R40	Reply write whose wait-cancel partners are present; story failed to cancel in business terms.	Must not refuse solely for that; missing cancel partners may still refuse parts_missing.
-EX-R41	Write that would fail shape and author.	Order shape then writer then parts then tip then idempotency then state then base; first refuse wins; later checks do not run.
-EX-R42	Tip shows completed idempotency key K with version N.	Success with existing version N; situation_save not called; skips state base and save.
-EX-R43	write_checks module under mechanism audit.	Plain check functions and plain runner; no mutable checker object; Rejected mega-function Strategy Adapter factory per-check SQLite.
-EX-R44	Write body with an unknown extra field.	Refuse shape_wrong; nothing saved; handwritten runtime checks; no Zod.
-EX-R45	Write otherwise checkable; tip door unavailable.	ok false outcome fault reason_kind store_unavailable; nothing saved.
-EX-R46	(a) conversation manager + completed (b) situation worker + completed.	(a) author check passes (b) refuse author_not_allowed.
-EX-R47	(a) completed without outcome (b) work_item with owner.	(a) refuse parts_missing (b) parts check passes.
-EX-R48	(a) tip blocked worker proposes completed (b) tip running manager proposes completed.	(a) refuse state_move_not_allowed (b) allowed.
-EX-R49	Tip newest 6; (a) built_on 5 new key (b) built_on 99.	(a) built_on_old_version (b) base_version_missing; not already-saved.
-EX-R50	(a) version 7 under key K1 (b) tip 7 new key K2 built_on 6.	(a) ok version 7 no second append (b) base runs refuse built_on_old_version.
-EX-R72	Write with causer_person_id and numbers_first_recorded; (a) moves state (b) does not.	Required fields present; no shop id; missing causer_person_id shape_wrong.
-EX-R73	Fixture current shape_version 2 previous 1; (a) new code 2 or 1 (b) old code ≤1 receives 2.	(a) accepts (b) refuse shape_wrong or unknown_shape_version.
-EX-R74	Spec names create door for a shape.	Goes through create_situation_write_request; raw constructor bypass forbidden.
-EX-R75	Version row shape contract after version 4; append round-trip.	Minimum Spec fields; version_number 5 > 4; version 4 never UPDATEd.
-EX-R76	Pending notice uniqueness four-tuple contract and insert round-trip.	At most one row per situation_id version_number hearer notice_kind.
-EX-R77	Any refuse or tip/store fault.	ok false outcome refused|fault reason_kind from locked set; detail does not replace reason_kind.
-EX-R2	Tip newest 5; checked write on 5 with wait add; run_situation_save commits.	Version 6 wait change and pending for V6 land together; crash after commit leaves pending; TX order append waits pending commit; Rejected notices outside TX and rewrite old version.
-EX-R4	Conversation manager answered_from_holds; tip allows save.	Pending acting hearers name memory and knowledge only — never situation worker.
-EX-R5	Conversation manager arrival_needs_work; tip allows save.	Pending acting hearers name situation worker and memory and knowledge.
-EX-R16	arrival_needs_work; causer Meera; numbers_first_recorded empty.	H1 acting; causer person-file freshness row; no register freshness row; one pending table.
-EX-R20	Situation worker conclusion write.	Writer omitted as acting hearer; rows from hearer map and typed fields only.
-EX-R21	Conversation manager needs-work save.	Pending acting rows name situation worker and memory and knowledge (destinations only in piece 2).
-EX-R22	Conversation manager answered-from-holds save.	Pending acting rows name memory and knowledge only — never worker (destinations only in piece 2).
-EX-R23	Conversation manager opt-in or opt-out fixture.	Pending acting hearers include communication consent.
-EX-R24	Conversation manager platform_rule_version.	Pending acting hearers are situation worker and memory and knowledge; writer not hearer.
-EX-R25	Conversation manager completed.	Pending acting hearers include situation worker and memory and knowledge.
-EX-R26	Situation worker conclusion fixture kind.	Pending acting hearers include conversation manager update and memory and knowledge; writer omitted.
-EX-R27	Situation worker outside-system wait fixture.	Pending acting hearers also include status-check service.
-EX-R28	Situation worker owner-alert-shaped fixture.	Pending acting hearers also include owner view.
-EX-R29	Situation worker outreach person situation version.	Pending acting hearers also include intake.
-EX-R30	memory_link_keeper link or unlink.	No acting-hearer pending rows; freshness destination rows still apply.
-EX-R51	(a) pending insert fails mid-TX (b) commit succeeds.	(a) rollback nothing new (b) TX order begin append waits pending commit.
-EX-R52	(a) crash before commit (b) after commit V7+waits+pending.	(a) tip unchanged (b) version 7 and pending remain.
-EX-R53	Tip V3 holds 12 MG Road; correction write.	V4 new payload; V3 unchanged; INSERT only.
-EX-R54	Checked write cancels wait W1.	Wait rows reflect W1 cancel same commit; no business-wide waits copy or time-signals here.
-EX-R55	Worker save; CM acting hearer; causer P1.	CM acting plus causer person-file freshness; no worker acting row; one table.
-EX-R56	Checked write on situation_save path.	Does not deliver; does not write person file or register; does not call AI; does not write notices outside TX; writer does not invoke hearers.
-EX-R7	Meera causer; version 6 committed with person-file freshness pending.	Causer person file holds version 6 before work ends; told-before-send sees that version before tell.
-EX-R8	Version first records ORD-1001; (a) number new (b) number already lists S-other.	(a) lists this situation before save-done; (b) still appends this situation; never skip because number exists elsewhere.
-EX-R9	Notice for situation S version 6; business-wide copy older.	Exact read is from situation S named by the notice — not the lagging business-wide copy alone.
-EX-R10	Bloom Durable Object binding; write body has no shop field.	Business isolation from object binding; no shop column as authority.
-EX-R11	Non-business arrival; Ending A.	No situation version written.
-EX-R17	Commit done; causer freshness landed; acting-hearer still undelivered.	Writer receives accept success; undelivered acting-hearer may remain.
-EX-R19	Causer freshness for Meera’s first situation.	Person-file write with pending + retry; must not wait on business-wide queue/index or lag-and-merge.
-EX-R33	Situation commit with or without first-time number.	Save-path freshness meeting points run here; full book-of-waits and register-and-people stay out of scope.
-EX-R57	Version 8; causer P1; first records ORD-1.	Causer person file then register then save-done toward delivery.
-EX-R58	Version 8; causer freshness landed; acting-hearer undelivered.	ok true save-done; does not wait for acting-hearer delivery.
-EX-R59	After commit; freshness in progress.	Must not queue-wait, lag-merge, distributed TX, or wait on index/meaning vectors for save-done.
-EX-R60	Version 9; causer ok; register write fails.	Save-done not reported; register freshness remains pending for retry.
-EX-R61	Causer person file already holds version 9; same freshness applied again.	Second apply is no-op; person file still shows version 9 once.
-EX-R62	Told-before-send for person P2 and version V.	Uses write_version_into_person_file; does not append situation versions.
-EX-R63	Causer P1 and watcher P2; version 10 commits.	Only causer P1 person file written on save path; P2 not written here.
-EX-R1	Bloom; Ending C path; intake has not called the worker; conversation manager calls accept_situation_write.	Write enters only through Situation Registrar; chain write_checks → situation_save → save_path_freshness → start of notice_delivery.
-EX-R3	Undelivered pending row for version 6 to memory and knowledge.	First success marks delivered; second delivery changes nothing; drain load → deliver → mark; failure leaves pending and arms retry.
-EX-R18	Version 6 committed with undelivered pending; process crashes before deliver.	Pending remain; restart/alarm drain delivers; second delivery changes nothing; version 6 remains.
-EX-R31	Product containment map as Spec law.	Conversation manager holds intake, arrival and update loops, and communication; situation worker outside; communication does not contain conversation manager.
-EX-R32	Checked write that requires notices; save then deliver or retry.	Version wait and pending commit together; delivery retries until done; second delivery changes nothing; not a second Spec.
-EX-R37	Valid write through accept_situation_write.	Success path checks → save → freshness → start of delivery; callers do not stitch four folder doors.
-EX-R64	Undelivered pending rows P1 and P2 after commit and freshness.	Successful delivers marked; failures stay pending; arm retry iff any remain; zero undelivered → no deliver and no alarm.
-EX-R65	Version 7 committed; hearer returns failure for notice N.	Version 7 still present; N undelivered; retry alarm armed; no version roll-back.
-EX-R66	(a) undelivered remain after drain; (b) all pending delivered.	(a) delivery-retry wake scheduled — not a wait time-signal; (b) no useless alarm; must not set wait due-times.
-EX-R67	Day-one transport as Spec.	Hearer invoked directly with typed payload; pending plus retry alarm remain retry story; platform queue not required day one.
-EX-R68	(a) situation write transaction not yet committed; (b) pending row names hearer H.	(a) deliver must not run before commit; (b) invokes H from row — does not rebuild hearer table.
-EX-R69	Pending row S1 version 3 hearer memory notice_kind K.	Only memory invoked with typed payload; no invented extra hearers.
-EX-R70	Successful hearer apply for pending N.	N marked delivered; only notice_delivery marks; no append versions write_checks AI wait signals or customer messages.
-EX-R78	Valid write; required freshness destinations landed.	ok true with version_number after required freshness; delivery may still run; must not return save-done before freshness.
-EX-R79	Writer needs a situation write.	Entry is accept_situation_write; chain write_checks → situation_save → save_path_freshness → start of notice_delivery.
-EX-R81	Committed version / refuse returned / notice delivery status change.	A-version, A-refuse with reason_kind, and A-notice structured status are permanent product evidence.
-EX-R82	(a) workbench recording on; (b) beta/production build.	(a) Level B may record and is not business product database; (b) Level B stripped / off.
-EX-R83	Two fixture stage/depth settings; same refuse / version / notice events.	Level A points unchanged; only how much Level B recorded or shown may differ.
-EX-R84	Modules return structured results.	Only ledger, check outcomes, and notice delivery status; no parallel free-text Level A log; no new Level A kinds.
-EX-R85	Workbench Level B recording on.	B-door on five named doors; B-refuse with reason_kind; B-changed for named mutations; B-cross on deliver.
-EX-R86	Level B recording on; private helper inside folder runs.	No Level B line required for that private helper.
+EX-R41	A refuse or pass from run_write_checks.	Nothing is saved in write_checks; refuse reasons come from fixed tables only.
+EX-R42	A write that would fail both shape and author.	Order shape then parts then writer then tip then idempotency then person then state then base; first refuse wins; later checks do not run.
+EX-R45	(a) conversation manager + completed (b) situation worker + completed (c) a link write (d) erasure carry-out.	(a) author check passes (b) refuses author_not_allowed (c) refused as a situation write (d) refused.
+EX-R46	(a) completed with no outcome (b) work_item with the other situation and request.	(a) refuses parts_missing (b) parts check passes.
+EX-R47	(a) blocked tip, worker proposes completed (b) running tip, manager proposes completed.	(a) refuses state_move_not_allowed (b) allowed.
+EX-R48	Tip newest 6; (a) built_on 5 with a new key (b) built_on 99.	(a) refuses built_on_old_version and tip stays 6 (b) refuses base_version_missing; nothing saved.
+EX-R49	Tip 7; a new intent with a new key built on 6.	Not treated as already saved; base refuses built_on_old_version.
+EX-R81	A write with the required fields; (a) moves state (b) does not (c) carries causer_person_id; a body missing caused_by.	Required fields present including caused_by; no shop id; (a) where_the_work_stands_after present (b) may be omitted; (c) and a missing caused_by refuse shape_wrong; the version row records the shape number sent.
+EX-R82	Current shape 3 previous 2; old code understands at most 2; a body with every Write request field.	3 and 2 are accepted and the version row records the number sent; a body with causer_person_id refuses shape_wrong at both; old code refuses 3 with shape_wrong or unknown_shape_version.
+EX-R83	The Spec names create doors.	Every value goes through its create door; no raw constructor bypass.
+EX-R84	Version 4 exists; a new save lands.	The named fields are present; 5 > 4; version 4 is never UPDATEd.
+EX-R85	Pending row (S1, 6, worker, K) exists; another is inserted.	At most one row for that four-tuple.
+EX-R86	Any refuse or fault.	ok false, outcome refused or fault, reason_kind from the locked set; detail does not replace reason_kind.
+EX-R22	A pending-row insert fails mid-transaction.	Rolled back: no version, wait change or pending row; on success begin then append then waits then pending then commit.
+EX-R53	A checked write with a wait add; run_situation_save commits.	Version, wait change and pending rows land together in order begin then append then waits then pending then commit; a mid-transaction failure rolls back all.
+EX-R54	(a) Crash before commit (b) crash after commit.	(a) Tip unchanged, nothing new (b) version and pending rows still exist for retry.
+EX-R55	Tip 3 holds address 12 MG Road; a correction saves version 4.	Version 4 holds the new payload; version 3 still reads 12 MG Road; no UPDATE of an older row.
+EX-R58	A worker save with a wait add, a number and a link made by the tool.	One pending table holds the worker conclusion hearers, the person-file row, the number row, the created row and the link row; the writer has no acting-hearer row; no second table.
+EX-R59	A checked write on the save path.	It does not deliver, write store copies, call AI, write notices outside the transaction, or invoke hearers.
+EX-R21	Version 7 of s-50 belonging to Meera.	Exactly one person file holds it: Meera’s; no other file holds a copy.
+EX-R61	Version 8 committed; Meera is its person; 8830 first recorded; a link made.	Meera’s file holds 8; the register holds 8830 to s-50 and the created row and link row; then save-done; then toward delivery.
+EX-R62	Owed writes landed; a hearer row is still undelivered.	The writer gets save-done; delivery may still run.
+EX-R66	An owed row already applied.	It is applied again: no-op; the store holds one row.
+EX-R67	Send needs Meera’s file to hold version 9; it holds 8.	Told-before-send writes the file to 9 first; the message goes only after.
+EX-R68	After commit, freshness runs.	It waits for no business queue or index, merges no duplicates, and uses no one distributed transaction.
+EX-R69	Two situations record 8830 in the same second.	Both saves finish; the register lists both under 8830.
+EX-R33	A valid write; the writer calls accept_situation_write.	The chain runs checks then save then freshness then start of delivery; no other write door exists.
+EX-R87	A valid write; required writes landed; accept_situation_write completes.	ok true with outcome situation_write_save_done and version_number; the public doors match the In/Out table.
+EX-R1	A running registrar for Bloom; each of the four store classes writes a row through its own door; the registrar restarts.	Each row reads back from its own object, and no object reads another’s row; no D1 and no central store is used; the registrar is the only writer.
+EX-R6	Bloom’s and Bob’s doors with their own settings; a message forges a shop name; Bob’s id is sent with Bloom’s settings.	The shop comes only from the settings; the forged field refuses shape_wrong; Bob’s object refuses Bloom’s settings with object_name_is_not_this_shops; Bloom’s data reads unchanged.
+EX-R7	Register row for number 8830.	It is read: the row has no shop column; the business is the object that holds it.
+EX-R28	An object with saved tables wakes for a request.	It checks its own tables first; a request needing an unreadable table gets a typed failure, not a wrong answer.
+EX-R29	Person file holds version 7 for s-50; a write of version 6 arrives late.	The file still holds 7.
+EX-R30	The four data-holding classes.	Each created object goes through its class’s named create door; a raw name is refused id_shape_wrong; a class that holds no data has no create rule.
+EX-R35	Object bloom:s-42; a message names bloom:s-99 or bob:s-42.	Refuse object_name_is_not_this_shops or id_shape_wrong; nothing saved or read.
+EX-R37	Saved s-50 with versions, waits, a person file and a register number.	Each read door answers; when a store is down, a typed cannot-read, never an empty list.
+EX-R38	A save in progress.	A read at the same time shows the state before or after, never half.
+EX-R39	An unknown address; then the same address bound to Meera; then a lookup that is down.	Unknown answers no person; one bind makes Meera the owner once and a second bind with Kabir answers Meera; a down lookup answers a typed cannot read, never unknown.
+EX-R63	Meera’s file holds 7 for s-50.	Version 6 arrives late: the file still holds 7.
+EX-R84b	A situation with two saved versions, a wait and a stored belongs_to_person_id; the registrar is stopped and started again with the same saved state.	The newest version, its state, its waits and the stored person id read back from the situation’s own object; undelivered notice rows across a restart belong to piece 6.3.
+EX-R97	A store door and a hearer door, each settling only after a delay.	Each is called: the caller has not continued before the delay ends; the late answer is not treated as failed.

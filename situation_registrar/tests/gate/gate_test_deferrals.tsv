@@ -1,8 +1,78 @@
 # Tab-separated: test_id	deferred_until_piece	reason
-# Not audited by registrar structure/manifest checks — tracking only until manifest-ready.
-EX-R71	open_item	OI2 retry backoff numbers — never invent Then.
+# Every Spec Exact id is either in gate_test_manifest.tsv or here; never both.
+# Deferral is not a pass: the gate test that proves the row is written before it is marked ready.
+EX-R2	deferred_until_piece_6.2	The person check on belongs_to_person_id is piece 6.2’s.
+EX-R3	deferred_until_piece_6.2	Continues-in close, pass-on and reopen are piece 6.2’s.
+EX-R3b	deferred_until_piece_6.2	The reopen half is piece 6.2’s.
+EX-R4	deferred_until_piece_6.2	Reading a person’s own situations from their file is piece 6.2’s.
+EX-R5	deferred_until_piece_6.2	The team and unassigned accept path is piece 6.2’s.
+EX-R8	deferred_until_piece_6.2	The register link door is piece 6.2’s.
+EX-R9	deferred_until_piece_6.2	Link reasons and removal are piece 6.2’s.
+EX-R10	deferred_until_piece_6.2	Link removal as a marked row is piece 6.2’s.
+EX-R11	deferred_until_piece_6.2	Marking a number row wrong is piece 6.2’s.
+EX-R12	deferred_until_piece_6.2	Number source and linking rules are piece 6.2’s.
+EX-R12b	deferred_until_piece_6.2	Raising an existing number row’s source is piece 6.2’s.
+EX-R13	deferred_until_piece_6.2	The look rule is piece 6.2’s.
+EX-R14	deferred_until_piece_6.2	Only intake saves arrivals and only a worker ends its own waits: piece 6.2.
+EX-R15	deferred_until_piece_6.2	The three news paths are piece 6.2’s.
+EX-R16	deferred_until_piece_6.3	The send budget is piece 6.3’s.
+EX-R17	deferred_until_piece_6.3	Withdrawn and return arrivals are piece 6.3’s.
+EX-R18	deferred_until_piece_6.2	Approval and handoff opening is piece 6.2’s.
+EX-R19	deferred_until_piece_6.2	The opened-for id and its repeats are piece 6.2’s.
+EX-R20	deferred_until_piece_6.2	The open-problem count is piece 6.2’s.
+EX-R23	deferred_until_piece_6.3	Second delivery changing nothing is piece 6.3’s.
+EX-R24	deferred_until_piece_6.2	Answered-from-holds hearers are piece 6.2’s.
+EX-R25	deferred_until_piece_6.2	The no-merit and no-AI rule has a running test but its Exact is piece 6.2’s.
+EX-R26	deferred_until_piece_6.2	The update loop belongs to the conversation manager: piece 6.2.
+EX-R27	deferred_until_piece_6.2	The one clock on the saved version is piece 6.2’s.
+EX-R31	deferred_until_piece_6.4	The import and top-folder check is piece 6.4’s.
+EX-R32	deferred_until_piece_6.4	The rejected top maps as a mechanism check are piece 6.4’s.
+EX-R34	deferred_until_piece_6.2	The settings author and caller time are piece 6.2’s.
+EX-R36	deferred_until_piece_6.5	Broken JSON and a null body at the route: the route refusal is tested with the full failure kinds in 6.5; the create door refuses a non-object with rule R36 today.
+EX-R40	deferred_until_piece_6.3	Exact truth over a lagging business-wide copy is piece 6.3’s.
+EX-R43	deferred_until_piece_6.2	Finished-key success and unfinished-key hand-off are piece 6.2’s flow.
+EX-R44	deferred_until_piece_6.2	Same key with different content: no gate test proves it yet; it belongs to the write checks 6.2 rewrites.
+EX-R50	deferred_until_piece_6.2	Wait refusals: no gate test proves them yet; the wait writer is piece 6.2’s.
+EX-R51	deferred_until_piece_6.2	Only the conversation manager writes version 1: no gate test proves it yet; 6.2 owns the first-version rules.
+EX-R52	deferred_until_piece_6.2	The person a situation belongs to is piece 6.2’s.
+EX-R56	deferred_until_piece_6.2	A cancelled wait keeping its description and due time: the current cancel overwrites the description, so 6.2 rewrites it.
+EX-R57	deferred_until_piece_6.2	A declared wait saved with its version: no gate test proves it yet; 6.2 owns the wait writer.
+EX-R60	deferred_until_piece_6.2	Owed rows retried until they land is piece 6.2’s.
+EX-R64	deferred_until_piece_6.2	Same-key retry finishing missing writes first needs 6.2’s saved-not-finished flow.
+EX-R65	deferred_until_piece_6.2	The saved-not-finished answer is piece 6.2’s; today the answer is store_unavailable, so this row is not proved.
+EX-R70	deferred_until_piece_6.5	The register-versus-situations consistency check is piece 6.5’s.
+EX-R71	deferred_until_piece_6.3	The drain Exact is piece 6.3’s.
+EX-R71b	deferred_until_piece_6.3	The 10-second delivery limit is piece 6.3’s.
+EX-R72	deferred_until_piece_6.3	Retry without rollback is piece 6.3’s.
+EX-R73	deferred_until_piece_6.3	The real alarm is piece 6.3’s.
+EX-R74	deferred_until_piece_6.3	Re-arming from the stored time is piece 6.3’s.
+EX-R75	deferred_until_piece_6.3	No useless alarm is piece 6.3’s.
+EX-R76	deferred_until_piece_6.3	The writer not waiting for hearers is piece 6.3’s.
+EX-R77	deferred_until_piece_6.3	Late hearer answers are piece 6.3’s.
+EX-R78	deferred_until_piece_6.3	Delivering only the row’s hearer is piece 6.3’s.
+EX-R79	deferred_until_piece_6.3	Only this folder marks delivered is piece 6.3’s.
+EX-R80	deferred_until_piece_6.3	The attempt count and retry gap are piece 6.3’s.
+EX-R80b	deferred_until_piece_6.3	The retry gap numbers are piece 6.3’s.
+EX-R88	deferred_until_piece_6.5	The full enum is OI3; its refusal half is tested with the other failures in 6.5.
+EX-R89	deferred_until_piece_6.4	Level A read back after a restart is piece 6.4’s.
+EX-R90	deferred_until_piece_6.4	Level B stage rules are piece 6.4’s.
+EX-R90b	deferred_until_piece_6.4	The stage fallback is piece 6.4’s.
+EX-R91	deferred_until_piece_6.4	The two stop switches are piece 6.4’s.
+EX-R92	deferred_until_piece_6.4	Throw roles and the second person are piece 6.4’s.
+EX-R93	deferred_until_piece_6.4	The switch read at save and delivery start is piece 6.4’s.
+EX-R94	deferred_until_piece_6.4	Paused delivery is piece 6.4’s.
+EX-R95	deferred_until_piece_6.5	Holding arrivals while writes stop is piece 6.5’s.
+EX-R96	deferred_until_piece_6.5	No test switch in product code is piece 6.5’s.
+EX-R98	deferred_until_piece_6.5	Pending rows listed only while undelivered is piece 6.5’s.
+EX-R99	deferred_until_piece_6.5	Marks valued only exactly true is piece 6.5’s.
+EX-R100	deferred_until_piece_6.5	A stored version is a deep copy is piece 6.5’s.
+EX-R101	6.1 phase 2 (shared wrangler.toml)	The shared situation_registrar/wrangler.toml is not changed yet, so the four classes are not declared under new_sqlite_classes and the old class still sits under new_classes. The row is written and its check runs today; it becomes ready when phase 2 changes the toml.
 EX-R80_full_enum	open_item	OI3 full change_kind enum / partner map freeze — never invent Then. Partitioning examples ship via EX-R46/EX-R47.
 OI2	open_item	Retry backoff numbers — never invent Then.
 OI3	open_item	Full change_kind enum / partner map cells — never invent Then.
 OI4	open_item	Deeper optional-hearer Exact families — never invent Then.
 OI5	open_item	Refusal display strings — never invent Then; reason_kind remains contract.
+EX-R21b	deferred_until_piece_6.2	The unassigned accept and its person-file copy are piece 6.2’s.
+EX-R46b	deferred_until_piece_6.2	The opened-for refusals are piece 6.2’s.
+EX-R6b	6.1 phase 2 (shared entry)	The object half runs now (a caller’s Bob header is refused and nothing is saved); the entry half needs the shared registrar_watched_worker_entry.ts that overwrites the caller’s header, which phase 2 changes.
+EX-R103	6.1 phase 2 (shared entry)	The object half runs now (no settings header refuses R103 and saves nothing); the entry half that always writes the header needs the shared registrar_watched_worker_entry.ts, which phase 2 changes.
