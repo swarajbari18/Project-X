@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "gate": "npm run typecheck && npx tsx scripts/run_registrar_structure_and_manifest_checks.ts && npx tsx scripts/run_piece_5_packaging_layout_checks.ts && vitest run --config vitest.config.ts && npx tsx scripts/run_registrar_gate_flip_checks.ts",
     "story": "vitest run --config vitest.stories.config.ts",
-    "dev:watched-consumer": "wrangler dev --config wrangler.toml"
+    "registrar-on-laptop": "wrangler dev .workbench-instrumented/registrar_watched_worker_entry.ts --config wrangler.toml"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.8.71",
