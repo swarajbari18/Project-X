@@ -299,17 +299,25 @@ export function read_tier_1_lines_after_display_number_from_the_new_form(
   }
 
   /* DL39: the count is of the whole run, so it reads the whole table by each program's own
-     numbers, never the slice after N and never the inside of one call (RS4). Numbers run
-     1, 2, 3… per program with no gaps among the lines made, so the highest number minus how
-     many lines are stored is how many were not saved. */
+     numbers, never the slice after N and never the inside of one call (RS4). A program that
+     stays alive numbers its next run after the last number of the earlier run, so the run's
+     baseline is its own lowest stored number: the gaps are the numbers missing inside that
+     range (highest − lowest + 1 − how many are stored), never the earlier run's numbers. */
   const how_many_lines_of_the_run_were_not_saved = sql
     .exec(
-      `SELECT program, MAX(number) AS highest_number, COUNT(*) AS stored_line_count FROM lines GROUP BY program`,
+      `SELECT program, MAX(number) AS highest_number, MIN(number) AS lowest_number, COUNT(*) AS stored_line_count FROM lines GROUP BY program`,
     )
     .toArray()
     .reduce(
       (missing, row) =>
-        missing + (Number(row.highest_number ?? 0) - Number(row.stored_line_count ?? 0)),
+        missing +
+        Math.max(
+          0,
+          Number(row.highest_number ?? 0) -
+            Number(row.lowest_number ?? 0) +
+            1 -
+            Number(row.stored_line_count ?? 0),
+        ),
       0,
     );
 
