@@ -83,6 +83,9 @@ function remove_the_copy_entry_file(): void {
 
 if (!whether_the_copy_is_made()) {
   remove_the_copy_entry_file();
+  if (wranglerCommand === "deploy" && process.env.WORKBENCH_STAGE === "beta") {
+    fail("a beta deploy is refused; the copy is never deployed to beta");
+  }
   console.error("workbench compile pipeline: skipped (this deploy is made from the originals)");
   process.exit(0);
 }
@@ -218,3 +221,10 @@ const files_held = count_typescript_files_under(outputRoot);
 console.error(
   `workbench compile pipeline: ${path.basename(outputRoot)}/ holds ${files_held} file(s), ${transformed.size} instrumented, ${files_held - transformed.size} copied as written, ${places.length} place(s)`,
 );
+
+// DL31: a deploy that is not a simulation deploy is made from the originals, so the copy's
+// entry file is removed whatever path the build took, and the copy can never be deployed by
+// mistake.
+if (wranglerCommand === "deploy" && process.env.WORKBENCH_STAGE !== "simulation") {
+  remove_the_copy_entry_file();
+}

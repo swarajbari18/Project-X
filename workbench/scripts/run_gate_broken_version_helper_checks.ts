@@ -140,7 +140,7 @@ const cases: HelperCheckCase[] = [
     helper_case: "the_row_passes_without_the_broken_version",
     broken_version: {
       file: "dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts",
-      text: "remove_the_copy_entry_file();",
+      text: "process.exit(0);",
       by: "0;",
       piece: "statement",
     },
@@ -252,7 +252,7 @@ const cases: HelperCheckCase[] = [
     helper_case: "the_row_passes_without_the_broken_version",
     broken_version: {
       file: "dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts",
-      text: "remove_the_copy_entry_file();",
+      text: "process.exit(0);",
       by: "0;",
       piece: "statement",
     },
