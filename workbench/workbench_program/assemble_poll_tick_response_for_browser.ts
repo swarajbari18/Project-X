@@ -14,9 +14,11 @@ import {
 } from "./expose_active_workbench_profile_to_page";
 import type { DevLogLineForLayout } from "./build_call_tree_layout_from_dev_log_lines";
 import { call_home_catalog_for_home_and_running_bar } from "./call_home_catalog_for_home_and_running_bar";
+import { fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service } from "./fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service";
 import { filter_dev_log_lines_for_whiteboard_view_depth } from "./filter_dev_log_lines_for_whiteboard_view_depth";
 import {
   parse_home_day_line_when_visible_from_poll_body,
+  use_laptop_time_zone_for_civil_day,
   type HomeDayLineWhenVisibleOnPoll,
 } from "./home_day_line_for_poll_and_home_screen";
 import { filter_home_rows_for_shown_calendar_day_and_row_filter } from "./filter_home_rows_for_shown_calendar_day_and_row_filter";
@@ -42,6 +44,14 @@ export type PollTickRequestBody = {
   };
   /** Screen §3 day line — Exact poll-table row still open in law; piece 8 repair lock. */
   home_day_line_when_visible?: HomeDayLineWhenVisibleOnPoll;
+  /** Keys of striped tabs the person closed this browser session; never offered again. */
+  ephemeral_watch_keys_closed_by_user_this_session?: string[];
+  /** The generation of the last answer the page applied; left out on the first poll. */
+  last_poll_generation_seen_for_scratch_discovery?: number;
+  /** The log service's start id from the last answer the page applied. */
+  last_dev_log_service_start_id_seen?: string;
+  /** The laptop's IANA time zone, so today and a kept run's day follow the laptop civil day. */
+  laptop_time_zone_for_civil_day?: string;
 };
 
 type ScreenSlices = ReturnType<typeof build_home_bar_run_and_compare_screen_payloads>;
@@ -58,6 +68,8 @@ export type PollTickResponseBody = {
     {
       new_dev_log_lines: Record<string, unknown>[];
       highest_display_line_number_in_batch?: number;
+      /** Lines that were cut and have not fully arrived, each as one row whose payload says so in plain words. Never part of `new_dev_log_lines`. */
+      lines_still_arriving?: Record<string, unknown>[];
     }
   >;
   bar_screen_slice?: ScreenSlices["bar_screen_slice"];
@@ -66,6 +78,12 @@ export type PollTickResponseBody = {
   run_map_layout_slice?: ScreenSlices["run_map_layout_slice"];
   compare_flip_screen_slice?: ScreenSlices["compare_flip_screen_slice"];
   profile_flags_slice?: WhiteboardProfileFlagsForPage;
+  /** Temporary run keys that are new to the page, without the ones it closed. */
+  new_ephemeral_watch_keys_to_open_tabs_for: string[];
+  /** The generation the page sends back on its next poll. */
+  poll_generation_for_scratch_discovery: number;
+  /** The log service's start id, sent back on the next poll. */
+  dev_log_service_start_id: string;
 };
 
 function payload_object(row: Record<string, unknown>): Record<string, unknown> | null {
@@ -121,6 +139,26 @@ export async function assemble_poll_tick_response_for_browser(
   const per_tab_new_watch_lines: PollTickResponseBody["per_tab_new_watch_lines"] = {};
   let run_store_ok = true;
   let dev_log_ok = true;
+  use_laptop_time_zone_for_civil_day(
+    typeof body.laptop_time_zone_for_civil_day === "string" ? body.laptop_time_zone_for_civil_day : undefined,
+  );
+
+  /* New temporary runs are asked about first, before anything works out whether the log service can
+     be reached: when it cannot, this is the answer that says so, and the page's own numbers go back
+     unchanged. */
+  const new_temporary_run_keys = await fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service(env, {
+    last_generation:
+      Number.isInteger(body.last_poll_generation_seen_for_scratch_discovery) && (body.last_poll_generation_seen_for_scratch_discovery as number) >= 0
+        ? body.last_poll_generation_seen_for_scratch_discovery
+        : undefined,
+    last_start_id: typeof body.last_dev_log_service_start_id_seen === "string" ? body.last_dev_log_service_start_id_seen : undefined,
+    keys_closed_by_the_person_this_session: Array.isArray(body.ephemeral_watch_keys_closed_by_user_this_session)
+      ? body.ephemeral_watch_keys_closed_by_user_this_session.map(String)
+      : [],
+  });
+  if (!new_temporary_run_keys.dev_log_service_reachable) {
+    dev_log_ok = false;
+  }
 
   for (const tab of body.open_watch_tabs ?? []) {
     const result = await read_tier_1_or_tier_2_watch_lines_for_page(env, tab);
@@ -134,6 +172,7 @@ export async function assemble_poll_tick_response_for_browser(
       per_tab_new_watch_lines[result.watch_key] = {
         new_dev_log_lines: result.new_dev_log_lines,
         highest_display_line_number_in_batch: result.highest_display_line_number_in_batch,
+        ...(result.lines_still_arriving.length > 0 ? { lines_still_arriving: result.lines_still_arriving } : {}),
       };
     }
   }
@@ -156,20 +195,41 @@ export async function assemble_poll_tick_response_for_browser(
   /* The whole record of one attempt: the map and tiny pictures need every line (DL11),
      not only the new lines the page's cursor asks for. View depth filters what is drawn (DL28). */
   const whole_lines_by_key: Record<string, DevLogLineForLayout[]> = {};
-  const read_whole_record = async (recording_key: string): Promise<DevLogLineForLayout[]> => {
+  /** Reads one whole record from display number 0: a kept run from the run store, a temporary run from its bucket. */
+  const read_whole_record = async (
+    recording_key: string,
+    which_watched_recording_tier: "tier_1" | "tier_2" = "tier_1",
+  ): Promise<DevLogLineForLayout[]> => {
     const known = whole_lines_by_key[recording_key];
     if (known) {
       return known;
     }
-    const full = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
-      which_watched_recording_tier: "tier_1",
-      recording_key_for_tier_1: recording_key,
-      display_line_number_after_which_to_read: 0,
-      client_known_logical_line_fragment_pairs: [],
-    });
+    const full = await read_tier_1_or_tier_2_watch_lines_for_page(
+      env,
+      which_watched_recording_tier === "tier_1"
+        ? {
+            which_watched_recording_tier,
+            recording_key_for_tier_1: recording_key,
+            display_line_number_after_which_to_read: 0,
+            client_known_logical_line_fragment_pairs: [],
+          }
+        : {
+            which_watched_recording_tier,
+            ephemeral_watch_key_for_tier_2: recording_key,
+            display_line_number_after_which_to_read: 0,
+            client_known_logical_line_fragment_pairs: [],
+          },
+    );
     if (!full.run_store_reachable) {
       run_store_ok = false;
     }
+    if (!full.dev_log_service_reachable) {
+      dev_log_ok = false;
+    }
+    /* A line that was cut and has not fully arrived is not a step yet: the map and the strip read only
+       whole lines, so a half-arrived "came out" never ends a call and a half-arrived "changed" never
+       draws a blank change. The words that it is still arriving travel in the tab's own answer
+       (`lines_still_arriving`), and the line joins the map on the tick after its last piece is stored. */
     const all_lines = rows_as_layout_lines(full.new_dev_log_lines);
     if (
       still_running.has(recording_key) &&
@@ -182,13 +242,45 @@ export async function assemble_poll_tick_response_for_browser(
     return lines;
   };
 
-  const first_tier_1 = (body.open_watch_tabs ?? []).find(
-    (tab) => tab.which_watched_recording_tier === "tier_1",
-  );
-  const active_key = first_tier_1?.recording_key_for_tier_1;
-  let active_run: { recording_key: string; lines: DevLogLineForLayout[] } | undefined;
-  if (active_key && body.which_screen_is_visible === "run_tab") {
-    active_run = { recording_key: active_key, lines: await read_whole_record(active_key) };
+  /* The page sends the tab being looked at first, whatever its tier, and the program draws the first tab it is sent. */
+  const tab_being_looked_at = (body.open_watch_tabs ?? [])[0];
+  const active_key = tab_being_looked_at
+    ? tab_being_looked_at.which_watched_recording_tier === "tier_1"
+      ? tab_being_looked_at.recording_key_for_tier_1
+      : tab_being_looked_at.ephemeral_watch_key_for_tier_2
+    : undefined;
+  let active_run:
+    | {
+        recording_key: string;
+        which_watched_recording_tier: "tier_1" | "tier_2";
+        lines: DevLogLineForLayout[];
+        whether_temporary_run_lines_are_gone?: boolean;
+      }
+    | undefined;
+  if (tab_being_looked_at && active_key && body.which_screen_is_visible === "run_tab") {
+    const lines = await read_whole_record(active_key, tab_being_looked_at.which_watched_recording_tier);
+    let whether_temporary_run_lines_are_gone = false;
+    if (tab_being_looked_at.which_watched_recording_tier === "tier_2") {
+      const whole_from_zero = await read_tier_1_or_tier_2_watch_lines_for_page(env, {
+        which_watched_recording_tier: "tier_2",
+        ephemeral_watch_key_for_tier_2: active_key,
+        display_line_number_after_which_to_read: 0,
+        client_known_logical_line_fragment_pairs: [],
+      });
+      if (!whole_from_zero.dev_log_service_reachable) {
+        dev_log_ok = false;
+      }
+      whether_temporary_run_lines_are_gone =
+        whole_from_zero.dev_log_service_reachable &&
+        whole_from_zero.new_dev_log_lines.length === 0 &&
+        whole_from_zero.lines_still_arriving.length === 0;
+    }
+    active_run = {
+      recording_key: active_key,
+      which_watched_recording_tier: tab_being_looked_at.which_watched_recording_tier,
+      lines,
+      ...(whether_temporary_run_lines_are_gone ? { whether_temporary_run_lines_are_gone: true } : {}),
+    };
   }
 
   let compare:
@@ -262,10 +354,19 @@ export async function assemble_poll_tick_response_for_browser(
     compare,
   });
 
-  const reachability_message =
-    !run_store_ok || !dev_log_ok
-      ? "The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran."
-      : undefined;
+  /* Each unreachable store names itself. Only the log service down says the log service
+     cannot be reached. Only the place runs are kept down says that. Both down names both. */
+  let reachability_message: string | undefined;
+  if (!dev_log_ok && run_store_ok) {
+    reachability_message =
+      "The log service cannot be reached, so this screen may be missing temporary runs. It is not saying that nothing ran.";
+  } else if (!run_store_ok && dev_log_ok) {
+    reachability_message =
+      "The workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
+  } else if (!run_store_ok && !dev_log_ok) {
+    reachability_message =
+      "The log service cannot be reached, and the workbench could not reach where runs are kept, so this screen may be missing runs. It is not saying that nothing ran.";
+  }
 
   return {
     poll_server_response_version: 1,
@@ -281,5 +382,8 @@ export async function assemble_poll_tick_response_for_browser(
     run_map_layout_slice: screens.run_map_layout_slice,
     compare_flip_screen_slice: screens.compare_flip_screen_slice,
     profile_flags_slice: options?.include_profile_flags ? profile : undefined,
+    new_ephemeral_watch_keys_to_open_tabs_for: new_temporary_run_keys.new_ephemeral_watch_keys_to_open_tabs_for,
+    poll_generation_for_scratch_discovery: new_temporary_run_keys.poll_generation_for_scratch_discovery,
+    dev_log_service_start_id: new_temporary_run_keys.dev_log_service_start_id,
   };
 }
