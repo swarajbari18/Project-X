@@ -336,35 +336,37 @@ Top-level folders under the Situation Registrar component. The four path folders
 
 ## Module specification — `save_path_freshness/`
 
-**Folder Given.** `situation_save` has committed: version N+1, wait rows, and pending notice rows exist on the situation store. Person file and business register are separate Durable Objects. They cannot share one transaction with the situation store. <!-- SPF-GIVEN; decision 45 -->
+**Folder Given.** `situation_save` has committed: version N+1, wait rows, and pending rows exist on the situation store. The four stores are separate Durable Objects. They cannot share one transaction with the situation store.
 
-**Problem this folder prevents.** Meera’s second message one second later must find the situation her first message started (causer person file fresh). When this version first records an order or incident number for this situation, this situation’s id is listed under that number in the register before this save counts as done. Two situations may correctly share one number. Remolding this to “wait for a business-wide queue or index” is forbidden. Lag-and-merge of duplicates is forbidden. Merging speakers or situations because they share a number is not this folder’s job.
+**Problem this folder prevents.** Meera’s second message one second later must find the situation her first message started (her person file is fresh). When this version first records an order or incident number for this situation, this situation’s id is listed under that number in the register before this save counts as done. Two situations may correctly share one number. Remolding this to “wait for a business-wide queue or index” is forbidden. Lag-and-merge of duplicates is forbidden.
 
-**Scope.** Meeting points on this save path only: causer person file before work ends; new number into the register before the save counts as done. Told-before-send reuses the person-file write on the send path. Other people on the situation catch up by notice in `notice_delivery/`. Full register-and-people module law is out of scope. Business index and meaning vectors stay “a moment later.”
+**Scope.** Meeting points on this save path only: the situation’s person file before save-done; the created row; the number rows; the link rows made by this save. An unassigned situation has no person-file copy: its created row carries its team and the unassigned mark. Told-before-send reuses the person-file write on the send path. Full address and person-join law is out of scope.
 
-**Mechanism.** After the situation commit, this folder performs the cross-object writes named by pending freshness destinations (causer person file; register when required). Pending rows already saved with the version drive retry if a write fails or the process crashes; `notice_delivery` may also drain leftover freshness rows. “Save done” for the writer waits until required freshness writes have landed; it does not wait for acting-hearer delivery to finish.
+**Mechanism.** After the situation commit, this folder performs the cross-object writes named by pending rows. Pending rows already saved with the version drive retry if a write fails or the process crashes; `notice_delivery` may also drain leftover rows. “Save done” for the writer waits until required writes have landed; it does not wait for acting-hearer delivery to finish.
 
-**Functions to other Durable Objects.** Person file and register are Durable Object classes (each owns its SQLite). This folder’s steps are plain functions that write through those doors. No freshness class caches “last person” across requests beyond pending rows.
+**Functions to other Durable Objects.** Person file, address entry, and register are Durable Object classes (each owns its SQLite). This folder’s steps are plain functions that write through those doors. Each copy keeps the highest version it has seen.
 
-**Rejected.** Wait for business-wide queue/index. Lag and merge duplicates. One distributed transaction across situation + person file + register. Designing the full register-and-people Spec here. Calling AI. Delivering worker/memory hearer notices here (that is `notice_delivery/`).
+**Rejected.** Wait for business-wide queue/index. Lag and merge duplicates. One distributed transaction across situation + person file + register. Designing the full person-join Spec here. Calling AI. Delivering worker/memory hearer notices here (that is `notice_delivery/`).
 
-**Patterns (product check).** Fresh for the asker (causer / told-before-send / new number). Pending row + retry across objects. Repository doors on person file and register.
+**Patterns (product check).** Fresh for the asker (person file / told-before-send / new number). Pending row + retry across objects. Repository doors on person file, address entry, and register. Highest version wins.
 
-**Who may call whom.** Registrar write path calls `run_save_path_freshness` after situation commit. Send path may call `write_version_into_person_file` for told-before-send. Only these functions perform these meeting-point writes. They do not open situation version tables for append (that was `situation_save/`).
+**Who may call whom.** Registrar write path calls `run_save_path_freshness` after situation commit. Send path may call `write_version_into_person_file` for told-before-send. Only these functions perform these meeting-point writes. They do not open situation version tables for append.
 
-**Security (six questions).** Branches: isolation, application security (only after checked save), data privacy (person-scoped file), hardening. Actors: same business binding; causer person id and numbers from the checked write. Cross-shop: must not write Bloom’s version into Bob’s person file or register. AI-as-attacker: no AI here. Kill switch: stop the write path before freshness, or pause these writers. New reach: only existing Tend person-file and register objects.
+**Security (six questions).** Branches: isolation, application security (only after checked save), data privacy (person-scoped file), hardening. Actors: same business binding; person id and numbers from the checked write. Cross-shop: must not write Bloom’s version into Bob’s person file or register. AI-as-attacker: no AI here. Kill switch: stop the write path before freshness, or pause these writers. New reach: only existing Tend store objects.
 
 **Compliance.** Supports “person sees what they did”; register supports find-by-number without full scan. Erasure of person file / register is not invented here.
 
-**Negative preparation.** Causer write succeeds and register fails → retry register; save not done until the number lands when required. Crash after situation commit → pending rows remain; retry. Second application of the same freshness notice → no-op if already applied. Must not wait on business index or meaning vectors.
+**Negative preparation.** Person file succeeds and register fails → the number row stays owed; save is not done until it lands. Crash after situation commit → pending rows remain; retry. Second application of the same row → no-op if already applied. Late version 6 after 7 → 7 stays. Must not wait on business index or meaning vectors.
 
 ### Files
 
 | File | Product job |
 |---|---|
-| `run_save_path_freshness` | After situation commit: causer person-file write; register write if first-time number; block save-done until required writes land |
-| `write_version_into_person_file` | Write this version into one person’s file (causer on save path; told-before-send on send path) |
+| `run_save_path_freshness` | After situation commit: finish owed writes; answer save-done only when they land |
+| `write_version_into_person_file` | Write this version into the situation’s person file (save path; told-before-send on send path) |
 | `write_new_number_into_register` | When this version first records a number, write the register row before save counts as done |
+| `write_created_row_into_register` | Write the created Situation or Person row before save counts as done |
+| `write_link_rows_into_register` | Write the links made during this save, one row per pair and reason |
 
 ### Module specification per file
 
@@ -374,7 +376,7 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | One door for save-path freshness after situation commit. |
 | Shape | Plain function. |
-| Calls | `write_version_into_person_file` for the causer; `write_new_number_into_register` when the version first records a number; then allow save-done; then continue toward `notice_delivery`. |
+| Calls | Load this version’s pending rows → write the person file → write the register rows (created, numbers, links) → mark each landed → if all landed, allow save-done; otherwise answer saved-not-finished and arm the wake → then continue toward `notice_delivery`. |
 | On failure | Retry from pending rows until required writes land; do not report save-done while they are missing. |
 | Does not | Append situation versions; deliver worker/memory notices; wait on business index; call AI. |
 
@@ -382,10 +384,10 @@ Top-level folders under the Situation Registrar component. The four path folders
 
 | Topic | Rule |
 |---|---|
-| Product job | Put this version into one person’s file so their next question or a told-before-send check can see it. |
+| Product job | Put this version into the person’s file so their next question or a told-before-send check can see it. |
 | Shape | Plain function; writes through the person-file Durable Object door. |
-| Algorithm | Update that person’s copy of situations / taken-in version for this situation; second write of the same version is harmless. |
-| Does not | Write every watcher of the situation on the save path (others by notice); open register tables. |
+| Algorithm | Write the copy row for this situation: version held, kind, status, last movement, numbers, waits, questions asked of this person, current understanding, closed or open. The current understanding in the copy is the situation’s stored current understanding. When an unassigned situation is first accepted, the accept version writes a copy carrying the situation’s current understanding. The copy keeps the highest version it has seen; an older version arriving late changes nothing. Second write of the same version is harmless. |
+| Does not | Write any other person’s file; open register tables. |
 | On failure | Leave pending; runner retries. |
 
 **`write_new_number_into_register`**
@@ -394,9 +396,28 @@ Top-level folders under the Situation Registrar component. The four path folders
 |---|---|
 | Product job | List this situation under each order or incident number this version first records for it, before this save counts as done. |
 | Shape | Plain function; writes through the business-register Durable Object door. |
-| Algorithm | For each entry in `numbers_first_recorded` on the checked write: ensure this situation’s id is listed under that number in the register before save counts as done — create the number’s bucket if needed; if the number already lists other situations, **append** this situation’s id. If this situation is already listed under that number from an earlier version, do not block. “Do not block” never means skip appending when this version first records the number for this situation. |
-| Does not | Own full register module APIs; update business index; decide who may be told about the number; merge situations or person ids. |
+| Algorithm | For each entry in `numbers_first_recorded`: ensure this situation’s row under that number exists with the number’s source; create the number’s bucket if needed; if the number already lists other situations, **append** this situation. If this situation is already listed under that number from an earlier version, do not block. “Do not block” never means skip appending when this version first records the number for this situation. When a number row exists with a weaker source and this save carries a better one, raise the row’s source and tell memory and knowledge; add no version and wake nobody. Record the raise on the row (by whom, when). Write no pending hearer row for it and invoke no hearer. |
+| Does not | Own full register APIs; update business index; hold back a better source; decide who may be told about the number; merge situations or person ids. |
 | On failure | Leave pending; runner retries; save not done while a required first-time number write is missing. |
+
+**`write_created_row_into_register`**
+
+| Topic | Rule |
+|---|---|
+| Product job | Record a newly created situation or person in the register’s created list before the creating save counts as done. |
+| Shape | Plain function through the register door. |
+| Algorithm | One row per object: kind, id, created time. An unassigned situation’s row carries its team and the unassigned mark. A second write is harmless. |
+| On failure | Leave pending; retry. |
+
+**`write_link_rows_into_register`**
+
+| Topic | Rule |
+|---|---|
+| Product job | Write the links made during this save (a tool call opening a situation, a handoff, an approval) with the save. |
+| Shape | Plain function through the register door. |
+| Algorithm | One row per pair and reason: both situations, reason, signal, who made it, when. A second write of the same pair and reason is harmless. |
+| Does not | Wake an acting part; change either situation’s versions. |
+| On failure | Leave pending; retry. |
 
 ---
 
