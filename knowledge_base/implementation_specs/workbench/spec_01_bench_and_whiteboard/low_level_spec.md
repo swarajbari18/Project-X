@@ -282,7 +282,93 @@ Vitest with Cloudflare's Workers integration runs tests. Vitest depends on the V
 | DL42 | Every entry the platform can call is watched: `fetch`, `alarm`, queue and scheduled entries, and public methods called from another program. Work that no story started opens a tier 2 run where the profile allows it. An alarm that a story set, and that rings after that story has ended, gets its own kept run, joined to that story. The finished attempt never changes. | Gate |
 | DL43 | Lines are sent while the work is still running: at most 500 ms after the first moment the code waits. The final send still happens at the end. | Gate |
 
-**Instrumentation feasibility (plan 1 scope).** The workbench runs inside Cloudflare Worker isolates (single-threaded, no OS multiprocessing). Instrumentation can observe TypeScript/JavaScript syntax in watched `.ts` files: functions, classes, async, generators, branches, loops, throws, and assignments. It cannot attach interface names at runtime (types are erased), cannot log every microtask in the event loop with line fidelity, and cannot instrument beta or production bundles (DL8). Batching (DL5), row splitting (DL15), and caps (DL29) keep deep runs within isolate limits. Cloudflare chooses isolate placement; product code must not assume one isolate per concurrent HTTP call. On Workers Free, CPU time per request is tight; plan 1 proves on the laptop and simulation, not at Registrar-scale load on Free tier.
+**Secret names and values (DL30).**
+
+`known_secret_field_names_for_redaction` is the same list in both profiles: password, passwd, passphrase, secret, client_secret, token, access_token, refresh_token, id_token, auth_token, bearer_token, api_key, apikey, api_token, x_api_key, access_key, access_key_id, secret_key, private_key, signing_key, encryption_key, master_key, session_key, payment_key, authorization, proxy_authorization, cookie, set_cookie, session, session_id, credential, credentials, card_number, cvc, cvv, pin, otp, mfa_code, webhook_secret. A field name is a secret name when its lowercased text, with `-` read as `_`, equals a listed name or ends with `_` followed by a listed name. A name the program lists in `names_that_are_not_secrets` is not a secret name, by exact match only. A harmless value may be hidden.
+
+While a recording opens, the runtime collects the program's own secret values and keeps them in memory for that recording only; they never enter a line, the door value or a store. The set holds every own string of `env` at least 8 characters long, every own string one level deep in a plain-object value of `env`, and every value this recording hides by field name or by key shape, whatever its length. Before a text is stored it is compared, as a substring, with each value in four forms: the value itself, `encodeURIComponent(value)`, standard base64 of its UTF-8 bytes, and base64url of the same bytes without the trailing `=`. A match is hidden as `[hidden: looks like a key]`.
+
+`situation_registrar/workbench.toml` lists `names_that_are_not_secrets = ["token"]`. The `token` at `situation_registrar/shapes/pending_notice_uniqueness_contract.ts` is a lookup key made of a row's own ids joined by NUL characters, not a secret, so a line that names it shows its value.
+
+**Table 1.2 — line fields**
+
+| Field | Holds |
+|---|---|
+| `program` | `""` for the program that opened the run; otherwise its call-id prefix, such as `7.2-`, which carries the start id of the watched program's isolate (UUID version 7, made when the isolate starts) |
+| `number` | 1, 2, 3… for each program, with no gaps among the numbers made. A saved run can have gaps where a delivery was lost; DL39 counts them |
+| `moment` | The kind |
+| `place` | A number in the place table of its build; 0 for machinery |
+| `call`, `called_by` | Call ids. `called_by` only on a line that opens a call |
+| `position` | DL11 |
+| `time` | Milliseconds since 1970, real clock |
+| `data` | The fields of table 1.4. A stored value is `{"$stored_value": 7}`; its text is in `line_values` |
+
+**Program prefixes carry a start id.** Each program's call-id prefix carries the start id of its isolate: a UUID version 7 made when the watched program's isolate starts. A restarted isolate makes a new start id, so a restart mid-run never repeats a number; the store's uniqueness stays (`program`, `number`).
+
+**Delivery**
+- `wire_version: 2`
+- the recording: tier, key, thing, attempt, how it started, and for a temporary run its trigger words
+- `build`, `part`, `program`
+- `places`, the places the delivery's lines use
+- `hangs_under` (call and position)
+- `delivery_number`, `lines`, `values` (number, piece, pieces, text)
+- `dropped_before` (how many lines, and why)
+- `last` with `lines_made`, on the final delivery
+
+**Place:** number, file, line, function, class, name, kind word, source text of the test, written types, `written_inside`, `asks_an_ai_model`. The build step numbers the places and writes the table into the copy. A delivery carries the places its lines use, not the whole build's table every time; the store is keyed by (`build`, `place_number`), so a later delivery can add the rest. For a temporary run the log service keeps the places with that run's bucket; they live and die with the bucket. From piece 10.2 the run store keeps the places of each build in its `places` table and its read returns them beside the lines, so a kept run's boxes keep their names after any restart. The log service's memory is never the source of a kept run's names. From piece 10.4 the code record also keeps them per build; the run store's copy stays the source for that recording.
+
+**Table 1.3 — the copy**
+
+| Value | Copied as |
+|---|---|
+| Text, number, true or false, null | Itself. A text over 200 characters becomes a stored value: the field holds `{"$stored_value": 7}`, and the text is in `line_values` |
+| List, plain object, map, set, date, error, bytes | Whole, at any depth |
+| Object of a watched class | Class, number and all fields, `#private` ones too |
+| Function | `[function reserve]` |
+| Request, response | Method and address, or status. "body not read" |
+| Promise | `[promise #12]` |
+| Object inside itself | `[same object as #5 above]` |
+| `undefined`, `NaN` and similar | A mark with that word |
+| Getter on a plain object | `[getter, not run]` |
+| Any other platform object, and any `Proxy` | Its class name and number |
+| A value whose copying fails | `[could not be copied: reason]` |
+
+**Stored values.** A stored value is written where the value was as `{"$stored_value": 7}`: one object, one key `$stored_value`, whose value is the value number. The page collects every `$stored_value` found under a line's `program` into `value_numbers_the_page_does_not_hold`. The pieces of a kept run's values are rows of the run store's `line_values`; the pieces of a temporary run's values are kept with its bucket. A delivery carries `values` as `(number, piece, pieces, text)`, each different value once per program.
+
+**Table 1.4 — the kinds**
+
+| Kind | `data` |
+|---|---|
+| `function_went_in` | `given`; `on` for a method; `level` from 2 up, when it is inside itself |
+| `function_came_out` | `answer` (settled value) or `left_by_error`; `on`; `refused` |
+| `outside_call_went_in` | `on`, `given`, `into_program` |
+| `outside_call_came_out` | `answer` or `left_by_error`; `on_after` if changed; `saved` (table, row, field, old, new) |
+| `constructor_born` | `object`, `given`, `made_through`, `checked_by`. One line, when the outermost constructor is done |
+| `getter_read` | `on`, `answer`. One line |
+| `setter_write` | `on`, `given`. One line |
+| `field_changed` | `on`, `old`, `new` or `deleted` |
+| `local_changed` | `old` (not the first time), `new`, `belongs_to` |
+| `branch_taken` | `value`, `way`, or the default used |
+| `loop_iteration` | `round`, `with` |
+| `loop_ended` | `rounds`, `ended_by`, `rounds_recorded`, counts not recorded |
+| `await_suspended` | `on` |
+| `await_resumed` | `gave` or `error` |
+| `yield_suspended` | `gave_out` |
+| `yield_resumed` | `got_back`, `closed_early_with`, or `error` |
+| `threw`, `caught` | `error` |
+| `finally_ran` | `ran_after`: the end of the block, a return, or an error |
+| `run ended` | `outcome`, `error_message`. On an alarm's own kept run: `joined_to_recording_key`, `joined_to_attempt_number`, `set_at`, `rang_at` |
+| `loop_iteration_capped`, `moment_cap_reached` | What was limited |
+
+Calls made inside a constructor, getter or setter belong to the call that used it. A getter, setter or constructor opens no call of its own.
+
+**What a call's line holds.** `given` holds each input by name as `name value`, in the order the function declares them, joined by `, `; it is empty when the call takes none. `on` holds the object a method was called on, copied by table 1.3; it is written only for a method, and the top-level `given` holds the parameters, never the receiver. `level` is a whole number written only when the call is inside itself (2 or more).
+
+The text of a copied value: a text is JSON-quoted (`"rose"`); a number, `true`, `false`, `null`, `undefined`, `NaN` and `Infinity` are their own words; a list is `[item,item]`; a plain object is `{key:value,key:value}`, a key JSON-quoted only when it is not a plain name; a map is `Map{key=>value}`, a set `Set{item}`, a date `Date(ISO text)`, an error `Name: message{fields}`, bytes `[bytes: base64]`; an object of a watched class is `ClassName #N{fields}`; a function is `[function reserve]`; a request is `METHOD path · body not read`, a response `status · body not read`; a promise is `[promise #12]`; an object inside itself is `[same object as #5 above]`; a getter on a plain object is `[getter, not run]`; another platform object or a Proxy is `ClassName #N`; a value that cannot be copied is `[could not be copied: reason]`. A text over 200 characters is written as the stored-value mark.
+
+Exact: for `rename("rose")`, `data.given` is `flower "rose"` (MK1).
+
+**Instrumentation feasibility (plan 1 scope).** The workbench runs inside Cloudflare Worker isolates (single-threaded, no OS multiprocessing). Instrumentation can observe TypeScript/JavaScript syntax in watched `.ts` files. It cannot attach interface names at runtime, cannot log every microtask with line fidelity, and cannot instrument beta or production bundles (DL8). Batching (DL5), piece cutting (DL15), and limits (DL29, DL40) keep deep runs within isolate limits.
 
 **What `ctx.waitUntil` is.** When a request reaches a Worker, Cloudflare calls the Worker's `fetch` function and passes it `ctx`, the context of that one request. After the function returns its response, the runtime may stop work that is still going. `ctx.waitUntil(work)` tells the runtime to keep going until that work finishes. The caller gets its response at once, and the batch still arrives (DL6).
 
