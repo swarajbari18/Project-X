@@ -27,4 +27,4 @@ The test record is `landing_page_reader_tests/` at the repository root: page ver
 
 **Why:** the next steps (the logo, then the page) start from these decisions; re-asking any of them wastes his time.
 
-**How to apply:** treat the page words as agreed. Change a line only for a stated reason, and test the change on readers first. Restate these decisions whole rather than reopening them. Related: [[project-stack-typescript-decided]], [[project-value-proposition-before-naming]], [[feedback-marketer-clarity-from-buyer-words]].
+**How to apply:** treat the page words as agreed. Change a line only for a stated reason, and test the change on readers first. Restate these decisions whole rather than reopening them. Related: [[project-stack-typescript-decided]], [[project-value-proposition-before-naming]].

@@ -22,4 +22,4 @@ Found: the old live form sends to a Google script that answered "Access denied" 
 
 **Why:** he wants presentation made into rules that also serve the dashboard and the messages Tend sends.
 
-**How to apply:** check whether usetend.in already shows the new page before repeating any step. Never edit `public/index.html` by hand. Still open after launch: readers' opinions on motion, and writing the presentation rules into `knowledge_base/content/` after his yes. Related: [[project-landing-page-content]], [[feedback-marketer-clarity-from-buyer-words]].
+**How to apply:** check whether usetend.in already shows the new page before repeating any step. Never edit `public/index.html` by hand. Still open after launch: readers' opinions on motion, and writing the presentation rules into `knowledge_base/content/` after his yes. Related: [[project-landing-page-content]].
