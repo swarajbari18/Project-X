@@ -83,9 +83,14 @@ import {
   THE_PRIVATE_DOOR_SETTINGS_HEADER_NAME,
   type ThePrivateDoorSettingsOutcome,
 } from "../../the_private_doors_settings";
+import {
+  handle_registrar_watched_request,
+  type RegistrarWatchedWorkerEnv,
+} from "../../registrar_watched_worker_entry";
 import { build_fixture_situation_write_body } from "./build_fixture_situation_write_body";
 import type { FaultRun, RowWithItsFault } from "./fault_run_runner";
 import { create_situation_write_request as create_the_shape_at_HEAD } from "./old_code_write_shape_at_HEAD.situation_write_request";
+import { handle_registrar_watched_request_at_HEAD } from "./old_code_entry_at_HEAD.registrar_watched_worker_entry";
 
 /**
  * The rows piece 6.1 owns, each with the faults that prove it.
@@ -295,6 +300,81 @@ function a_business_register_namespace_stub(): never {
   } as never;
 }
 
+type StandInStoreNamespace = {
+  namespace: DurableObjectNamespace;
+  names_asked: string[];
+  requests_forwarded: Request[];
+};
+
+/**
+ * A stand-in for one Durable Object namespace. It records every object name
+ * the entry asks for and every request the entry forwards, and answers a JSON
+ * ok as an object does after serving its route.
+ */
+function a_stand_in_store_namespace_that_records(): StandInStoreNamespace {
+  const names_asked: string[] = [];
+  const requests_forwarded: Request[] = [];
+  const namespace = {
+    idFromName(name: string) {
+      names_asked.push(name);
+      return { name } as never;
+    },
+    get(_id: unknown) {
+      return {
+        fetch: async (request: Request) => {
+          requests_forwarded.push(request.clone());
+          return Response.json({ ok: true });
+        },
+      } as never;
+    },
+  } as unknown as DurableObjectNamespace;
+  return { namespace, names_asked, requests_forwarded };
+}
+
+/**
+ * The real env of the test pool: the four store bindings and the two settings
+ * vars. The situation store is the stand-in the row records through; the
+ * person file and the register are the pool’s own stubs. A row that proves the
+ * missing-settings refusal passes its settings empty.
+ */
+function the_entry_env_of_the_test_pool(input: {
+  situation_store: DurableObjectNamespace;
+  settings?: { TEND_SHOP?: string; TEND_AUTHOR?: string };
+}): RegistrarWatchedWorkerEnv {
+  return {
+    SITUATION_STORE: input.situation_store,
+    PERSON_FILE_STORE: a_person_file_namespace_stub(),
+    ADDRESS_ENTRY_STORE: a_stand_in_store_namespace_that_records().namespace,
+    BUSINESS_REGISTER_STORE: a_business_register_namespace_stub(),
+    DEV_LOG_SERVICE: { fetch: async () => new Response("ok") },
+    ...(input.settings ?? {
+      TEND_SHOP: "bloom",
+      TEND_AUTHOR: "conversation_manager",
+    }),
+  };
+}
+
+/**
+ * The entry the settings-header row runs its entry half against: the real
+ * entry, or the old code at HEAD for the fault. Both are handed the same
+ * situation store stand-in and answer the request they forwarded.
+ */
+type TheEntryTheRowRuns = (
+  request: Request,
+  situation_store: DurableObjectNamespace,
+) => Promise<Response>;
+
+const the_real_entry: TheEntryTheRowRuns = (request, situation_store) =>
+  handle_registrar_watched_request(
+    request,
+    the_entry_env_of_the_test_pool({ situation_store }),
+  );
+
+const the_entry_at_HEAD: TheEntryTheRowRuns = (request, situation_store) =>
+  handle_registrar_watched_request_at_HEAD(request, {
+    SITUATION: situation_store,
+  });
+
 function request_with_settings(input: {
   settings: { shop: string; author: string } | null;
   situation_id: string;
@@ -402,15 +482,46 @@ function open_the_real_situation_object_with_the_settings_reader(
 /**
  * The old single-class object, still exported at the bottom of
  * situation_durable_object.ts: it takes the id from the address, ignores the
- * private door settings and has no object-name check.
+ * private door settings and has no object-name check. It reaches its stores
+ * through its state and env, so it is opened over a real temp SQLite state and
+ * the test pool’s env, named as the object the row opens.
  */
-function open_the_old_situation_object(): TheObjectUnderTest {
-  const object = new SituationDurableObject({} as never, {} as never);
+function open_the_old_situation_object(object_name: string): TheObjectUnderTest {
+  const folder = mkdtempSync(join(tmpdir(), "registrar-old-object-"));
+  const database = new DatabaseSync(join(folder, "object.sqlite"));
+  const executor = node_sqlite_executor(database);
+  const object = new SituationDurableObject(
+    durable_object_state_named(object_name, executor),
+    the_entry_env_of_the_test_pool({
+      situation_store: a_stand_in_store_namespace_that_records().namespace,
+    }),
+  );
   return {
     call: (request) => object.fetch(request),
-    read_situation_version_count: () => 0,
-    read_belongs_to_shop: () => undefined,
-    close: () => {},
+    read_situation_version_count: () => {
+      try {
+        return (
+          executor.read_one<{ count: number }>(
+            "SELECT COUNT(*) AS count FROM version_rows",
+          )?.count ?? 0
+        );
+      } catch {
+        return 0;
+      }
+    },
+    read_belongs_to_shop: () => {
+      try {
+        return executor.read_one<{ shop: string }>(
+          "SELECT shop FROM belongs_to WHERE one_row = 1",
+        )?.shop;
+      } catch {
+        return undefined;
+      }
+    },
+    close: () => {
+      database.close();
+      rmSync(folder, { recursive: true, force: true });
+    },
   };
 }
 
@@ -1452,8 +1563,67 @@ export async function assert_the_object_name_mismatch_refuses_and_saves_nothing(
 // EX-R6b / EX-R103: the settings header
 // ---------------------------------------------------------------------------
 
+/**
+ * The entry half: the caller’s Bob header reaches the entry, and the entry
+ * must write Bloom’s settings itself and address bloom:<id>. The header is
+ * checked before the name: the object’s own check is what the header is for.
+ */
+async function run_the_entry_half(forward: TheEntryTheRowRuns): Promise<void> {
+  const entry_store = a_stand_in_store_namespace_that_records();
+  const forwarded_answer = await forward(
+    new Request("https://situation-registrar/situation/accept_write", {
+      method: "POST",
+      headers: new Headers({
+        "content-type": "application/json",
+        [THE_PRIVATE_DOOR_SETTINGS_HEADER_NAME]: JSON.stringify({
+          TEND_SHOP: "bob",
+          TEND_AUTHOR: "conversation_manager",
+        }),
+      }),
+      body: JSON.stringify({
+        raw_write: build_fixture_situation_write_body({ situation_id: "S-50" }),
+      }),
+    }),
+    entry_store.namespace,
+  );
+  if (!forwarded_answer.ok) {
+    fail("The entry must forward the write to the situation store.");
+  }
+  if (entry_store.requests_forwarded.length !== 1) {
+    fail("The entry must forward exactly one request to the situation store.");
+  }
+  const forwarded = entry_store.requests_forwarded[0]!;
+  const forwarded_settings =
+    read_the_private_door_settings_from_the_request_header(forwarded);
+  if (
+    !forwarded_settings.ok ||
+    forwarded_settings.settings.shop !== "bloom" ||
+    forwarded_settings.settings.author !== "conversation_manager"
+  ) {
+    fail(
+      "The forwarded request must carry Bloom’s settings from env.TEND_SHOP/TEND_AUTHOR.",
+    );
+  }
+  if (
+    (forwarded.headers.get(THE_PRIVATE_DOOR_SETTINGS_HEADER_NAME) ?? "").includes(
+      "bob",
+    )
+  ) {
+    fail("The caller’s Bob header must never survive the entry.");
+  }
+  if (
+    entry_store.names_asked.length !== 1 ||
+    entry_store.names_asked[0] !== "bloom:S-50"
+  ) {
+    fail(
+      `The entry must ask SITUATION_STORE for bloom:S-50; it asked ${entry_store.names_asked.join(", ") || "nothing"}.`,
+    );
+  }
+}
+
 async function run_the_settings_header_row(
   open_object: (object_name: string) => TheObjectUnderTest,
+  forward: TheEntryTheRowRuns = the_real_entry,
 ): Promise<void> {
   // The entry always writes the header itself, overwriting the caller’s.
   const incoming = new Headers({
@@ -1489,6 +1659,8 @@ async function run_the_settings_header_row(
   if (mixed.ok || mixed.reason_kind !== "private_door_settings_missing") {
     fail("A name missing from the chosen source must refuse; never mix props and vars.");
   }
+
+  await run_the_entry_half(forward);
 
   // The object half: a caller’s Bob header reaching Bloom’s object refuses and
   // saves nothing; Bloom’s own header saves in Bloom’s object only.
@@ -1560,9 +1732,58 @@ function a_settings_reader_that_falls_back_to_a_default_shop(
   return read;
 }
 
+/**
+ * The fault the settings-header row must catch at the object: a reader that
+ * answers the object’s own name’s shop whatever header arrived, so the
+ * caller’s Bob header is served as Bloom instead of being refused.
+ */
+function a_settings_reader_that_answers_the_objects_own_shop(
+  object_name: string,
+): (request: Request) => ThePrivateDoorSettingsOutcome {
+  const own_shop = object_name.slice(0, object_name.indexOf(":"));
+  return (request) => {
+    const header = read_the_private_door_settings_from_the_request_header(request);
+    if (!header.ok) {
+      return header;
+    }
+    return {
+      ok: true,
+      settings: { shop: own_shop, author: header.settings.author },
+    };
+  };
+}
+
 async function run_the_no_settings_row(
   open_object: (object_name: string) => TheObjectUnderTest,
 ): Promise<void> {
+  // The entry half: with no settings in vars and no props, the real entry
+  // refuses before it reaches any store object.
+  const entry_store = a_stand_in_store_namespace_that_records();
+  const answered_by_the_entry = await handle_registrar_watched_request(
+    new Request("https://situation-registrar/situation/read_tip?situation_id=S-50"),
+    the_entry_env_of_the_test_pool({
+      situation_store: entry_store.namespace,
+      settings: {},
+    }),
+  );
+  const entry_body = await read_refusal(answered_by_the_entry);
+  if (
+    answered_by_the_entry.status !== 400 ||
+    entry_body.ok !== false ||
+    entry_body.reason_kind !== "private_door_settings_missing" ||
+    entry_body.rule_id !== "R103"
+  ) {
+    fail(
+      "No settings in vars or props must refuse private_door_settings_missing with rule id R103.",
+    );
+  }
+  if (
+    entry_store.names_asked.length !== 0 ||
+    entry_store.requests_forwarded.length !== 0
+  ) {
+    fail("A request with no settings must never reach the situation store.");
+  }
+
   const object = open_object("bloom:S-50");
   try {
     const answered = await object.call(
@@ -2605,25 +2826,27 @@ class_name = "SituationDurableObject"
 tag = "v1-situation-durable-object"
 new_classes = ["SituationDurableObject"]`;
 
-function the_wrangler_declarations_of_today_with_the_phase_two_migration(): string {
-  const today = readFileSync(join(COMPONENT_ROOT, "wrangler.toml"), "utf8");
-  if (!today.includes(THE_OLD_MIGRATION_BLOCK)) {
-    fail(
-      "wrangler.toml no longer holds the old migration block; move EX-R101 to the manifest with its new file content.",
-    );
-  }
-  return today.replace(THE_OLD_MIGRATION_BLOCK, THE_PHASE_TWO_MIGRATION_BLOCK);
+function read_the_real_wrangler_declarations(): string {
+  return readFileSync(join(COMPONENT_ROOT, "wrangler.toml"), "utf8");
 }
 
 /**
- * EX-R101 runs on the real file only when phase 2 changes the shared
- * wrangler.toml; today the row is kept in the deferrals and its check runs
- * here on the corrected text and on today’s file (the fault).
+ * The fault the law names: the file as it was before phase 2, with the old
+ * class entry under new_classes and no data class under new_sqlite_classes.
  */
+function the_old_wrangler_declarations_as_the_fault(): string {
+  const real = read_the_real_wrangler_declarations();
+  if (!real.includes(THE_PHASE_TWO_MIGRATION_BLOCK)) {
+    fail(
+      "The real wrangler.toml no longer holds the four-store migration block; the old-class fault is built from it and must be updated with the file.",
+    );
+  }
+  return real.replace(THE_PHASE_TWO_MIGRATION_BLOCK, THE_OLD_MIGRATION_BLOCK);
+}
+
+/** EX-R101: the real wrangler.toml declares the four data classes with SQLite. */
 export async function assert_the_wrangler_declarations_declare_the_four_data_classes(): Promise<void> {
-  await run_the_wrangler_declarations_row(
-    the_wrangler_declarations_of_today_with_the_phase_two_migration,
-  );
+  await run_the_wrangler_declarations_row(read_the_real_wrangler_declarations);
 }
 
 // ---------------------------------------------------------------------------
@@ -2878,7 +3101,34 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: RowWithItsFault[] = [
       "the entry writes the settings header itself; the object refuses a header naming Bob and saves in bloom:<id> only",
     run_on_the_real_product: () =>
       run_the_settings_header_row(open_the_real_situation_object),
-    fault_runs: [],
+    fault_runs: [
+      {
+        fault_story:
+          "the watched entry at HEAD: it addresses the bare situation id with no shop and forwards the write with no private door settings",
+        expected_fail_words: [
+          "The forwarded request must carry Bloom’s settings",
+        ],
+        run_with_the_fault_injected: () =>
+          run_the_settings_header_row(
+            open_the_real_situation_object,
+            the_entry_at_HEAD,
+          ),
+      },
+      {
+        fault_story:
+          "the object answers its own name’s shop instead of the settings header, so the caller’s Bob header is served as Bloom",
+        expected_fail_words: [
+          "Bloom’s object must refuse a header naming Bob",
+        ],
+        run_with_the_fault_injected: () =>
+          run_the_settings_header_row((object_name) =>
+            open_the_real_situation_object_with_the_settings_reader(
+              object_name,
+              a_settings_reader_that_answers_the_objects_own_shop(object_name),
+            ),
+          ),
+      },
+    ],
   },
   {
     row_id: "EX-R103",
@@ -3047,21 +3297,19 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: RowWithItsFault[] = [
   {
     row_id: "EX-R101",
     row_story:
-      "wrangler.toml declares the four data classes under new_sqlite_classes and none under new_classes",
+      "the real wrangler.toml declares the four data classes under new_sqlite_classes and none under new_classes",
     run_on_the_real_product: () =>
-      run_the_wrangler_declarations_row(
-        the_wrangler_declarations_of_today_with_the_phase_two_migration,
-      ),
+      run_the_wrangler_declarations_row(read_the_real_wrangler_declarations),
     fault_runs: [
       {
         fault_story:
-          "today’s wrangler.toml: the four data classes are not declared and the old class sits under new_classes",
+          "the old wrangler.toml before phase 2: the four data classes are not declared under new_sqlite_classes and the old class sits under new_classes",
         expected_fail_words: [
-          "is missing from new_sqlite_classes in one migration",
+          "missing from new_sqlite_classes in one migration",
         ],
         run_with_the_fault_injected: () =>
-          run_the_wrangler_declarations_row(() =>
-            readFileSync(join(COMPONENT_ROOT, "wrangler.toml"), "utf8"),
+          run_the_wrangler_declarations_row(
+            the_old_wrangler_declarations_as_the_fault,
           ),
       },
     ],
@@ -3110,6 +3358,7 @@ export async function prove_every_piece_61_row_catches_its_fault(): Promise<void
 export const the_rows_this_file_proves: Readonly<Record<string, () => Promise<void> | void>> = {
   "EX-R1": assert_the_four_store_classes_save_and_read_back_after_a_restart,
   "EX-R6": assert_bloom_and_bob_stay_apart_and_a_forged_shop_refuses,
+  "EX-R6b": assert_the_settings_header_is_written_by_the_entry_and_required_by_the_object,
   "EX-R7": assert_a_register_row_has_no_shop_column,
   "EX-R28": assert_a_woken_object_checks_its_tables_first,
   "EX-R29": assert_the_person_file_keeps_the_highest_version,
@@ -3123,4 +3372,6 @@ export const the_rows_this_file_proves: Readonly<Record<string, () => Promise<vo
   "EX-R82": assert_write_shape_three_and_two_accepted_and_causer_refused,
   "EX-R84b": assert_a_quiet_pause_keeps_the_saved_situation,
   "EX-R97": assert_late_store_and_hearer_doors_are_awaited,
+  "EX-R101": assert_the_wrangler_declarations_declare_the_four_data_classes,
+  "EX-R103": assert_the_object_refuses_a_request_with_no_settings_header,
 };

@@ -34,14 +34,11 @@ EX-R96	deferred_until_piece_6.5	No test switch in product code is piece 6.5’s.
 EX-R98	deferred_until_piece_6.5	Pending rows listed only while undelivered is piece 6.5’s.
 EX-R99	deferred_until_piece_6.5	Marks valued only exactly true is piece 6.5’s.
 EX-R100	deferred_until_piece_6.5	A stored version is a deep copy is piece 6.5’s.
-EX-R101	6.1 phase 2 (shared wrangler.toml)	The shared situation_registrar/wrangler.toml is not changed yet, so the four classes are not declared under new_sqlite_classes and the old class still sits under new_classes. The row is written and its check runs today; it becomes ready when phase 2 changes the toml.
 EX-R80_full_enum	open_item	OI3 full change_kind enum / partner map freeze — never invent Then. Partitioning examples ship via EX-R46/EX-R47.
 OI2	open_item	Retry backoff numbers — never invent Then.
 OI3	open_item	Full change_kind enum / partner map cells — never invent Then.
 OI4	open_item	Deeper optional-hearer Exact families — never invent Then.
 OI5	open_item	Refusal display strings — never invent Then; reason_kind remains contract.
-EX-R6b	6.1 phase 2 (shared entry)	The object half runs now (a caller’s Bob header is refused and nothing is saved); the entry half needs the shared registrar_watched_worker_entry.ts that overwrites the caller’s header, which phase 2 changes.
-EX-R103	6.1 phase 2 (shared entry)	The object half runs now (no settings header refuses R103 and saves nothing); the entry half that always writes the header needs the shared registrar_watched_worker_entry.ts, which phase 2 changes.
 EX-R80c	deferred_until_piece_6.3	The failed try’s readable trace is piece 6.3’s.
 EX-R3_pass_on_half	conversation_manager_part_not_built	The conversation manager’s intake is not built; R3’s pass-on is its own Spec’s. This Spec proves the close, the link row, the read door and the reopen.
 EX-R3_send_what_it_holds_half	situation_worker_part_not_built	The situation worker is not built; R3’s send-what-it-holds is its own Spec’s. This Spec proves the close record it reads.
