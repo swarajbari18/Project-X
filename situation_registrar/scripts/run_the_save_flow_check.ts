@@ -8,7 +8,10 @@
  * then runs the four things the piece names:
  *   1. two situations record one order number, and the register lists both;
  *   2. a save whose register write fails answers “saved, not finished”;
- *   3. the same-key retry finishes it and answers “done”;
+ *   3. the same-key retry finishes the owed write and answers “done”, or finds
+ *      the object’s own alarm already finished it and answers “already saved”;
+ *      the register row is listed under that number and no second version was
+ *      appended;
  *   4. Meera’s second message finds the first situation through her file.
  *
  * The one register failure is injected by this check’s own test entry
@@ -42,8 +45,7 @@ function say(message: string): void {
 }
 
 function fail(message: string): never {
-  console.error(message);
-  process.exit(1);
+  throw new Error(message);
 }
 
 function required_argument(name: string): string {
@@ -57,31 +59,37 @@ function required_argument(name: string): string {
   return value;
 }
 
-const PORT = Number(required_argument("--port"));
-const PERSIST_TO = required_argument("--persist-to");
-const WRANGLER_REGISTRY_PATH = required_argument("--wrangler-registry");
+let PORT = 0;
+let PERSIST_TO = "";
+let WRANGLER_REGISTRY_PATH = "";
 
-if (!Number.isInteger(PORT) || PORT <= 0) {
-  fail(`--port must be a whole port number. Got ${String(PORT)}.`);
-}
-if (PORT >= 8787 && PORT <= 8789) {
-  fail(
-    `This check never uses the owner’s ports 8787-8789 (his saved state answers there). Got ${PORT}.`,
-  );
-}
-for (const [name, folder] of [
-  ["--persist-to", PERSIST_TO],
-  ["--wrangler-registry", WRANGLER_REGISTRY_PATH],
-] as const) {
-  if (folder.startsWith(tmpdir())) {
+function read_the_arguments(): void {
+  PORT = Number(required_argument("--port"));
+  PERSIST_TO = required_argument("--persist-to");
+  WRANGLER_REGISTRY_PATH = required_argument("--wrangler-registry");
+
+  if (!Number.isInteger(PORT) || PORT <= 0) {
+    fail(`--port must be a whole port number. Got ${String(PORT)}.`);
+  }
+  if (PORT >= 8787 && PORT <= 8789) {
     fail(
-      `${name} must not be the system temp folder; work files live where the owner can read them. Got ${folder}.`,
+      `This check never uses the owner’s ports 8787-8789 (his saved state answers there). Got ${PORT}.`,
     );
   }
-  if (folder.includes(join(homedir(), ".wrangler"))) {
-    fail(
-      `${name} must never touch the owner’s saved Wrangler state. Got ${folder}.`,
-    );
+  for (const [name, folder] of [
+    ["--persist-to", PERSIST_TO],
+    ["--wrangler-registry", WRANGLER_REGISTRY_PATH],
+  ] as const) {
+    if (folder.startsWith(tmpdir())) {
+      fail(
+        `${name} must not be the system temp folder; work files live where the owner can read them. Got ${folder}.`,
+      );
+    }
+    if (folder.includes(join(homedir(), ".wrangler"))) {
+      fail(
+        `${name} must never touch the owner’s saved Wrangler state. Got ${folder}.`,
+      );
+    }
   }
 }
 
@@ -234,14 +242,27 @@ function a_first_write(input: {
   };
 }
 
-async function read_the_register_listing(): Promise<{ situation_ids?: string[] }> {
+async function read_the_register_listing(
+  number: string,
+): Promise<{ situation_ids?: string[] }> {
   const response = await fetch(
-    `http://127.0.0.1:${PORT}/situation/read_situations_under_number?number_kind=order&number=${ORDER_NUMBER}`,
+    `http://127.0.0.1:${PORT}/situation/read_situations_under_number?number_kind=order&number=${encodeURIComponent(number)}`,
   );
   if (!response.ok) {
     fail(`The register listing answered HTTP ${response.status}.`);
   }
   return (await response.json()) as { situation_ids?: string[] };
+}
+
+async function read_the_tips_newest_version(situation_id: string): Promise<number | null> {
+  const response = await fetch(
+    `http://127.0.0.1:${PORT}/situation/read_tip?situation_id=${encodeURIComponent(situation_id)}`,
+  );
+  if (!response.ok) {
+    fail(`The tip read answered HTTP ${response.status}.`);
+  }
+  const body = (await response.json()) as { tip?: { newest_version?: number | null } };
+  return body.tip?.newest_version ?? null;
 }
 
 async function read_the_person_file_hold(situation_id: string): Promise<number | null> {
@@ -256,6 +277,7 @@ async function read_the_person_file_hold(situation_id: string): Promise<number |
 }
 
 async function main(): Promise<void> {
+  read_the_arguments();
   mkdirSync(PERSIST_TO, { recursive: true });
   mkdirSync(WRANGLER_REGISTRY_PATH, { recursive: true });
   if (await port_is_open(PORT)) {
@@ -295,7 +317,7 @@ async function main(): Promise<void> {
         fail(`The first save of ${situation_id} failed: ${JSON.stringify(answer)}.`);
       }
     }
-    const listed = await read_the_register_listing();
+    const listed = await read_the_register_listing(ORDER_NUMBER);
     if (
       !(listed.situation_ids ?? []).includes(SITUATION_A) ||
       !(listed.situation_ids ?? []).includes(SITUATION_B)
@@ -314,7 +336,10 @@ async function main(): Promise<void> {
     });
     const built_on = 1;
     const first = await save(SITUATION_A, { ...failing, built_on_version: built_on });
-    if (first.result?.outcome !== "situation_write_saved_not_finished") {
+    if (
+      first.result?.ok !== true ||
+      first.result?.outcome !== "situation_write_saved_not_finished"
+    ) {
       fail(
         `A save whose register write fails must answer situation_write_saved_not_finished; got ${JSON.stringify(first)}.`,
       );
@@ -325,11 +350,55 @@ async function main(): Promise<void> {
     if (!(first.result?.missing ?? []).join(",").includes("register")) {
       fail("The answer names the missing register row.");
     }
+    const committed_version = first.result?.version_number;
+    if (
+      typeof committed_version !== "number" ||
+      !Number.isInteger(committed_version) ||
+      committed_version <= 0
+    ) {
+      fail(
+        `The first answer must name the version it committed; got ${JSON.stringify(first)}.`,
+      );
+    }
 
-    // 3. The same-key retry finishes it and answers done.
+    // 3. The same-key retry finishes the owed write and answers done, or finds
+    //    the object’s own alarm already finished it and answers already_saved.
+    //    Either way it names the same committed version and appends nothing.
     const retry = await save(SITUATION_A, { ...failing, built_on_version: built_on });
-    if (retry.result?.outcome !== "situation_write_save_done") {
-      fail(`The same-key retry must finish and answer done; got ${JSON.stringify(retry)}.`);
+    if (retry.result?.ok !== true) {
+      fail(`The same-key retry must answer ok true; got ${JSON.stringify(retry)}.`);
+    }
+    if (
+      retry.result?.outcome !== "situation_write_save_done" &&
+      retry.result?.outcome !== "already_saved"
+    ) {
+      fail(
+        `The same-key retry must answer situation_write_save_done or already_saved; got ${JSON.stringify(retry)}.`,
+      );
+    }
+    if (retry.result?.version_number !== committed_version) {
+      fail(
+        `The same-key retry must name the committed version ${committed_version} and never append a second version; got ${JSON.stringify(retry)}.`,
+      );
+    }
+    const failing_number_listing = await read_the_register_listing(
+      "REGISTER-WRITE-FAILS-ONCE",
+    );
+    if (!(failing_number_listing.situation_ids ?? []).includes(SITUATION_A)) {
+      fail(
+        `The missing register row must have landed under REGISTER-WRITE-FAILS-ONCE for ${SITUATION_A}; got ${JSON.stringify(failing_number_listing)}.`,
+      );
+    }
+    if (retry.tip_newest_version !== committed_version) {
+      fail(
+        `The retry answer’s tip must stay at version ${committed_version}, never a second version; got ${String(retry.tip_newest_version)}.`,
+      );
+    }
+    const tip_newest = await read_the_tips_newest_version(SITUATION_A);
+    if (tip_newest !== committed_version) {
+      fail(
+        `The tip route must read newest version ${committed_version}, never a second version; got ${String(tip_newest)}.`,
+      );
     }
 
     // 4. Meera’s second message finds the first situation through her file.
@@ -348,4 +417,7 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+await main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});
