@@ -1101,253 +1101,299 @@ A save already past the switch finishes. While writes are stopped or unreachable
 
 ## Numbered rules
 
-Present-tense must / must-not / when / order sentences. Exact rows below trace to these IDs. <!-- Phase E Wave 1 R1–R86 -->
+Present-tense must / must-not / when / order sentences. Exact rows below trace to these IDs.
 
-### A — Product law
-
-| ID | Rule |
-|---|---|
-| R1 | Every situation write goes through the Situation Registrar; intake and the situation worker never call each other. |
-| R2 | Version, wait rows for that save, and pending notice rows save together; crash after commit still leaves pending rows. |
-| R3 | Notices deliver at least once; retry until done; a second delivery changes nothing. |
-| R4 | Answered-from-holds wakes memory and knowledge only — not the situation worker to reason. |
-| R5 | Needs-work (and other hearer rows that name the worker) wake the situation worker; memory and knowledge also hear on needs-work. |
-| R6 | The registrar never judges business merit and never calls an AI on the save path. |
-| R7 | Causer person file holds the version before that person’s work ends; told-before-send requires that person’s file before tell. |
-| R8 | When a version first records an order or incident number for this situation, this situation’s id is listed under that number in the business register before the save counts as done; append even if the number already lists other situations. |
-| R9 | Exact truth for a notice is read from the situation the notice names; business-wide copies may lag and are not sole decision truth. |
-| R10 | Each business has its own stores; no shop column; only Tend parts call the registrar. |
-| R11 | Ending A (not about the business): no situation version. |
-| R12 | Writers call `accept_situation_write` with built-on, author, why, and `idempotency_key`. |
-| R13 | Checks run: form, author, partners, tip, same-key replay, state move, base — before save. |
-| R14 | Completed same `idempotency_key` → success with existing version; no append. |
-| R15 | Tip newer than built-on → refuse `built_on_old_version`; save nothing; writer re-reads with a new key. |
-| R16 | Pending notice rows are one table: hearer-table acting hearers plus freshness destinations (causer person file always; register when first-time number). |
-| R17 | Writer success returns after required freshness; delivery may continue or retry after. |
-| R18 | Crash after commit before deliver: pending remain; alarm/restart drains; second deliver no-op. |
-| R19 | Remolding person-file freshness into “wait for a business-wide queue” is forbidden. |
-| R20 | Notice routing uses the change-kind → hearer map and typed writer marks only — never message meaning; a writer never hears its own write. |
-| R21 | H1 / `arrival_needs_work` → situation worker + memory and knowledge. |
-| R22 | H2 / `answered_from_holds` → memory and knowledge only — never the situation worker. |
-| R23 | H3 opt-in/out → also communication consent. |
-| R24 | H4 platform-rule → worker + memory and knowledge. |
-| R25 | H5 completed → worker (remove check-in) + memory and knowledge. |
-| R26 | H6 worker conclusion → conversation manager update decision + memory and knowledge. |
-| R27 | H7 outside-system wait → also status-check service. |
-| R28 | H8 owner-alert-shaped → also owner view. |
-| R29 | H9 outreach situation version → also intake as arrival for the central situation. |
-| R30 | H10 link → no acting hearer; a link never carries a change. |
-| R31 | Conversation manager holds intake, its arrival and update loops, and communication; the situation worker is a separate part; communication does not contain the conversation manager. |
-| R32 | Co-save + delivery/retry/second-copy live in this Spec — not a second delivery-only Spec. |
-| R33 | This Spec does not own full book-of-waits lookup or full register-and-people modules; save-path freshness meeting points stay here. |
-| R34 | Refuse outcomes are return values (not throws); `reason_kind` is the contract (display strings may stay open). |
-
-### B — Structure / outer door
+### A — The four stores and the product
 
 | ID | Rule |
 |---|---|
-| R35 | Top folders are exactly `write_checks/`, `situation_save/`, `save_path_freshness/`, `notice_delivery/` along the save call chain. |
-| R36 | Rejected top maps: versions vs notices folders; one folder per Durable Object class pulling full person/register modules; callers stitching the four doors themselves. |
-| R37 | `accept_situation_write` alone chains checks → save → freshness → start of delivery. |
-| R38 | Tip/situation-store read sits outside the four-folder map (Repository door), not a fifth top folder. |
+| R1 | The registrar keeps four Durable Object classes, each with its own SQLite: Situation (one per situation), Person file (one per person), Address entry (one per address), Business register (one per business). There is no D1, no central database, and no one store for all situations. The registrar is the one writer of all four. |
+| R2 | One situation is one person’s side of one problem. It belongs to exactly one person. No situation is merged into another. |
+| R3 | When one person has two situations for one problem, the later one closes as “continues in <situation>”: it sends what it holds to the first, ends its own waits, and later arrivals addressed to it pass on to the one it continues in. Both histories stay readable. A situation that closed as “continues in” may reopen whole; when it reopens, passing on stops and its own waits are its own again. The registrar records it: the closing version carries `outcome` `continues_in` and partner `continues_in_situation_id`; the same transaction ends every open wait of this situation, keeping its description, end condition and due time and naming the ending version; one `continues in` link row is an owed write of that save. A `reopened` version clears both. Passing an arrival on and sending what the situation holds are the conversation manager’s and the situation worker’s steps. |
+| R4 | Memory and knowledge sees the whole business through the register and the links. The situation worker and the conversation manager serve only their own person. A person file holds only that person’s own situations. |
+| R5 | A situation may exist before it has a person. Its first version carries either the person it belongs to or the team that owns it (`team`). It shows its team and “unassigned” until the first person accepts; then that person is its person. |
+| R6 | The door takes the shop from the calling program’s settings, never from the message body. Each object records its shop at first use and refuses any other shop. |
+| R7 | Each object stores its shop and its own id once, in a one-row “belongs to” table, written at first use. No other row carries a shop column; the business is fixed by which object runs. |
+| R8 | Links live in the business register. A link never changes a situation’s versions and wakes no acting part. Link and unlink are written by the register door, not by a situation write. |
+| R9 | The link reasons are: opened for, handed on from, central, same order, same incident, came before, split from, continues in, an employee’s word, found while gathering. There is one row per pair and reason. |
+| R10 | A link row holds both situations, the reason, the signal, who made it and when, and who removed it, when, and why. A removal is a marked row, never a delete. |
+| R11 | A number row holds the number kind, the number, the situation, the source, and whether it is marked wrong (by whom, when). |
+| R12 | A number links situations only when it comes from a business system’s record or a person’s confirmed answer. A typed-only number is listed but links nothing. A better source for an existing number row raises that row’s source (a business system’s record or a confirmed answer over typed by sender), tells memory and knowledge by the raised row it reads, adds no version and wakes nobody. |
+| R13 | The look rule lets a situation’s worker see another situation’s typed fields (never free text) only when the two share a person, or a number is tied to this situation’s person and both hold it, or one situation was opened for the other. Only the situation worker asks. The answer is typed fields only and carries no free text. |
+| R14 | Only intake saves arrivals. Only a situation’s own worker ends its waits. A closing version ends the situation’s own waits. |
+| R15 | Three paths and only three carry news: one event saved once and then a version in each situation; a worker’s decision to send; a person’s situation to its central situation (automatic). |
+| R16 | Sends between two situations are capped by the send budget: three sends per pair in 24 hours. The counter lives in the receiving situation’s own SQLite: one row per arrival from another situation (the sending situation, the time), counted inside the receiving object’s one-at-a-time line, so two senders cannot race past the cap. A send over budget is refused `send_budget_spent` and stored as a refusal. The send budget door is `count_a_send_against_the_budget`, a Situation store door. It is called by `accept_situation_write` on the situation the arrival is written into, in the same uninterrupted step as the save. The sending situation never writes into the receiving situation’s SQLite. One save counts as one send exactly when its `caused_by.kind` is `claim_from_another_situation`; the sending situation is `caused_by.situation_id`. An automatic version from a person’s situation into its central situation, a withdrawn arrival and a return arrival are never counted. |
+| R17 | An ask is withdrawn by code when the asker ends its wait early: that save owes a “withdrawn” arrival to the situation it waited on. An answer comes back by itself: a save that ends an asked situation (answered, refused, missed deadline, handed on, or ended) owes a return arrival to the asker. Returns and withdrawals do not count against the send budget, and the real alarm delivers these owed arrivals like notices. The owed arrival is an owed write in the saving situation’s one pending table: hearer `situation_store:<destination_situation_id>`, notice kind `withdrawn_arrival` or `return_arrival`, with the version that owes it. The alarm delivers it to the destination situation’s `store_an_owed_arrival` door, which writes one pending row in the destination’s own table: hearer `situation_worker`, the same notice kind, `from_situation_id` the sender, and the same version number; a repeat of the same sender, version and kind is a no-op. The destination’s own alarm delivers it to its worker. Neither arrival writes a send row. |
+| R18 | An approval opens the approver’s own situation. A handoff opens a new situation linked to both. Links made during a tool call are written with the save. |
+| R19 | The id of an opened-for situation is `of:<asking_situation_id>:<request_id>`; `request_id` matches `^[A-Za-z0-9_.-]{1,64}$` and any other refuses `id_shape_wrong`; a repeat with the same pair reaches the same situation. The conversation manager opens it; the registrar saves it and its links. |
+| R20 | “How many open problems?” counts only situations not opened for another. The register answers it. A created situation row carries `opened_for_situation_id` (empty when it is not opened for another) and `open` (true at creation; false written by a completed save; true again by a reopened save). `count_open_problems` counts situation rows with `open` true and no opened-for id. |
+| R21 | Every version of a situation that has a person goes into exactly that person’s file before save-done. An unassigned situation writes no person file; its created row in the Business register marks it unassigned with its team, and the register’s read door lists a team’s unassigned situations so the fallback path can watch them. When the first person accepts, that accept version owes that person’s file a copy carrying the situation’s current understanding. |
+| R22 | Version, wait rows for that save, owed writes, and notice rows save together: all or none. |
+| R23 | Notices deliver at least once; retry until done; a second delivery changes nothing. |
+| R24 | Answered-from-holds wakes memory and knowledge only — not the situation worker to reason. |
+| R25 | The registrar never judges business merit and never calls an AI on the save path. |
+| R26 | The update loop runs in the conversation manager of the situation’s person. |
+| R27 | Tend’s one clock stamps the saved time. A caller never sets it. |
+| R28 | Each store object checks its own tables when it wakes, before any request runs. |
+| R29 | A copy takes a version only if it is newer than the one it holds. |
+| R30 | The create rule binds only the classes that hold data: Situation, Person file, Address entry, Business register. Each goes through its class’s named create door. |
+| R97 | Every door to another Durable Object is asynchronous, store doors and hearer doors alike: the caller gets its answer only after the door settles, and a door that answers after a delay is not treated as failed. |
+| R101 | The four data classes are declared under `new_sqlite_classes` in one migration; no data class ever appears under `new_classes`; a class deployed without SQLite is never switched in place. A Delete migration deletes the class’s stored data, so the registrar never deletes a class that has held data; a rename carries the old storage backend, so a data class never takes a non-SQLite class’s name. The old class entry leaves the file but the class is neither deleted nor renamed, and nothing is wiped. |
+
+### B — Structure and entry
+
+| ID | Rule |
+|---|---|
+| R31 | Top folders are the save chain (`write_checks/`, `situation_save/`, `save_path_freshness/`, `notice_delivery/`), one folder per store class (`situation_store/`, `person_file_store/`, `address_entry_store/`, `business_register_store/`), the shared shapes folder (`shapes/`), the evidence folder (`review_evidence/`), the stop-switch folder (`stop_switches/`), and the stand-in folder (`neighbour_stand_ins/`). No other top folder exists. |
+| R32 | Rejected top maps: a versions folder versus a notices folder; store folders in place of the save chain; callers stitching the folder doors themselves. |
+| R33 | `accept_situation_write` alone chains checks → save → freshness → start of delivery. No alternate write door bypasses it. |
+| R34 | Only Tend’s parts call the registrar, through private doors. The calling program’s settings name the shop and the author; the message body never decides them. A body `written_by` that differs from the settings’ author refuses `author_not_allowed`. |
+| R35 | The object compares its own name with the id in the message and refuses a mismatch (`object_name_is_not_this_shops`, `id_shape_wrong`). |
+| R36 | Broken JSON or a null body returns a refusal with a rule id, never an HTTP 500. |
+| R37 | The read doors are: newest version, one version, full history, open waits, a person’s file, situations under a number, a team’s unassigned situations, the situation’s current understanding, another situation’s typed fields, where an arrival for this situation should go, and the register’s created rows. A read that cannot answer returns a typed “cannot read”, never an empty list as an error. |
+| R38 | A reader sees the state before a save or after it, never half of it. |
+| R39 | At the front door, every inbound asks the address entry which person owns the address. Unknown → create one person once. Lookup down → hold the webhook work. |
+| R40 | A store copy never becomes decision truth. Exact work reads the situation the notice names; the person file and register copies are for finding and for freshness. |
+| R102 | Each top folder has one named door file, the one in the Structure door table. A module outside a folder imports only that folder’s door file; type-only imports count the same. A folder’s internal files are imported only inside it. Only `accept_situation_write` chains save-chain doors; only the composition root wires them, and it never chains a write path. |
 
 ### C — `write_checks`
 
 | ID | Rule |
 |---|---|
-| R39 | Nothing is saved in this folder; refusals use fixed tables only (not wisdom or message meaning). |
-| R40 | Must not refuse solely because a reply failed to cancel the wait it answers. |
-| R41 | Check order: shape → writer → parts → tip read → idempotency replay → state → base; first refuse wins. |
-| R42 | Idempotency hit → immediate success with existing version; skip state/base/save. |
-| R43 | Checks are plain functions; no mutable checker object; no mega-function; no Strategy/Adapter/factory of checkers; checks never open SQLite. |
-| R44 | Runtime shape is handwritten; no Zod; unknown extras refuse. |
-| R45 | Tip read only through the situation store door; tip unavailable → fault `store_unavailable`; nothing saved. |
-| R46 | Author × change_kind allow-table: only listed partitions; any other pair → `author_not_allowed`. |
-| R47 | Missing required partners → `parts_missing` (examples locked; full map cells may stay open). |
-| R48 | State values: `running`/`waiting`/`blocked`/`completed`; worker may move to running/waiting/blocked; only conversation manager to completed; worker blocked→completed → `state_move_not_allowed`. |
-| R49 | Base: newer tip → `built_on_old_version`; missing base → `base_version_missing`. |
-| R50 | New intent + new key must re-check including base; same key after success does not append. |
+| R41 | Nothing is saved in this folder. Refusals use fixed tables only, never wisdom or message meaning. |
+| R42 | Check order: shape → parts → writer → tip read → idempotency → person → state → base. First refuse wins; later checks do not run. |
+| R43 | A finished `idempotency_key` returns success with its existing version and skips state, base, and save. A saved-but-unfinished key appends nothing and hands off to finish its owed writes first. |
+| R44 | The same key with different content refuses `idempotency_key_reused_with_different_content`. |
+| R45 | The author × change kind allow table decides. `link` and `unlink` are not situation writes. Erasure carry-out refuses on this path. |
+| R46 | A missing or malformed required partner refuses `parts_missing`. An opened-for write also refuses `opened_for_situation_unknown` when the asking situation is not listed in this shop’s register, and `opened_for_itself` when it names itself; both objects belong to the shop by their object names. |
+| R47 | State values are running, waiting, blocked, completed. Only the conversation manager sets completed. A situation leaves completed only with the `reopened` mark. |
+| R48 | A newer tip than built-on refuses `built_on_old_version`; a missing base refuses `base_version_missing`; nothing is saved. |
+| R49 | A new intent with a new key re-checks, including base. |
+| R50 | Wait changes are checked before save: cancelling an unknown wait refuses `wait_unknown`; an add with an existing wait id refuses `wait_id_reused`; a malformed wait refuses `parts_missing`. A wait is never silently created or replaced. |
+| R51 | Only the conversation manager writes version 1. A new situation’s first state is running. |
+| R52 | The person a situation belongs to is set on its first version or on the accept that assigns an unassigned situation. It never changes in this Spec. A differing value refuses `person_mismatch`. Absent is not a claim: the stored person is used. |
 
 ### D — `situation_save`
 
 | ID | Rule |
 |---|---|
-| R51 | One transaction: append version → wait rows → pending notices → commit; all or none. |
-| R52 | Crash before commit → nothing new; after commit → pending rows exist for retry. |
-| R53 | Append version N+1 only; never UPDATE an old version. |
-| R54 | Wait adds/cancels for this save in the same transaction; must not update business-wide waits copy or set wait time-signals here. |
-| R55 | Build pending rows: acting hearers from the change-kind → hearer map + freshness destinations (`causer_person_id` always; register when `numbers_first_recorded` non-empty); omit writer as acting hearer; no second pending-freshness table. |
-| R56 | This folder must not deliver, must not write person file/register, must not call AI, must not save-then-notice outside the transaction, must not have the writer broadcast to hearers. |
+| R53 | One transaction: append version → wait rows → pending rows → keep the next-try time → commit; all or none. |
+| R54 | Crash before commit leaves nothing new; crash after commit leaves pending rows for retry. |
+| R55 | Append version N+1 only; never UPDATE an old version. |
+| R56 | A cancelled wait keeps its description, end condition and due time; it is marked ended and names the ending version. |
+| R57 | A wait the tool declared is saved as a wait row in the same version that records the step as started. |
+| R58 | One pending table holds acting-hearer rows (map plus typed marks, writer omitted) and owed writes: the person-file copy, the created row, the number rows, the link rows made by this save, and the owed arrivals (withdrawn, return) with their `from_situation_id`. |
+| R59 | This folder does not deliver, does not write the store copies, does not call AI, and does not broadcast to hearers. |
+| R60 | Owed writes are stored with the save and retried until they land. |
 
 ### E — `save_path_freshness`
 
 | ID | Rule |
 |---|---|
-| R57 | After commit: write causer person file; if first-time number, write register; then save-done; then toward delivery. |
-| R58 | Save-done waits only for required freshness — not for acting-hearer delivery. |
-| R59 | Forbidden: wait for business-wide queue/index; lag-and-merge duplicates; distributed transaction across situation+person+register; wait on business index/meaning vectors for save-done. |
-| R60 | On required freshness failure: retry from pending; do not report save-done while missing. |
-| R61 | Second apply of the same freshness notice is no-op; delivery may drain leftover freshness rows. |
-| R62 | Told-before-send reuses `write_version_into_person_file` on the send path. |
-| R63 | Save path writes causer only into person file — not every watcher (others by notice). |
+| R61 | After commit: write the situation’s person file, the register’s created row, number rows and link rows; then save-done; then toward delivery. |
+| R62 | Save-done waits only for these required writes, not for acting-hearer delivery. |
+| R63 | A person file keeps the highest version it has seen for a situation, never the last to arrive. |
+| R64 | A same-key retry finishes the missing writes first, then answers. |
+| R65 | When a required write fails, the writer is answered “saved, not finished” with the version and what is missing. It is never answered “nothing saved”, and never “done”. |
+| R66 | A second application of the same owed write is a no-op. |
+| R67 | Told-before-send: the send check asks the person file which version it has taken in; if behind, the registrar writes it first and the message goes only after. |
+| R68 | Forbidden: waiting for a business-wide queue or index; lag-and-merge duplicates; one distributed transaction across the four stores; waiting on the business index or meaning vectors for save-done. |
+| R69 | Two situations recording the same number in the same second both stay listed in the register. |
+| R70 | This is a check, not a replay: every situation listed in the register’s created rows is read; the person-file copies and the number rows derived from its versions match the live ones. For each created situation s, read `read_full_history` and `read_open_waits`: person = the `belongs_to_person_id` of the highest version carrying one; version held = the highest `version_number`; kind of last change = its `change_kind`; status = its `where_the_work_stands`; last movement time = its `when`; closed or open = completed or not; numbers = every `(number_kind, number)` in `numbers_first_recorded` over versions 1..held, with the first non-`typed_only` source carried for it, else `typed_only`; waits = the open wait ids after that version; current understanding = the value of the highest version carrying `payload.current_understanding`, compared when one exists. Number rows are exactly one row per `(number, s)` with that source; an extra row, a missing row or a different source fails. Person created rows are only checked to resolve through `read_person_file`. Questions asked of this person are compared only when a frozen payload key carries them (OI3). |
 
 ### F — `notice_delivery`
 
 | ID | Rule |
 |---|---|
-| R64 | Drain: load undelivered → deliver one → mark on success → arm retry alarm if any remain. |
-| R65 | Deliver failure: leave pending; arm retry; do not roll back the version. |
-| R66 | Delivery-retry alarm ≠ wait time-signal; arm only if undelivered remain. |
-| R67 | First day: direct invoke + pending + alarm; platform queue not required day one. |
-| R68 | Deliver must not run before the situation transaction committed; must not rebuild/re-judge the hearer table at deliver time. |
-| R69 | Deliver only the hearer on the row with typed payload; no invented extra hearers. |
-| R70 | Only this folder marks notices delivered; must not append versions, run write_checks, call AI, set wait time-signals, or send customer channel messages. |
-| R71 | Backoff numbers for the retry alarm stay open (OI2) — not invented here as locked values. |
+| R71 | Drain: load undelivered → deliver one → count the try → mark on success → arm a real retry if any remain. Each delivery attempt of a notice or an owed arrival has a time limit of 10 seconds; an attempt that passes it counts as a failed try, and the next try follows the stored schedule. |
+| R72 | A delivery failure leaves the row pending, arms the retry, and never rolls back the version. |
+| R73 | The retry alarm is this situation object’s own alarm: `setAlarm` and its `alarm()` handler. It is not a wait time signal. Only `arm_retry_alarm` calls `setAlarm`. |
+| R74 | The registrar keeps its own retry schedule in stored rows and re-arms after Cloudflare’s automatic retries stop. |
+| R75 | Arm only when undelivered rows remain; leave no useless alarm. |
+| R76 | The writer’s answer does not wait for hearers. A slow or failing hearer never changes that answer. |
+| R77 | Hearer calls are asynchronous; a real hearer may answer later. |
+| R78 | Deliver only the hearer on the row, with typed payload. Never rebuild or re-judge the hearer table at deliver time. |
+| R79 | Only this folder marks notices delivered. It never appends versions, runs write_checks, sets wait due times, or sends customer channel messages. |
+| R80 | `attempt_count` counts every try, failed ones too. A failed mark leaves the row pending. The retry gap after a failed try is `min(300 000, 2 000 × 2^(k−1))` milliseconds times `0.5 + 0.5 × a random fraction in [0, 1)`, where k is the highest `attempt_count` among undelivered rows after that try. The next-try time is now plus that gap, kept in the stored row. There is no try limit. The numbers are code constants in `notice_delivery/next_delivery_try_schedule.ts`, not configuration; the clock and the random fraction are passed in. |
+| R98 | A save’s reply lists a hearer as pending only while its pending row is undelivered; a delivered hearer is never listed. |
 
-### G — Shapes / tables / contracts
-
-| ID | Rule |
-|---|---|
-| R72 | Write carries `shape_version`, `situation_id`, `built_on_version` (`0` = first only), `idempotency_key`, `written_by`, `change_kind`, `causer_person_id`, `numbers_first_recorded` (list, may be empty), `why`, `partners`, `payload`; optional `where_the_work_stands_after` when moving state; no shop id in body. |
-| R73 | New code accepts current and previous `shape_version`; old code refuses newer (`shape_wrong` / `unknown_shape_version`). |
-| R74 | When Spec names a create door, product code must use it — no raw constructor bypass. |
-| R75 | Version row minimum fields as Spec; strictly increasing `version_number` per situation. |
-| R76 | Pending notice uniqueness: `(situation_id, version_number, hearer, notice_kind)`. |
-| R77 | Refuse/fault result shape: `ok`, `outcome`, `reason_kind` from the locked set; optional `detail` does not replace `reason_kind`. |
-| R78 | Success: `ok: true` with `version_number` after required freshness. |
-| R79 | Public doors In/Out as Spec table; no alternate write door that bypasses the chain. |
-| R80 | Full frozen change_kind enum and full partner map cells stay open (OI3); partitioning and refuse behavior still law. |
-
-### H — Logging
+### G — Shapes, tables, contracts
 
 | ID | Rule |
 |---|---|
-| R81 | Level A = permanent product evidence (ledger, refuse outcomes with `reason_kind`, notice delivery status); lives with the product record. |
-| R82 | Level B = temporary workbench microscope; not the business DB; stripped in beta/production. |
-| R83 | Workbench stage/depth configures how much B is shown/recorded; it does not redefine A. |
-| R84 | No new Level A kinds beyond ledger / check outcomes / notice status; no parallel free-text A log. |
-| R85 | When B recording is on: B-door on the five named doors; B-refuse with `reason_kind` + rule id; B-changed for the named mutations; B-cross on deliver to a hearer. |
-| R86 | Private helpers inside a folder need no B line. |
+| R81 | The write carries `shape_version`, `situation_id`, `built_on_version` (`0` = first only), `idempotency_key`, `written_by`, `change_kind`, `caused_by`, `numbers_first_recorded` (with source), `why`, `partners`, `payload`; optional `belongs_to_person_id`; `team` only on the first version, required there when no person is named; optional `where_the_work_stands_after`; no shop id in body. A body that carries `causer_person_id` is refused `shape_wrong`. |
+| R82 | The current shape is 3 and the previous is 2. New code accepts 3 and 2; old code refuses a newer one. Shape 2 has the same fields as shape 3; the number only records which shape the writer used. |
+| R83 | When the Spec names a create door, product code uses it; no raw constructor bypass. |
+| R84 | The version row has the fields this Spec names; `version_number` strictly increases per situation. |
+| R85 | Pending rows are unique per `(situation_id, version_number, hearer, notice_kind, from_situation_id)`, an absent `from_situation_id` being the empty string. |
+| R86 | A refuse or fault is a return value with `ok`, `outcome`, `reason_kind` from the locked set, and its rule id; `detail` never replaces `reason_kind`. |
+| R87 | Success is `ok: true` with `version_number` after required writes; the public doors have exactly the In/Out this Spec names. |
+| R88 | The full change_kind enum and full partner map cells stay open (OI3); partitioning and refuse behaviour still hold. |
+| R99 | A mark is present only when its value is exactly `true`; `false`, `0`, `null`, an empty string and a missing field are absent. |
+| R100 | A stored version’s nested content is a deep copy: changing the caller’s object after save changes nothing stored. |
+
+### H — Evidence and stopping
+
+| ID | Rule |
+|---|---|
+| R89 | Level A holds the version ledger, each refusal with its reason and rule id, each notice delivery status, and each owed write’s landing. It lives beside the situation and is erased with it. |
+| R90 | Level B is the builder microscope only. The stage comes from the running configuration, never a fixed value in code. It is off in beta and production. Each refusal records its rule id. |
+| R91 | There are exactly two stop switches: `stop_saving` and `pause_notice_delivery`; any other switch name refuses `shape_wrong`. |
+| R92 | The owner or the configurator throws a switch for one business; the product team throws it for all businesses only with a second, different product-team person: a wrong role refuses `author_not_allowed`, and a missing or same second person refuses `parts_missing`. There is no central list of businesses: the configuration surface carries an all-businesses throw to each business’s register, and each register accepts it only from the product team with that second person and records it. No code change is needed, and each use is recorded (who, role, second person, when, which switch, which scope). |
+| R93 | The switches are checked at the start of saving and at the start of delivery. Reads keep working while saving is stopped. A save already past the switch finishes; the next is refused `stopped`. An unreadable switch is never off: a save faults `store_unavailable` with nothing saved, and delivery delivers nothing and arms nothing. |
+| R94 | While delivery is paused, pending rows stay and no new alarm is armed; saving continues. The pause is checked in `arm_retry_alarm`; lifting it arms nothing by itself, and a drain after the lift arms again if rows remain. |
+| R95 | While writes are stopped or unreachable, arrivals are held where they came in. |
+| R96 | Product code holds no test switch. Test-only behaviour lives in test code. |
 
 ---
 
 ## Exact
 
-Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) are test fixtures, not production constants. Backoff numbers stay OI2. Display strings stay OI5. Full change_kind / partner enums stay OI3.
+Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) are test fixtures, not production constants. Backoff numbers are R80’s. Display strings stay OI5. Full change_kind / partner enums stay OI3.
 
-### Exact Group 1 — R1–R22
-
-**Exact yet? = Yes** for the rows in this table.
+### Exact Group 1 — R1–R15
 
 | ID | Checks | Tier | Given | When | Then |
 |---|---|---|---|---|---|
-| EX-R1 | R1 | both | Bloom; Ending C path; intake has not called the worker | Conversation manager calls `accept_situation_write` | Write enters only through the Situation Registrar; no direct intake↔worker call. Call chain: `accept_situation_write` → `write_checks` → `situation_save` → `save_path_freshness` → start of `notice_delivery`. |
-| EX-R2 | R2 | both | Tip newest = 5; checked write built on 5 with a wait add | `run_situation_save` commits | Version 6, that wait-row change, and pending notice rows for version 6 land together. Crash after commit still leaves those pending rows. Transaction order: append version → wait rows → pending notices → commit. Rejected: write notices outside the transaction; rewrite an old version. |
-| EX-R3 | R3 | both | Undelivered pending row for version 6 to memory and knowledge | Deliver once, then deliver the same row again | First success marks delivered; second delivery changes nothing. Drain: load undelivered → deliver one → mark on success; on failure leave pending and arm retry. Retry backoff numbers remain OI2. |
-| EX-R4 | R4 | both | Conversation manager write `change_kind` = `answered_from_holds`; tip allows save | `accept_situation_write` succeeds through save | Pending acting hearer includes memory and knowledge only — not the situation worker. Rows built from change-kind → hearer map H2; delivery does not re-decide hearers. |
-| EX-R5 | R5 | both | Conversation manager write `change_kind` = `arrival_needs_work`; tip allows save | `accept_situation_write` succeeds through save | Pending acting hearers include situation worker and memory and knowledge. Rows built from change-kind → hearer map H1. |
-| EX-R6 | R6 | both | Write that is form-valid, author-allowed, and base-fresh | `accept_situation_write` runs | No refuse for business merit; no AI invoked on the save path. |
-| EX-R7 | R7 | both | Meera is causer; version 6 committed with person-file freshness pending | `run_save_path_freshness` / causer person-file write; later told-before-send | Causer person file holds version 6 before work ends; told-before-send sees that version in that person’s file before tell. |
-| EX-R8 | R8 | both | Version first records order number `ORD-1001` in `numbers_first_recorded`; (a) register has no prior row; (b) register already lists situation S-other under `ORD-1001` | `run_save_path_freshness` after commit | (a) Register lists this situation under `ORD-1001` before save-done. (b) Register still appends this situation under `ORD-1001`; save-done does not skip the append. Writer success does not return while a required first-record write is missing. Rejected: lag-and-merge duplicates; wait for business-wide queue/index; skip append because the number already existed. |
-| EX-R9 | R9 | Outcome | Notice delivered for situation S version 6; business-wide copy still shows an older tip | A part that needs exact truth acts on that notice | Exact read is from situation S named by the notice — not from the lagging business-wide copy alone. |
-| EX-R10 | R10 | both | Bloom Durable Object binding; write body has no shop field | Tend author part calls `accept_situation_write` | Business isolation from object binding; no shop column as authority; outside words do not call the registrar directly. |
-| EX-R11 | R11 | Outcome | Non-business arrival; fixed code chooses Ending A | Conversation manager finishes that arrival path | No situation version written. |
-| EX-R12 | R12 | both | Write naming built-on, author, why, and idempotency key `idem-meera-1` | Writer calls `accept_situation_write` | Entry is that outer door. Missing required fields refuse with `reason_kind` `shape_wrong`; nothing saved. Display strings remain OI5. |
-| EX-R13 | R13 | both | Write that fails author (fixture: situation worker + completed) | `run_write_checks` | Refuse `author_not_allowed`; `situation_save` not called; nothing saved. Check order: shape → writer → parts → tip → idempotency → state → base; first refuse wins. |
-| EX-R14 | R14 | Outcome | Version 6 already committed under idempotency key `idem-meera-1` | `accept_situation_write` retries with the same key | `{ ok: true, version_number: 6 }`; no version 7; `situation_save` not called. |
-| EX-R15 | R15 | both | Tip newest = 6; write built on 5; new idempotency key | `accept_situation_write` | Refuse `built_on_old_version`; nothing saved; tip still 6. Writer must re-read and retry with a new key. |
-| EX-R16 | R16 | both | `change_kind` = `arrival_needs_work`; `causer_person_id` = Meera; `numbers_first_recorded` empty | `build_and_write_pending_notice_rows` in the save transaction | Acting hearers from H1 map (worker + memory and knowledge); causer person-file freshness row; no register freshness row. No second pending-freshness table. |
-| EX-R17 | R17 | Outcome | Situation commit done; required causer freshness landed; an acting-hearer pending row still undelivered | Writer receives the return from `accept_situation_write` | Success returned; undelivered acting-hearer row may still be pending for later delivery. |
-| EX-R18 | R18 | both | Version 6 committed with undelivered pending rows; process crashes before deliver | Object restarts or delivery-retry alarm runs deliver; same row delivered again | Pending rows still present after crash; drain delivers them; second delivery changes nothing; version 6 remains. Retry backoff numbers remain OI2. |
-| EX-R19 | R19 | Mechanism | Causer freshness for Meera’s first situation after her first message | Save-path freshness runs | Uses person-file write with pending + retry; must not wait on a business-wide queue/index or lag-and-merge. |
-| EX-R20 | R20 | both | Situation worker writes a conclusion version | `build_and_write_pending_notice_rows` | Writer omitted as acting hearer; rows from hearer table + typed fields only — not message meaning. |
-| EX-R21 | R21 | Outcome | Conversation manager H1 needs-work save | Pending notice rows built and delivered | Notices go to situation worker and memory and knowledge. |
-| EX-R22 | R22 | Outcome | Conversation manager H2 answered-from-holds save | Pending notice rows built and delivered | Notice goes to memory and knowledge only — not the situation worker. |
+| EX-R1 | R1 | both | A running registrar for Bloom | Each of the four store classes writes a row through its own door; the registrar restarts | Each row reads back from its own object, and no object reads another’s row; no D1 and no central store is used; the registrar is the only writer. |
+| EX-R2 | R2 | both | Situation s-50 belongs to Meera | A write names belongs_to_person_id of another person | Refuse `person_mismatch`; nothing saved; s-50 still belongs to Meera. |
+| EX-R3 | R3 | both | Meera has s-50 and later s-58 for one problem | s-58 closes as “continues in s-50” | s-58’s closing version records outcome continues_in s-50, every open wait of s-58 is ended in that version with description and due time kept, one “continues in” link row reads back, s-50’s history is unchanged, and the pass-on read answers s-50; after the reopen save it answers s-58 and the outcome is empty; both histories read. |
+| EX-R3b | R3 | both | Meera’s s-58 closed as “continues in s-50” | s-58 reopens | It reopens whole: a later arrival addressed to s-58 stays with s-58, and its own waits are its own again; s-50’s history is unchanged. |
+| EX-R4 | R4 | both | Person file of Meera holds s-50 | Memory and knowledge asks for Meera’s open situations | The answer comes from Meera’s file and holds only Meera’s situations; Kabir’s file is not read. |
+| EX-R5 | R5 | both | Situation s-60 is created with team “Bloom support” and no person | It shows, and the first person accepts | It shows its team and “unassigned”; after the accept its person is that person, and the person file copy lands before save-done; a first version with neither refuses `shape_wrong`, and a later version carrying a team refuses `shape_wrong`. |
+| EX-R6 | R6 | both | Bloom’s and Bob’s doors with their own settings | A message forges a shop name, and Bob’s id is sent through Bloom’s door | The shop comes only from the settings; the forged field refuses `shape_wrong`; Bob’s object refuses Bloom with `object_name_is_not_this_shops`; Bloom’s data reads unchanged. |
+| EX-R7 | R7 | both | Register row for number 8830 | It is read | The row has no shop column; the business is the object that holds it. |
+| EX-R8 | R8 | both | A link s-50–s-61 “opened for” | It is made through the register door, then a worker saves on s-50 | s-50’s version count is unchanged, no hearer wakes, and the row is readable in the register. |
+| EX-R9 | R9 | both | Links under reason “same order” and “opened for” | “Same order” is removed | The “same order” row is marked removed; the “opened for” row stays; one row per pair and reason. |
+| EX-R10 | R10 | both | Link row s-50–s-61 | It is removed by an employee | The row stays with removed_by, removed_at and removal reason; it is not deleted. |
+| EX-R11 | R11 | both | Number row 8830 → s-50 with source business_system | It is marked wrong | The row stays, marked wrong with who and when; a lookup by 8830 reports it marked. |
+| EX-R12 | R12 | both | A contact types Meera’s order 8830 on s-72 | The number is recorded | The row lists s-72 under 8830 with source typed_only; memory and knowledge makes no link from it. A business-system source for the same number does link. |
+| EX-R12b | R12 | both | Number row 8830 → s-50 with source typed_only | A business-system record for 8830 arrives | The row’s source is raised to business_system with who raised it and when; a register read sees it; no pending hearer row is added; no version is added and no hearer is invoked. |
+| EX-R13 | R13 | both | s-50 and s-61 share a number tied to Meera; s-50 and s-61 share no person; s-50 was opened for s-63 | The worker on s-50 looks at another situation | The look is allowed for the shared tied number and for the opened-for pair, refused for a situation with none of the three, and the allowed answer holds no free text, payload or current understanding. |
+| EX-R14 | R14 | both | An arrival for Meera and a wait on s-50 | Intake saves the arrival; s-51’s worker tries to end s-50’s wait | The arrival is saved once; the wait end from another situation is refused; only s-50’s own worker ends it. |
+| EX-R15 | R15 | both | Meera’s s-50 and Kabir’s s-61 | News must cross | Only the three paths exist: one event saved once then a version in each; a worker’s send through intake; a person’s situation to its central one. No link carries a change. |
 
-### Exact Group 2 — R23–R44
-
-**Exact yet? = Yes** for the rows in this table.
+### Exact Group 2 — R16–R30
 
 | ID | Checks | Tier | Given | When | Then |
 |---|---|---|---|---|---|
-| EX-R23 | R23 | Outcome | Conversation manager write is opt-in or opt-out (fixture); tip allows save | Save commits | Pending acting hearers include communication consent (H3). Deeper consent-path Exact remains OI4. |
-| EX-R24 | R24 | both | Conversation manager write `platform_rule_version`; tip allows save | Save commits | Pending acting hearers are situation worker and memory and knowledge (H4). Rows built from the hearer table; writer not listed as hearer. |
-| EX-R25 | R25 | both | Conversation manager write `completed`; tip allows save | Save commits | Pending acting hearers include situation worker (remove check-in) and memory and knowledge (H5). |
-| EX-R26 | R26 | both | Situation worker conclusion write (fixture kind); tip allows save | Save commits | Pending acting hearers include conversation manager update decision and memory and knowledge (H6); writer omitted as hearer. |
-| EX-R27 | R27 | Outcome | Situation worker write saves an outside-system wait (fixture) | Save commits | Pending acting hearers also include the status-check service (H7). Deeper status-check Exact remains OI4. |
-| EX-R28 | R28 | Outcome | Situation worker write marked owner-alert-shaped (fixture; concrete alert enum not invented here) | Save commits | Pending acting hearers also include the owner view (H8). Deeper owner-alert Exact remains OI4. |
-| EX-R29 | R29 | both | Situation worker write is a new version of a person’s situation in an outreach (fixture) | Save commits | Pending acting hearers also include intake as an arrival for the central situation (H9). |
-| EX-R30 | R30 | both | `memory_link_keeper` write is link or unlink (fixture) | Save commits | No acting-hearer pending rows for H10; a link never carries a change. Delivery must not invent acting hearers. Deeper link Exact remains OI4. |
-| EX-R31 | R31 | Outcome | Product containment map as Spec law | Structure / containment asserted | Conversation manager holds intake, its arrival and update loops, and communication; the situation worker is outside it; communication does not contain the conversation manager. |
-| EX-R32 | R32 | both | Checked write that requires notices | Save then deliver (or retry) | Version, wait rows for that save, and pending notice rows commit together; delivery retries until done; second delivery changes nothing. Rejected: notices outside the transaction; a second Spec owns only delivery. Retry backoff numbers remain OI2. |
-| EX-R33 | R33 | both | Situation commit with or without a first-time number (fixture) | `run_save_path_freshness` | Save-path freshness meeting points run here; full book-of-waits lookup and full register-and-people modules stay out of scope. Rejected: designing the full register-and-people Spec here; waiting for a business-wide queue as the meeting point. |
-| EX-R34 | R34 | Outcome | Write that fails a named check (fixture per `reason_kind`) | `accept_situation_write` / `run_write_checks` returns | Result is a return value, not a throw; `reason_kind` is from the locked set. Display strings remain OI5. |
-| EX-R35 | R35 | both | Situation Registrar component map for this Spec | Structure asserted | Top folders are exactly `write_checks/`, `situation_save/`, `save_path_freshness/`, and `notice_delivery/` on the save call chain. |
-| EX-R36 | R36 | Mechanism | Proposed Rejected top maps (fixture labels) | Structure / ownership gate | Rejected: versions folder versus notices folder; one folder per Durable Object class that pulls full person/register modules; callers stitching the four folder doors themselves. |
-| EX-R37 | R37 | both | Valid write (fixture) | Writer calls `accept_situation_write` | Success path runs checks → save → freshness → start of delivery. Callers do not stitch the four folder doors. |
-| EX-R38 | R38 | both | `write_checks` needs a tip | Tip read in the check pipeline | Tip / situation-store is not a fifth top folder; tip goes through the situation store’s only door; checks never open SQLite. |
-| EX-R39 | R39 | both | Refuse or pass from `run_write_checks` (fixture) | Checks complete | Nothing is saved in `write_checks`; refuse reasons come from fixed tables only — not wisdom or message meaning. |
-| EX-R40 | R40 | Outcome | Reply write whose wait-cancel partners are present (fixture); story “failed to cancel” in business terms | `run_write_checks` | Must not refuse solely because the reply failed to cancel the wait it answers. Missing required cancel partners may still refuse `parts_missing`. |
-| EX-R41 | R41 | Mechanism | Write that would fail two checks (fixture: shape wrong and author not allowed) | `run_write_checks` | Order is shape → writer → parts → tip → idempotency → state → base; first refuse wins; later checks do not run. |
-| EX-R42 | R42 | both | Tip shows completed idempotency key K with version N (fixture) | `run_write_checks` with the same key | Success with existing version N; `situation_save` not called. After tip, idempotency hit skips state, base, and save. |
-| EX-R43 | R43 | Mechanism | `write_checks` module under mechanism audit | Mechanism audit of check design | Plain check functions and plain runner; no mutable checker object across calls. Rejected: mega-function of all ifs; Strategy plug-ins; Adapter for an outside API; object factory of checkers; each check opening SQLite. |
-| EX-R44 | R44 | both | Write body with an unknown extra field (fixture) | Shape check / `accept_situation_write` | Refuse `shape_wrong`; nothing saved. Runtime checks are handwritten; no Zod (or similar) on this path. |
+| EX-R16 | R16 | both | s-50 and s-61, send budget 3 | A fourth send from s-50 to s-61 in 24 hours is tried | Refused `send_budget_spent`; the refusal is stored in s-61’s SQLite as a `refused_send_budget_spent` send row; the budget counts one send row per send from s-50 in 24 hours; a different pair is not affected; each send is saved on s-61’s own object, and no call from s-50’s object writes s-61’s SQLite; the central update and the withdrawn and return arrivals add no send row. |
+| EX-R17 | R17 | both | s-50 waits on s-61’s answer, request r-1 | s-50 ends the wait early; later s-61 ends the asked situation | A withdrawal arrival is stored for s-61; a return arrival is stored for s-50; neither is counted against the send budget; the alarm delivers both; after delivery s-61’s pending table holds one row for its worker with `withdrawn_arrival` from s-50, s-50’s holds the return from s-61, and both `sends_between_situations` tables stay empty. |
+| EX-R18 | R18 | both | An approval needed from Kabir; a tool call opens a situation for Meera | The approval runs; the tool call links s-50 and s-61 | Kabir’s own situation opens; the handoff opens a new situation linked to both; the links are written with the save, before save-done. |
+| EX-R19 | R19 | both | s-50’s worker needs Kabir, request r-1 | The tool runs twice with the same request id | The same id `of:s-50:r-1` is reached both times; no second situation exists; a request id of another shape refuses `id_shape_wrong`. |
+| EX-R20 | R20 | both | s-50 open; s-61 opened for s-50; s-72 separate | Open problems are counted | The count includes s-50 and s-72, not s-61; a completed s-72 is not counted and a reopened one is. |
+| EX-R21 | R21 | both | Version 7 of s-50, belonging to Meera | Save finishes | Exactly one person file holds it: Meera’s; no other file holds a copy. |
+| EX-R21b | R21 | both | Unassigned situation s-60 for team “Bloom support” | It saves, the register is read for the team, and then Kabir accepts it | No person file is written; the created row marks it unassigned with its team; the read door lists it; on accept Kabir’s file gets a copy carrying the situation’s stored current understanding before save-done. |
+| EX-R22 | R22 | both | A pending-row insert fails mid-transaction | `run_situation_save` runs | Rolled back: no version, wait change, or pending row; on success begin → append → waits → pending → commit. |
+| EX-R23 | R23 | both | An undelivered notice for version 6 to memory | It is delivered twice | The first success marks it delivered; the second changes nothing; the version stays. |
+| EX-R24 | R24 | both | answered_from_holds save | Pending rows are built | Memory and knowledge hears; the situation worker does not. |
+| EX-R25 | R25 | both | A form-valid, author-allowed, base-fresh write | The save path runs | No refuse for business merit; no AI is invoked. |
+| EX-R26 | R26 | both | A change on a situation belonging to Meera | The update notice is delivered | Meera’s conversation manager update door receives it; Kabir’s receives nothing, and memory and knowledge is not put in place of the person’s conversation manager. |
+| EX-R27 | R27 | both | A write whose caller sends a time of its own | The version saves | The saved time comes from Tend’s clock; the caller’s value is not used. |
+| EX-R28 | R28 | both | An object with saved tables | It wakes for a request | It checks its own tables first; a request needing an unreadable table gets a typed failure, not a wrong answer. |
+| EX-R29 | R29 | both | Person file holds version 7 for s-50 | A write of version 6 arrives late | The file still holds 7. |
+| EX-R30 | R30 | both | The four data-holding classes | Their create rules are read | Each created object goes through its class’s named create door; a raw name is refused `id_shape_wrong`; a class that holds no data has no create rule. |
 
-### Exact Group 3 — R45–R63
-
-**Exact yet? = Yes** for the rows in this table.
+### Exact Group 3 — R31–R52
 
 | ID | Checks | Tier | Given | When | Then |
 |---|---|---|---|---|---|
-| EX-R45 | R45 | both | Write otherwise checkable; tip door returns unavailable (fixture) | `run_write_checks` / `accept_situation_write` | `{ ok: false, outcome: "fault", reason_kind: "store_unavailable" }`; nothing saved. Tip read only via the situation store’s only door; checks do not open SQLite. |
-| EX-R46 | R46 | Outcome | Tip readable; unused key; (a) conversation manager + `completed`; (b) situation worker + `completed` | Author check | (a) author check passes; (b) refuse `author_not_allowed`; nothing saved. Full change_kind enum freeze remains OI3. |
-| EX-R47 | R47 | Outcome | (a) completed/closure with partner `outcome` missing; (b) work_item with partner `owner` present (fixture) | Parts check | (a) refuse `parts_missing`; nothing saved; (b) parts check passes. Full partner map remains OI3. |
-| EX-R48 | R48 | both | (a) tip `where_the_work_stands` = blocked; worker proposes completed; (b) tip running; conversation manager proposes completed | State-move check | (a) refuse `state_move_not_allowed`; nothing saved; (b) allowed. Decision is tip × proposed table lookup — not merit judgment. |
-| EX-R49 | R49 | both | Tip newest = 6; (a) built_on = 5 with a new key; (b) built_on = 99 nonexistent | Base check after tip and idempotency miss | (a) refuse `built_on_old_version`; tip still 6; nothing saved; (b) refuse `base_version_missing`; nothing saved. Not treated as already-saved. |
-| EX-R50 | R50 | both | (a) version 7 already committed under key K1; (b) tip 7; retry with new key K2 and built_on 6 | `accept_situation_write` | (a) `{ ok: true, version_number: 7 }`; no second append; `situation_save` not called; (b) not already-saved; base check runs; refuse `built_on_old_version`; nothing saved. Idempotency hit skips state, base, and save. |
-| EX-R51 | R51 | both | Checked write; (a) pending-notice insert fails mid-transaction (fixture); (b) commit succeeds | `run_situation_save` | (a) roll back; no new version, wait change, or pending rows; (b) order begin transaction → append version → wait rows → pending notices → commit. |
-| EX-R52 | R52 | both | (a) transaction open, crash before commit; (b) transaction committed version 7 + waits + pending, then crash | Crash / abort | (a) tip unchanged; nothing new; (b) version 7 and pending rows still exist for retry. |
-| EX-R53 | R53 | both | Tip 3 holds address “12 MG Road” (fixture); checked correction write | Append version commits | Version 4 holds the new payload; reading version 3 still shows “12 MG Road”. INSERT N+1 only; never UPDATE an older version. |
-| EX-R54 | R54 | both | Checked write names wait cancel W1 (fixture) | Save commits | Situation wait rows reflect W1 cancel with the new version in the same commit. Must not update the business-wide waits copy or set wait time-signals here. |
-| EX-R55 | R55 | both | Worker save; hearer table names conversation manager as acting hearer; causer P1 (fixture) | Build pending rows commits | Pending rows include conversation manager acting hearer and causer person-file freshness; no acting-hearer row for the worker writer. One pending-notice table only — no second freshness table. |
-| EX-R56 | R56 | Mechanism | Checked write on the situation_save path | `run_situation_save` | Folder does not deliver; does not write person file or register; does not call AI; does not write notices outside the transaction; writer does not invoke hearers. |
-| EX-R57 | R57 | both | Version 8 committed; causer P1; version first records order `ORD-1` (fixture) | `run_save_path_freshness` | Causer person file holds version 8; register holds `ORD-1`; then save-done; then toward delivery. Call order: causer person file → register if required → save-done → toward delivery. |
-| EX-R58 | R58 | both | Version 8 committed; causer freshness landed; register not required; acting-hearer still undelivered | Writer observes `accept_situation_write` result | `{ ok: true }` (save-done); undelivered acting-hearer may still exist. Save-done does not wait for acting-hearer delivery. |
-| EX-R59 | R59 | Mechanism | After situation commit; freshness in progress | Freshness / save-done decision | Must not wait for a business-wide queue or index; must not lag-and-merge duplicates; must not use one distributed transaction across situation + person + register; must not wait on business index or meaning vectors for save-done. |
-| EX-R60 | R60 | both | Version 9 committed; required first-time register pending; causer write succeeded; register write fails (fixture) | `run_save_path_freshness` | Save-done not reported; register freshness remains pending for retry. |
-| EX-R61 | R61 | both | Causer person file already holds version 9; same freshness notice applied again | Freshness apply / leftover drain | Second apply is a no-op; person file still shows version 9 once. Delivery may drain leftover freshness rows; second apply stays harmless. |
-| EX-R62 | R62 | Mechanism | Send path needs told-before-send for person P2 and version V (fixture) | Told-before-send runs | Uses `write_version_into_person_file` (same door as save-path causer write); does not append situation versions from this call. |
-| EX-R63 | R63 | both | Situation has causer P1 and watcher P2; version 10 commits (fixture) | Save-path person-file step | Only causer P1 person file is written on the save path; P2 is not written here (others by notice). |
+| EX-R31 | R31, R102 | both | The component’s modules | The import check runs | A module outside a folder imports only that folder’s named door; a folder’s internal files are imported only inside it; the save chain, the four store folders, `shapes/`, `review_evidence/`, `stop_switches/` and `neighbour_stand_ins/` are the only top folders; each outside import resolves to the folder’s door in the Structure door table. |
+| EX-R32 | R32 | Mechanism | A fixture caller that stitches two folder doors, and a fixture folder tree with a separate notices folder | The structure check runs on each | Both are refused; the real tree passes. |
+| EX-R33 | R33 | both | A valid write | The writer calls `accept_situation_write` | The chain runs checks → save → freshness → start of delivery; no other write door exists. |
+| EX-R34 | R34 | both | Bloom’s private door settings | A write arrives with a claimed author in the body | The saved version’s author and the shop are the settings’, the body’s differing author is refused `author_not_allowed`, and the caller’s time is not the saved time. |
+| EX-R35 | R35 | both | Object bloom:s-42 | A message names bloom:s-99 or bob:s-42 | Refuse `object_name_is_not_this_shops` or `id_shape_wrong`; nothing saved or read. |
+| EX-R36 | R36 | both | A body that is not JSON, and a null body | The route is called | A refusal with a rule id returns; no HTTP 500. |
+| EX-R37 | R37 | both | Saved s-50 with versions, waits, a person file and a register number | Each read door is called | Newest version, one version, full history, open waits, Meera’s file, and situations under 8830 each answer; when a store is down, “cannot read”, never an empty list. |
+| EX-R38 | R38 | both | A save in progress | A read runs at the same time | The read shows the state before or after, never half. |
+| EX-R39 | R39 | both | An unknown address; then the same address bound to Meera; then a lookup that is down | An inbound asks the address entry | Unknown answers no person; one bind makes Meera the owner once and a second bind with Kabir answers Meera, not a second person; a down lookup answers a typed cannot read, never unknown, so the caller holds the webhook work. |
+| EX-R40 | R40 | both | Business-wide index lags behind | A part needs exact truth | It reads the situation the notice names, not the lagging copy. |
+| EX-R41 | R41 | both | Refuse or pass from `run_write_checks` | Checks complete | Nothing is saved; reasons come from fixed tables only. |
+| EX-R42 | R42 | Mechanism | A write failing shape and author | `run_write_checks` runs | Order is shape → parts → writer → tip → idempotency → person → state → base; the first refuse wins and later checks do not run. |
+| EX-R43 | R43 | both | Key K finished at version 6; key L saved at 7 with owed writes missing | Retry K; retry L | K returns 6 with no append; L appends nothing and finishes its owed writes first. |
+| EX-R44 | R44 | both | Key K at version 6 | A write with K and different content arrives | Refuse `idempotency_key_reused_with_different_content`; nothing appended. |
+| EX-R45 | R45 | Outcome | (a) conversation manager + completed; (b) situation worker + completed; (c) link write; (d) memory_cleaner erasure | Author check | (a) passes; (b) refuses `author_not_allowed`; (c) refuses as a situation write; (d) refuses. |
+| EX-R46 | R46 | Outcome | (a) completed with no outcome; (b) work_item with the other situation and request | Parts check | (a) refuses `parts_missing`; (b) passes. |
+| EX-R46b | R46 | both | An opened-for write for s-50 | (a) the asking situation s-99 is not in Bloom’s register; (b) it names s-50 itself | (a) refuses `opened_for_situation_unknown`; (b) refuses `opened_for_itself`; nothing saved. |
+| EX-R47 | R47 | both | (a) blocked tip, worker proposes completed; (b) running tip, manager proposes completed; (c) completed tip, worker reopens with no mark; (d) with the reopened mark | State check | (a) refuses; (b) allows; (c) refuses; (d) allows. |
+| EX-R48 | R48 | both | Tip newest 6; (a) built_on 5 new key; (b) built_on 99 | Base check | (a) refuses `built_on_old_version`, tip stays 6; (b) refuses `base_version_missing`; nothing saved. |
+| EX-R49 | R49 | both | Tip 7; a new intent with a new key built on 6 | Checks run | Not treated as already saved; base refuses `built_on_old_version`. |
+| EX-R50 | R50 | both | Open wait W1 on s-50 | (a) cancel an unknown W2; (b) add a wait with W1’s id; (c) add a wait with no description | (a) refuses `wait_unknown`; (b) refuses `wait_id_reused`; (c) refuses `parts_missing`; nothing saved. |
+| EX-R51 | R51 | both | A new situation | The conversation manager writes version 1; the worker tries to write version 1 elsewhere | The manager’s save lands with first state running; the worker’s refuses `author_not_allowed`. |
+| EX-R52 | R52 | both | s-50 belongs to Meera; an unassigned s-60 | (a) a later version of s-50 omits belongs_to_person_id; (b) a later version names Kabir; (c) an accept names Kabir for s-60 | (a) saves and the version row records Meera; (b) refuses `person_mismatch` and s-50 still belongs to Meera; (c) s-60 belongs to Kabir and his file copy lands before save-done. |
 
-### Exact Group 4 — R64–R86
-
-**Exact yet? = Yes** for the rows in this table (except EX-R71 and the full-enum half of EX-R80, which defer to open items as stated in Then).
+### Exact Group 4 — R53–R70
 
 | ID | Checks | Tier | Given | When | Then |
 |---|---|---|---|---|---|
-| EX-R64 | R64 | both | Situation has undelivered pending rows P1 and P2 after commit and freshness (fixture) | `run_deliver_pending_notices` | Each successful deliver is marked delivered; failures stay pending. Path: load undelivered → deliver one → mark on success → arm retry iff any remain. Zero undelivered → no deliver calls and no retry alarm armed. |
-| EX-R65 | R65 | both | Version 7 committed with undelivered notice N; hearer returns failure (fixture) | Deliver runs | Version 7 still present; N undelivered; retry alarm armed. No version roll-back. |
-| EX-R66 | R66 | both | (a) undelivered remain after drain; (b) all pending notices delivered | Arm path | (a) a delivery-retry wake is scheduled on this situation object — not a wait time-signal; (b) no useless delivery-retry alarm left. Must not set wait due-times for people or dates. |
-| EX-R67 | R67 | both | Day-one transport as Spec | `deliver_one_pending_notice` | Hearer is invoked directly with typed payload; pending rows plus retry alarm remain the retry story. A platform queue is not required on day one. |
-| EX-R68 | R68 | Mechanism | (a) situation write transaction not yet committed; (b) pending row names hearer H from save time | Deliver attempted | (a) deliver must not run before commit; (b) invokes H from the row — does not rebuild or re-judge the hearer table. |
-| EX-R69 | R69 | both | Pending row (S1, version 3, hearer = memory, notice_kind = K) (fixture) | `deliver_one_pending_notice` | Only memory is invoked with typed payload; no invented extra hearers. |
-| EX-R70 | R70 | Mechanism | Successful hearer apply for pending N | Mark path in `notice_delivery` | N marked delivered. Only this folder marks delivered; path does not append versions, run write_checks, call AI, set wait time-signals, or send customer channel messages. |
-| EX-R71 | R71 | Deferral | Undelivered remain; arm chooses delay | `arm_retry_alarm` | Backoff numbers are not locked — open item OI2. Arm-if-remain behavior is locked under EX-R66. |
-| EX-R72 | R72 | Outcome | Write carrying required fields including `causer_person_id` and `numbers_first_recorded` (may be empty); (a) moves state; (b) does not move state | Accept / shape path | Required fields present including `causer_person_id` and `numbers_first_recorded`; no shop or business id in the body. (a) `where_the_work_stands_after` present; (b) may omit it. Missing `causer_person_id` → refuse `shape_wrong`; nothing saved. |
-| EX-R73 | R73 | Outcome | Fixture current shape_version = 2 and previous = 1; (a) new code receives 2 or 1; (b) old code understands only ≤1 and receives 2 | Shape check | (a) accepts for shape; (b) refuse with `reason_kind` `shape_wrong` or `unknown_shape_version`. |
-| EX-R74 | R74 | Mechanism | Spec names a create door for a shape | Product code constructs that value | Goes through the named create door; raw constructor bypass is forbidden. |
-| EX-R75 | R75 | Outcome | Situation S1 previously at version 4; successful next save | Read version row 5 | Minimum Spec version fields present; `version_number` = 5 > 4; version 4 is never UPDATEd. |
-| EX-R76 | R76 | Outcome | Save builds pending for (S1, version 6, hearer = worker, notice_kind = K) (fixture) | Inspect pending notice store | At most one row for that four-tuple; uniqueness is preserved. |
-| EX-R77 | R77 | Outcome | Any refuse or tip/store fault | Result returned | `{ ok: false, outcome: "refused" \| "fault", reason_kind }` from the locked set; optional `detail` does not replace `reason_kind`. Display strings remain OI5. |
-| EX-R78 | R78 | Outcome | Valid write; required freshness destinations landed | `accept_situation_write` completes | `{ ok: true, version_number: … }` after required freshness; delivery may still run. Must not return save-done success before required freshness lands. |
-| EX-R79 | R79 | both | Writer needs a situation write | Save attempted | Entry is `accept_situation_write`; chain is write_checks → situation_save → save_path_freshness → start of notice_delivery; no alternate write door bypasses that chain. |
-| EX-R80 | R80 | Deferral + Outcome | (a) full change_kind enum / full partner map cells; (b) fixture forbidden author × kind; (c) fixture missing required partner | Submit | (a) full freeze remains OI3; (b) refuse `author_not_allowed`; (c) refuse `parts_missing`. |
-| EX-R81 | R81 | Outcome | Committed version / refuse returned / notice delivery status change | Inspect Level A with the product record | A-version, A-refuse with `reason_kind`, and A-notice structured status are permanent product evidence. |
-| EX-R82 | R82 | Outcome | (a) workbench recording on (fixture); (b) beta/production build | Runtime | (a) Level B may record and is not the business product database; (b) Level B is stripped / off. |
-| EX-R83 | R83 | Outcome | Two fixture stage/depth settings; same refuse / version / notice events | Compare Level A vs Level B | Level A points unchanged; only how much Level B is recorded or shown may differ. |
-| EX-R84 | R84 | Outcome | Modules return structured results | Level A emission | Only ledger, check outcomes, and notice delivery status; no parallel free-text Level A log; no new Level A kinds beyond those three. |
-| EX-R85 | R85 | both | Workbench Level B recording on | Named doors enter/exit; refuse; mutations; deliver | B-door on `accept_situation_write`, `run_write_checks`, `run_situation_save`, `run_save_path_freshness`, and `run_deliver_pending_notices`; B-refuse with `reason_kind` and rule id; B-changed for named mutations; B-cross on deliver to a hearer. |
-| EX-R86 | R86 | Outcome | Level B recording on; private helper inside a folder runs | Helper executes | No Level B line required for that private helper. |
+| EX-R53 | R53 | both | Checked write with a wait add | `run_situation_save` commits | Version, wait change, and pending rows land together; order begin → append → waits → pending → next-try time → commit; a mid-transaction failure rolls back all. |
+| EX-R54 | R54 | both | (a) Crash before commit; (b) crash after commit | Restart | (a) Tip unchanged, nothing new; (b) version and pending rows still exist; the alarm retries them. |
+| EX-R55 | R55 | both | Tip 3 holds address “12 MG Road” | A correction saves version 4 | Version 4 holds the new payload; reading version 3 still shows “12 MG Road”; no UPDATE of an older row. |
+| EX-R56 | R56 | both | Open wait W1 with description “carrier answer”, due 17:00 | The save cancels W1 | W1 is ended, keeps its description and due time, and names the ending version. |
+| EX-R57 | R57 | both | A step started with an unknown refund | The version saves | The wait the tool declared is a wait row in that same version. |
+| EX-R58 | R58 | both | A worker save with a wait add, a number, and a link made by the tool | Pending rows are built | The table holds the H6 acting hearers, the person-file row, the number row, the created row and the link row; the writer has no acting-hearer row; no second table. |
+| EX-R59 | R59 | Mechanism | Checked write on the save path | `run_situation_save` runs | It does not deliver, write store copies, call AI, write notices outside the transaction, or invoke hearers. |
+| EX-R60 | R60 | both | A save commits with owed rows | The stores are slow, then come back | The owed rows stay and are retried until they land; a restart keeps them. |
+| EX-R61 | R61 | both | Version 8 committed; Meera is its person; 8830 is first recorded; a link made | `run_save_path_freshness` runs | Meera’s file holds 8; the register holds 8830 → s-50 and the created row and link row; then save-done; then toward delivery. |
+| EX-R62 | R62 | both | Owed writes landed; a hearer row is still undelivered | The writer waits for the answer | The answer is save-done; delivery may still run. |
+| EX-R63 | R63 | both | Meera’s file holds 7 for s-50 | Version 6 arrives late | The file still holds 7. |
+| EX-R64 | R64 | both | A save committed; the register row is missing | The writer retries with the same key | No append; the register row is written first; then the answer is save-done. |
+| EX-R65 | R65 | both | A save committed; the register write fails | The writer receives the answer | The answer is `situation_write_saved_not_finished` with version and missing register row; it is never `store_unavailable` and never save-done; the row stays owed. |
+| EX-R66 | R66 | both | An owed row already applied | It is applied again | No-op; the store holds one row. |
+| EX-R67 | R67 | both | Send needs Meera’s file to hold version 9; it holds 8 | Told-before-send runs | The file is written to 9 first; the message goes only after. |
+| EX-R68 | R68 | Mechanism | After commit | Freshness runs | It waits for no business queue or index, merges no duplicates, and uses no one distributed transaction. |
+| EX-R69 | R69 | both | Two situations record 8830 in the same second | Both saves finish | The register lists both under 8830. |
+| EX-R70 | R70 | both | Live person files and register number rows, and the register’s created rows | Each created situation is read and its person-file copy and number rows are derived from its versions | The derived copies and rows match the live ones, including the current understanding from the highest version carrying `payload.current_understanding`; this is a check, not a replay. |
+
+### Exact Group 5 — R71–R88
+
+| ID | Checks | Tier | Given | When | Then |
+|---|---|---|---|---|---|
+| EX-R71 | R71 | both | Undelivered rows P1 and P2 | `run_deliver_pending_notices` runs | Each success is marked; failures stay pending with their try counted; path load → deliver one → count → mark → arm iff remain; zero undelivered means no deliver calls and no alarm. |
+| EX-R71b | R71 | both | A hearer that never answers | One delivery attempt runs | After 10 seconds it counts as a failed try; the row stays pending; the next try follows the stored schedule. |
+| EX-R72 | R72 | both | Version 7 committed; notice N fails at its hearer | Delivery runs | Version 7 stays; N stays pending; the retry is armed; nothing rolls back. |
+| EX-R73 | R73 | both | Undelivered rows remain | Delivery drains | `setAlarm` is called on this object with a future time, and the object’s `alarm()` handler drains again; a Set in memory is not the alarm. |
+| EX-R74 | R74 | both | Stored next-try time; the object restarts | It wakes | It re-arms from the stored time; its own schedule continues after Cloudflare’s automatic retries stop. |
+| EX-R75 | R75 | both | (a) Undelivered remain; (b) all delivered | Delivery finishes | (a) one alarm is armed; (b) no alarm is left. |
+| EX-R76 | R76 | both | A hearer that answers after two seconds, and one that fails | The save path runs | The writer’s answer is the same save-done as with fast hearers; the failure changes nothing in it. |
+| EX-R77 | R77 | Mechanism | A stand-in hearer that answers after a delay | The save path runs | The writer’s answer arrives before the hearer’s answer; the late answer is not treated as failed. |
+| EX-R78 | R78 | both | Pending row for memory, version 3 | Deliver runs | Only memory is invoked, with the typed payload; no other hearer; the table is not rebuilt. |
+| EX-R79 | R79 | Mechanism | A successful hearer apply | The mark path runs | Only this folder marks it delivered; it appends no version, runs no checks, sets no wait due time, sends no customer message. |
+| EX-R80 | R80 | both | A hearer that fails three times, then succeeds | Delivery retries | attempt_count is 3 before success and 4 after; a failed mark leaves the row pending; the retry gap is R80’s. |
+| EX-R80b | R80 | both | A hearer that keeps failing, and the random fraction fixed at 0.5 | k failures have happened, for k = 1, 2, 3 and 9 | The stored next-try gaps are 1 500, 3 000, 6 000 and 225 000 ms (at fraction 0: 1 000, 2 000, 4 000 and 150 000 ms); no gap exceeds 300 000 ms; the ninth and twentieth failures still arm exactly one alarm; after a restart the stored time is re-armed exactly. |
+| EX-R81 | R81 | Outcome | A write with the required fields; (a) moves state; (b) does not; (c) carries `causer_person_id` | Shape check | Required fields present including `caused_by`; no shop id; (a) `where_the_work_stands_after` present; (b) may be omitted; a missing `caused_by` refuses `shape_wrong`; (c) refuses `shape_wrong`. |
+| EX-R82 | R82 | Outcome | Current shape 3, previous 2; old code understands ≤2; a body with every Write request field (including `team`) and no `causer_person_id` | Shape check with `shape_version` 3, then 2, then each with `causer_person_id` added; then old code with 3 | 3 and 2 are accepted and the version row records the number sent; both causer bodies refuse `shape_wrong`; old code refuses 3 with `shape_wrong` or `unknown_shape_version`. |
+| EX-R83 | R83 | Mechanism | The Spec names create doors | Product code constructs the values | Every value goes through its create door; no raw constructor bypass. |
+| EX-R84 | R84 | Outcome | Version 4 exists; a new save lands | Version 5 is read | The named fields are present; 5 > 4; version 4 is never UPDATEd. |
+| EX-R84b | R84 | both | A situation with two saved versions, a wait and a stored belongs_to_person_id | The registrar is stopped and started again with the same saved state | The newest version, its state, its waits and the stored person id read back from the situation’s own object. Undelivered notice rows across a restart are proved in piece 6.3 by EX-R71 and EX-R74. |
+| EX-R85 | R85 | Outcome | Pending row (S1, 6, worker, K) exists | Another is inserted | At most one row for that four-tuple. |
+| EX-R86 | R86 | Outcome | Any refuse or fault | It returns | ok false, outcome refused or fault, reason_kind from the locked set, rule id present; detail does not replace reason_kind. |
+| EX-R87 | R87 | Outcome | A valid write; required writes landed | `accept_situation_write` completes | `{ ok: true, outcome: "situation_write_save_done", version_number }`; the public doors match the In/Out table. |
+| EX-R88 | R88 | Deferral + Outcome | (a) full enum; (b) a forbidden author × kind; (c) a missing required partner | Submit | (a) stays OI3; (b) refuses `author_not_allowed`; (c) refuses `parts_missing`. |
+
+### Exact Group 6 — R89–R96
+
+| ID | Checks | Tier | Given | When | Then |
+|---|---|---|---|---|---|
+| EX-R89 | R89 | Outcome | A refusal, a delivery attempt, an owed write | Level A is read after a restart | The refusal has its reason and rule id; the delivery status and owed write landing are there; an erasure of the situation removes them. |
+| EX-R90 | R90 | Outcome | (a) builder recording on; (b) beta build; (c) a refusal | Runtime | (a) Level B records, with the running stage, never a fixed “local”; (b) Level B is stripped; (c) the refusal line carries its rule id. |
+| EX-R90b | R90 | both | TEND_STAGE missing, then an unknown name, then “beta”, then “local” | Level B recording is asked for | It records in none of the first three and in the last only; a fallback to “local” is refused. |
+| EX-R91 | R91 | both | The two stop switches | Stop saving is thrown; then pause notice delivery; then a third switch is tried | Stop saving refuses a new write `stopped` while reads answer; pause keeps the pending rows and arms no new alarm while saves continue; there is no third switch door. |
+| EX-R92 | R92 | both | A configurator throws stop saving for Bloom; a product-team member tries it for all alone, then with a second | The switches are used | Bloom stops; the alone try is refused; the two-person try works; each use is recorded with who, when, switch and business. |
+| EX-R93 | R93 | both | Saving stopped for Bloom | A write arrives; a read arrives; a save already past the switch finishes | The write refuses `stopped`; the read answers; the earlier save finishes. |
+| EX-R94 | R94 | both | Delivery paused | A save commits; the alarm fires | The pending rows stay; no new alarm is armed; saving continues. |
+| EX-R95 | R95 | both | Writes stopped or the store unreachable | An arrival comes in | It is held where it came in; nothing is lost. |
+| EX-R96 | R96 | Mechanism | Product code | It is searched for test switches (seed, set tip, fail next, fixed counters) | None is in product code; the test-only behaviour lives in test code. |
+
+### Exact Group 7 — R97–R101
+
+| ID | Checks | Tier | Given | When | Then |
+|---|---|---|---|---|---|
+| EX-R97 | R97 | both | A store door and a hearer door, each settling only after a delay (a promise settled by a later call) | Each is called | The caller has not continued before the delay ends; the late answer is not treated as failed. |
+| EX-R98 | R98 | both | A save whose notice has been delivered | The save’s reply lists pending rows | The delivered hearer is not listed; a hearer appears only while its pending row is undelivered, so situation_durable_object.ts:114-127 lists no delivered row. |
+| EX-R99 | R99 | both | Marks valued `true`, `"false"`, `0`, `null`, `""` and a missing field | The hearer map reads them | Only `true` is present; the rest are absent, also in change_kind_hearer_map.ts:113-128. |
+| EX-R100 | R100 | both | A write whose partners and payload hold nested objects | The version saves, then the caller changes its nested objects | The stored version is unchanged, including its nested partners and payload (version_row_contract.ts:68-69 stores a deep copy). |
+| EX-R101 | R101 | both | `situation_registrar/wrangler.toml` | It is parsed | Each of the four data classes is under `new_sqlite_classes` in one migration and none under `new_classes`; a class deployed without SQLite is never switched in place. |
 
 ---
 
@@ -1357,7 +1403,6 @@ Present-tense Exact deferrals. Module law and locked Exact above still hold.
 
 | ID | Open item |
 |---|---|
-| OI2 | Retry backoff numbers for `arm_retry_alarm` |
 | OI3 | Full frozen enums for every `change_kind` name and full partner map cells |
-| OI4 | Exact families for consent, status-check, owner-alert, link (no acting hearer), and first-time register-number paths beyond locked meeting-point / hearer-named rows — not locked yet |
+| OI4 | Exact families for consent, status-check, owner-alert, link, and first-time register-number paths beyond locked meeting-point / hearer-named rows — not locked yet |
 | OI5 | Word-for-word refusal display strings (if any); `reason_kind` remains the contract until then |
