@@ -4,6 +4,7 @@ import {
 } from "./hold_open_tabs_and_poll_cursor_state";
 import {
   apply_poll_tick_json_to_screen,
+  read_scratch_close_did_not_finish_words,
   type PollTickJsonForScreen,
 } from "./apply_poll_tick_json_to_screen";
 import type { MinimalDocument } from "./minimal_dom_for_whiteboard_tests";
@@ -27,7 +28,8 @@ let last_tick_number_painted = 0;
 function say_unreachable(doc: MinimalDocument): void {
   const reach = doc.getElementById("whiteboard-reachability");
   if (reach) {
-    reach.textContent = UNREACHABLE_WORDS;
+    const close_words = read_scratch_close_did_not_finish_words();
+    reach.textContent = close_words ? `${close_words} ${UNREACHABLE_WORDS}` : UNREACHABLE_WORDS;
   }
 }
 
