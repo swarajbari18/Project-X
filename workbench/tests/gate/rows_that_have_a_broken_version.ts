@@ -47,6 +47,32 @@ import {
   broken_versions_of_the_adding_a_kind_row,
   joints_of_the_adding_a_kind_row_in_order,
 } from "./adding_a_kind_touches_one_folder_and_one_line";
+import {
+  broken_versions_of_the_missing_lines_row,
+  broken_versions_of_the_value_again_row,
+  joints_of_the_missing_lines_row_in_order,
+  joints_of_the_value_again_row_in_order,
+} from "./missing_lines_and_the_value_again";
+import {
+  broken_versions_of_the_temporary_memory_row,
+  broken_versions_of_the_unsent_lines_row,
+  joints_of_the_temporary_memory_row_in_order,
+  joints_of_the_unsent_lines_row_in_order,
+} from "./memory_full_and_the_unsent_lines";
+import {
+  broken_versions_of_the_watching_never_changes_row,
+  joints_of_the_watching_never_changes_row_in_order,
+} from "./watching_never_changes_the_product";
+import {
+  broken_versions_of_the_late_alarm_row,
+  joints_of_the_late_alarm_row_in_order,
+} from "./late_alarm_after_the_story_ended";
+import {
+  broken_versions_of_the_ending_stands_row,
+  broken_versions_of_the_later_lines_row,
+  joints_of_the_ending_stands_row_in_order,
+  joints_of_the_later_lines_row_in_order,
+} from "./the_ending_stands_and_later_lines";
 
 export type OneRowThatHasABrokenVersion = {
   row_id: string;
@@ -54,6 +80,13 @@ export type OneRowThatHasABrokenVersion = {
   broken_versions: BrokenVersionOfThisRow[];
   /** The row's own checks in order: a broken version after today's first red proves nothing. */
   joints_in_order: string[];
+  /**
+   * The vitest test-name pattern of this row's case(s), passed as `-t` (escaped, so it is plain
+   * text). One spec file may hold several rows' cases (T19 and T20 share one): without the
+   * filter, a fault of one row also runs the other row's case, which then throws
+   * BROKEN VERSION DID NOT FAIL THE ROW and makes the child red for a fault that is not its own.
+   */
+  test_name_pattern?: string;
 };
 
 /**
@@ -278,6 +311,56 @@ export const rows_that_have_a_broken_version: OneRowThatHasABrokenVersion[] = [
       "tests/gate/adding_a_kind_touches_one_folder_and_one_line.spec.ts",
     joints_in_order: joints_of_the_adding_a_kind_row_in_order,
     broken_versions: broken_versions_of_the_adding_a_kind_row,
+  },
+  {
+    row_id: "T9",
+    spec_relative_to_workbench: "tests/gate/missing_lines_are_named.spec.ts",
+    joints_in_order: joints_of_the_missing_lines_row_in_order,
+    broken_versions: broken_versions_of_the_missing_lines_row,
+  },
+  {
+    row_id: "T10",
+    spec_relative_to_workbench: "tests/gate/the_value_is_sent_again.spec.ts",
+    joints_in_order: joints_of_the_value_again_row_in_order,
+    broken_versions: broken_versions_of_the_value_again_row,
+  },
+  {
+    row_id: "T19",
+    spec_relative_to_workbench: "tests/gate/memory_full_and_the_unsent_lines.spec.ts",
+    joints_in_order: joints_of_the_unsent_lines_row_in_order,
+    broken_versions: broken_versions_of_the_unsent_lines_row,
+    test_name_pattern: "T19:",
+  },
+  {
+    row_id: "T20",
+    spec_relative_to_workbench: "tests/gate/memory_full_and_the_unsent_lines.spec.ts",
+    joints_in_order: joints_of_the_temporary_memory_row_in_order,
+    broken_versions: broken_versions_of_the_temporary_memory_row,
+    test_name_pattern: "T20:",
+  },
+  {
+    row_id: "T13",
+    spec_relative_to_workbench: "tests/gate/watching_never_changes_the_product.spec.ts",
+    joints_in_order: joints_of_the_watching_never_changes_row_in_order,
+    broken_versions: broken_versions_of_the_watching_never_changes_row,
+  },
+  {
+    row_id: "T23",
+    spec_relative_to_workbench: "tests/gate/late_alarm_after_the_story_ended.spec.ts",
+    joints_in_order: joints_of_the_late_alarm_row_in_order,
+    broken_versions: broken_versions_of_the_late_alarm_row,
+  },
+  {
+    row_id: "S4",
+    spec_relative_to_workbench: "tests/gate/the_ending_stands.spec.ts",
+    joints_in_order: joints_of_the_ending_stands_row_in_order,
+    broken_versions: broken_versions_of_the_ending_stands_row,
+  },
+  {
+    row_id: "S8",
+    spec_relative_to_workbench: "tests/gate/later_lines_after_the_ending.spec.ts",
+    joints_in_order: joints_of_the_later_lines_row_in_order,
+    broken_versions: broken_versions_of_the_later_lines_row,
   },
 ];
 

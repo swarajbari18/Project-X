@@ -16,6 +16,7 @@ import path from "node:path";
 import {
   decide_what_one_broken_run_proved,
   ENV_NAME_OF_THE_ONE_BROKEN_VERSION,
+  escape_for_a_vitest_name_pattern,
   every_rows_own_failure_words,
   words_of_what_one_broken_run_proved,
 } from "../tests/gate/one_broken_version_in_memory";
@@ -32,6 +33,7 @@ const PER_RUN_LIMIT_IN_MILLISECONDS = 5 * 60 * 1000;
 async function run_the_spec(
   spec: string,
   broken_version_json: string | null,
+  test_name_pattern: string | undefined,
 ): Promise<{
   exit_code: number | null;
   output: string;
@@ -43,9 +45,15 @@ async function run_the_spec(
   if (broken_version_json) {
     child_environment[ENV_NAME_OF_THE_ONE_BROKEN_VERSION] = broken_version_json;
   }
+  // One row of a spec file that holds several: only its own case runs under its fault, so the
+  // other rows' cases never throw BROKEN VERSION DID NOT FAIL THE ROW for a fault not theirs.
+  const arguments_ = ["vitest", "run", "--config", POOL_CONFIG, spec];
+  if (test_name_pattern) {
+    arguments_.push("-t", escape_for_a_vitest_name_pattern(test_name_pattern));
+  }
   const run = await run_one_child_in_its_own_process_group({
     program: "npx",
-    arguments_: ["vitest", "run", "--config", POOL_CONFIG, spec],
+    arguments_,
     cwd: WORKBENCH_FOLDER,
     environment: child_environment,
     limit_in_milliseconds: PER_RUN_LIMIT_IN_MILLISECONDS,
@@ -81,7 +89,11 @@ let waiting = 0;
 let red = 0;
 let failures = 0;
 for (const row of rows_that_have_a_broken_version) {
-  const healthy = await run_the_spec(row.spec_relative_to_workbench, null);
+  const healthy = await run_the_spec(
+    row.spec_relative_to_workbench,
+    null,
+    row.test_name_pattern,
+  );
   const survivors_of_the_healthy_run = healthy.survivors_of_this_run;
   const healthy_is_green = healthy.exit_code === 0;
   const healthy_words = healthy_is_green ? [] : the_rows_own_failure_words(healthy.output);
@@ -140,6 +152,7 @@ for (const row of rows_that_have_a_broken_version) {
     const run = await run_the_spec(
       row.spec_relative_to_workbench,
       JSON.stringify(broken.broken_version),
+      row.test_name_pattern,
     );
     const survivors_of_the_broken_run = run.survivors_of_this_run;
     const proved_run = decide_what_one_broken_run_proved({

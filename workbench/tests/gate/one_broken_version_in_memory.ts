@@ -242,3 +242,11 @@ export function words_of_what_one_broken_run_proved(proved: WhatOneBrokenRunProv
       return "the gate failed with its own raw message";
   }
 }
+
+/**
+ * A plain text as a vitest test-name pattern: every character a regex would read is escaped, so
+ * `-t` matches exactly the text (a row id's `.` or `(` is a dot or a bracket, never a wildcard).
+ */
+export function escape_for_a_vitest_name_pattern(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

@@ -1026,6 +1026,26 @@ function set_run_strip_action_fetch_for_whiteboard(fetch_impl) {
 function read_run_strip_action_fetch() {
   return strip_fetch;
 }
+var recording_keys_with_a_stop_answer_still_awaited = /* @__PURE__ */ new Set();
+var WORKBENCH_STOP_STORY_RUN_PATH = "/workbench/stop_story_run";
+async function press_stop_for_run_on_the_strip(recording_key, fetch_impl = strip_fetch ?? void 0) {
+  recording_keys_with_a_stop_answer_still_awaited.add(recording_key);
+  try {
+    if (!fetch_impl) {
+      return new Response(
+        "The page cannot reach the workbench program, so the run was not stopped.",
+        { status: 503 }
+      );
+    }
+    return await fetch_impl(WORKBENCH_STOP_STORY_RUN_PATH, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ recording_key })
+    });
+  } finally {
+    recording_keys_with_a_stop_answer_still_awaited.delete(recording_key);
+  }
+}
 function state_word_html(word) {
   if (word === "running") {
     return \`<span class="state-word">running</span>\`;
@@ -1034,6 +1054,12 @@ function state_word_html(word) {
     return \`<span class="state-word is-finished">finished</span>\`;
   }
   return \`<span class="state-word is-outlined">\${escape_html(word)}</span>\`;
+}
+function later_lines_note_html(count) {
+  if (count <= 0) {
+    return "";
+  }
+  return \`<span class="later-lines-note">\\xB7 \${count} later \${count === 1 ? "line was" : "lines were"} not kept</span>\`;
 }
 function walk_controls_html(total, step, step_words) {
   const first = step <= 0;
@@ -1069,18 +1095,29 @@ function run_strip_html(slice, step_words) {
   const prev_attempt = slice.previous_attempt_recording_key;
   const next_attempt = slice.next_attempt_recording_key;
   let html = state_word_html(slice.state_word);
+  html += later_lines_note_html(slice.how_many_later_lines_were_not_kept ?? 0);
   if (slice.error_message) {
     html += \`<span class="strip-error mono">\${escape_html(slice.error_message)}</span>\`;
   }
   html += \`<span class="strip-thing"><strong>\${escape_html(slice.thing_kind_words)}</strong> <span class="mono">\${escape_html(slice.thing_name)}</span>\${slice.plain_words ? \` \\u2014 \${escape_html(slice.plain_words)}\` : ""}</span>\`;
+  if (slice.set_by_words) {
+    html += \`<span class="set-by-words">\${escape_html(slice.set_by_words)}</span>\`;
+  }
   html += \`<span class="attempt-steps"><button class="small-button\${prev_attempt ? "" : " is-off"}" type="button" data-strip-act="previous-attempt"\${prev_attempt ? "" : " disabled"}>\\u25C2</button> attempt \${slice.attempt_number_for_thing} <button class="small-button\${next_attempt ? "" : " is-off"}" type="button" data-strip-act="next-attempt"\${next_attempt ? "" : " disabled"}>\\u25B8</button></span>\`;
+  for (const alarm_line of slice.late_alarm_lines ?? []) {
+    html += \`<button class="late-alarm-line" type="button" data-strip-act="open-late-alarm" data-recording-key="\${escape_html(alarm_line.alarm_recording_key)}">\${escape_html(alarm_line.words)}</button>\`;
+  }
   if (!live && total > 0) {
     html += walk_controls_html(total, step, step_words);
   }
   if (live && slice.last_record_words) {
     html += \`<span class="last-record">\${escape_html(slice.last_record_words)}</span>\`;
   }
-  html += \`<span class="strip-right"><button class="small-button" type="button" data-strip-act="notes">Notes</button><button class="small-button" type="button" data-strip-act="compare-with">Compare with\\u2026</button></span>\`;
+  const whether_stopping = recording_keys_with_a_stop_answer_still_awaited.has(
+    slice.recording_key
+  );
+  const stop_button = live ? \`<button class="small-button" type="button" data-strip-act="stop"\${whether_stopping ? " disabled" : ""}>\${whether_stopping ? "Stopping\\u2026" : "Stop"}</button>\` : "";
+  html += \`<span class="strip-right">\${stop_button}<button class="small-button" type="button" data-strip-act="notes">Notes</button><button class="small-button" type="button" data-strip-act="compare-with">Compare with\\u2026</button></span>\`;
   return html;
 }
 function render_run_strip_from_tick_payload(doc, slice, step_words = "") {
@@ -2428,6 +2465,8 @@ function request_immediate_whiteboard_poll_tick(doc, fetch_impl) {
 var last_run_strip = null;
 var last_run_map = null;
 var last_reachability = "";
+var last_missing_lines_words = "";
+var last_temporary_memory_is_full_words = "";
 var last_close_did_not_finish_words = "";
 var STORED_VALUE_MARK_IN_TEXT2 = /\\{"\\\$stored_value":(\\d+)\\}/g;
 function marks_inside_a_drawn_value(value, program, found, followed) {
@@ -2584,7 +2623,11 @@ function repaint_whiteboard_from_last_tick(doc) {
   show_or_hide_whiteboard_screen_regions(doc);
   const reach = doc.getElementById("whiteboard-reachability");
   if (reach) {
-    reach.textContent = last_close_did_not_finish_words || last_reachability;
+    reach.textContent = [
+      last_close_did_not_finish_words || last_reachability,
+      last_temporary_memory_is_full_words,
+      last_missing_lines_words
+    ].filter((words) => words).join(" ");
   }
   render_top_bar_from_tick_payload(doc, null);
   const s = get_whiteboard_client_session();
@@ -2597,6 +2640,11 @@ function repaint_whiteboard_from_last_tick(doc) {
 function apply_poll_tick_json_to_screen(doc, tick) {
   last_close_did_not_finish_words = "";
   last_reachability = tick.reachability?.reachability_message_for_page ?? "";
+  last_temporary_memory_is_full_words = tick.whether_temporary_memory_is_full === true ? "Temporary memory is full, so new lines are refused." : "";
+  const how_many_lines_were_not_saved = Number(
+    tick.how_many_lines_of_the_run_were_not_saved ?? 0
+  );
+  last_missing_lines_words = Number.isFinite(how_many_lines_were_not_saved) && how_many_lines_were_not_saved > 0 ? \`\${how_many_lines_were_not_saved} lines of this run were not saved\` : "";
   let newest_added_scratch_key;
   for (const key of tick.new_ephemeral_watch_keys_to_open_tabs_for ?? []) {
     if (add_striped_tab_for_new_temporary_run_without_switching_screen(key)) {
@@ -2990,6 +3038,11 @@ function wire_page_clicks(doc, fetch_impl) {
         show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, strip.previous_attempt_recording_key);
       } else if (act === "next-attempt" && strip.next_attempt_recording_key) {
         show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, strip.next_attempt_recording_key);
+      } else if (act === "open-late-alarm") {
+        const alarm_recording_key = strip_button.dataset.recordingKey ?? "";
+        if (alarm_recording_key) {
+          show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, alarm_recording_key);
+        }
       } else if (act === "walk-previous") {
         walk_finished_run(doc, "previous");
         return;
@@ -2999,6 +3052,10 @@ function wire_page_clicks(doc, fetch_impl) {
       } else if (act === "walk-to-end") {
         walk_finished_run(doc, "to-end");
         return;
+      } else if (act === "stop") {
+        void press_stop_for_run_on_the_strip(strip.recording_key, fetch_impl).then(
+          () => request_immediate_whiteboard_poll_tick(doc, fetch_impl)
+        );
       } else if (act === "notes") {
         void open_notes(doc, fetch_impl);
         return;

@@ -209,7 +209,9 @@ export const broken_versions_of_the_on_the_page_row: BrokenVersionOfThisRow[] = 
     name: "the workbench program does not read the top-level list",
     broken_version: {
       file: "workbench_program/assemble_poll_tick_response_for_browser.ts",
-      text: "body.value_numbers_the_page_does_not_hold",
+      // The drawn tab's own read: the one hand-over that runs for these polls (the page polls
+      // one tab, the tab being looked at). The indentation makes it this call site alone.
+      text: "          body.value_numbers_the_page_does_not_hold",
       by: "undefined",
       piece: "expression",
     },

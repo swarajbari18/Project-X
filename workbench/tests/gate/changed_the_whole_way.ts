@@ -273,8 +273,10 @@ export const broken_versions_of_the_changed_row: BrokenVersionOfThisRow[] = [
     name: "the poll answer drops the pieces it read",
     broken_version: {
       file: "workbench_program/assemble_poll_tick_response_for_browser.ts",
-      text: "value_pieces_for_page.push(...result.values);",
-      by: "void result.values;",
+      // The drawn tab's own read is what carries this row's pieces; its push is the one that
+      // runs (the page polls one tab, the tab being looked at).
+      text: "value_pieces_for_page.push(...whole.values);",
+      by: "void whole.values;",
       piece: "statement",
     },
     the_words_the_row_fails_with: "The poll answer:",

@@ -33,7 +33,10 @@ import {
   the_opened_group_has_finished_bringing_the_remembered_tab,
   whether_more_running_list_is_open,
 } from "./render_top_bar_from_tick_payload";
-import { set_run_strip_action_fetch_for_whiteboard } from "./render_run_strip_from_tick_payload";
+import {
+  press_stop_for_run_on_the_strip,
+  set_run_strip_action_fetch_for_whiteboard,
+} from "./render_run_strip_from_tick_payload";
 import { register_immediate_whiteboard_poll_tick_runner, request_immediate_whiteboard_poll_tick } from "./request_immediate_whiteboard_poll_tick";
 import {
   clear_scratch_close_did_not_finish_words,
@@ -272,6 +275,12 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
         show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, strip.previous_attempt_recording_key);
       } else if (act === "next-attempt" && strip.next_attempt_recording_key) {
         show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, strip.next_attempt_recording_key);
+      } else if (act === "open-late-alarm") {
+        // Clicking the alarm line opens the alarm's own kept run (:422).
+        const alarm_recording_key = strip_button.dataset.recordingKey ?? "";
+        if (alarm_recording_key) {
+          show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, alarm_recording_key);
+        }
       } else if (act === "walk-previous") {
         walk_finished_run(doc, "previous");
         return;
@@ -281,6 +290,12 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
       } else if (act === "walk-to-end") {
         walk_finished_run(doc, "to-end");
         return;
+      } else if (act === "stop") {
+        // The page's Stop (WR12): the strip reads "Stopping…" until the answer, then the run
+        // is polled again to show the stored ending.
+        void press_stop_for_run_on_the_strip(strip.recording_key, fetch_impl).then(() =>
+          request_immediate_whiteboard_poll_tick(doc, fetch_impl),
+        );
       } else if (act === "notes") {
         void open_notes(doc, fetch_impl);
         return;

@@ -62,6 +62,20 @@ export const gate_vitest_specs_bound_to_locked_manifest_rows = [
   { plan_test_id: "10.5-card-blocks-of-the-new-kinds", vitest_spec_relative_path: "tests/gate/card_blocks_of_the_new_kinds.spec.ts" },
   { plan_test_id: "10.6-walk-step-is-every-moment", vitest_spec_relative_path: "tests/gate/walk_step_is_every_moment.spec.ts" },
   { plan_test_id: "T18", vitest_spec_relative_path: "tests/gate/adding_a_kind_touches_one_folder_and_one_line.spec.ts" },
+  { plan_test_id: "S3", vitest_spec_relative_path: "tests/gate/stopping_a_stuck_story.spec.ts" },
+  { plan_test_id: "S7", vitest_spec_relative_path: "tests/gate/stopping_a_stuck_story.spec.ts" },
+  { plan_test_id: "S6", vitest_spec_relative_path: "tests/gate/stopping_a_stuck_story.spec.ts" },
+  { plan_test_id: "S5", vitest_spec_relative_path: "tests/gate/stopping_a_stuck_story.spec.ts" },
+  { plan_test_id: "S11", vitest_spec_relative_path: "tests/gate/stopping_a_stuck_story.spec.ts" },
+  { plan_test_id: "10.7-no-ending-record", vitest_spec_relative_path: "tests/gate/stopping_a_stuck_story.spec.ts" },
+  { plan_test_id: "S4", vitest_spec_relative_path: "tests/gate/the_ending_stands.spec.ts" },
+  { plan_test_id: "S8", vitest_spec_relative_path: "tests/gate/later_lines_after_the_ending.spec.ts" },
+  { plan_test_id: "T23", vitest_spec_relative_path: "tests/gate/late_alarm_after_the_story_ended.spec.ts" },
+  { plan_test_id: "T9", vitest_spec_relative_path: "tests/gate/missing_lines_are_named.spec.ts" },
+  { plan_test_id: "T10", vitest_spec_relative_path: "tests/gate/the_value_is_sent_again.spec.ts" },
+  { plan_test_id: "T19", vitest_spec_relative_path: "tests/gate/memory_full_and_the_unsent_lines.spec.ts" },
+  { plan_test_id: "T20", vitest_spec_relative_path: "tests/gate/memory_full_and_the_unsent_lines.spec.ts" },
+  { plan_test_id: "T13", vitest_spec_relative_path: "tests/gate/watching_never_changes_the_product.spec.ts" },
 ] as const;
 
 /**
