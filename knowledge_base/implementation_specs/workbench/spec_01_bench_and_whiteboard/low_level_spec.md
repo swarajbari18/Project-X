@@ -1,8 +1,8 @@
 # Plan 1: The bench and the whiteboard
 
-**Component:** the workbench — developer tooling to watch and test Tend components. It is not a Tend component. While plan 1 is built, its code lives in `workbench/` at the repository root and is dogfooded from Project-X. The workbench is published later as an installable package. A Tend component then adds it as a devDependency, keeps `workbench.toml` and `wrangler.toml` in its own tree, and does not vendor the workbench source. Project-X may stop vendoring `workbench/` after the package is published; that step is outside plan 1 translation.
+**Component:** the workbench — developer tooling to watch and test Tend components. It is not a Tend component. While plan 1 is built, its code lives in `workbench/` at the repository root and is dogfooded from Project-X. Publishing the workbench as an installable package is outside plan 1. A Tend component installs the published package as a devDependency, keeps `workbench.toml` and `wrangler.toml` in its own tree, and does not vendor the workbench source. Project-X stops vendoring `workbench/` after the package is published; that step is outside plan 1 translation.
 
-**Status:** Pieces 1 to 9 have code in `workbench/`; piece 10 is the next build. Locked module specs exist for all `workbench/` machinery folders and **`workbench/whiteboard/`** (client table, HTTP routes, poll JSON shapes). Screen UX is locked in **The screens: what they do** (parts 1–14). Level 3 stack, config, bindings, poll wire, Vitest scope, and import matrix are locked in this file. **Laptop registrar watchability** requires **piece 10** (**Laptop live watch** section) with three separate `wrangler dev` programs; the story run is locked there. Full-repository translate stays blocked by **open items 1–2** (most gate tests), **3** (refusal copy except TS4 outcome), **5** (SD3 alarms on real Cloudflare), **10** (SD2 deploy gate), and **8** (WB19 backends). The **whiteboard client** may translate once repository root **PR5** scripts exist.
+**Status:** Pieces 1 to 9 and piece 10.1 are built in `workbench/`. Piece 10.1 is the curl tab. Pieces 10.2 to 10.8 rebuild the base one path at a time. Locked module specs exist for the machinery folders, the log service, the run store, the starters, the workbench program and **`workbench/whiteboard/`**. Screen UX is locked in **The screens: what they do**. The laptop live watch is split across pieces 10.1 to 10.8. Open items 1–3 and 8 name unfinished checks outside this base rebuild. Items 5 and 10 belong to piece 10.8.
 
 ---
 
@@ -13,7 +13,7 @@
 - The **workbench** is developer tooling used to watch and test Tend components. It is not part of Tend product code.
 - The **bench** is the workbench without its whiteboard screen: dev log, run store wiring, clocks, starters, and the machinery that serves the page.
 - A **consumer project** is one Tend component (or its test Worker) that is watched: it keeps `wrangler.toml`, a Worker entry file, and `workbench.toml` for instrumentation.
-- **`workbench.toml`** is the consumer project's file that lists which source globs receive compile-time instrumentation and which paths to ignore. Only the build-time instrument step reads it. Wrangler does not read it.
+- **`workbench.toml`** is the consumer project's file that names the watched program (`component_name`), whether instrumentation runs, which folders and files to ignore, which paths are never watched, which names are not secrets, and the story door file. Only the build-time mark step reads it. Wrangler does not read it.
 - The **whiteboard** is the workbench's two screens, the home screen and the run page. They show what the code did.
 - A **Worker** is a small program that Cloudflare runs when a request arrives.
 - **`fetch`** is the function name Cloudflare uses for a Worker's HTTP front door. The consumer exports `fetch(request, env, ctx)` and branches routes inside it; there is no separate router unless product code builds one.
@@ -23,21 +23,21 @@
 - **SQLite** is a small database kept in one file. Each Durable Object here has one.
 - **Wrangler** is Cloudflare's command-line tool. `wrangler dev` runs Workers on the laptop.
 - A **run** is one watched execution, from a start to an end. It is the workbench's unit, as a situation is Tend's.
-- A **thing** is what one home row names: one story id, one gate test id from the plan manifest, or one file identity.
+- A **thing** is what one home row names: one story id, or one gate test id from the plan manifest. A file run is temporary and never becomes a home row.
 - An **attempt** is one execution of one thing. The screen shows its attempt number. The number counts up for that thing and never restarts. Each attempt is a separate run with its own stored lines; the home row groups attempts of the same thing.
 - A **recording key** is the unique string that names one tier 1 attempt's stored lines. The run store Durable Object uses this string as its object name. The screen shows the thing name and attempt number, not the recording key. Two runs of the same story id are two attempts, two recording keys, and two run store objects — never one shared store keyed only by the story id.
 - A **starter** is workbench-owned code that opens a tier 1 watched recording before watched product code runs.
 - A **tier 1 watched recording** is kept forever as an attempt tile on the home screen. Its lines live in the run store.
-- A **tier 2 scratch watch** uses the run page while its tab is open. Its lines live only in the dev log service's in-memory buffer (laptop and simulation). They do not survive a dev log service restart (WR9). It never becomes an attempt tile on the home screen.
+- A **tier 2 scratch watch** uses the run page while its tab is open. Its lines live only in the dev log service's in-memory buffer on the laptop. Profile `full_simulation` forbids tier 2 (WR8). They do not survive a dev log service restart (WR9). It never becomes an attempt tile on the home screen.
 - An **ephemeral watch key** is the unique string that names one tier 2 scratch watch's in-memory lines. It is not a recording key and never names a run store object.
 - The **workbench program** is the server code that answers the page, assigns attempt numbers, routes polls to the run store or the ephemeral buffer, and deletes ephemeral data when a scratch tab closes.
-- A **line** is one small record of one moment in the code: a call going in, a change, a branch taken, an `await` suspension, or another **`moment_kind`** from the instrumentation catalog (DL25).
+- A **line** is one small record of one moment in the code. Its kind is a **`moment_kind`** of table 1.4 (DL25). `saved` and `refused` are marks on a line, not kinds of their own (DL12).
 - A **`moment_kind`** names which kind of event a line records. The runtime and whiteboard use it for recording and for view filters (DL28).
 - **Surface view** on the whiteboard shows top-level **components** and **agents** and crossings between them. **Detail view** shows the spider web inside one component. Simulation live view uses surface until a component is opened (DL10).
 - **Level A** is Tend's permanent record of what it did for a business. **Level B** is a temporary, detailed record of what the code did, kept so the builder can watch. This plan carries Level B only.
-- **`dev_log_runtime`** is the in-Worker code that injected `went in` and `came out` calls use. It never prints to the terminal.
-- **`dev_log_transformer`** is the build-time TypeScript transformer that inserts those calls into watched source before Wrangler bundles a development-shaped Worker.
-- **`dev_log_call`** is the manual call surface for `changed`, `refused`, and component-crossing lines only. Product code does not use it for `went in` or `came out`.
+- **`dev_log_runtime`** is the in-Worker code that the marks in the watched copy use. It never prints to the terminal.
+- **`dev_log_transformer`** is the build-time TypeScript transformer that writes marks into a copy of the watched source before Wrangler bundles a watched Worker.
+- Product code imports nothing from the workbench and calls no logging function. The build step writes marks into a copy of the source. Machinery makes every line.
 - The **dev log service** receives the lines. The **run store** keeps the lines of one run.
 - A **story** is one worked example Tend must handle correctly. The stories are listed in `story_registry.md`.
 - The **gate** is the set of machine checks that run without the coding agent judging itself.
@@ -75,11 +75,18 @@ Plan 1 is one plan file. The pieces below are translated in one pass, in this or
 | 3 | The test businesses | Bloom and Bob, loaded in every gate run, each with its own storage | TS1 to TS5 |
 | 4 | The clocks | Named clocks a test can set and move, so no test waits for real time | CL1 to CL6 |
 | 5 | The gate | One command that runs the locked tests and the checks that stop cheating | GT1 to GT11 |
-| 6 | The dev log | `dev_log_machinery` (runtime, transformer, manual call), and the service that receives batches | DL1 to DL35, PR8 |
-| 7 | The run store | Where tier 1 lines are kept and read | RS1 to RS8, WR1 to WR11 |
+| 6 | The dev log | `dev_log_machinery` and the service that receives batches | DL, PR8 |
+| 7 | The run store | Where tier 1 lines are kept and read | RS, WR |
 | 8 | The whiteboard | The screen | WB1 to WB21 |
 | 9 | The first deploy to the simulation | The same code on real Cloudflare, with its own databases and keys | SD1 to SD5 |
-| 10 | Laptop live watch with watched Tend consumers | Three separate `wrangler dev` programs; registrar Bloom story + curl scratch path | **Laptop live watch** section; A–H fixes; DL31/PR8b bundle |
+| 10.1 | The curl tab | Temporary runs found and opened; both workbench programs started by one command | Laptop live watch G, F; LW4, LW7, LW8, LW9 |
+| 10.2 | What went in, what came out | New path for temporary runs: copy, hide secrets, object numbers, places, delivery; the new run store; map readability | DL36, DL37, DL11, DL30; map screen law; MK1 to MK5, MK24, MK27, T3, T4, T7, T8, T11, T12, T14, T15, T17, MAP1 to MAP4 |
+| 10.3 | Stories on Home | Story door, `registrar-story`, endings; old saved runs stay readable | Laptop live watch E, H; LW10 to LW13; T16 |
+| 10.4 | The code beside it | Code record, the card, marked lines | DL38, WB21 |
+| 10.5 | What changed | Objects, fields, variables, getters, setters, saves, refusals | DL12, DL37, PR17; T22 |
+| 10.6 | How it decided, repeated, waited and failed | The other kinds, and the limits | DL25, DL29 |
+| 10.7 | When something goes wrong | Missing lines, full memory, stop, alarms | DL18, DL39, DL40, DL42, DL43, WR12, RS10 |
+| 10.8 | Simulation and production | Stage, dry-run builds, production test; real deploy is the owner's last step | DL8, DL31, SD |
 
 ---
 
