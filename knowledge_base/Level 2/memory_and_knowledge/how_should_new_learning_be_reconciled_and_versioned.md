@@ -61,6 +61,8 @@ An event should normally be appended.
 
 A current procedural lesson may receive a new version.
 
+**Correct the source (Swaraj, 17 December 2026).** When business knowledge or a skill file turns out to be wrong or incomplete, find the item the mistake came from and correct it there, as a new version; never add a new lesson or file beside it to cover the fault.
+
 An exception may coexist with a general lesson.
 
 An uncertain identity should remain unresolved rather than silently overwriting an existing item.
