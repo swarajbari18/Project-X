@@ -768,7 +768,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 ### `workbench_program/` (one Worker: whiteboard at one address + facade)
 
-**Catalog persistence (locked).** Tier 1 home metadata (WR1, WR2, attempt rows, notes) lives in one **workbench home catalog Durable Object** with SQLite. It is **not** the dev log service coordinator (DL32). It does **not** store dev log line bodies (RS1). Catalog object id **`workbench_home_catalog_singleton`** per deployment.
+**Catalog persistence (locked).** Tier 1 home metadata (WR1, WR2, attempt rows, notes) lives in one **workbench home catalog Durable Object** with SQLite. It is **not** where "already saved" is decided (DL32). It does **not** store dev log line bodies (RS1). Catalog object id **`workbench_home_catalog_singleton`** per deployment.
 
 **Screen split (locked).** The workbench program **computes** row layout, box placement, tiny pictures, and compare marks (screen §1 rule 3). The whiteboard page **renders** precomputed payloads and holds poll cursor **N** (WB20, RS4).
 
@@ -782,12 +782,14 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | `apply_run_ended_outcome_to_attempt_metadata.ts` | When a `run ended` line is observed for a recording key, set attempt outcome on catalog row. | DL18, WR6 |
 | `call_run_store_binding_for_tier_1_read_after_n.ts` | Binding adapter: run-store read path after display number **N**. | RS4, RS7, ST5 |
 | `call_dev_log_service_binding_for_tier_2_read_or_delete.ts` | Binding adapter: tier 2 read-after-**N** and delete scratch bucket on tab close. | WR11, ST5 |
-| `dedupe_watch_line_fragments_after_display_shift.ts` | Drop duplicate `(logical_line_id, fragment_index)` in poll batches. | RS4b |
+| `dedupe_watch_line_fragments_after_display_shift.ts` | Drop duplicate poll rows. Until piece 10.2 the key is `(logical_line_id, fragment_index)`. From piece 10.2 the key is (`program`, `number`). The test that fails until 10.2 is T7. | RS4b |
 | `read_tier_1_or_tier_2_watch_lines_for_page.ts` | Orchestrate adapter → dedupe → line batch JSON for poll. | RS4, RS4b |
 | `build_call_tree_layout_from_dev_log_lines.ts` | From dev log rows, compute run-page picture layout; shared for tiny pictures and compare. | DL11, screen §7 |
 | `build_home_bar_run_and_compare_screen_payloads.ts` | Home day rows, running bar, run strip and sides, compare columns and mark types. | WR1, WR11, screen §2–6 |
+| `home_day_line_for_poll_and_home_screen.ts` | Home day-line poll fields and calendar-day helpers. Today, and the day a kept run belongs to, are the laptop's local civil day; a day key is `YYYY-MM-DD` on that civil calendar (screen §3). | RS4, screen §3 |
 | `assemble_poll_tick_response_for_browser.ts` | Merge watch lines, screen deltas, and reachability for ~2×/s poll tick. | WB7, screen §3.41 |
 | `start_tier_1_thing_again_from_workbench.ts` | Run again and run with edited input: background tier 1 via starters and story harness. | WR4, GT10 |
+| `things_the_workbench_can_run_again.ts` | The story ids each component can run again, with the binding of its private door. `POST /workbench/run_component_story` uses the same list. | WR4, GT10 |
 | `read_or_save_attempt_note_plain_text.ts` | Load and save one plain-text note per attempt in catalog. | screen §12 |
 | `expose_active_workbench_profile_to_page.ts` | Active profile flags for the page (scratch allowed, view depth, WB19 visibility). | WR8, CFG6, DL28 |
 | `run_component_story_through_private_door.ts` | Run one component story live: open the tier 1 recording, call the component's private door inside it, wait for the answer, then close the recording (H). Holds no story content. | Laptop live watch, GT10 |
@@ -802,15 +804,16 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Pattern | **Adapter**: single Worker `fetch` entry for the bench address (PR2). Rejected: separate API origin; Vite dev server for pages; browser calling run store or dev log service bindings (ST5). |
 | Product job | Answer every request to the workbench program address: serve whiteboard static assets, or run JSON APIs for the page and **binding-only** starter ceremony routes. |
 | Static assets | Return bundled or bound HTML, CSS, and client TypeScript for home and run pages with correct content types. Same deployment on laptop and simulation (PR2). |
-| API routes | Browser: poll tick, notes, scratch tab close, run again, profile flags. Starters (binding): `give_next_attempt_number_for_thing`, `record_tier_1_attempt_metadata_from_starter`. |
+| API routes | Browser: poll tick, notes, scratch tab close, run again, profile flags, and from piece 10.7 `POST /workbench/stop_story_run`. Starters (binding): `give_next_attempt_number_for_thing`, `record_tier_1_attempt_metadata_from_starter`. |
 | Dispatch | Match path and method; call the module for that job; 404 when unmatched. |
+| Poll time zone | The poll route refuses a poll that does not carry `laptop_time_zone_for_civil_day` with 400 before it reads anything or draws a day. The refusal's words are open item 3; the test reads the status and that no day is drawn. |
 | Does not | Mint recording keys (WR3). Append dev log batches (RS3). Run DL11 layout (file 11). Open SQLite on run-store objects from browser requests. |
 
 **`workbench_home_catalog_durable_object.ts`**
 
 | Topic | Rule |
 |---|---|
-| Pattern | **Durable Object singleton** for home-screen metadata only. Rejected: catalog in dev log coordinator (DL32); catalog in per–recording-key run store (RS1); in-memory-only catalog that loses WR1 on redeploy. |
+| Pattern | **Durable Object singleton** for home-screen metadata only. Rejected: a catalog that decides "already saved" (DL32); catalog in per–recording-key run store (RS1); in-memory-only catalog that loses WR1 on redeploy. |
 | Product job | **Binding-only** door from workbench program Worker: attempt counters, attempt rows, notes, queries for home and bar. |
 | Security | Not callable from browser or Tend product code. Internal body selects operation; object id **`workbench_home_catalog_singleton`**. |
 | Write path | → `initialize_workbench_home_catalog_sqlite_schema.ensure_schema_ready` → files 4–6 or 15 SQL modules. |
@@ -839,8 +842,8 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 | Topic | Rule |
 |---|---|
-| Product job | After starter minted recording key (WR3), insert `tier_1_attempt_metadata` row: thing name, attempt number from ceremony, recording key, `started_at`, `how_started` from the same begin arguments passed to starters (gate, story, manual, or equivalent — stored on catalog row and on `WatchedRecordingContext`). |
-| Validation | Reject duplicate `recording_key`; reject attempt number not equal to last allocated value for that thing unless a later plan rule defines reclaim (none in plan 1). |
+| Product job | After starter minted recording key (WR3), insert `tier_1_attempt_metadata` row: thing name, attempt number from ceremony, recording key, `started_at`, `how_started` from the same begin arguments passed to starters (`from_a_terminal`, `from_vs_code`, `from_the_workbench`, `by_a_coding_agent`, or `gate` — stored on catalog row and on `WatchedRecordingContext`). |
+| Validation | Reject duplicate `recording_key`; reject attempt number not equal to last allocated value for that thing. Plan 1 defines no reclaim of an attempt number. |
 | Called by | Starters immediately after WR3 mint and before watched product code runs (GT10). |
 | Does not | Mint recording key. Assign attempt number without prior file 4 call for same ceremony. |
 
@@ -848,8 +851,8 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 | Topic | Rule |
 |---|---|
-| Product job | When workbench program sees a `run ended` line for tier 1 (from poll ingest or dedicated update path), set `outcome` and optional `outcome_error_message` on the catalog row for that `recording_key` (DL18, WR6). |
-| Idempotency | Second `run ended` for same key: ignore or fail closed per gate test; never downgrade a finished row without a deliberate later rule. |
+| Product job | When workbench program sees a `run ended` line for tier 1 (from poll ingest or dedicated update path), set `outcome` and optional `outcome_error_message` on the catalog row for that `recording_key` (DL18, WR6). It reads them from the line's `data.outcome` and `data.error_message`; there is no outcome column. |
+| Idempotency | A second `run ended` for the same key is answered "already ended", with the stored outcome, and changes nothing (RS10). |
 | Called by | `assemble_poll_tick_response_for_browser` or `read_tier_1_or_tier_2_watch_lines_for_page` when processing new lines; not from Tend product code. |
 | Does not | Emit `run ended` (starters). Update tier 2 scratch state (WR11). |
 
@@ -858,7 +861,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Topic | Rule |
 |---|---|
 | Pattern | **Binding adapter** to tier 1 run-store Durable Object (RS1, ST5). Rejected: browser HTTP to run store; SQL opened from product code. |
-| Product job | Given `recording_key` and integer **N**, resolve run-store binding on `env`; `idFromName(recording_key)`; invoke run-store **read path** with `display_line_number > N` (RS4, RS7). Return row array from `read_tier_1_lines_after_display_number`. |
+| Product job | Given `recording_key` and integer **N**, resolve run-store binding on `env`; `idFromName(recording_key)`; invoke run-store **read path** with `display_line_number > N` (RS4, RS7). Return the rows and the places from `read_tier_1_lines_after_display_number`, so a box shows its function and class name. When the poll has a box open, the same call passes the call id and the highest display number the page holds for it, and the read returns only the lines inside that call after that number. When the page asks for value pieces, the same call passes their numbers, and the read returns those pieces. |
 | Authority | Object name is the recording key; request body must not select a different key than the binding target (same rule as run-store door). |
 | On failure | Propagate binding or DO failure to caller; do not synthesize lines. |
 | Called by | `read_tier_1_or_tier_2_watch_lines_for_page` tier-1 branch only. |
@@ -869,7 +872,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Topic | Rule |
 |---|---|
 | Pattern | **Binding adapter** to dev log service Worker (DL35, ST5). Rejected: browser calling dev log service; HTTP batch append from workbench program. |
-| Product job | Two operations via `env.DEV_LOG_SERVICE.fetch(Request)` with plan-locked JSON body: `operation: scratch_read_lines_after_display_number` plus `ephemeral_watch_key` and **N**; or `operation: scratch_delete_bucket` plus `ephemeral_watch_key` (WR11 tab close). URL path on the `Request` is not used for routing (DL35). Handled by `serve_dev_log_service_worker` → subfolder read/delete modules. |
+| Product job | Two operations via `env.DEV_LOG_SERVICE.fetch(Request)` with plan-locked JSON body: `operation: scratch_read_lines_after_display_number` plus `ephemeral_watch_key` and **N**; or `operation: scratch_delete_bucket` plus `ephemeral_watch_key` (WR11 tab close). URL path on the `Request` is not used for routing (DL35). Handled by `serve_dev_log_service_worker` → subfolder read/delete modules. The read answer carries the bucket's trigger words and places and, where the read names a call and a display number or value numbers, only those lines or pieces. |
 | Read authority | Non-empty `ephemeral_watch_key` must match the bucket being read; service rejects mismatch. |
 | Delete | Idempotent delete of missing bucket is acceptable; bucket must not affect home catalog rows (WR11). |
 | On dev log unreachable | Fail to caller so poll tick can surface home empty-state copy (screen §3.41) without page calling dev log directly. |
@@ -881,7 +884,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Topic | Rule |
 |---|---|
 | Pattern | **Pure filter** (RS4b). Rejected: dedupe inside run store on read; dedupe only by line text without fragment keys. |
-| Product job | Given an array of watch line rows (tier 1 or tier 2) and the set of `(logical_line_id, fragment_index)` the page already accepted, return only rows whose pair is **not** already in that set. When DL11-a shifted `display_line_number`, the same fragment may arrive again with a new display number; this prevents double draw. |
+| Product job | Given an array of watch line rows (tier 1 or tier 2) and the set of keys the page already accepted, return only rows whose key is **not** already in that set. When a DL11 correction shifts `display_line_number`, the same line may arrive again with a new display number; this prevents double draw. Until piece 10.2 the key is `(logical_line_id, fragment_index)`. From piece 10.2 the key is (`program`, `number`). The test that fails until 10.2 is T7. |
 | Tier coverage | Same logic for tier 1 poll results and tier 2 scratch poll results (RS4b). |
 | Does not | Change **N** on the client. Re-sort tree (run store and append path own order). |
 
@@ -890,7 +893,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Topic | Rule |
 |---|---|
 | Pattern | **Facade orchestration** for watch lines (ST5). Rejected: page holding run-store or scratch bindings; poll on `storage_insert_seq`. |
-| Product job | Parse poll body: `which_watched_recording_tier`, `recording_key_for_tier_1` or `ephemeral_watch_key_for_tier_2`, integer **N**, client-known fragment keys for dedupe. Tier 1 → file 7 → file 9. Tier 2 → file 8 read branch → file 9. |
+| Product job | Parse poll body: `which_watched_recording_tier`, `recording_key_for_tier_1` or `ephemeral_watch_key_for_tier_2`, integer **N**, client-known line identities for dedupe, the call whose inside is open and the highest display number the page holds for it, and the value numbers the page asks for. Tier 1 → file 7 → file 9. Tier 2 → file 8 read branch → file 9. |
 | `run ended` | For tier 1, when any returned row is `run ended`, call file 6 for that `recording_key` before or after dedupe in the same tick (same ceremony). |
 | Output | JSON line batch for the page: new rows only, post-dedupe, ordered by `display_line_number` ascending. Each row object uses the watch-line field names in the poll response table under **`workbench/whiteboard/`**. |
 | Called by | `assemble_poll_tick_response_for_browser` and any single-purpose line poll route on the workbench program Worker. |
@@ -903,6 +906,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Pattern | **Layout engine** (DL11, screen §7). Rejected: three separate layout implementations for home tiny picture, run page, and compare; layout computed in the browser (WB20). |
 | Product job | Given dev log line rows for one watch (one recording key or one ephemeral watch key), or, for compare, the matched tree of several attempts of the same thing (calls matched by the same caller and the same function in the caller's order, never by call number; screen §5.3), all tree fields present (DL9), rows already in **display order**, produce a versioned layout model: boxes, edges, areas, crossing marks, pile/fold metadata — no HTML. Column = caller depth; row within caller = call order (screen §7.19–21). Same path → same layout (screen §7.24). |
 | Comparator use | Read-side tree placement uses the same `called_by`, `position`, `call` walk as append ordering; does not re-sort by network arrival. |
+| Box and picture size | Every box is 300 pixels wide and 144 pixels high, and rows are 182 pixels apart: `column_width` stays 300, `box_height` is 144, `row_step` is 182, and no box grows for its name. The small whole-run picture fits at most 420 pixels wide and 150 pixels high: its scale is `min(420 / world_width, 150 / world_height)`. |
 | Outputs | Full run-page layout; **scaled** layout for home attempt tiny pictures (screen §3.25); compare's one shared map (screen §5.3). |
 | Called by | `build_home_bar_run_and_compare_screen_payloads` when a picture or compare column needs geometry. |
 | Does not | Poll (files 7–10). Choose home day or filter. Store lines. |
@@ -911,8 +915,8 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 | Topic | Rule |
 |---|---|
-| Product job | Build screen-specific DTOs the page renders without recomputing: **home** rows for day and filter (screen §3); **running bar** tabs and counts (screen §2, WR11); **run page** strip and map payloads (screen §6–7, no side columns on the map); **compare** flip payload and three mark types (screen §5.7–11). |
-| Data sources | Catalog DO queries for thing rows, attempt metadata, notes pointer; for each open run or scratch tab, the whole record of that tab, read with N = 0 on every poll (file 7 or file 8), for the strip, map and walk; file 10's new rows feed only `new_dev_log_lines`; file 11 for pictures; first/last call payloads from lines for input/output strips. |
+| Product job | Build screen-specific DTOs the page renders without recomputing: **home** rows for day and filter (screen §3); **running bar** tabs and counts (screen §2, WR11); **run page** strip and map payloads (screen §6–7, no side columns on the map); **compare** flip payload and three mark types (screen §5.7–11). It fills `scratch_trigger_words` on each temporary tab and on the temporary-run strip from the read of that tab. |
+| Data sources | Catalog DO queries for thing rows, attempt metadata, notes pointer; for the tab being looked at only, the whole record of that tab's calls and boxes, read with N = 0 on every poll (file 7 or file 8), for the strip, map and walk, together with the places of its build; file 10's new rows feed only `new_dev_log_lines`; file 11 for pictures; first/last call payloads from lines for input/output strips. |
 | Home freeze | When client reports home rows frozen (screen §3.38–39), skip heavy home rebuild until refresh or return-to-home. |
 | Running tier 1 | Attempts with null `outcome` in catalog plus `run ended` detection from poll; never guess finished without that line (screen §2.17–19, WR6). |
 | Scratch tabs | Never in the running count or the running group (screen §2.11); no home row changes on scratch open/close (WR11). |
@@ -924,9 +928,9 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 | Topic | Rule |
 |---|---|
-| Product job | ~2×/s (RS4, screen §1 rule 4): one JSON response merging per-open-tab watch lines from file 10, screen slices from file 12 (the strip and map slices of each open run or scratch tab on every poll, other slices when views need update), and **reachability** when dev log service or run-store binding fails (screen §3.41). |
+| Product job | ~2×/s (RS4, screen §1 rule 4): one JSON response. Scratch-key discovery runs first. The page sends the tab being looked at first. The program draws the first tab it is sent. The assemble job and the poll draw only the tab being looked at. Reachability words are those of screen §3.41. |
 | Client state in request | Open run/scratch tabs, tier, keys, **N**, known fragment keys, home freeze flag, visible screen kind. |
-| Order | Scratch-key discovery slice (laptop live watch G) → for each watching tab → file 10; file 12 (strip and map slices always for an open run or scratch tab, other slices conditional); health probe without exposing dev log URL to browser (ST5). |
+| Order | Scratch-key discovery slice (laptop live watch G) first → for each watching tab, new lines only → file 12 draws the strip and map of the tab being looked at only; other slices when views need update; health probe without exposing a batch URL to the browser (ST5). |
 | Called by | Browser poll route on `serve_workbench_program_worker`. |
 | Does not | Serve static assets. Run tier 1 ceremony. Mint scratch keys on `/health`. |
 
@@ -934,7 +938,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 | Topic | Rule |
 |---|---|
-| Product job | **Run again** (screen §3.42) and **Run with this input** (screen §12): start tier 1 in the background via `starters/` and `story_runner/` (GT10, PR5) — same ceremony as gate/story (file 4 → WR3 in starters → file 5). Return quickly so UI shows new running tab. |
+| Product job | **Run again** (screen §3.42) and **Run with this input** (screen §12): start tier 1 in the background via `starters/` and `story_runner/` (GT10, PR5) — same ceremony as gate/story (file 4 → WR3 in starters → file 5). Return quickly so UI shows new running tab. The list of things it can start is `things_the_workbench_can_run_again.ts`, and `POST /workbench/run_component_story` uses the same list. |
 | Input | Thing name; optional edited input for re-run with new data. Gate rows use manifest test id as thing name (WR4). |
 | Rejected | Mint recording key here (WR3). Tier 2 scratch start. Block until `run ended`. |
 | Called by | Browser action routes on workbench program Worker. |
@@ -957,7 +961,7 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 | Called by | Initial page load and poll tick when profile may change (rare). |
 | Does not | Enforce scratch on append (dev log service file `enforce_active_profile_for_scratch`). Change profile on disk from this module. |
 
-**Open inside `workbench_program/`.** Home thumbnail line-load caps if gate tests require them. Poll JSON field names, pathnames, and HTTP dispatch are locked under **`workbench/whiteboard/`** in this file.
+Poll JSON field names, pathnames, and HTTP dispatch are locked under **`workbench/whiteboard/`** in this file. The home tiny picture has no line-load cap: it draws the run's boxes from its lines.
 
 ### `workbench/starters/` (tier 1 open and close only)
 
@@ -1016,13 +1020,11 @@ The four run-store files keep their jobs on the new tables: `tier_1_run_store_du
 
 | Topic | Rule |
 |---|---|
-| Product job | `record_semantic_dev_log_line` for `run ended` with `finished` \| `error` \| `stopped` (message when error); then `hold_dev_log_lines_until_send` flush → `push_dev_log_batch_to_dev_log_service`. **Await** flush completion before returning (DL6 gate path). When `ctx.waitUntil` is available on the same entry, may register flush there instead of blocking return (consumer `fetch` paths). |
-| Outcomes | `finished` normal end; `error` uncaught failure with message; `stopped` harness-aborted when plan names that case. |
-| Idempotency | Second `run ended` in one attempt: gate must fail or ignore per locked test (apply catalog idempotency aligns with file 6). |
+| Product job | Waits for open work, writes `run ended` with `finished` or `error` (message when error), sends, then closes. **Await** flush completion before returning (DL6 gate path). When a person stops the story, the workbench program writes `run ended: stopped` itself (WR6, WR12). |
+| Outcomes | `finished` normal end; `error` uncaught failure with message. `stopped` is not written by this file (DL18, WR12). |
+| Idempotency | A second `run ended` in one attempt is answered "already ended" and changes nothing (RS10, T16). |
 | Called by | Inside `work` callback from begin. |
 | Does not | Update catalog outcome directly (workbench program file 6 on poll). |
-
-**Open inside `starters/`.** Exact starter-only binding route path strings on workbench program Worker (GT10; not browser poll routes). Shared ULID vs UUID v7 pick (WR10) at translate time.
 
 ### `workbench/whiteboard/` (browser: home, run page, compare)
 
@@ -1044,7 +1046,7 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | Cadence | About twice per second when a watch tab is open or the home screen needs updates (RS4, screen §1.4). Interval may follow profile hint from `expose_active_workbench_profile_to_page`. |
 | Poll cursor **N** | Per open watch tab, **N** is the last **`display_line_number`** the page has drawn (RS4, RS7). **N** is not `storage_insert_seq`, not internal `call` id, and not walk **step** index. On-screen walk copy uses **step** and **call** only (screen part 10); it never labels poll **N** in the UI. |
 | Request body | **Poll request JSON** (snake_case, locked field names below). |
-| Server order | For each watching tab: `read_tier_1_or_tier_2_watch_lines_for_page` (files 7–10) → `build_home_bar_run_and_compare_screen_payloads` (file 12, optionally calling file 11): `run_strip_screen_slice` and `run_map_layout_slice` are rebuilt from the whole record on every poll for each open run or scratch tab. Other slices are rebuilt when their views need update → `assemble_poll_tick_response_for_browser` (file 13) merges lines, screen slices, profile flags when needed, and reachability (screen §3.41). |
+| Server order | Scratch-key discovery first. The page sends the tab being looked at first. The program draws the first tab it is sent. For each watching tab, new lines are read. The strip and map slices are rebuilt from the whole record of the tab being looked at only. Other slices are rebuilt when their views need update. |
 | Response body | **Poll response JSON** (snake_case, locked field names below). |
 | Tier 2 scratch | Scratch tabs poll while open. Scratch is **not** in the running count or running tab group (screen §2.11–13). A scratch tab may stay open after the HTTP request that opened it finished (screen §2.10). Tab close calls workbench program delete for that ephemeral key and stops polling that tab (WR11). **Curl acceptance (laptop live watch):** when the dev log service accepts a new tier‑2 batch for a product route, poll may advertise the new ephemeral key so the client opens a scratch tab without a pasted hash; keys in `ephemeral_watch_keys_closed_by_user_this_session` must not reopen; `/health` must not advertise keys. |
 | Tier 1 running | Running count and running tabs are tier 1 only, with at most three visible and "+N more" for overflow (screen §2.13). Home freeze skips heavy home rebuild until refresh or return-to-home (file 12); a **running** attempt tile may still receive tiny-picture updates from poll ticks while frozen. |
@@ -1064,16 +1066,20 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `open_watch_tabs[].recording_key_for_tier_1` | string | Required when tier is `tier_1`. |
 | `open_watch_tabs[].ephemeral_watch_key_for_tier_2` | string | Required when tier is `tier_2`. |
 | `open_watch_tabs[].display_line_number_after_which_to_read` | integer ≥ 0 | Client poll cursor **N** for this tab (RS4). |
-| `open_watch_tabs[].client_known_logical_line_fragment_pairs` | array | RS4b dedupe set: objects `{ logical_line_id, fragment_index }`. |
+| `open_watch_tabs[].client_known_line_identities` | array | The lines the page already holds: objects `{ program, number }` (RS4b). Until piece 10.2 the field is `client_known_logical_line_fragment_pairs` with objects `{ logical_line_id, fragment_index }`; the test that fails until 10.2 is T7. |
 | `compare_selection_when_visible` | object, optional | When `which_screen_is_visible` is compare-related. |
 | `compare_selection_when_visible.list_of_recording_keys_in_flip_order` | string[] | Selected attempts, same thing only (screen §5.11). |
 | `compare_selection_when_visible.which_recording_key_is_baseline` | string | First-selected baseline key. |
 | `walk_ui_state_when_finished_run` | object, optional | When the active tab is a **finished** tier 1 run (walk mode). |
 | `walk_ui_state_when_finished_run.walk_step_index` | integer ≥ 0 | UI step index; **not** poll **N**. |
 | `walk_ui_state_when_finished_run.total_walk_step_count` | integer | Server may echo or override from lines when strip slice is built. |
-| `ephemeral_watch_keys_closed_by_user_this_session` | string[] | Ephemeral keys for scratch tabs Swaraj closed this browser session; poll must not put these back in `new_ephemeral_watch_keys_to_open_tabs_for` (laptop live watch G). |
-| `last_poll_generation_seen_for_scratch_discovery` | integer ≥ 0, optional | Client watermark for scratch-key discovery; omit on first poll when zero. |
-| `last_dev_log_service_start_id_seen` | string, optional | Start id from the previous poll response; lets discovery continue after the dev log service restarts. |
+| `ephemeral_watch_keys_closed_by_user_this_session` | string[] | Ephemeral keys for scratch tabs Swaraj closed this browser session. Closing a scratch tab puts its key here. Poll must not put these back in `new_ephemeral_watch_keys_to_open_tabs_for` (laptop live watch G). |
+| `last_poll_generation_seen_for_scratch_discovery` | integer ≥ 0, optional | Client watermark for scratch-key discovery; omit on first poll when zero. The page moves it forward only when a poll answer has been applied. |
+| `last_dev_log_service_start_id_seen` | string, optional | Start id from the previous poll response; lets discovery continue after the dev log service restarts. The page moves it forward only when a poll answer has been applied. |
+| `call_id_whose_inside_is_open` | string, optional | The call whose box the person has opened. The answer carries the lines inside that call only (RS4). |
+| `highest_display_line_number_page_holds_inside_the_open_call` | integer ≥ 0 | Required when `call_id_whose_inside_is_open` is present. The highest display number the page holds for that call; 0 on the first poll after opening. The answer carries only lines inside that call after this number (RS4). |
+| `value_numbers_the_page_does_not_hold` | array, optional | Objects `{ program, value_number }` for stored values the page asks for (DL36). |
+| `laptop_time_zone_for_civil_day` | string | Required. The page always sends the laptop's time zone. Today, and the day a kept run belongs to, is the laptop's local civil day. There is no setting. When it is missing, the poll is refused with 400, so no other day can be shown as today. |
 
 **Poll response JSON (200 from same route).**
 
@@ -1083,21 +1089,23 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `reachability` | object | Binding health for the page (screen §3.41). |
 | `reachability.whether_run_store_binding_reachable` | boolean | |
 | `reachability.whether_dev_log_service_binding_reachable` | boolean | |
-| `reachability.reachability_message_for_page` | string, optional | Product copy when a binding fails. |
+| `reachability.reachability_message_for_page` | string, optional | Exact words of screen §3.41 when a binding fails. |
 | `per_tab_new_watch_lines` | object | Map keyed by `recording_key_for_tier_1` or `ephemeral_watch_key_for_tier_2`. |
 | `per_tab_new_watch_lines.<key>.new_dev_log_lines` | array | New rows only, post-dedupe, ascending `display_line_number`. |
 | `per_tab_new_watch_lines.<key>.highest_display_line_number_in_batch` | integer, optional | Hint for client **N** advance. |
+| `per_tab_new_watch_lines.<key>.trigger_words_for_temporary_run` | string, optional | A temporary run's trigger words are the method and the path of the request that opened it: the method, one space, and the path without its query string, such as `POST /situation/accept_write`. Absent for a kept run and when the workbench does not know it. |
+| `value_pieces_for_page` | array, optional | Objects `{ program, value_number, piece, pieces, text }` for the values the page asked for (DL36). |
 | `bar_screen_slice` | object, optional | Tabs, running strip, overflow (screen §2). |
 | `home_screen_slice` | object, optional | Home rows and chrome when rebuilt. |
 | `run_strip_screen_slice` | object, optional | Active run tab strip. |
-| `run_map_layout_slice` | object, present on every tick while a run or scratch tab is visible | Precomputed layout + box contents (WB20); **SVG/HTML** paint inputs only. |
+| `run_map_layout_slice` | object, present on every tick while the tab being looked at is a run or scratch tab | Precomputed layout + box contents (WB20); **SVG/HTML** paint inputs only. The assemble job and the poll draw only the tab being looked at. When a box is open, it holds `lines_inside_the_call_whose_inside_is_open` in DL11 order, only the lines after the number the page holds for that call. |
 | `compare_flip_screen_slice` | object, optional | One shared map + per-attempt box payloads (screen §5). |
 | `profile_flags_slice` | object, optional | When profile flags changed since last tick. |
 | `new_ephemeral_watch_keys_to_open_tabs_for` | string[] | New tier‑2 ephemeral keys since client's scratch-discovery watermark, excluding keys in `ephemeral_watch_keys_closed_by_user_this_session` (laptop live watch G). Client adds each key as an open scratch tab and then includes it in `open_watch_tabs` on later ticks. |
 | `poll_generation_for_scratch_discovery` | integer | Monotonic generation the client echoes as `last_poll_generation_seen_for_scratch_discovery` on the next tick. |
 | `dev_log_service_start_id` | string | Opaque id the dev log service mints once each time it starts; the client echoes it as `last_dev_log_service_start_id_seen`. |
 
-**Watch line row objects** inside `new_dev_log_lines` carry the same field names as tier 1 SQLite / tier 2 buffer rows: `logical_line_id`, `fragment_index`, `fragment_count`, DL9 tree fields (`run`, `call`, `called_by`, `position`, `part`, `where`, `moment`), DL12 `outcome`, `changed_json`, optional `full_data_pointer`, `payload_json`, and **`display_line_number`**.
+**Watch line row objects** inside `new_dev_log_lines` carry the fields of table 1.2 and **`display_line_number`**. Until piece 10.2 they still carry the old fields `logical_line_id`, `fragment_index`, `fragment_count`, `run`, `call`, `called_by`, `position`, `part`, `where`, `moment`, `payload_json`. The test that fails until 10.2 is MK1.
 
 **GET `/workbench/active_profile` response.** JSON object with snake_case keys the page needs: `which_simulation_profile_is_active`, `whether_scratch_watches_are_allowed`, `which_view_depth_on_whiteboard`, `whether_whiteboard_shows_simulation_start_and_scale_controls`, `how_many_milliseconds_between_whiteboard_polls`, and related CFG booleans from the active `.jsonc` profile.
 
@@ -1111,6 +1119,7 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `/workbench/attempt_note_read` | `recording_key_for_tier_1` |
 | `/workbench/attempt_note_save` | `recording_key_for_tier_1`, `note_plain_text` |
 | `/workbench/run_component_story` | `component`, `story_id` |
+| `/workbench/stop_story_run` | `recording_key`, or the id the terminal made for this start (WR12). From piece 10.7. |
 | WB19 simulation routes (plan 1 stub) | Any body → JSON `{ outcome: not_available_yet, reason_plain_text: … }` until open item 8 |
 
 **HTTP dispatch on the workbench program address (locked behaviour).** Every browser or starter request hits `serve_workbench_program_worker.ts` `fetch(request)`. The Worker reads `request.method` and the **pathname** from `request.url` (the part after the host, for example `/` or `/whiteboard/app.js`). The **full URL** string includes scheme and host; routing uses **method + pathname**, not the address bar alone.
@@ -1121,7 +1130,7 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | 2 | `GET` and pathname matches a whiteboard **static asset** (`.css`, `.js`, fonts, icons) | None | Read that file from bound or bundled assets; set matching `Content-Type` | `200` bytes of file |
 | 3 | `GET` and pathname is **`/workbench/active_profile`** | None | `expose_active_workbench_profile_to_page` | `200` JSON |
 | 4 | `POST` and pathname is **`/workbench/poll_tick`** | Poll request JSON (table above) | `assemble_poll_tick_response_for_browser` | `200` poll response JSON |
-| 5 | `POST` on **`/workbench/scratch_delete_bucket`**, **`/workbench/run_again`**, **`/workbench/run_with_edited_input`**, **`/workbench/attempt_note_read`**, **`/workbench/attempt_note_save`**, **`/workbench/run_component_story`** | Action JSON (table above) | Matching modules in `workbench_program/` (`run_component_story_through_private_door.ts` for `/workbench/run_component_story`) | `200` or error JSON |
+| 5 | `POST` on **`/workbench/scratch_delete_bucket`**, **`/workbench/run_again`**, **`/workbench/run_with_edited_input`**, **`/workbench/attempt_note_read`**, **`/workbench/attempt_note_save`**, **`/workbench/run_component_story`**, and from piece 10.7 **`/workbench/stop_story_run`** | Action JSON (table above) | Matching modules in `workbench_program/` (`run_component_story_through_private_door.ts` for `/workbench/run_component_story`) | `200` or error JSON |
 | 6 | Starter **binding** routes only (not browser) | JSON per GT10 ceremony | Files 4–5, etc. | JSON |
 | 7 | Anything else | — | — | `404` |
 
@@ -1136,16 +1145,16 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `index.html` | One HTML shell: regions for bar, home, run strip, map mount, compare mount. Loads one client bundle entry. | WB1, screen §1 |
 | `whiteboard_layout.css` | Shared layout and typography for bar, home, run, compare (greys, borders; screen parts). | WB18, screen §1.6–7 |
 | `boot_whiteboard_client_on_first_load.ts` | After bundle runs: resolve DOM mount points; `fetch` active profile once; create empty tab/poll state; start poll loop. | ST5, CFG |
-| `hold_open_tabs_and_poll_cursor_state.ts` | In-browser memory: open tabs, tier, keys, **N** per watch tab, RS4b dedupe keys, home freeze, visible screen kind, compare selection; **`ephemeral_watch_keys_closed_by_user_this_session`** set and scratch-discovery watermark for poll (laptop live watch G). | RS4, RS4b, screen §2–5 |
+| `hold_open_tabs_and_poll_cursor_state.ts` | In-browser memory: open tabs, tier, keys, **N** per watch tab, RS4b dedupe keys, home freeze, visible screen kind, compare selection, the call whose inside is open and the highest display number held for it; **`ephemeral_watch_keys_closed_by_user_this_session`** set and scratch-discovery watermark for poll (laptop live watch G). The watermark and the start id move forward only when a poll answer has been applied. A new scratch key is skipped if it was closed this session or is already open. Closing a scratch tab puts its key in the closed set. | RS4, RS4b, screen §2–5 |
 | `run_poll_loop_against_workbench_program.ts` | Timer from profile or default ~500 ms; build poll JSON from state; `POST` poll route; on `200`, hand JSON to applier; on failure, surface reachability copy path. | RS4, ST5 |
 | `apply_poll_tick_json_to_screen.ts` | Parse tick JSON; call bar, home, run strip, map, compare renderers only for slices present; when `new_ephemeral_watch_keys_to_open_tabs_for` is non-empty, open scratch tabs for those keys (not in closed set) before applying line slices. | WB20, laptop live watch G |
 | `render_top_bar_from_tick_payload.ts` | Paint bar, tabs, running strip, overflow list from server slice. | screen §2 |
 | `render_home_rows_from_tick_payload.ts` | Paint home filters, day chrome, rows and tiles from server slice; emit clicks for open attempt, run again, compare choosing. | screen §3 |
-| `render_run_strip_from_tick_payload.ts` | Paint run strip under bar on active run tab. | screen §6 |
+| `render_run_strip_from_tick_payload.ts` | Paint run strip under bar on the tab being looked at: a kept run as screen §6, a temporary run as screen §6 temporary-run strip. | screen §6 |
 | `paint_run_map_from_layout_payload.ts` | Paint the call map with **HTML and SVG** elements from precomputed layout and box DTOs only (not Canvas); optional lazy-loaded chunk. | WB20, screen §6–9 |
 | `render_compare_flip_from_tick_payload.ts` | Compare tab: one map, flip attempts from server slice. | screen §5 |
 | `handle_notes_and_run_again_actions.ts` | Non-poll `fetch` for notes load/save, run again, run with edited input, compare enter; does not mutate **N** directly. | screen §12, §3.42 |
-| `send_scratch_tab_close_to_workbench_program.ts` | On scratch tab close: `fetch` delete route; remove tab from state; stop poll branch for that key. | WR11 |
+| `send_scratch_tab_close_to_workbench_program.ts` | On scratch tab close: `fetch` delete route and wait for the answer. Only when the delete succeeds does the tab leave state, its key go into the closed set, and the poll branch for that key stop. If the delete fails, the tab stays and the page says: The close did not finish. | WR11, screen §2.10 |
 | `handle_walk_and_map_keyboard.ts` | Finished-run next/previous and map pan/zoom/follow keys; updates walk step UI; does not compute layout. | WB4, WB13, screen §6, §10 |
 
 ### Module specification — `workbench/whiteboard/`
@@ -1183,7 +1192,7 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 
 | Topic | Rule |
 |---|---|
-| Product job | Fan-out tick slices to bar, home, strip, map, compare renderers; update **N** and dedupe sets from new line batches when draw succeeds. |
+| Product job | Fan-out tick slices to bar, home, strip, map, compare renderers; update **N** and dedupe sets from new line batches when draw succeeds; move the highest display number held for the open call forward only when its inside lines are drawn. |
 | Does not | Parse dev log rows into layout. Skip updating **N** when draw failed. |
 
 **`paint_run_map_from_layout_payload.ts`**
@@ -1207,7 +1216,7 @@ render_* clicks → state | handle_notes_and_run_again_actions | send_scratch_ta
 handle_walk_and_map_keyboard → state (walk step index; map chrome only)
 ```
 
-**Session fields (conceptual).** In-memory only: profile flags; tabs with tier and keys; per-tab poll cursor **N** and RS4b dedupe set; visible screen kind; home freeze; compare selection; **walk_step_index** when walking a finished run. The poll loop maps these to the **Poll request JSON** field names above (`open_watch_tabs`, `walk_ui_state_when_finished_run`, etc.).
+**Session fields (conceptual).** In-memory only: profile flags; tabs with tier and keys; per-tab poll cursor **N** and RS4b dedupe set; visible screen kind; home freeze; compare selection; **walk_step_index** when walking a finished run; the call whose inside is open and the highest display number held for it; the value numbers the page asks for. The poll loop maps these to the **Poll request JSON** field names above (`open_watch_tabs`, `walk_ui_state_when_finished_run`, etc.).
 
 **`index.html`**
 
@@ -1220,14 +1229,14 @@ handle_walk_and_map_keyboard → state (walk step index; map chrome only)
 
 | Topic | Rule |
 |---|---|
-| Product job | Greys, borders, patterns per screen parts; `.wb-from-code` versus `.wb-ui-word`; scratch stripe exclusive to tier 2 tabs. |
+| Product job | Greys, borders, patterns per screen parts; `.wb-from-code` versus `.wb-ui-word`; scratch stripe exclusive to tier 2 tabs. Opened tabs sit in `.opened-tabs-group` with `overflow-x: auto`. `html` and `body` use `overflow-x: hidden`, so the page never scrolls sideways. The running group stays at the right edge. |
 | Does not | Encode business logic. |
 
 **`render_top_bar_from_tick_payload.ts`**
 
 | Topic | Rule |
 |---|---|
-| Product job | Patch bar DOM from server bar slice; wire Home, tab select, tab close, running overflow. |
+| Product job | Patch bar DOM from server bar slice; wire Home, tab select, tab close, running overflow. Opened tabs sit in one group that scrolls sideways inside the bar. The page never scrolls sideways. "nothing running" or the running count stays at the right edge. A scratch tab that opens by itself is brought into that group's visible part, and the screen already showing does not change. |
 | Called by | `apply_poll_tick_json_to_screen` when tick includes bar slice. |
 | Calls | `hold_open_tabs_and_poll_cursor_state` on interaction; `send_scratch_tab_close` for tier 2 ×. |
 | Does not | `fetch`. |
@@ -1245,10 +1254,10 @@ handle_walk_and_map_keyboard → state (walk step index; map chrome only)
 
 | Topic | Rule |
 |---|---|
-| Product job | Patch strip for active tier 1 run tab. |
-| Called by | `apply_poll_tick_json_to_screen` when run tab active and strip slice present. |
-| Calls | `handle_notes_and_run_again_actions` for Notes and Compare with…. |
-| Does not | Paint map. |
+| Product job | Patch strip for the tab being looked at. A kept run uses screen §6 points 1 to 6, and from piece 10.7 point 7. A temporary run uses the temporary-run strip of screen §6. When a temporary run's lines are gone, the strip says exactly: This temporary run's lines are gone. Close the tab. |
+| Called by | `apply_poll_tick_json_to_screen` when a run or scratch tab is looked at and the strip slice is present. |
+| Calls | `handle_notes_and_run_again_actions` for Notes and Compare with…, on a kept run only. |
+| Does not | Paint map. Show Notes, Compare, an attempt number, or Stop on a temporary run. |
 
 **`render_compare_flip_from_tick_payload.ts`**
 
@@ -1271,9 +1280,9 @@ handle_walk_and_map_keyboard → state (walk step index; map chrome only)
 
 | Topic | Rule |
 |---|---|
-| Product job | POST scratch delete route; `hold_open_tabs_and_poll_cursor_state.remove_tab`. |
+| Product job | POST scratch delete route and wait for the delete. On success, `hold_open_tabs_and_poll_cursor_state.remove_tab`. On failure, keep the tab and show: The close did not finish. |
 | Called by | Bar close on tier 2 tab. |
-| Does not | Delete tier 1 catalog rows. |
+| Does not | Delete tier 1 catalog rows. Remove the tab before the delete answer returns. |
 
 **`handle_walk_and_map_keyboard.ts`**
 
@@ -1283,7 +1292,7 @@ handle_walk_and_map_keyboard → state (walk step index; map chrome only)
 | Called by | Document listeners registered from boot or strip. |
 | Does not | Compute layout; run while live strip hides walk controls. |
 
-**Open inside `workbench/whiteboard/`.** Optional golden stopwatch for WB13 in addition to Vitest WB13-a. Deeper `surface` versus `detail_2` on-map copy for simulation profile only if product text grows beyond part 13 and DL10 table (plan 1 needs no extra copy).
+No extra on-map copy is required for `surface` in plan 1 (part 13, DL10 table). WB13-a is the check for WB13; there is no golden stopwatch.
 
 ## Plan 1 workbench security block (factory six questions)
 
