@@ -51,6 +51,10 @@ describe("Situation Registrar piece 6.1 — four real stores with a restart proo
     await assert_a_woken_object_checks_its_tables_first();
   });
 
+  it("a message naming another situation or another shop refuses and saves nothing", async () => {
+    await assert_the_object_name_mismatch_refuses_and_saves_nothing();
+  });
+
   it("every read door answers after a restart; a down store is a typed cannot-read", async () => {
     await assert_read_doors_answer_after_restart_and_never_half();
   });
@@ -76,6 +80,9 @@ describe("Situation Registrar piece 6.1 — four real stores with a restart proo
     await assert_the_settings_header_is_written_by_the_entry_and_required_by_the_object();
   });
 
+  it("a message naming another situation or another shop refuses and saves nothing", async () => {
+    await assert_the_object_name_mismatch_refuses_and_saves_nothing();
+  });
   it("a request with no settings header refuses R103 and saves nothing", async () => {
     await assert_the_object_refuses_a_request_with_no_settings_header();
   });

@@ -1,3 +1,5 @@
+import { a_registrar_clock_fixed_at } from "./a_registrar_clock_fixed_at";
+import { the_register_writers_a_test_save_passes } from "./the_register_writers_a_test_save_passes";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +35,12 @@ import {
 import { create_in_memory_situation_tip_store } from "../../situation_store/read_tip_snapshot_for_situation";
 import { run_write_checks } from "../../write_checks/run_write_checks";
 import type { WriteCheckStepName } from "../../write_checks/run_write_checks";
+import { check_writer_allowed } from "../../write_checks/check_writer_allowed";
+import {
+  acting_hearers_for_checked_write,
+  HEARER_CONVERSATION_MANAGER,
+  HEARER_MEMORY_AND_KNOWLEDGE,
+} from "../../situation_save/change_kind_hearer_map";
 import { build_fixture_situation_write_body } from "./build_fixture_situation_write_body";
 
 const COMPONENT_ROOT = join(
@@ -62,6 +70,8 @@ export async function assert_form_valid_write_is_not_refused_for_business_merit_
   const tip_store = create_in_memory_situation_tip_store();
   const before = tip_store.saved_version_count();
   const result = await accept_situation_write(build_fixture_situation_write_body(), {
+    ...the_register_writers_a_test_save_passes(),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
     tip_store,
   });
   if (!result.ok || result.outcome !== "checks_passed_save_not_run_in_piece_1") {
@@ -84,7 +94,11 @@ export async function assert_missing_required_fields_refuse_shape_wrong_through_
   const before = tip_store.saved_version_count();
   const body = build_fixture_situation_write_body();
   delete body.caused_by;
-  const result = await accept_situation_write(body, { tip_store });
+  const result = await accept_situation_write(body, {
+    ...the_register_writers_a_test_save_passes(),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+    tip_store,
+  });
   if (
     result.ok ||
     result.outcome !== "refused" ||
@@ -101,6 +115,7 @@ export async function assert_situation_worker_completed_refuses_author_not_allow
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 1,
         where_the_work_stands: "running",
         idempotency_keys_recent: {},
@@ -109,7 +124,7 @@ export async function assert_situation_worker_completed_refuses_author_not_allow
   });
   const before = tip_store.saved_version_count();
   const steps: WriteCheckStepName[] = [];
-  const result = run_write_checks(
+  const result = await run_write_checks(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "completed",
@@ -145,6 +160,7 @@ export async function assert_completed_idempotency_key_returns_existing_version_
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 6,
         where_the_work_stands: "running",
         idempotency_keys_recent: { "idem-meera-1": 6 },
@@ -159,6 +175,8 @@ export async function assert_completed_idempotency_key_returns_existing_version_
       idempotency_key: "idem-meera-1",
     }),
     {
+      ...the_register_writers_a_test_save_passes(),
+      clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
       tip_store,
       on_ready_for_save: () => {
         save_called = true;
@@ -185,6 +203,7 @@ export async function assert_stale_built_on_refuses_built_on_old_version_and_tip
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 6,
         where_the_work_stands: "running",
         idempotency_keys_recent: {},
@@ -197,7 +216,11 @@ export async function assert_stale_built_on_refuses_built_on_old_version_and_tip
       built_on_version: 5,
       idempotency_key: "idem-new-stale",
     }),
-    { tip_store },
+    {
+    ...the_register_writers_a_test_save_passes(),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+    tip_store,
+  },
   );
   if (
     result.ok ||
@@ -218,9 +241,11 @@ export async function assert_refuse_is_return_value_not_throw_with_locked_reason
   let threw = false;
   let result;
   try {
-    result = run_write_checks(
+    result = await run_write_checks(
       build_fixture_situation_write_body({ written_by: "situation_worker", change_kind: "completed" }),
-      { tip_store },
+      {
+    tip_store,
+  },
     );
   } catch {
     threw = true;
@@ -284,15 +309,19 @@ export async function assert_tip_store_is_outside_four_folder_map_and_checks_nev
   }
 }
 
+/** EX-R41: a refuse or pass from run_write_checks saves nothing; refuse reasons come from fixed tables only. */
 export async function assert_write_checks_never_saves_and_refuses_from_fixed_tables_only(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const before = tip_store.saved_version_count();
-  const result = run_write_checks(
+  const result = await run_write_checks(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "completed",
+      // Its required partner, so the parts check passes and the author table
+      // is the refuse (R42 runs parts before writer).
+      partners: { outcome: "done" },
     }),
-    { tip_store },
+    { tip_store, author_from_settings: "situation_worker" },
   );
   if (result.ok || result.reason_kind !== "author_not_allowed") {
     fail("Refuse must come from the author table, not wisdom or message meaning.");
@@ -304,13 +333,14 @@ export async function assert_reply_that_failed_to_cancel_wait_is_not_refused_for
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 2,
         where_the_work_stands: "waiting",
         idempotency_keys_recent: {},
       },
     },
   });
-  const result = run_write_checks(
+  const result = await run_write_checks(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "reply_with_wait_cancel",
@@ -321,7 +351,15 @@ export async function assert_reply_that_failed_to_cancel_wait_is_not_refused_for
       },
       payload: {},
     }),
-    { tip_store },
+    {
+      tip_store,
+      author_from_settings: "situation_worker",
+      // W1 is open on this situation; the reply cancels it.
+      parts_reads: {
+        situation_is_listed_in_the_register: () => true,
+        open_wait_ids_for_this_situation: () => ["W1"],
+      },
+    },
   );
   if (!result.ok || result.outcome !== "ready_for_save") {
     fail(
@@ -333,7 +371,7 @@ export async function assert_reply_that_failed_to_cancel_wait_is_not_refused_for
 export async function assert_first_refuse_wins_and_later_checks_do_not_run(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const steps: WriteCheckStepName[] = [];
-  const result = run_write_checks(
+  const result = await run_write_checks(
     {
       // shape wrong (missing causer) AND would also fail author
       shape_version: CURRENT_SITUATION_WRITE_SHAPE_VERSION,
@@ -370,11 +408,60 @@ export async function assert_first_refuse_wins_and_later_checks_do_not_run(): Pr
   }
 }
 
+/**
+ * EX-R42, the full order: shape → parts → writer → tip read → idempotency →
+ * person → state → base. A write that passes every check records every step
+ * in exactly that order, with the person step between idempotency and state.
+ */
+export async function assert_the_check_order_is_shape_parts_writer_tip_idempotency_person_state_base(): Promise<void> {
+  const tip_store = create_in_memory_situation_tip_store({
+    tips_by_situation_id: {
+      "S-meera-1": {
+        has_a_saved_version: false,
+        newest_version: 0,
+        idempotency_keys_recent: {},
+      },
+    },
+  });
+  const steps: WriteCheckStepName[] = [];
+  const result = await run_write_checks(
+    build_fixture_situation_write_body({
+      situation_id: "S-order",
+      written_by: "conversation_manager",
+      idempotency_key: "idem-order",
+    }),
+    {
+      tip_store,
+      record_step: (step) => {
+        steps.push(step);
+      },
+    },
+  );
+  if (!result.ok || result.outcome !== "ready_for_save") {
+    fail(`A valid write must pass every check; got ${JSON.stringify(result)}.`);
+  }
+  const expected = [
+    "shape",
+    "parts",
+    "writer",
+    "tip",
+    "idempotency",
+    "person",
+    "state",
+    "base",
+  ];
+  if (steps.join(">") !== expected.join(">")) {
+    fail(
+      `Check order must be ${expected.join(" → ")}; got ${steps.join(" → ")}.`,
+    );
+  }
+}
+
 /** Flip belief for mechanism Exact: later checks still run after first refuse. */
 export async function assert_flip_wrong_belief_that_later_checks_still_run_after_first_refuse(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store();
   const steps: WriteCheckStepName[] = [];
-  run_write_checks(
+  await run_write_checks(
     {
       shape_version: CURRENT_SITUATION_WRITE_SHAPE_VERSION,
       situation_id: "S-meera-1",
@@ -406,6 +493,7 @@ export async function assert_idempotency_hit_skips_state_base_and_save(): Promis
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 4,
         where_the_work_stands: "blocked",
         idempotency_keys_recent: { "idem-K": 4 },
@@ -413,7 +501,7 @@ export async function assert_idempotency_hit_skips_state_base_and_save(): Promis
     },
   });
   const steps: WriteCheckStepName[] = [];
-  const result = run_write_checks(
+  const result = await run_write_checks(
     build_fixture_situation_write_body({
       built_on_version: 3,
       idempotency_key: "idem-K",
@@ -473,7 +561,11 @@ export async function assert_unknown_extra_field_refuses_shape_wrong(): Promise<
   const before = tip_store.saved_version_count();
   const result = await accept_situation_write(
     build_fixture_situation_write_body({ mystery_extra: true }),
-    { tip_store },
+    {
+    ...the_register_writers_a_test_save_passes(),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+    tip_store,
+  },
   );
   if (
     result.ok ||
@@ -488,7 +580,7 @@ export async function assert_unknown_extra_field_refuses_shape_wrong(): Promise<
 export async function assert_tip_unavailable_returns_store_unavailable_fault(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({ unavailable: true });
   const before = tip_store.saved_version_count();
-  const result = run_write_checks(build_fixture_situation_write_body(), {
+  const result = await run_write_checks(build_fixture_situation_write_body(), {
     tip_store,
   });
   if (
@@ -503,29 +595,36 @@ export async function assert_tip_unavailable_returns_store_unavailable_fault(): 
   assert_nothing_saved(tip_store, before);
 }
 
-export async function assert_author_table_allows_manager_completed_and_denies_worker_completed(): Promise<void> {
+/** EX-R45: the author table allows and denies; split_reroute is the worker's, and the old names are refused. */
+export async function assert_author_table_allows_manager_completed_and_denies_worker_completed(
+  check_the_writer: typeof check_writer_allowed = check_writer_allowed,
+): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 1,
         where_the_work_stands: "running",
         idempotency_keys_recent: {},
       },
     },
   });
-  const allowed = run_write_checks(
+  const allowed = await run_write_checks(
     build_fixture_situation_write_body({
       change_kind: "completed",
       built_on_version: 1,
       partners: { outcome: "resolved" },
       where_the_work_stands_after: "completed",
     }),
-    { tip_store },
+    {
+      tip_store,
+      check_the_writer,
+    },
   );
   if (!allowed.ok || allowed.outcome !== "ready_for_save") {
     fail("Conversation manager + completed must pass the author check.");
   }
-  const denied = run_write_checks(
+  const denied = await run_write_checks(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "completed",
@@ -533,35 +632,94 @@ export async function assert_author_table_allows_manager_completed_and_denies_wo
       partners: { outcome: "resolved" },
       where_the_work_stands_after: "completed",
     }),
-    { tip_store },
+    {
+      tip_store,
+      check_the_writer,
+    },
   );
   if (
     denied.ok ||
     denied.outcome !== "refused" ||
-    denied.reason_kind !== "author_not_allowed"
+    denied.reason_kind !== "author_not_allowed" ||
+    denied.rule_id !== "R45"
   ) {
-    fail("Situation worker + completed must refuse author_not_allowed.");
+    fail(`Situation worker + completed must refuse author_not_allowed with R45; got ${JSON.stringify(denied)}.`);
+  }
+
+  // split_reroute is the worker's; the names the law replaced are refused,
+  // and a memory cleaner's erasure carry-out is refused on this path.
+  const reroute = await run_write_checks(
+    build_fixture_situation_write_body({
+      written_by: "situation_worker",
+      change_kind: "split_reroute",
+      built_on_version: 1,
+      idempotency_key: "idem-split-reroute",
+    }),
+    { tip_store, check_the_writer },
+  );
+  if (!reroute.ok || reroute.outcome !== "ready_for_save") {
+    fail(`split_reroute must be allowed for the situation worker; got ${JSON.stringify(reroute)}.`);
+  }
+  const reroute_hearers = acting_hearers_for_checked_write(reroute.write);
+  if (
+    reroute_hearers === null ||
+    reroute_hearers.length !== 2 ||
+    !reroute_hearers.includes(HEARER_CONVERSATION_MANAGER) ||
+    !reroute_hearers.includes(HEARER_MEMORY_AND_KNOWLEDGE)
+  ) {
+    fail(
+      `split_reroute must wake the H6 hearers (the conversation manager's update decision and memory and knowledge); got ${JSON.stringify(reroute_hearers)}.`,
+    );
+  }
+  for (const old_name of [
+    "split_merge_reroute",
+    "outreach_person_situation_version",
+    "link",
+    "unlink",
+    "erasure_carry_out",
+  ]) {
+    const refused = await run_write_checks(
+      build_fixture_situation_write_body({
+        written_by: old_name === "erasure_carry_out" ? "memory_cleaner" : "situation_worker",
+        change_kind: old_name,
+        built_on_version: 1,
+        idempotency_key: `idem-old-${old_name}`,
+      }),
+      { tip_store, check_the_writer },
+    );
+    if (
+      refused.ok ||
+      refused.outcome !== "refused" ||
+      refused.reason_kind !== "author_not_allowed" ||
+      refused.rule_id !== "R45"
+    ) {
+      fail(`The old kind name ${old_name} must refuse author_not_allowed with R45; got ${JSON.stringify(refused)}.`);
+    }
   }
 }
 
+/** EX-R46: completed with no outcome refuses parts_missing; a work item with its owner and request passes. */
 export async function assert_parts_missing_for_completed_without_outcome_and_pass_for_work_item_with_owner(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 1,
         where_the_work_stands: "running",
         idempotency_keys_recent: {},
       },
     },
   });
-  const missing = run_write_checks(
+  const missing = await run_write_checks(
     build_fixture_situation_write_body({
       change_kind: "completed",
       built_on_version: 1,
       partners: {},
       where_the_work_stands_after: "completed",
     }),
-    { tip_store },
+    {
+    tip_store,
+  },
   );
   if (
     missing.ok ||
@@ -570,7 +728,7 @@ export async function assert_parts_missing_for_completed_without_outcome_and_pas
   ) {
     fail("Completed without outcome partner must refuse parts_missing.");
   }
-  const present = run_write_checks(
+  const present = await run_write_checks(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "work_item",
@@ -578,7 +736,9 @@ export async function assert_parts_missing_for_completed_without_outcome_and_pas
       partners: { owner: "person-owner" },
       payload: {},
     }),
-    { tip_store },
+    {
+    tip_store,
+  },
   );
   if (!present.ok || present.outcome !== "ready_for_save") {
     fail("work_item with owner partner present must pass the parts check.");
@@ -589,13 +749,14 @@ export async function assert_worker_blocked_to_completed_refused_and_manager_com
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 3,
         where_the_work_stands: "blocked",
         idempotency_keys_recent: {},
       },
     },
   });
-  const denied = run_write_checks(
+  const denied = await run_write_checks(
     build_fixture_situation_write_body({
       written_by: "situation_worker",
       change_kind: "work_item",
@@ -604,7 +765,9 @@ export async function assert_worker_blocked_to_completed_refused_and_manager_com
       where_the_work_stands_after: "completed",
       payload: {},
     }),
-    { tip_store },
+    {
+    tip_store,
+  },
   );
   if (
     denied.ok ||
@@ -616,18 +779,21 @@ export async function assert_worker_blocked_to_completed_refused_and_manager_com
     );
   }
   tip_store.set_tip("S-meera-1", {
+    has_a_saved_version: true,
     newest_version: 3,
     where_the_work_stands: "running",
     idempotency_keys_recent: {},
   });
-  const allowed = run_write_checks(
+  const allowed = await run_write_checks(
     build_fixture_situation_write_body({
       change_kind: "completed",
       built_on_version: 3,
       partners: { outcome: "done" },
       where_the_work_stands_after: "completed",
     }),
-    { tip_store },
+    {
+    tip_store,
+  },
   );
   if (!allowed.ok || allowed.outcome !== "ready_for_save") {
     fail(
@@ -636,22 +802,26 @@ export async function assert_worker_blocked_to_completed_refused_and_manager_com
   }
 }
 
+/** EX-R48: a base older than the tip refuses built_on_old_version; a missing base refuses base_version_missing. */
 export async function assert_base_old_and_missing_refuse_without_already_saved(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 6,
         where_the_work_stands: "running",
         idempotency_keys_recent: {},
       },
     },
   });
-  const old = run_write_checks(
+  const old = await run_write_checks(
     build_fixture_situation_write_body({
       built_on_version: 5,
       idempotency_key: "idem-old-base",
     }),
-    { tip_store },
+    {
+    tip_store,
+  },
   );
   if (
     old.ok ||
@@ -660,12 +830,14 @@ export async function assert_base_old_and_missing_refuse_without_already_saved()
   ) {
     fail("built_on 5 with tip 6 must refuse built_on_old_version.");
   }
-  const missing = run_write_checks(
+  const missing = await run_write_checks(
     build_fixture_situation_write_body({
       built_on_version: 99,
       idempotency_key: "idem-missing-base",
     }),
-    { tip_store },
+    {
+    tip_store,
+  },
   );
   if (
     missing.ok ||
@@ -676,10 +848,12 @@ export async function assert_base_old_and_missing_refuse_without_already_saved()
   }
 }
 
+/** EX-R49: a new intent with a new key is not treated as already saved; the base check refuses it. */
 export async function assert_same_key_replays_and_new_key_rechecks_base(): Promise<void> {
   const tip_store = create_in_memory_situation_tip_store({
     tips_by_situation_id: {
       "S-meera-1": {
+        has_a_saved_version: true,
         newest_version: 7,
         where_the_work_stands: "running",
         idempotency_keys_recent: { K1: 7 },
@@ -691,7 +865,11 @@ export async function assert_same_key_replays_and_new_key_rechecks_base(): Promi
       built_on_version: 7,
       idempotency_key: "K1",
     }),
-    { tip_store },
+    {
+    ...the_register_writers_a_test_save_passes(),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+    tip_store,
+  },
   );
   if (
     !replay.ok ||
@@ -701,7 +879,7 @@ export async function assert_same_key_replays_and_new_key_rechecks_base(): Promi
     fail("Same completed key K1 must return version 7 without a second append.");
   }
   const steps: WriteCheckStepName[] = [];
-  const stale_new_key = run_write_checks(
+  const stale_new_key = await run_write_checks(
     build_fixture_situation_write_body({
       built_on_version: 6,
       idempotency_key: "K2",
@@ -881,7 +1059,7 @@ export async function assert_refuse_and_fault_result_shape_uses_locked_reason_ki
     }
   }
   const tip_store = create_in_memory_situation_tip_store({ unavailable: true });
-  const fault = run_write_checks(build_fixture_situation_write_body(), {
+  const fault = await run_write_checks(build_fixture_situation_write_body(), {
     tip_store,
   });
   if (
@@ -895,3 +1073,25 @@ export async function assert_refuse_and_fault_result_shape_uses_locked_reason_ki
     fail("detail must not replace reason_kind.");
   }
 }
+
+/**
+ * The rows this file proves, each beside the function that proves it: the row
+ * id and the function reference sit in one entry, so a wrong pairing is
+ * visible here and a renamed function is a compile error.
+ */
+export const the_rows_this_file_proves: Readonly<Record<string, () => Promise<void> | void>> = {
+  "EX-R41": assert_write_checks_never_saves_and_refuses_from_fixed_tables_only,
+  "EX-R42": assert_the_check_order_is_shape_parts_writer_tip_idempotency_person_state_base,
+  "EX-R45": assert_author_table_allows_manager_completed_and_denies_worker_completed,
+  "EX-R46": assert_parts_missing_for_completed_without_outcome_and_pass_for_work_item_with_owner,
+  "EX-R47": assert_worker_blocked_to_completed_refused_and_manager_completed_allowed,
+  "EX-R48": assert_base_old_and_missing_refuse_without_already_saved,
+  "EX-R49": assert_same_key_replays_and_new_key_rechecks_base,
+  "EX-R81": assert_required_write_fields_include_causer_and_numbers_list,
+  "EX-R82": assert_new_code_accepts_current_and_previous_shape_versions_old_code_refuses_newer,
+  "EX-R83": assert_write_goes_through_named_create_door,
+  "EX-R84": assert_version_row_shape_contract_fields_and_increasing_number,
+  "EX-R85": assert_pending_notice_uniqueness_contract_four_tuple,
+  "EX-R86": assert_refuse_and_fault_result_shape_uses_locked_reason_kinds,
+};
+

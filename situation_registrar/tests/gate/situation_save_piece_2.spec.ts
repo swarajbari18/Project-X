@@ -15,6 +15,7 @@ import {
   assert_opt_in_pending_includes_communication_consent,
   assert_outside_system_wait_pending_also_names_status_check,
   assert_outreach_pending_also_names_intake,
+  assert_the_intake_row_goes_to_the_central_situations_present_person,
   assert_owner_alert_shaped_pending_also_names_owner_view,
   assert_pending_insert_failure_rolls_back_and_success_keeps_tx_order,
   assert_pending_notice_insert_preserves_four_tuple_uniqueness,
@@ -84,6 +85,10 @@ describe("Situation Registrar piece 2 — situation save", () => {
 
   it("outreach pending also names intake", async () => {
     await assert_outreach_pending_also_names_intake();
+  });
+
+  it("the intake row goes to the central situation's present person, read afresh", async () => {
+    await assert_the_intake_row_goes_to_the_central_situations_present_person();
   });
 
   it("link or unlink creates no acting-hearer pending rows", async () => {

@@ -14,6 +14,8 @@ import {
   assert_drain_marks_successes_leaves_failures_pending_and_arms_iff_remain,
   assert_failed_hearer_leaves_pending_arms_retry_without_rolling_back_version,
   assert_leftover_freshness_rows_drain_and_second_apply_is_harmless,
+  assert_an_old_person_file_notice_kind_still_delivers,
+  assert_a_stored_old_kind_still_answers_every_read,
   assert_level_a_holds_version_refuse_and_notice_status,
   assert_level_a_kinds_are_only_ledger_refuse_and_notice,
   assert_level_a_unchanged_when_level_b_depth_changes,
@@ -100,8 +102,16 @@ describe("Situation Registrar piece 4 — notice delivery and outer door", () =>
     await assert_answered_from_holds_delivers_to_memory_only_not_worker();
   });
 
-  it("leftover freshness rows drain and a second apply is harmless", async () => {
+  it("a landed person-file row is marked delivered and a second apply is harmless", async () => {
     await assert_leftover_freshness_rows_drain_and_second_apply_is_harmless();
+  });
+
+  it("an undelivered person-file row stored under the old kind name is still delivered and marked, and no second row is written", async () => {
+    await assert_an_old_person_file_notice_kind_still_delivers();
+  });
+
+  it("a stored version carrying an old change kind still answers every read, and no row is rewritten", async () => {
+    await assert_a_stored_old_kind_still_answers_every_read();
   });
 
   it("save then deliver coexists with second-copy no-op in this Spec", async () => {

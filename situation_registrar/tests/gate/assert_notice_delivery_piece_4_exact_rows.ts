@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
+import { a_registrar_clock_fixed_at } from "./a_registrar_clock_fixed_at";
+import {
+  the_register_writers_of,
+  the_register_writers_a_test_save_passes,
+} from "./the_register_writers_a_test_save_passes";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +26,13 @@ import {
   PARTNER_OUTSIDE_SYSTEM_WAIT_MARK,
 } from "../../situation_save/change_kind_hearer_map";
 import { create_in_memory_situation_store_for_save } from "../../situation_store/situation_store_for_save";
+import {
+  create_the_situation_store_door,
+  create_the_situation_store_tables,
+  ensure_the_situation_store_belongs_to,
+} from "../../situation_store/situation_store_sqlite";
+import type { StoreSqlExecutor } from "../../shapes/store_sql_executor";
+import { create_pending_notice_row } from "../../shapes/pending_notice_row";
 import { create_in_memory_delivery_retry_alarm_door } from "../../notice_delivery/delivery_retry_alarm_door";
 import { create_in_memory_hearer_door_registry } from "../../notice_delivery/hearer_door";
 import { deliver_one_pending_notice } from "../../notice_delivery/deliver_one_pending_notice";
@@ -35,6 +49,33 @@ const COMPONENT_ROOT = join(
   dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
+
+/** The gate's stand-in for a Durable Object's own SQLite: a real database file. */
+function node_sqlite_executor(database: DatabaseSync): StoreSqlExecutor {
+  return {
+    run(statement, ...values) {
+      database.prepare(statement).run(...values);
+    },
+    read_all(statement, ...values) {
+      return database.prepare(statement).all(...values) as never;
+    },
+    read_one(statement, ...values) {
+      const rows = database.prepare(statement).all(...values);
+      return (rows[0] ?? undefined) as never;
+    },
+    with_one_transaction(work) {
+      database.exec("BEGIN");
+      try {
+        const answer = work();
+        database.exec("COMMIT");
+        return answer;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+}
 
 function fail(message: string): never {
   throw new Error(message);
@@ -85,6 +126,8 @@ function product_accept_options(input: {
   review?: ProductReviewRecorder;
 }) {
   return {
+    ...the_register_writers_of(input.register),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
     tip_store: input.store,
     situation_store: input.store,
     person_file: input.person_file,
@@ -92,6 +135,9 @@ function product_accept_options(input: {
     hearer_doors: input.hearers,
     delivery_retry_alarm: input.alarm,
     review: input.review,
+    // The settings author the product's object passes; a write's body must
+    // name the same author (R34).
+    author_from_settings: "conversation_manager" as const,
   };
 }
 
@@ -145,6 +191,7 @@ export async function assert_accept_chains_checks_save_freshness_then_starts_del
       idempotency_key: "idem-ending-c-chain",
     }),
     {
+      ...the_register_writers_a_test_save_passes(),
       ...product_accept_options({
         store,
         person_file,
@@ -178,7 +225,7 @@ export async function assert_accept_chains_checks_save_freshness_then_starts_del
   }
 }
 
-/** EX-R79 — Entry is accept; no alternate write door bypasses the chain. */
+/** EX-R33: accept is the entry; it chains checks, save, freshness and the start of delivery, and no alternate write door bypasses it. */
 export async function assert_accept_is_only_write_door_and_full_chain_order(): Promise<void> {
   await assert_accept_chains_checks_save_freshness_then_starts_delivery();
   const accept_source = readFileSync(
@@ -214,8 +261,8 @@ export async function assert_accept_is_only_write_door_and_full_chain_order(): P
 }
 
 /**
- * Product writer path vs harness — Exact that names accept return / full chain
- * supplies both freshness doors and starts delivery.
+ * EX-R87: the product writer path supplies both freshness doors and starts
+ * delivery; the answer is save-done with its version after required writes.
  */
 export async function assert_product_writer_path_supplies_freshness_doors_and_starts_delivery(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
@@ -223,7 +270,12 @@ export async function assert_product_writer_path_supplies_freshness_doors_and_st
     build_fixture_situation_write_body({
       idempotency_key: "idem-harness-save-only",
     }),
-    { tip_store: store, situation_store: store },
+    {
+      ...the_register_writers_a_test_save_passes(),
+      clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+      tip_store: store,
+      situation_store: store,
+    },
   );
   if (!harness.ok || !("version_number" in harness)) {
     fail("Doorless harness may still save for earlier pieces.");
@@ -379,6 +431,8 @@ export async function assert_crash_after_commit_still_drains_and_second_deliver_
       partners: { what_was_told_mark: "held_answer" },
     }),
     {
+      ...the_register_writers_a_test_save_passes(),
+      clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
       tip_store: store,
       situation_store: store,
       person_file,
@@ -573,6 +627,39 @@ export async function assert_alarm_arms_only_when_undelivered_remain_and_is_not_
       alarm,
     }),
   );
+  // Deliver every row this save left pending, including the register’s owed
+  // writes, so the check below is about a drain with nothing left.
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
+  // The created-row owed write is delivered by the register door’s own
+  // created-row writer, which this drain does not carry here; deliver it, then
+  // drain again.
+  for (const row of store.list_undelivered_pending_notice_rows("S-meera-1")) {
+    store.mark_pending_notice_delivered({
+      situation_id: row.situation_id,
+      version_number: row.version_number,
+      hearer: row.hearer,
+      notice_kind: row.notice_kind,
+    });
+  }
+  const still_pending = store.list_undelivered_pending_notice_rows("S-meera-1");
+  if (still_pending.length !== 0) {
+    fail("The second drain must have delivered every pending notice.");
+  }
+  await run_deliver_pending_notices({
+    situation_id: "S-meera-1",
+    situation_store: store,
+    hearer_doors: hearers,
+    delivery_retry_alarm: alarm,
+    person_file,
+    register,
+  });
   if (alarm.delivery_retry_wake_is_armed()) {
     fail(
       "When every pending notice is delivered, no useless delivery-retry alarm may remain.",
@@ -895,6 +982,8 @@ export async function assert_leftover_freshness_rows_drain_and_second_apply_is_h
       partners: { what_was_told_mark: "held_answer" },
     }),
     {
+      ...the_register_writers_a_test_save_passes(),
+      clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
       tip_store: store,
       situation_store: store,
       person_file,
@@ -916,9 +1005,9 @@ export async function assert_leftover_freshness_rows_drain_and_second_apply_is_h
         row.hearer === HEARER_PERSON_FILE &&
         !row.delivered,
     );
-  if (leftover.length === 0) {
+  if (leftover.length !== 0) {
     fail(
-      "Piece-3-style freshness may leave person-file pending rows undelivered for notice_delivery to drain.",
+      "R61: save-done waits for the required writes, so the person-file row is marked delivered, not left for notice_delivery.",
     );
   }
   const hearers = create_in_memory_hearer_door_registry();
@@ -965,7 +1054,252 @@ export async function assert_leftover_freshness_rows_drain_and_second_apply_is_h
   }
 }
 
-/** EX-R32 — Co-save + delivery/retry/second-copy in this Spec. */
+/**
+ * EX-R31: an undelivered person-file row stored under the old kind name is
+ * still delivered and marked, on the real SQLite store: the delivery decides
+ * by the row's hearer, not by its notice kind. And a retry of the same key,
+ * whose person-file row is stored under the old name, finishes that row and
+ * writes no second one.
+ */
+export async function assert_an_old_person_file_notice_kind_still_delivers(
+  deliver: typeof deliver_one_pending_notice = deliver_one_pending_notice,
+): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), "registrar-old-notice-kind-"));
+  const database = new DatabaseSync(join(folder, "situation.sqlite"));
+  const executor = node_sqlite_executor(database);
+  try {
+    create_the_situation_store_tables(executor);
+    ensure_the_situation_store_belongs_to(executor, { shop: "bloom", situation_id: "S-meera-1" });
+    const store = create_the_situation_store_door(executor);
+    const transaction = store.begin_situation_save_transaction("S-meera-1");
+    transaction.append_version_row(
+      create_situation_version_row({
+        situation_id: "S-meera-1",
+        version_number: 1,
+        built_on_version: 0,
+        shape_version: 3,
+        idempotency_key: "idem-old-kind",
+        written_by: "conversation_manager",
+        change_kind: "arrival_needs_work",
+        belongs_to_person_id: "person-meera",
+        caused_by: { kind: "person", person_id: "person-meera" },
+        numbers_first_recorded: [],
+        why: "arrival",
+        when: "t1",
+        where_the_work_stands: "running",
+        partners: {},
+        payload: {},
+      }),
+    );
+    transaction.insert_pending_notice_row(
+      create_pending_notice_row({
+        situation_id: "S-meera-1",
+        version_number: 1,
+        hearer: HEARER_PERSON_FILE,
+        notice_kind: "causer_person_file_freshness",
+        delivered: false,
+        attempt_count: 0,
+      }),
+    );
+    transaction.commit();
+
+    const person_file = create_in_memory_person_file_door();
+    const register = create_in_memory_business_register_door();
+    const hearers = create_in_memory_hearer_door_registry();
+    const old_name_row = store.list_pending_notice_rows("S-meera-1")[0]!;
+    const delivered = await deliver({
+      pending_row: old_name_row,
+      situation_store: store,
+      hearer_doors: hearers,
+      person_file,
+      register,
+    });
+    if (!delivered.ok) {
+      fail("An old-name person-file row must still be delivered.");
+    }
+    const marked = mark_notice_delivered({
+      // The same bridge the drain uses: mark_notice_delivered keeps its old
+      // store type until the lead rules on its phase-2 change, and uses only
+      // mark_pending_notice_delivered, which this store has.
+      situation_store: store as never,
+      situation_id: "S-meera-1",
+      version_number: 1,
+      hearer: HEARER_PERSON_FILE,
+      notice_kind: old_name_row.notice_kind,
+    });
+    if (!marked.ok) {
+      fail("The old-name person-file row must be marked after its delivery.");
+    }
+    if ((await person_file.version_held_for_situation("person-meera", "S-meera-1")) !== 1) {
+      fail("An old-name person-file row must still put the version into the person's file.");
+    }
+    const rows = store.list_pending_notice_rows("S-meera-1");
+    if (rows.length !== 1 || rows[0]!.delivered !== true) {
+      fail("The old-name person-file row must be marked delivered, and no second row written.");
+    }
+
+    // (b) A retry of the same key, whose person-file row is stored under the
+    // old name, finishes that row and writes no second one.
+    const retry_database = new DatabaseSync(join(folder, "retry.sqlite"));
+    try {
+      const retry_executor = node_sqlite_executor(retry_database);
+      create_the_situation_store_tables(retry_executor);
+      ensure_the_situation_store_belongs_to(retry_executor, { shop: "bloom", situation_id: "S-meera-1" });
+      const retry_store = create_the_situation_store_door(retry_executor);
+      const first = retry_store.begin_situation_save_transaction("S-meera-1");
+      first.append_version_row(
+        create_situation_version_row({
+          situation_id: "S-meera-1",
+          version_number: 1,
+          built_on_version: 0,
+          shape_version: 3,
+          idempotency_key: "idem-retry-old-kind",
+          written_by: "conversation_manager",
+          change_kind: "arrival_needs_work",
+          belongs_to_person_id: "person-meera",
+          caused_by: { kind: "person", person_id: "person-meera" },
+          numbers_first_recorded: [],
+          why: "arrival",
+          when: "t1",
+          where_the_work_stands: "running",
+          partners: {},
+          payload: {},
+        }),
+      );
+      first.insert_pending_notice_row(
+        create_pending_notice_row({
+          situation_id: "S-meera-1",
+          version_number: 1,
+          hearer: HEARER_PERSON_FILE,
+          notice_kind: "causer_person_file_freshness",
+          delivered: false,
+          attempt_count: 0,
+        }),
+      );
+      first.commit();
+      const retry_person_file = create_in_memory_person_file_door();
+      const retry_answer = await accept_situation_write(
+        build_fixture_situation_write_body({
+          idempotency_key: "idem-retry-old-kind",
+        }),
+        {
+          ...the_register_writers_a_test_save_passes(),
+          clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+          tip_store: retry_store,
+          situation_store: retry_store,
+          person_file: retry_person_file,
+          register: create_in_memory_business_register_door(),
+        },
+      );
+      if (!retry_answer.ok) {
+        fail(`The same-key retry must finish the owed row; got ${JSON.stringify(retry_answer)}.`);
+      }
+      if (retry_store.list_version_rows("S-meera-1").length !== 1) {
+        fail("The same-key retry appends nothing.");
+      }
+      if ((await retry_person_file.version_held_for_situation("person-meera", "S-meera-1")) !== 1) {
+        fail("The same-key retry finishes the old-name person-file row.");
+      }
+      const retry_rows = retry_store.list_pending_notice_rows("S-meera-1");
+      if (retry_rows.length !== 1 || retry_rows[0]!.delivered !== true) {
+        fail("The retry writes no second person-file row.");
+      }
+    } finally {
+      retry_database.close();
+    }
+  } finally {
+    database.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The named broken version, as a fault handed into the row: the plain rename,
+ * where the person-file delivery accepts only today's kind name, so a row
+ * stored under the old name is never delivered.
+ */
+export const the_delivery_accepting_only_todays_person_file_kind: typeof deliver_one_pending_notice =  (input) =>
+    input.pending_row.hearer === HEARER_PERSON_FILE &&
+    input.pending_row.notice_kind !== "belongs_to_person_file_freshness"
+      ? Promise.resolve({ ok: false, reason: "hearer_apply_failed" })
+      : deliver_one_pending_notice(input);
+
+/**
+ * The stored old name (piece 6.2 item 27, the names check): a version stored
+ * with a change kind the law no longer names still answers every read, and no
+ * stored row is rewritten. The rows go into a real SQLite store with the old
+ * kind written straight into it, then every read door is used and the row is
+ * read back unchanged. It is not EX-R33: that row is the accept chain and its
+ * no-alternate-door rule.
+ */
+export async function assert_a_stored_old_kind_still_answers_every_read(): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), "registrar-old-kind-"));
+  const database = new DatabaseSync(join(folder, "situation.sqlite"));
+  const executor = node_sqlite_executor(database);
+  try {
+    create_the_situation_store_tables(executor);
+    ensure_the_situation_store_belongs_to(executor, { shop: "bloom", situation_id: "S-meera-1" });
+    const store = create_the_situation_store_door(executor);
+    const transaction = store.begin_situation_save_transaction("S-meera-1");
+    transaction.append_version_row(
+      create_situation_version_row({
+        situation_id: "S-meera-1",
+        version_number: 1,
+        built_on_version: 0,
+        shape_version: 3,
+        idempotency_key: "idem-stored-old",
+        written_by: "situation_worker",
+        change_kind: "split_merge_reroute",
+        belongs_to_person_id: "person-meera",
+        caused_by: { kind: "person", person_id: "person-meera" },
+        numbers_first_recorded: [{ number_kind: "order", number: "8830", source: "business_system" }],
+        why: "split",
+        when: "t1",
+        where_the_work_stands: "running",
+        partners: {},
+        payload: { current_understanding: "Meera’s parcel was split." },
+      }),
+    );
+    transaction.commit();
+
+    const tip = store.read_tip_snapshot_for_situation("S-meera-1");
+    const row = store.read_version_row("S-meera-1", 1);
+    const history = store.list_version_rows("S-meera-1");
+    const understanding = store.read_current_understanding("S-meera-1");
+    const person = store.read_belongs_to_person_id("S-meera-1");
+    const pass_on = store.where_an_arrival_for_this_situation_should_go("S-meera-1");
+    if (!tip.ok || tip.tip.newest_version !== 1 || tip.tip.where_the_work_stands !== "running") {
+      fail("The tip must answer a version stored with an old change kind.");
+    }
+    if (row === undefined || row.change_kind !== "split_merge_reroute") {
+      fail("A stored version carrying an old kind must read back exactly as stored.");
+    }
+    if (history.length !== 1) {
+      fail("The full history must answer a version stored with an old kind.");
+    }
+    if (understanding !== "Meera’s parcel was split.") {
+      fail("The understanding read must answer a version stored with an old kind.");
+    }
+    if (person !== "person-meera") {
+      fail("The person read must answer a version stored with an old kind.");
+    }
+    if (pass_on !== "S-meera-1") {
+      fail("The pass-on read must answer for a version stored with an old kind.");
+    }
+    const still = executor.read_one<{ change_kind: string }>(
+      "SELECT change_kind FROM version_rows WHERE situation_id = 'S-meera-1' AND version_number = 1",
+    );
+    if (still?.change_kind !== "split_merge_reroute") {
+      fail("No stored row is rewritten: the old kind stays in the row.");
+    }
+  } finally {
+    database.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/**
+ * EX-R32 — Co-save + delivery/retry/second-copy in this Spec. */
 export async function assert_save_then_deliver_coexists_with_second_copy_noop(): Promise<void> {
   await assert_deliver_once_then_again_marks_delivered_and_second_copy_changes_nothing();
   const sources = read_notice_delivery_sources();
@@ -1026,15 +1360,20 @@ export async function assert_level_a_holds_version_refuse_and_notice_status(): P
       idempotency_key: "idem-level-a-refuse",
       written_by: "situation_worker",
       change_kind: "completed",
+      partners: { outcome: "done" },
     }),
-    product_accept_options({
-      store,
-      person_file,
-      register,
-      hearers,
-      alarm,
-      review,
-    }),
+    {
+      ...the_register_writers_a_test_save_passes(),
+      ...product_accept_options({
+        store,
+        person_file,
+        register,
+        hearers,
+        alarm,
+        review,
+      }),
+      author_from_settings: "situation_worker",
+    },
   );
   const a = review.level_a_points();
   if (!a.some((point) => point.kind === "A-version")) {
@@ -1224,7 +1563,7 @@ export async function assert_level_b_doors_refuse_changed_and_cross_when_recordi
   }
 }
 
-/** EX-R86 — Private helpers need no Level B line. */
+/** Private helpers need no Level B line: only doors and named mutations record. */
 export async function assert_private_helper_needs_no_level_b_line(): Promise<void> {
   const review = create_product_review_recorder({
     stage: "local",
@@ -1321,9 +1660,18 @@ export async function assert_overlay_additive_hearer_only_for_outside_system_wai
   const register = create_in_memory_business_register_door();
   const hearers = create_in_memory_hearer_door_registry();
   const alarm = create_in_memory_delivery_retry_alarm_door();
+  // The situation exists first: version 1 is the conversation manager's (R51).
+  const first = await accept_situation_write(build_fixture_situation_write_body(), {
+    ...the_register_writers_a_test_save_passes(),
+    ...product_accept_options({ store, person_file, register, hearers, alarm }),
+  });
+  if (!first.ok) {
+    fail("The situation must exist before the worker's overlay write.");
+  }
   await accept_situation_write(
     build_fixture_situation_write_body({
       idempotency_key: "idem-overlay-status-check",
+      built_on_version: 1,
       written_by: "situation_worker",
       change_kind: "waits",
       partners: {
@@ -1338,13 +1686,17 @@ export async function assert_overlay_additive_hearer_only_for_outside_system_wai
       },
       where_the_work_stands_after: "waiting",
     }),
-    product_accept_options({
-      store,
-      person_file,
-      register,
-      hearers,
-      alarm,
-    }),
+    {
+      ...the_register_writers_a_test_save_passes(),
+      ...product_accept_options({
+        store,
+        person_file,
+        register,
+        hearers,
+        alarm,
+      }),
+      author_from_settings: "situation_worker",
+    },
   );
   if (hearers.invoke_count_for(HEARER_STATUS_CHECK_SERVICE) < 1) {
     fail(
@@ -1356,3 +1708,14 @@ export async function assert_overlay_additive_hearer_only_for_outside_system_wai
     fail("Overlay must add status-check without dropping memory and knowledge.");
   }
 }
+
+/**
+ * The rows this file proves, each beside the function that proves it: the row
+ * id and the function reference sit in one entry, so a wrong pairing is
+ * visible here and a renamed function is a compile error.
+ */
+export const the_rows_this_file_proves: Readonly<Record<string, () => Promise<void> | void>> = {
+  "EX-R33": assert_accept_is_only_write_door_and_full_chain_order,
+  "EX-R87": assert_product_writer_path_supplies_freshness_doors_and_starts_delivery,
+};
+

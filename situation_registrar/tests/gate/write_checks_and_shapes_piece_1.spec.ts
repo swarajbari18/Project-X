@@ -5,6 +5,7 @@ import {
   assert_base_old_and_missing_refuse_without_already_saved,
   assert_completed_idempotency_key_returns_existing_version_without_save,
   assert_first_refuse_wins_and_later_checks_do_not_run,
+  assert_the_check_order_is_shape_parts_writer_tip_idempotency_person_state_base,
   assert_form_valid_write_is_not_refused_for_business_merit_and_no_ai_on_path,
   assert_idempotency_hit_skips_state_base_and_save,
   assert_missing_required_fields_refuse_shape_wrong_through_outer_door,
@@ -77,6 +78,10 @@ describe("Situation Registrar piece 1 — write checks and shapes", () => {
 
   it("first refuse wins and later checks do not run", async () => {
     await assert_first_refuse_wins_and_later_checks_do_not_run();
+  });
+
+  it("check order is shape, parts, writer, tip, idempotency, person, state, base", async () => {
+    await assert_the_check_order_is_shape_parts_writer_tip_idempotency_person_state_base();
   });
 
   it("idempotency hit returns existing version and skips state, base, and save", async () => {

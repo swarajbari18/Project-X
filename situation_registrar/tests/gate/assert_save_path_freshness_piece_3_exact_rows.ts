@@ -1,3 +1,8 @@
+import { a_registrar_clock_fixed_at } from "./a_registrar_clock_fixed_at";
+import {
+  the_register_writers_a_freshness_run_passes,
+  the_register_writers_a_test_save_passes,
+} from "./the_register_writers_a_test_save_passes";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +35,7 @@ function seed_tip_at_version(
   store: ReturnType<typeof create_in_memory_situation_store_for_save>,
   situation_id: string,
   newest_version: number,
+  person_id: string = "person-meera",
 ): void {
   for (let n = 1; n <= newest_version; n += 1) {
     store.seed_version_row(
@@ -41,8 +47,8 @@ function seed_tip_at_version(
         idempotency_key: `seed-${situation_id}-${n}`,
         written_by: "conversation_manager",
         change_kind: "arrival_needs_work",
-        belongs_to_person_id: "person-meera",
-        caused_by: { kind: "person", person_id: "person-meera" },
+        belongs_to_person_id: person_id,
+        caused_by: { kind: "person", person_id },
         numbers_first_recorded: [],
         why: "seed",
         when: `t${n}`,
@@ -54,11 +60,11 @@ function seed_tip_at_version(
   }
 }
 
-function ready_checked_write(
+async function ready_checked_write(
   store: ReturnType<typeof create_in_memory_situation_store_for_save>,
   body: Record<string, unknown>,
 ) {
-  const checks = run_write_checks(body, { tip_store: store });
+  const checks = await run_write_checks(body, { tip_store: store });
   if (!checks.ok || checks.outcome !== "ready_for_save") {
     fail(
       `Write checks must pass before situation_save; got ${JSON.stringify(checks)}.`,
@@ -67,12 +73,15 @@ function ready_checked_write(
   return checks.write;
 }
 
-function commit_version_with_pending(
+async function commit_version_with_pending(
   store: ReturnType<typeof create_in_memory_situation_store_for_save>,
   body: Record<string, unknown>,
 ) {
-  const write = ready_checked_write(store, body);
-  const save = run_situation_save(write, { situation_store: store });
+  const write = await ready_checked_write(store, body);
+  const save = run_situation_save(write, {
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+    situation_store: store,
+  });
   if (!save.ok) {
     fail(`Situation save must commit before freshness; got ${JSON.stringify(save)}.`);
   }
@@ -110,7 +119,7 @@ export async function assert_causer_person_file_holds_version_before_work_ends_a
   seed_tip_at_version(store, "S-meera-1", 5);
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       built_on_version: 5,
@@ -123,6 +132,7 @@ export async function assert_causer_person_file_holds_version_before_work_ends_a
     fail("Fixture must commit version 6 for Meera’s causer freshness.");
   }
   const freshness = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: 6,
     situation_store: store,
@@ -158,7 +168,7 @@ export async function assert_first_recorded_order_number_lists_this_situation_ev
   const store_a = create_in_memory_situation_store_for_save();
   const person_file_a = create_in_memory_person_file_door();
   const register_a = create_in_memory_business_register_door();
-  const save_a = commit_version_with_pending(
+  const save_a = await commit_version_with_pending(
     store_a,
     build_fixture_situation_write_body({
       situation_id: "S-this",
@@ -167,6 +177,7 @@ export async function assert_first_recorded_order_number_lists_this_situation_ev
     }),
   );
   const freshness_a = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-this",
     version_number: save_a.version_number,
     situation_store: store_a,
@@ -185,7 +196,7 @@ export async function assert_first_recorded_order_number_lists_this_situation_ev
   const person_file_b = create_in_memory_person_file_door();
   const register_b = create_in_memory_business_register_door();
   register_b.seed_situations_under_number("order", "ORD-1001", ["S-other"]);
-  const save_b = commit_version_with_pending(
+  const save_b = await commit_version_with_pending(
     store_b,
     build_fixture_situation_write_body({
       situation_id: "S-this-b",
@@ -194,6 +205,7 @@ export async function assert_first_recorded_order_number_lists_this_situation_ev
     }),
   );
   const freshness_b = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-this-b",
     version_number: save_b.version_number,
     situation_store: store_b,
@@ -222,7 +234,7 @@ export async function assert_exact_truth_reads_named_situation_not_lagging_busin
   seed_tip_at_version(store, "S-exact", 5);
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       situation_id: "S-exact",
@@ -233,6 +245,7 @@ export async function assert_exact_truth_reads_named_situation_not_lagging_busin
     }),
   );
   await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-exact",
     version_number: save.version_number,
     situation_store: store,
@@ -278,6 +291,8 @@ export async function assert_business_isolation_from_object_binding_without_shop
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const result = await accept_situation_write(body, {
+    ...the_register_writers_a_test_save_passes(),
+    clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
     tip_store: store,
     situation_store: store,
     person_file,
@@ -312,12 +327,12 @@ export async function assert_ending_a_non_business_arrival_writes_no_situation_v
 }
 
 /**
- * EX-R17 / EX-R58 — Writer success after required freshness while acting hearer
- * may remain undelivered.
+ * EX-R62: writer success after required freshness while an acting hearer may
+ * remain undelivered.
  */
 export async function assert_writer_success_after_freshness_while_acting_hearer_still_undelivered(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  seed_tip_at_version(store, "S-meera-1", 7);
+  seed_tip_at_version(store, "S-meera-1", 7, "person-p1");
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   const result = await accept_situation_write(
@@ -329,6 +344,8 @@ export async function assert_writer_success_after_freshness_while_acting_hearer_
       numbers_first_recorded: [],
     }),
     {
+      ...the_register_writers_a_test_save_passes(),
+      clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
       tip_store: store,
       situation_store: store,
       person_file,
@@ -375,7 +392,7 @@ export async function assert_causer_freshness_uses_person_file_pending_retry_not
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   person_file.fail_next_write();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       idempotency_key: "idem-retry-person",
@@ -384,6 +401,7 @@ export async function assert_causer_freshness_uses_person_file_pending_retry_not
     }),
   );
   const first = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: save.version_number,
     situation_store: store,
@@ -405,6 +423,7 @@ export async function assert_causer_freshness_uses_person_file_pending_retry_not
     fail("Person-file freshness pending row must remain for retry.");
   }
   const second = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: save.version_number,
     situation_store: store,
@@ -445,7 +464,7 @@ export async function assert_freshness_meeting_points_run_here_without_full_regi
   const store = create_in_memory_situation_store_for_save();
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       idempotency_key: "idem-meeting-points",
@@ -453,6 +472,7 @@ export async function assert_freshness_meeting_points_run_here_without_full_regi
     }),
   );
   const freshness = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: save.version_number,
     situation_store: store,
@@ -469,10 +489,10 @@ export async function assert_freshness_meeting_points_run_here_without_full_regi
  */
 export async function assert_freshness_call_order_is_causer_person_file_then_register_then_save_done(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  seed_tip_at_version(store, "S-meera-1", 7);
+  seed_tip_at_version(store, "S-meera-1", 7, "person-p1");
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       built_on_version: 7,
@@ -488,6 +508,7 @@ export async function assert_freshness_call_order_is_causer_person_file_then_reg
   const steps: SavePathFreshnessStepName[] = [];
   const freshness = await run_save_path_freshness(
     {
+      ...the_register_writers_a_freshness_run_passes(),
       situation_id: "S-meera-1",
       version_number: 8,
       situation_store: store,
@@ -553,7 +574,7 @@ export async function assert_register_failure_blocks_save_done_and_leaves_regist
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
   register.fail_next_write();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       built_on_version: 8,
@@ -567,6 +588,7 @@ export async function assert_register_failure_blocks_save_done_and_leaves_regist
     fail("Fixture must commit version 9.");
   }
   const freshness = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: 9,
     situation_store: store,
@@ -596,14 +618,15 @@ export async function assert_register_failure_blocks_save_done_and_leaves_regist
 }
 
 /**
- * EX-R61 — Second apply of the same causer freshness notice is a no-op.
+ * EX-R66: a second apply of the same owed person-file write is a no-op; the
+ * person file holds the version once.
  */
 export async function assert_second_causer_freshness_apply_is_noop_person_file_holds_version_once(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-meera-1", 8);
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       built_on_version: 8,
@@ -616,6 +639,7 @@ export async function assert_second_causer_freshness_apply_is_noop_person_file_h
     fail("Fixture must commit version 9.");
   }
   const first = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: 9,
     situation_store: store,
@@ -627,6 +651,7 @@ export async function assert_second_causer_freshness_apply_is_noop_person_file_h
   }
   const attempts_after_first = person_file.write_attempt_count();
   const second = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: 9,
     situation_store: store,
@@ -658,6 +683,7 @@ export async function assert_second_causer_freshness_apply_is_noop_person_file_h
  * EX-R62 — Told-before-send reuses write_version_into_person_file; does not
  * append situation versions.
  */
+/** EX-R67: told-before-send writes the person file to version 9 before the message goes. */
 export async function assert_told_before_send_reuses_person_file_write_without_appending_versions(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
   seed_tip_at_version(store, "S-watch", 3);
@@ -692,10 +718,10 @@ export async function assert_told_before_send_reuses_person_file_write_without_a
  */
 export async function assert_save_path_writes_only_causer_person_file_not_watcher(): Promise<void> {
   const store = create_in_memory_situation_store_for_save();
-  seed_tip_at_version(store, "S-meera-1", 9);
+  seed_tip_at_version(store, "S-meera-1", 9, "person-p1");
   const person_file = create_in_memory_person_file_door();
   const register = create_in_memory_business_register_door();
-  const save = commit_version_with_pending(
+  const save = await commit_version_with_pending(
     store,
     build_fixture_situation_write_body({
       built_on_version: 9,
@@ -708,6 +734,7 @@ export async function assert_save_path_writes_only_causer_person_file_not_watche
     fail("Fixture must commit version 10.");
   }
   const freshness = await run_save_path_freshness({
+    ...the_register_writers_a_freshness_run_passes(),
     situation_id: "S-meera-1",
     version_number: 10,
     situation_store: store,
@@ -754,3 +781,17 @@ export async function assert_public_door_write_new_number_into_register_exists()
     fail("Register door must list S-door under ORD-door.");
   }
 }
+
+/**
+ * The rows this file proves, each beside the function that proves it: the row
+ * id and the function reference sit in one entry, so a wrong pairing is
+ * visible here and a renamed function is a compile error.
+ */
+export const the_rows_this_file_proves: Readonly<Record<string, () => Promise<void> | void>> = {
+  "EX-R60": assert_register_failure_blocks_save_done_and_leaves_register_freshness_pending,
+  "EX-R61": assert_causer_person_file_holds_version_before_work_ends_and_told_before_send_sees_it,
+  "EX-R62": assert_writer_success_after_freshness_while_acting_hearer_still_undelivered,
+  "EX-R66": assert_second_causer_freshness_apply_is_noop_person_file_holds_version_once,
+  "EX-R67": assert_told_before_send_reuses_person_file_write_without_appending_versions,
+  "EX-R68": assert_freshness_rejects_queue_wait_lag_merge_distributed_tx_and_index_wait,
+};

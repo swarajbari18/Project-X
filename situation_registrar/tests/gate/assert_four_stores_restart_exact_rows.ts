@@ -1,4 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { a_registrar_clock_fixed_at } from "./a_registrar_clock_fixed_at";
+import { the_register_writers_a_test_save_passes } from "./the_register_writers_a_test_save_passes";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,6 +84,7 @@ import {
   type ThePrivateDoorSettingsOutcome,
 } from "../../the_private_doors_settings";
 import { build_fixture_situation_write_body } from "./build_fixture_situation_write_body";
+import type { FaultRun, RowWithItsFault } from "./fault_run_runner";
 import { create_situation_write_request as create_the_shape_at_HEAD } from "./old_code_write_shape_at_HEAD.situation_write_request";
 
 /**
@@ -95,17 +98,9 @@ import { create_situation_write_request as create_the_shape_at_HEAD } from "./ol
  * When the law names more than one broken version for a row, the row holds
  * one fault run for each of them.
  */
-export type Piece61FaultRun = {
-  fault_story: string;
-  run_with_the_fault_injected: () => Promise<void>;
-};
+export type Piece61FaultRun = FaultRun;
 
-export type Piece61RowWithItsFault = {
-  row_id: string;
-  row_story: string;
-  run_on_the_real_product: () => Promise<void>;
-  fault_runs: Piece61FaultRun[];
-};
+export type Piece61RowWithItsFault = RowWithItsFault;
 
 function fail(message: string): never {
   throw new Error(message);
@@ -797,6 +792,7 @@ export async function assert_the_four_store_classes_save_and_read_back_after_a_r
   );
 }
 
+/** EX-R84b: a quiet pause with no requests keeps the saved situation. */
 export async function assert_a_quiet_pause_keeps_the_saved_situation(): Promise<void> {
   await run_the_quiet_pause_row((path) =>
     open_the_real_situation_store_life(path, "S-quiet"),
@@ -924,6 +920,12 @@ const THE_FOUR_WAKE_CHECKS: WakeCheckStore[] = [
 ];
 
 async function run_the_wake_check_row(
+  executor_for: (database: DatabaseSync) => StoreSqlExecutor,
+): Promise<void> {
+  await run_the_four_wake_checks(executor_for);
+}
+
+async function run_the_four_wake_checks(
   executor_for: (database: DatabaseSync) => StoreSqlExecutor,
 ): Promise<void> {
   for (const store of THE_FOUR_WAKE_CHECKS) {
@@ -1154,6 +1156,7 @@ async function run_the_person_file_keeps_the_highest_version_row(
   }
 }
 
+/** EX-R29: the person file keeps the highest version it has seen when an older one arrives late. */
 export async function assert_the_person_file_keeps_the_highest_version(): Promise<void> {
   await run_the_person_file_keeps_the_highest_version_row(() => {
     const database = new DatabaseSync(":memory:");
@@ -1890,6 +1893,12 @@ export async function assert_a_read_during_a_save_is_never_half(): Promise<void>
 async function run_the_address_entry_row(
   executor_for_a_down_store: (database: DatabaseSync) => StoreSqlExecutor,
 ): Promise<void> {
+  await run_the_address_entry_answers(executor_for_a_down_store);
+}
+
+async function run_the_address_entry_answers(
+  executor_for_a_down_store: (database: DatabaseSync) => StoreSqlExecutor,
+): Promise<void> {
   const folder = mkdtempSync(join(tmpdir(), "registrar-address-"));
   const path = join(folder, "address.sqlite");
   let database = new DatabaseSync(path);
@@ -1946,6 +1955,20 @@ async function run_the_address_entry_row(
 
 export async function assert_address_entry_answers_no_person_then_the_first_owner(): Promise<void> {
   await run_the_address_entry_row(node_sqlite_executor);
+}
+
+export async function assert_a_down_address_lookup_is_never_unknown(): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), "registrar-address-down-"));
+  const database = new DatabaseSync(join(folder, "address.sqlite"));
+  try {
+    create_the_address_entry_store_tables(node_sqlite_executor(database));
+    await run_the_address_entry_answers(() =>
+      a_store_that_answers_empty_when_it_cannot_read(database),
+    );
+  } finally {
+    database.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2134,7 +2157,12 @@ export async function assert_a_saved_version_records_the_shape_number_and_the_pe
         shape_version: PREVIOUS_SITUATION_WRITE_SHAPE_VERSION,
         idempotency_key: "idem-shape-2",
       }),
-      { tip_store: door, situation_store: door },
+      {
+        ...the_register_writers_a_test_save_passes(),
+        clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
+        tip_store: door,
+        situation_store: door,
+      },
     );
     if (!saved.ok || !("version_number" in saved)) {
       fail("A shape-2 write on the real store must save.");
@@ -2392,6 +2420,8 @@ async function run_the_accept_waits_for_freshness_row(
   const answer = accept_situation_write(
     build_fixture_situation_write_body({ idempotency_key: "idem-accept-delayed" }),
     {
+      ...the_register_writers_a_test_save_passes(),
+      clock: a_registrar_clock_fixed_at("2026-12-19T09:00:00.000Z"),
       tip_store: store,
       situation_store: store,
       person_file: person_file.door,
@@ -2417,6 +2447,7 @@ async function run_the_accept_waits_for_freshness_row(
   }
 }
 
+/** EX-R97: a store door and a hearer door that answer late are awaited, not treated as failed. */
 export async function assert_late_store_and_hearer_doors_are_awaited(): Promise<void> {
   await run_the_async_doors_row(a_hearer_door_that_answers_only_when_applied);
   await run_the_delayed_store_row(a_person_file_door_that_answers_only_when_released);
@@ -2599,7 +2630,7 @@ export async function assert_the_wrangler_declarations_declare_the_four_data_cla
 // The registry: every 6.1 row with the fault that proves it
 // ---------------------------------------------------------------------------
 
-export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
+export const PIECE_61_ROWS_WITH_THEIR_FAULTS: RowWithItsFault[] = [
   {
     row_id: "EX-R1",
     row_story:
@@ -2612,6 +2643,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the product’s old in-memory Situation store door: a new object after the restart starts empty",
+        expected_fail_words: [
+          "After the restart, the newest version must be 2",
+        ],
         run_with_the_fault_injected: () =>
           run_the_four_store_restart_row(() =>
             open_the_old_in_memory_situation_store_life(),
@@ -2620,6 +2654,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the real SQLite store functions over an executor whose storage does not survive a close and reopen: after the restart the newest version is 0",
+        expected_fail_words: [
+          "After the restart, the newest version must be 2",
+        ],
         run_with_the_fault_injected: () =>
           run_the_four_store_restart_row((path) =>
             open_a_situation_store_life_whose_storage_forgets_on_reopen(
@@ -2647,6 +2684,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the product’s old in-memory Situation store door: a new object after the pause starts empty",
+        expected_fail_words: [
+          "After the restart, the newest version must be 2",
+        ],
         run_with_the_fault_injected: async () => {
           await run_the_four_store_restart_row(() =>
             open_the_old_in_memory_situation_store_life(),
@@ -2659,6 +2699,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the real SQLite store functions over an executor whose storage does not survive a close and reopen: after the restart the newest version is 0",
+        expected_fail_words: [
+          "After the restart, the newest version must be 2",
+        ],
         run_with_the_fault_injected: async () => {
           await run_the_four_store_restart_row((path) =>
             open_a_situation_store_life_whose_storage_forgets_on_reopen(
@@ -2684,6 +2727,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
     fault_runs: [
       {
         fault_story: "the old store shape: a shop column on every register row",
+        expected_fail_words: [
+          "A register number row must carry no shop column",
+        ],
         run_with_the_fault_injected: () =>
           run_the_register_row_has_no_shop_column(
             a_register_store_that_puts_a_shop_column_on_every_row,
@@ -2700,6 +2746,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "a store that keeps answering its schema from a cache taken once, after the table was replaced",
+        expected_fail_words: [
+          "A request needing an unreadable table must get a typed failure",
+        ],
         run_with_the_fault_injected: () =>
           run_the_wake_check_row(a_store_that_keeps_answering_from_a_cached_schema),
       },
@@ -2719,6 +2768,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "a copy that takes the last version to arrive: the real write runs, its read of the held version answers “nothing held”",
+        expected_fail_words: [
+          "A late version 6 must never lower the held version 7",
+        ],
         run_with_the_fault_injected: () =>
           run_the_person_file_keeps_the_highest_version_row(() => {
             const database = new DatabaseSync(":memory:");
@@ -2742,6 +2794,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the in-memory person-file door’s held map stores the last number written (the broken version the law names at person_file_door.ts:66), so the late version 6 replaces 7",
+        expected_fail_words: [
+          "A late version 6 must never lower the held version 7",
+        ],
         run_with_the_fault_injected: () =>
           run_the_late_version_through_the_save_path(
             a_person_file_door_that_stores_the_last_number_written,
@@ -2764,6 +2819,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the create-door set given to the object lacks the address entry door, so the address entry class cannot be created",
+        expected_fail_words: [
+          "The Address entry class does not exist",
+        ],
         run_with_the_fault_injected: () => {
           const object = open_the_real_situation_object("bloom:S-50");
           try {
@@ -2788,6 +2846,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the old SituationDurableObject still exported: it takes the id from the address and ignores the settings",
+        expected_fail_words: [
+          "Bob’s object must refuse Bloom’s settings with object_name_is_not_this_shops and rule R35",
+        ],
         run_with_the_fault_injected: () =>
           run_the_shops_kept_apart_row(open_the_old_situation_object),
       },
@@ -2803,6 +2864,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the old SituationDurableObject still exported: it serves any id from the address",
+        expected_fail_words: [
+          "A message naming another situation must refuse",
+        ],
         run_with_the_fault_injected: () =>
           run_the_object_name_mismatch_row(open_the_old_situation_object),
       },
@@ -2826,6 +2890,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "a settings reader that falls back to a default shop when the header is missing",
+        expected_fail_words: [
+          "No settings header must refuse private_door_settings_missing with rule id R103",
+        ],
         run_with_the_fault_injected: () =>
           run_the_no_settings_row((object_name) =>
             open_the_real_situation_object_with_the_settings_reader(
@@ -2845,6 +2912,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
     fault_runs: [
       {
         fault_story: "a store that swallows its read failure and answers an empty list",
+        expected_fail_words: [
+          "A down register store must answer a typed cannot-read, never an empty list",
+        ],
         run_with_the_fault_injected: () =>
           run_the_read_doors_row({
             executor_for_a_down_store:
@@ -2861,6 +2931,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the real save path over an executor whose with_one_transaction runs the work without a transaction, so each statement lands at once and a read during the save sees the half-save",
+        expected_fail_words: [
+          "A read during a save must not see the half-saved version",
+        ],
         run_with_the_fault_injected: () => run_the_half_save_row(false),
       },
     ],
@@ -2873,6 +2946,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
     fault_runs: [
       {
         fault_story: "a store that swallows its read failure and answers “no person”",
+        expected_fail_words: [
+          "A down lookup must answer a typed cannot-read, never unknown",
+        ],
         run_with_the_fault_injected: () =>
           run_the_address_entry_row(a_store_that_answers_empty_when_it_cannot_read),
       },
@@ -2890,6 +2966,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the old shape-2 code path (create_situation_write_request_as_old_code), which refuses shape 3",
+        expected_fail_words: [
+          "A write with the required fields must be accepted",
+        ],
         run_with_the_fault_injected: () =>
           run_the_write_request_shape_row(
             create_situation_write_request_as_old_code as CreateWriteRequest,
@@ -2898,6 +2977,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "HEAD’s shape module content: a body with causer_person_id is accepted",
+        expected_fail_words: [
+          "(c) A body with causer_person_id must refuse shape_wrong at shape",
+        ],
         run_with_the_fault_injected: () =>
           run_the_causer_body_must_refuse_row(
             create_the_shape_at_HEAD as CreateWriteRequest,
@@ -2922,6 +3004,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "the old shape-2 code path used as the create door, which refuses shape 3",
+        expected_fail_words: [
+          "Shape 3 must be accepted by new code",
+        ],
         run_with_the_fault_injected: () =>
           run_the_shape_versions_row(
             create_situation_write_request_as_old_code as CreateWriteRequest,
@@ -2931,6 +3016,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "HEAD’s shape module content: a body with causer_person_id is accepted",
+        expected_fail_words: [
+          "(c) A body with causer_person_id must refuse shape_wrong at shape",
+        ],
         run_with_the_fault_injected: () =>
           run_the_causer_body_must_refuse_row(
             create_the_shape_at_HEAD as CreateWriteRequest,
@@ -2948,6 +3036,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "a hearer door that answers {ok:true} before it applies anything",
+        expected_fail_words: [
+          "The drain finished and marked the row while the hearer had not applied",
+        ],
         run_with_the_fault_injected: () =>
           run_the_async_doors_row(a_hearer_door_that_answers_before_it_applies),
       },
@@ -2965,6 +3056,9 @@ export const PIECE_61_ROWS_WITH_THEIR_FAULTS: Piece61RowWithItsFault[] = [
       {
         fault_story:
           "today’s wrangler.toml: the four data classes are not declared and the old class sits under new_classes",
+        expected_fail_words: [
+          "is missing from new_sqlite_classes in one migration",
+        ],
         run_with_the_fault_injected: () =>
           run_the_wrangler_declarations_row(() =>
             readFileSync(join(COMPONENT_ROOT, "wrangler.toml"), "utf8"),
@@ -3007,3 +3101,26 @@ export async function prove_every_piece_61_row_catches_its_fault(): Promise<void
     }
   }
 }
+
+/**
+ * The rows this file proves, each beside the function that proves it: the row
+ * id and the function reference sit in one entry, so a wrong pairing is
+ * visible here and a renamed function is a compile error.
+ */
+export const the_rows_this_file_proves: Readonly<Record<string, () => Promise<void> | void>> = {
+  "EX-R1": assert_the_four_store_classes_save_and_read_back_after_a_restart,
+  "EX-R6": assert_bloom_and_bob_stay_apart_and_a_forged_shop_refuses,
+  "EX-R7": assert_a_register_row_has_no_shop_column,
+  "EX-R28": assert_a_woken_object_checks_its_tables_first,
+  "EX-R29": assert_the_person_file_keeps_the_highest_version,
+  "EX-R30": assert_each_store_class_is_created_through_its_named_door,
+  "EX-R35": assert_the_object_name_mismatch_refuses_and_saves_nothing,
+  "EX-R37": assert_read_doors_answer_after_restart_and_never_half,
+  "EX-R38": assert_a_read_during_a_save_is_never_half,
+  "EX-R39": assert_address_entry_answers_no_person_then_the_first_owner,
+  "EX-R63": assert_the_person_file_keeps_the_highest_version,
+  "EX-R81": assert_the_write_request_carries_its_required_fields,
+  "EX-R82": assert_write_shape_three_and_two_accepted_and_causer_refused,
+  "EX-R84b": assert_a_quiet_pause_keeps_the_saved_situation,
+  "EX-R97": assert_late_store_and_hearer_doors_are_awaited,
+};
