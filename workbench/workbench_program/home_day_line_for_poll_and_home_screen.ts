@@ -1,6 +1,8 @@
 /**
  * Home day-line poll fields and calendar-day helpers (screen §3).
- * Wire names used by piece 8 day-line repair (Exact poll-table row still open in law).
+ * Today, and the day a kept run belongs to, are the laptop's local civil day.
+ * A calendar day key is YYYY-MM-DD on that civil calendar. Shifting a day key
+ * walks that civil calendar and does not convert through UTC midnight.
  */
 
 export type HomeRowFilterOnWhiteboard =
@@ -16,21 +18,67 @@ export type HomeDayLineWhenVisibleOnPoll = {
   whether_calendar_panel_is_open: boolean;
 };
 
-/** UTC calendar day key YYYY-MM-DD from an ISO timestamp or Date. */
+/** The laptop zone the page sent on this poll. The Worker clock is UTC, so civil days use this zone. */
+let laptop_time_zone_for_civil_day: string | undefined;
+
+export function use_laptop_time_zone_for_civil_day(time_zone: string | undefined): void {
+  laptop_time_zone_for_civil_day =
+    typeof time_zone === "string" && time_zone.trim() ? time_zone.trim() : undefined;
+}
+
+function pad_two(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function civil_day_key_in_time_zone(date: Date, time_zone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: time_zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+}
+
+function civil_day_key_from_year_month_day(year: number, month_1_to_12: number, day: number): string {
+  return `${year}-${pad_two(month_1_to_12)}-${pad_two(day)}`;
+}
+
+/** Local civil day key YYYY-MM-DD from an ISO timestamp or Date, on the laptop clock. */
 export function calendar_day_key_from_instant(instant: Date | string): string {
   const date =
     typeof instant === "string" ? new Date(instant) : new Date(instant.getTime());
   if (Number.isNaN(date.getTime())) {
     return "";
   }
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  if (laptop_time_zone_for_civil_day) {
+    try {
+      return civil_day_key_in_time_zone(date, laptop_time_zone_for_civil_day);
+    } catch {
+      // An unknown zone falls through to this runtime's own civil day.
+    }
+  }
+  return civil_day_key_from_year_month_day(
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate(),
+  );
 }
 
-export function utc_calendar_day_key_for_today(): string {
+/** The laptop's local civil day, as YYYY-MM-DD. */
+export function laptop_local_calendar_day_key_for_today(): string {
   return calendar_day_key_from_instant(new Date());
+}
+
+/**
+ * Kept so older callers still compile. Today is the laptop's local civil day,
+ * not the UTC day.
+ */
+export function utc_calendar_day_key_for_today(): string {
+  return laptop_local_calendar_day_key_for_today();
 }
 
 export function calendar_month_key_from_day_key(day_key: string): string {
@@ -42,9 +90,12 @@ export function shift_calendar_day_key(
   delta_days: number,
 ): string {
   const [y, m, d] = day_key.split("-").map(Number);
-  const date = new Date(Date.UTC(y!, m! - 1, d!));
-  date.setUTCDate(date.getUTCDate() + delta_days);
-  return calendar_day_key_from_instant(date);
+  const shifted = new Date(Date.UTC(y!, m! - 1, d! + delta_days));
+  return civil_day_key_from_year_month_day(
+    shifted.getUTCFullYear(),
+    shifted.getUTCMonth() + 1,
+    shifted.getUTCDate(),
+  );
 }
 
 export function shift_calendar_month_key(
@@ -54,9 +105,7 @@ export function shift_calendar_month_key(
   const [y, m] = month_key.split("-").map(Number);
   const date = new Date(Date.UTC(y!, m! - 1, 1));
   date.setUTCMonth(date.getUTCMonth() + delta_months);
-  const yy = date.getUTCFullYear();
-  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${yy}-${mm}`;
+  return `${date.getUTCFullYear()}-${pad_two(date.getUTCMonth() + 1)}`;
 }
 
 const WEEKDAY_WORDS = [
@@ -110,7 +159,7 @@ export function days_in_utc_month(month_key: string): number {
   return new Date(Date.UTC(y!, m!, 0)).getUTCDate();
 }
 
-/** Monday=0 … Sunday=6 for the first day of the UTC month. */
+/** Monday=0 … Sunday=6 for the first day of the civil month. */
 export function monday_based_weekday_of_first_of_month(
   month_key: string,
 ): number {
@@ -122,7 +171,7 @@ export function monday_based_weekday_of_first_of_month(
 export function parse_home_day_line_when_visible_from_poll_body(
   raw: unknown,
 ): HomeDayLineWhenVisibleOnPoll {
-  const today = utc_calendar_day_key_for_today();
+  const today = laptop_local_calendar_day_key_for_today();
   const fallback: HomeDayLineWhenVisibleOnPoll = {
     which_home_row_filter_is_on: "what_ran_this_day",
     calendar_day_key_being_shown: today,

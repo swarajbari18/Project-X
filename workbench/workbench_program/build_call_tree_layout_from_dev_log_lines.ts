@@ -16,6 +16,8 @@
  * layout in the browser (WB20).
  */
 
+import { number_after_the_last_dash_in_a_call_id } from "../dev_log_machinery/dev_log_runtime/assign_display_line_number_for_incoming_dev_log_rows";
+
 export type DevLogLineForLayout = {
   call?: string;
   called_by?: string;
@@ -171,6 +173,23 @@ function display_order(a: DevLogLineForLayout, b: DevLogLineForLayout): number {
   return Number(a.display_line_number ?? 0) - Number(b.display_line_number ?? 0);
 }
 
+function compare_calls_by_position_then_number_after_the_last_dash(
+  a: RecordedCall,
+  b: RecordedCall,
+): number {
+  const by_position = a.order_under_caller - b.order_under_caller;
+  if (by_position !== 0) {
+    return by_position;
+  }
+  const by_number =
+    number_after_the_last_dash_in_a_call_id(a.call_id) -
+    number_after_the_last_dash_in_a_call_id(b.call_id);
+  if (by_number !== 0) {
+    return by_number;
+  }
+  return a.call_id < b.call_id ? -1 : a.call_id > b.call_id ? 1 : 0;
+}
+
 /**
  * One pass over the record: calls from `function_went_in` lines, their tree from
  * `called_by` + `position` (DL11), and one walk step per record (screen §10.2).
@@ -211,10 +230,10 @@ export function read_recorded_run_from_dev_log_lines(
       if (by_call_id.has(call_id)) {
         continue;
       }
-      const call_number = Number(call_id);
       by_call_id.set(call_id, {
         call_id,
-        call_number: Number.isFinite(call_number) ? call_number : 0,
+        // Numbered 1, 2, 3 in tree order once the tree is built; never taken from the call id.
+        call_number: 0,
         made_by_call_id:
           !line.called_by || line.called_by === "0" ? "" : String(line.called_by),
         order_under_caller: Number(line.position ?? 0),
@@ -230,7 +249,7 @@ export function read_recorded_run_from_dev_log_lines(
         children: [],
         depth: 0,
       });
-      steps.push({ call_id, call_number: Number(call_id), kind: "went in" });
+      steps.push({ call_id, call_number: 0, kind: "went in" });
       continue;
     }
     const call = by_call_id.get(call_id);
@@ -245,7 +264,7 @@ export function read_recorded_run_from_dev_log_lines(
       call.whether_threw = moment === "threw";
       steps.push({
         call_id,
-        call_number: call.call_number,
+        call_number: 0,
         kind: moment === "threw" ? "threw" : "came out",
       });
       continue;
@@ -259,7 +278,7 @@ export function read_recorded_run_from_dev_log_lines(
         value_after: line.payload?.value_after,
         step_index: steps.length,
       });
-      steps.push({ call_id, call_number: call.call_number, kind: "changed" });
+      steps.push({ call_id, call_number: 0, kind: "changed" });
       continue;
     }
     if (moment === "refused") {
@@ -280,9 +299,8 @@ export function read_recorded_run_from_dev_log_lines(
     }
     by_call_id.get(call.made_by_call_id)?.children.push(call);
   }
-  const by_order = (a: RecordedCall, b: RecordedCall) =>
-    a.order_under_caller - b.order_under_caller || a.call_number - b.call_number;
-  roots.sort((a, b) => a.call_number - b.call_number);
+  const by_order = compare_calls_by_position_then_number_after_the_last_dash;
+  roots.sort(by_order);
   const calls_in_tree_order: RecordedCall[] = [];
   const walk = (call: RecordedCall, depth: number) => {
     call.depth = depth;
@@ -294,6 +312,13 @@ export function read_recorded_run_from_dev_log_lines(
   };
   for (const root of roots) {
     walk(root, 0);
+  }
+  /* The number on the screen is the call's place in tree order: 1, 2, 3 (never the call id). */
+  calls_in_tree_order.forEach((call, index) => {
+    call.call_number = index + 1;
+  });
+  for (const step of steps) {
+    step.call_number = by_call_id.get(step.call_id)?.call_number ?? 0;
   }
 
   /* A call held back (its caller is not on record yet) has no box, so it has no steps either:
@@ -752,17 +777,59 @@ export function build_run_map_layout_from_recorded_run(
     return left;
   };
   const x_of = (node: DrawnBoxNode) => left_of_column(node.depth);
-  const y_of = (node: DrawnBoxNode) =>
-    g.margin + g.area_label + node.row * g.row_step + extra_above_row(node.row);
+  /* A function name wraps inside the box. The box grows to hold every wrapped line, and a row
+     grows to the tallest box on that row so boxes never cover the next row. */
+  const height_for_function_name = (function_name: string): number => {
+    const inner_width = g.column_width - 16;
+    const near_character_width = 7.6;
+    const near_characters_per_line = Math.max(8, Math.floor(inner_width / near_character_width));
+    const near_lines = Math.max(1, Math.ceil(function_name.length / near_characters_per_line));
+    /* Below 45% the name stays large enough to read after the person zooms in to 18%.
+       At that zoom the name is 77.78px on the map, about 52px a character, so a long
+       name wraps onto many lines. The box is tall enough for that wrap, and for the
+       number above it, so the name stays inside the box at 18% and on a whole-run fit
+       that goes below 18%. */
+    const far_character_width_at_eighteen_percent = 52;
+    const far_characters_per_line = Math.max(3, Math.floor(inner_width / far_character_width_at_eighteen_percent));
+    const far_lines = Math.max(1, Math.ceil(function_name.length / far_characters_per_line));
+    const near_height = g.box_height + (near_lines - 1) * 16;
+    const far_number_and_padding = 120;
+    const far_line_height = 94;
+    const far_height = far_number_and_padding + far_lines * far_line_height;
+    return Math.max(near_height, far_height);
+  };
+  const height_of_node = (node: DrawnBoxNode) => height_for_function_name(node.head.function_name);
+  const tallest_on_row = (row: number) => {
+    let tallest: number = g.box_height;
+    for (const node of ordered) {
+      if (node.row === row) {
+        tallest = Math.max(tallest, height_of_node(node));
+      }
+    }
+    return tallest;
+  };
+  const row_gap = g.row_step - g.box_height;
+  const top_of_row = (row: number) => {
+    let top = g.margin + g.area_label + extra_above_row(row);
+    for (let earlier = 0; earlier < row; earlier += 1) {
+      top += tallest_on_row(earlier) + row_gap;
+    }
+    return top;
+  };
+  const y_of = (node: DrawnBoxNode) => top_of_row(node.row);
 
   const world_width =
     ordered.length === 0
       ? 0
       : left_of_column(deepest) + g.column_width + g.margin;
+  let stacked_rows_height = 0;
+  for (let row = 0; row < rows; row += 1) {
+    stacked_rows_height += tallest_on_row(row) + (row < rows - 1 ? row_gap : 0);
+  }
   const world_height =
     ordered.length === 0
       ? 0
-      : g.margin * 2 + g.area_label + rows * g.row_step + room_above_one_area * area_start_rows.length;
+      : g.margin * 2 + g.area_label + stacked_rows_height + room_above_one_area * area_start_rows.length;
 
   const parent_of = new Map<string, DrawnBoxNode>();
   for (const node of ordered) {
@@ -808,7 +875,7 @@ export function build_run_map_layout_from_recorded_run(
       x: x_of(node),
       y: y_of(node),
       width: g.column_width,
-      height: g.box_height,
+      height: height_of_node(node),
       whether_crossing: Boolean(parent && parent.head.part !== node.head.part),
       whether_pile: node.members.length > 1,
       pile_size: node.members.length,
@@ -837,7 +904,7 @@ export function build_run_map_layout_from_recorded_run(
       continue;
     }
     const x1 = x_of(parent) + g.column_width;
-    const y1 = y_of(parent) + g.box_height / 2;
+    const y1 = y_of(parent) + height_of_node(parent) / 2;
     const x2 = x_of(node) - 10;
     const y2 = y_of(node) + 32;
     const bend = (x2 - x1) / 2;
@@ -865,7 +932,7 @@ export function build_run_map_layout_from_recorded_run(
       left = Math.min(left, x_of(node));
       top = Math.min(top, y_of(node));
       right = Math.max(right, x_of(node) + g.column_width);
-      bottom = Math.max(bottom, y_of(node) + g.box_height);
+      bottom = Math.max(bottom, y_of(node) + height_of_node(node));
     }
     const described = describe_part_for_map_area(group.part);
     return {
@@ -888,14 +955,14 @@ export function build_run_map_layout_from_recorded_run(
     const first_y = y_of(first);
     const node_left = g.margin + 6;
     const input_y = first_y + 32;
-    const output_y = first_y + g.box_height + 96;
+    const output_y = first_y + height_of_node(first) + 96;
     const whole = whole_input_and_output_of_run(run);
     input_and_output = {
       node_left,
       input_top: input_y - 32,
       output_top: output_y - 32,
       input_arrow_d: `M ${node_left + 134} ${input_y} L ${first_x - 10} ${input_y}`,
-      output_arrow_d: `M ${first_x} ${first_y + g.box_height - 16} C ${first_x - 70} ${first_y + g.box_height - 16}, ${node_left + 190} ${output_y}, ${node_left + 136} ${output_y}`,
+      output_arrow_d: `M ${first_x} ${first_y + height_of_node(first) - 16} C ${first_x - 70} ${first_y + height_of_node(first) - 16}, ${node_left + 190} ${output_y}, ${node_left + 136} ${output_y}`,
       input_peek_text: peek_of(whole.input),
       output_peek_text: peek_of(whole.output),
       input_whole_text: whole.input,
