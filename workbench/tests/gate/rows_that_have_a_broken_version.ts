@@ -73,6 +73,10 @@ import {
   joints_of_the_ending_stands_row_in_order,
   joints_of_the_later_lines_row_in_order,
 } from "./the_ending_stands_and_later_lines";
+import {
+  joints_of_the_stage_row_in_order,
+  the_copy_deployed_to_beta_broken_version,
+} from "./stage_builds_use_the_right_sources";
 
 export type OneRowThatHasABrokenVersion = {
   row_id: string;
@@ -379,4 +383,52 @@ export type OneRowThatWaitsForItsKind = {
  * own child run does not wait here (MK6-MK14 are proved that way); a Node-run row whose fault
  * text waits goes in this list with its joint until its product text exists.
  */
-export const rows_whose_broken_versions_wait_for_their_kind: OneRowThatWaitsForItsKind[] = [];
+export const rows_whose_broken_versions_wait_for_their_kind: OneRowThatWaitsForItsKind[] = [
+  {
+    // T21 is run by its own Node runner, because the build step is a child process the Workers
+    // pool cannot start. The runner proves the narrowed beta condition today; the law's own
+    // broken version (:1418) waits here until the beta deploy fails.
+    row_id: "T21",
+    run_by: "scripts/run_gate_row_for_the_build_step_stage_sources.ts",
+    joints_in_order: [...joints_of_the_stage_row_in_order],
+    broken_versions: [the_copy_deployed_to_beta_broken_version],
+  },
+];
+
+export type OneRowWhoseBrokenVersionsItsOwnRunnerProves = {
+  row_id: string;
+  /** The Node runner that runs this row and its broken versions itself. */
+  run_by: string;
+  broken_versions: { name: string; the_words_the_row_fails_with: string }[];
+};
+
+/**
+ * Node-run rows whose broken versions their own runner proves by its own runs, so they never
+ * wait: T1 and T2 are run (with their broken versions) by
+ * `scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts`, which builds the real
+ * registrar and a deliberately broken temporary copy of it, and prints one PASS line per row and
+ * broken version. The rows' checks live in `tests/gate/production_bundle_has_no_dev_log_code.ts`.
+ */
+export const rows_whose_broken_versions_are_proved_by_their_own_node_runner: OneRowWhoseBrokenVersionsItsOwnRunnerProves[] =
+  [
+    {
+      row_id: "T1",
+      run_by: "scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts",
+      broken_versions: [
+        {
+          name: "Today's entry file",
+          the_words_the_row_fails_with: "0 workbench files among its sources:",
+        },
+      ],
+    },
+    {
+      row_id: "T2",
+      run_by: "scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts",
+      broken_versions: [
+        {
+          name: "A product file imports a workbench module",
+          the_words_the_row_fails_with: "The log service:",
+        },
+      ],
+    },
+  ];
