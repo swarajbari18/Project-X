@@ -9,4 +9,4 @@ On 2026-11-04 Swaraj said: "AI can reason over, but AI cannot engineer the conte
 
 **Why:** a model that can name a store can be talked into asking for the wrong one.
 
-**How to apply:** in every plan, code chooses what a stage may see, and any handle the AI uses is a short label for this run, which fixed code maps back. **Worth checking in the conversation manager's plan:** the design's understanding artifact names situations by ID ("what it is considering (IDs, each presented in this run)"). Those should become per-run labels. Related: [[feedback-understanding-before-action]], [[project-situation-record-rulings]].
+**How to apply:** in every plan, code chooses what a stage may see, and any handle the AI uses is a short label for this run, which fixed code maps back. **Worth checking in the conversation manager's plan:** the design's understanding artifact names situations by ID ("what it is considering (IDs, each presented in this run)"). Those should become per-run labels. Related: [[project-situation-record-rulings]].

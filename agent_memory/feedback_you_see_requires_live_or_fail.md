@@ -5,7 +5,7 @@ metadata:
   type: feedback
 ---
 
-Swaraj approved these rules **17 December 2025** after Situation Registrar piece 5 reported Accept-with-caveats while Bloom stories were Vitest-only and the live whiteboard path was never built. The miss was communication and factory shape, not his recall.
+Swaraj approved these rules **17 December 2026** after Situation Registrar piece 5 reported Accept-with-caveats while Bloom stories were Vitest-only and the live whiteboard path was never built. The miss was communication and factory shape, not his recall.
 
 **You see and eye promises.**
 
@@ -30,7 +30,7 @@ Swaraj approved these rules **17 December 2025** after Situation Registrar piece
 7. Remove reliance on **“whiteboard-visible or documented product evidence lines”** when interpreting piece done bars for **watchability**. Machine evidence may still use run-store line counts in Vitest; that does **not** satisfy **You see** on the whiteboard.
 8. Stage 4 must **not** write “leave bar met for Gate / You see” when any **You see** bullet is satisfied only by Vitest or gate scripts.
 
-**Honesty and clarity (Swaraj 17 Dec 2025).**
+**Honesty and clarity (Swaraj 17 Dec 2026).**
 
 9. Verbosity is allowed when it carries mechanism and ownership. Density that hides the first honest sentence is a constitution failure (`feedback_he_has_read_nothing.md`, `feedback_explain_method_and_mechanism.md`).
 10. He depends on the assistant to hold KB, law, code, and chat history in the conversation window. Taking ownership means naming factory and agent failures plainly — not HR softening, not option nicknames without walked paths.
