@@ -62,6 +62,46 @@ export function validate_batch_envelope_against_rules(
       return { ok: false, reason: message };
     }
   }
+  return validate_the_fragment_numbers_of_the_lines_in_one_batch(envelope.lines);
+}
+
+/**
+ * A fragment is numbered 0 to n-1 and says n; the fragments of one line agree on n; no fragment
+ * appears twice in one batch. Fragments of one line may arrive in different batches, so a batch
+ * is judged only on what it holds.
+ */
+function validate_the_fragment_numbers_of_the_lines_in_one_batch(
+  lines: DevLogLineRow[],
+): { ok: true } | { ok: false; reason: string } {
+  const count_said_by_each_line = new Map<string, number>();
+  const fragments_seen = new Set<string>();
+  for (const line of lines) {
+    if (typeof line.logical_line_id !== "string" || !line.logical_line_id) {
+      return { ok: false, reason: "a line has no logical_line_id" };
+    }
+    if (!Number.isInteger(line.fragment_count) || line.fragment_count < 1) {
+      return { ok: false, reason: `line ${line.logical_line_id} says it has ${String(line.fragment_count)} fragments; a line has at least 1` };
+    }
+    if (!Number.isInteger(line.fragment_index) || line.fragment_index < 0 || line.fragment_index >= line.fragment_count) {
+      return {
+        ok: false,
+        reason: `line ${line.logical_line_id} has a fragment numbered ${String(line.fragment_index)}, outside 0 to ${line.fragment_count - 1}`,
+      };
+    }
+    const count_said_before = count_said_by_each_line.get(line.logical_line_id);
+    if (count_said_before !== undefined && count_said_before !== line.fragment_count) {
+      return {
+        ok: false,
+        reason: `line ${line.logical_line_id} has fragments that disagree on how many fragments there are (${count_said_before} and ${line.fragment_count})`,
+      };
+    }
+    count_said_by_each_line.set(line.logical_line_id, line.fragment_count);
+    const fragment = `${line.logical_line_id}\u0000${line.fragment_index}`;
+    if (fragments_seen.has(fragment)) {
+      return { ok: false, reason: `line ${line.logical_line_id} has fragment ${line.fragment_index} twice in one batch` };
+    }
+    fragments_seen.add(fragment);
+  }
   return { ok: true };
 }
 

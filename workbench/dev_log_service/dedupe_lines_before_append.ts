@@ -10,11 +10,21 @@ type FragmentRef = {
   fragment_index: number;
 };
 
+/**
+ * Asks the ledger which fragments of the batch it has not seen, and returns them with a function
+ * that writes them in the ledger. The caller runs that function only after the fragments are
+ * stored: a fragment written in the ledger before its append succeeded would be skipped when the
+ * sender retries, and lost.
+ */
 export async function dedupe_lines_before_append(
   env: DevLogCoordinatorEnv,
   envelope: DevLogBatchEnvelope,
 ): Promise<
-  | { ok: true; new_lines: DevLogBatchEnvelope["lines"] }
+  | {
+      ok: true;
+      new_lines: DevLogBatchEnvelope["lines"];
+      record_these_lines_as_stored: () => Promise<boolean>;
+    }
   | { ok: false; status: 503 }
 > {
   const tier = envelope.recording_context_snapshot.which_watched_recording_tier;
@@ -46,14 +56,15 @@ export async function dedupe_lines_before_append(
   const newLines = envelope.lines.filter((line) =>
     newKeys.has(`${line.logical_line_id}\0${line.fragment_index}`),
   );
-  if (newLines.length > 0) {
+  const record_these_lines_as_stored = async (): Promise<boolean> => {
+    if (newLines.length === 0) {
+      return true;
+    }
     const record = await stub.fetch("https://coordinator/dedupe-record", {
       method: "POST",
       body: JSON.stringify({ fragments: consultBody.new_fragments }),
     });
-    if (!record.ok) {
-      return { ok: false, status: 503 };
-    }
-  }
-  return { ok: true, new_lines: newLines };
+    return record.ok;
+  };
+  return { ok: true, new_lines: newLines, record_these_lines_as_stored };
 }
