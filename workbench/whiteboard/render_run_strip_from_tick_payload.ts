@@ -108,7 +108,11 @@ function temporary_run_strip_html(slice: RunStripScreenSlice, step_words: string
   const total = slice.total_walk_step_count;
   const step = Math.min(s.walk_step_index, Math.max(0, total - 1));
   let html = state_word_html(live ? "running" : "finished");
-  html += `<span class="strip-thing"><span class="scratch-word">scratch</span> <span class="mono">${escape_html(slice.scratch_trigger_words ?? "unknown trigger")}</span></span>`;
+  const trigger =
+    slice.scratch_trigger_words ||
+    get_whiteboard_client_session().scratch_trigger_words_learned_from_discovery[slice.recording_key] ||
+    "unknown trigger";
+  html += `<span class="strip-thing"><span class="scratch-word">scratch</span> <span class="mono">${escape_html(trigger)}</span></span>`;
   if (!live && total > 0) {
     html += walk_controls_html(total, step, step_words);
   }

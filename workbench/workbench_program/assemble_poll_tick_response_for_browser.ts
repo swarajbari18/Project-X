@@ -74,6 +74,8 @@ export type PollTickRequestBody = {
   laptop_time_zone_for_civil_day?: string;
   /** The call whose card is shown: the answer then carries `code_of_the_card_shown` for it (:1107). */
   call_id_whose_card_is_shown?: string;
+  /** The call whose following card is shown when a pinned card is also open. */
+  call_id_whose_following_card_is_shown?: string;
 };
 
 type ScreenSlices = ReturnType<typeof build_home_bar_run_and_compare_screen_payloads>;
@@ -113,6 +115,7 @@ export type PollTickResponseBody = {
   compare_flip_screen_slice?: ScreenSlices["compare_flip_screen_slice"];
   /** The code of the call whose card is shown, when the request named one (:1129). */
   code_of_the_card_shown?: CodeOfTheCardShown;
+  code_of_the_following_card_shown?: CodeOfTheCardShown;
   profile_flags_slice?: WhiteboardProfileFlagsForPage;
   /** Temporary run keys that are new to the page, without the ones it closed. */
   new_ephemeral_watch_keys_to_open_tabs_for: string[];
@@ -679,19 +682,33 @@ export async function assemble_poll_tick_response_for_browser(
        (:1107, :1129, screen 11.12). */
     const call_id_whose_card_is_shown =
       typeof body.call_id_whose_card_is_shown === "string" ? body.call_id_whose_card_is_shown : "";
-    let build_of_the_shown_call = "";
-    if (call_id_whose_card_is_shown) {
-      const line_of_the_call = lines.find(
-        (line) => String(line.call ?? "") === call_id_whose_card_is_shown,
-      );
+    const call_id_whose_following_card_is_shown =
+      typeof body.call_id_whose_following_card_is_shown === "string"
+        ? body.call_id_whose_following_card_is_shown
+        : "";
+    const build_of_a_shown_call = (call_id: string): string => {
+      if (!call_id) {
+        return "";
+      }
+      const line_of_the_call = lines.find((line) => String(line.call ?? "") === call_id);
       const program_of_the_call = String(line_of_the_call?.program ?? "");
-      build_of_the_shown_call =
+      return (
         build_by_program_of_the_recording_by_key.get(active_key)?.[program_of_the_call] ??
         build_of_the_recording_by_key.get(active_key) ??
-        "";
-    }
+        ""
+      );
+    };
+    const build_of_the_shown_call = build_of_a_shown_call(call_id_whose_card_is_shown);
     const code_record_of_the_card = build_of_the_shown_call
       ? await read_the_code_record_of_one_build(env, build_of_the_shown_call)
+      : undefined;
+    const build_of_the_following_card_call = build_of_a_shown_call(
+      call_id_whose_following_card_is_shown,
+    );
+    const code_record_of_the_following_card = build_of_the_following_card_call
+      ? build_of_the_following_card_call === build_of_the_shown_call
+        ? code_record_of_the_card
+        : await read_the_code_record_of_one_build(env, build_of_the_following_card_call)
       : undefined;
     active_run = {
       recording_key: active_key,
@@ -715,6 +732,15 @@ export async function assemble_poll_tick_response_for_browser(
             call_id_whose_card_is_shown,
             ...(build_of_the_shown_call ? { build_id_of_the_shown_call: build_of_the_shown_call } : {}),
             code_record_of_this_build: code_record_of_the_card,
+          }
+        : {}),
+      ...(call_id_whose_following_card_is_shown
+        ? {
+            call_id_whose_following_card_is_shown,
+            ...(build_of_the_following_card_call
+              ? { build_id_of_the_following_card_call: build_of_the_following_card_call }
+              : {}),
+            code_record_of_the_following_card_build: code_record_of_the_following_card,
           }
         : {}),
     };
@@ -951,8 +977,17 @@ export async function assemble_poll_tick_response_for_browser(
     run_map_layout_slice: screens.run_map_layout_slice,
     compare_flip_screen_slice: screens.compare_flip_screen_slice,
     code_of_the_card_shown: screens.code_of_the_card_shown,
+    ...(screens.code_of_the_following_card_shown !== undefined
+      ? { code_of_the_following_card_shown: screens.code_of_the_following_card_shown }
+      : {}),
     profile_flags_slice: options?.include_profile_flags ? profile : undefined,
     new_ephemeral_watch_keys_to_open_tabs_for: new_temporary_run_keys.new_ephemeral_watch_keys_to_open_tabs_for,
+    ...(Object.keys(new_temporary_run_keys.trigger_words_for_new_ephemeral_watch_keys ?? {}).length > 0
+      ? {
+          scratch_trigger_words_for_new_temporary_runs:
+            new_temporary_run_keys.trigger_words_for_new_ephemeral_watch_keys,
+        }
+      : {}),
     poll_generation_for_scratch_discovery: new_temporary_run_keys.poll_generation_for_scratch_discovery,
     dev_log_service_start_id: new_temporary_run_keys.dev_log_service_start_id,
   };

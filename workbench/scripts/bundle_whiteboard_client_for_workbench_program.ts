@@ -94,8 +94,26 @@ fs.writeFileSync(
 
 export const WHITEBOARD_INDEX_HTML = \`${escape_for_template_literal(shellHtml)}\`;
 
-export function make_the_whiteboard_layout_css(options: { whether_a_long_name_is_cut?: boolean } = {}): string {
-  return \`${escapedCssWithTheNameOption}\`;
+export function make_the_whiteboard_layout_css(options: {
+  whether_a_long_name_is_cut?: boolean;
+  whether_the_bar_clips_the_more_list?: boolean;
+  whether_the_code_block_traps_vertical_scroll?: boolean;
+  whether_the_tab_rail_shows_native_scrollbar?: boolean;
+} = {}): string {
+  let css = \`${escapedCssWithTheNameOption}\`;
+  if (options.whether_the_bar_clips_the_more_list) {
+    css = css.replace(/(\\.tab-bar\\s*\\{[^}]*?)overflow:\\s*visible;/, "$1overflow: hidden;");
+  }
+  if (options.whether_the_code_block_traps_vertical_scroll) {
+    css = css.replace(
+      /(\\.card-code\\s*\\{[^}]*?)overflow-x:\\s*auto;\\n\\s*overflow-y:\\s*hidden;\\n\\s*overscroll-behavior:\\s*auto;/,
+      "$1overflow-x: auto;\\n  overscroll-behavior: contain;",
+    );
+  }
+  if (options.whether_the_tab_rail_shows_native_scrollbar) {
+    css = css.replace(/(\\.opened-tabs-group\\s*\\{[^}]*?)scrollbar-width:\\s*none;/, "$1scrollbar-width: auto;");
+  }
+  return css;
 }
 
 /** The page's stylesheet as it ships: no options on. */

@@ -139,6 +139,8 @@ export type RecordedMomentOfAKind = {
   name: string;
   /** The line of the moment's place row: its band in the card sits there (:1839). */
   place_line: number;
+  /** The walk step this moment was recorded at; data before this step is not shown. */
+  step_index: number;
 };
 
 export type RecordedCall = {
@@ -413,6 +415,7 @@ export function read_recorded_run_from_dev_log_lines(
         place_line: Number(line.place_row?.line ?? 0),
         data: data_or_payload(line),
         name: String(line.place_row?.name ?? ""),
+        step_index: steps.length,
       });
       steps.push({ call_id, call_number: 0, kind: kind_entry.words_for_the_screen });
     }
@@ -467,6 +470,9 @@ export function read_recorded_run_from_dev_log_lines(
       call.ended_step_index === null ? null : new_index_of_old.get(call.ended_step_index) ?? null;
     for (const change of call.changes) {
       change.step_index = new_index_of_old.get(change.step_index) ?? change.step_index;
+    }
+    for (const moment of call.moments_of_other_kinds) {
+      moment.step_index = new_index_of_old.get(moment.step_index) ?? moment.step_index;
     }
   }
 
@@ -600,6 +606,10 @@ export type CardBlockOnRunMap = {
   heading: string;
   text: string;
   whether_error: boolean;
+  /** A changed block appears only from the step it was saved; absent when always shown. */
+  shown_from_step_index?: number | null;
+  /** A grouped new-kind block holds moments of different steps; each line appears from its step. */
+  line_steps?: Array<{ text: string; shown_from_step_index: number }>;
 };
 
 export type RunMapBox = {
@@ -695,12 +705,213 @@ export type CallTreeLayoutModel = {
   steps: WalkStepOnMap[];
 };
 
-function one_line_json(value: unknown): string {
+/** A stored-value mark the copy wrote: the page resolves it to its text (DL36). */
+const STORED_VALUE_MARK_TEXT = /^\{"\$stored_value":\d+\}$/;
+
+/**
+ * JSON text with any exact stored-value mark left as the mark instead of being escaped inside
+ * a JSON string: a mark inside a copied object is never drawn escaped in the box or the card.
+ */
+function json_with_stored_value_marks_kept(value: unknown, space?: number): string {
+  const kept: string[] = [];
+  const protect = (one: unknown): unknown => {
+    if (typeof one === "string") {
+      if (STORED_VALUE_MARK_TEXT.test(one)) {
+        const token = `__WB_STORED_VALUE_MARK_${kept.length}__`;
+        kept.push(one);
+        return token;
+      }
+      return one;
+    }
+    if (Array.isArray(one)) {
+      return one.map(protect);
+    }
+    if (one && typeof one === "object") {
+      const copy: Record<string, unknown> = {};
+      for (const [key, field] of Object.entries(one as Record<string, unknown>)) {
+        copy[key] = protect(field);
+      }
+      return copy;
+    }
+    return one;
+  };
+  let text: string;
   try {
-    return JSON.stringify(value) ?? "";
+    text = JSON.stringify(protect(value), null, space) ?? "";
   } catch {
     return String(value);
   }
+  kept.forEach((mark, index) => {
+    text = text.replaceAll(`"__WB_STORED_VALUE_MARK_${index}__"`, mark);
+  });
+  return text;
+}
+
+function one_line_json(value: unknown): string {
+  try {
+    const text = json_with_stored_value_marks_kept(value);
+    return text === "" && value !== undefined ? String(value) : text;
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Card text is for reading: each copied object or list segment with nested data or more than
+ * one entry gets two-space indentation; the words and values themselves never change. Marks and
+ * quoted product text stay whole.
+ */
+function pretty_card_text(text: string): string {
+  if (STORED_VALUE_MARK_TEXT.test(text)) {
+    return text;
+  }
+  const marks: string[] = [];
+  const with_tokens = text.replace(/\{"\$stored_value":\d+\}/g, (mark) => {
+    const token = `__WB_STORED_VALUE_MARK_${marks.length}__`;
+    marks.push(mark);
+    return token;
+  });
+  const format_segment = (segment: string): string => {
+    let out = "";
+    let depth = 0;
+    let in_string = false;
+    let quote = "";
+    let escaped = false;
+    const indent = () => "  ".repeat(Math.max(0, depth));
+    for (let index = 0; index < segment.length; index += 1) {
+      const character = segment[index]!;
+      if (in_string) {
+        out += character;
+        if (escaped) {
+          escaped = false;
+        } else if (character === "\\") {
+          escaped = true;
+        } else if (character === quote) {
+          in_string = false;
+        }
+        continue;
+      }
+      if (character === '"' || character === "'") {
+        in_string = true;
+        quote = character;
+        out += character;
+        continue;
+      }
+      if (character === "{" || character === "[") {
+        out += character;
+        depth += 1;
+        const next = segment[index + 1] ?? "";
+        if (next !== "}" && next !== "]") {
+          out += `\n${indent()}`;
+        }
+        continue;
+      }
+      if (character === "}" || character === "]") {
+        depth -= 1;
+        const previous = segment[index - 1] ?? "";
+        if (previous !== "{" && previous !== "[") {
+          out += `\n${indent()}`;
+        }
+        out += character;
+        continue;
+      }
+      if (character === ",") {
+        out += `,\n${indent()}`;
+        continue;
+      }
+      out += character;
+    }
+    return out;
+  };
+  let out = "";
+  let index = 0;
+  let changed = false;
+  while (index < with_tokens.length) {
+    const character = with_tokens[index]!;
+    if (character === '"' || character === "'") {
+      const quote = character;
+      let end = index + 1;
+      let escaped = false;
+      while (end < with_tokens.length) {
+        const next = with_tokens[end]!;
+        if (escaped) {
+          escaped = false;
+        } else if (next === "\\") {
+          escaped = true;
+        } else if (next === quote) {
+          end += 1;
+          break;
+        }
+        end += 1;
+      }
+      out += with_tokens.slice(index, end);
+      index = end;
+      continue;
+    }
+    const marker_bracket =
+      character === "[" &&
+      /^\[(function\b|promise\b|hidden:|same object|could not|bytes:)/.test(with_tokens.slice(index));
+    if ((character === "{" || character === "[") && !marker_bracket) {
+      let depth = 0;
+      let end = index;
+      let in_string = false;
+      let quote = "";
+      let escaped = false;
+      let top_level_commas = 0;
+      let max_depth = 0;
+      for (; end < with_tokens.length; end += 1) {
+        const next = with_tokens[end]!;
+        if (in_string) {
+          if (escaped) {
+            escaped = false;
+          } else if (next === "\\") {
+            escaped = true;
+          } else if (next === quote) {
+            in_string = false;
+          }
+          continue;
+        }
+        if (next === '"' || next === "'") {
+          in_string = true;
+          quote = next;
+        } else if (next === "{" || next === "[") {
+          depth += 1;
+          max_depth = Math.max(max_depth, depth);
+        } else if (next === "}" || next === "]") {
+          depth -= 1;
+          if (depth === 0) {
+            end += 1;
+            break;
+          }
+        } else if (next === "," && depth === 1) {
+          top_level_commas += 1;
+        }
+      }
+      if (depth === 0) {
+        const segment = with_tokens.slice(index, end);
+        if (top_level_commas > 0 || max_depth > 1) {
+          out += format_segment(segment);
+          changed = true;
+        } else {
+          out += segment;
+        }
+        index = end;
+        continue;
+      }
+    }
+    out += character;
+    index += 1;
+  }
+  marks.forEach((mark, index) => {
+    out = out.replaceAll(`__WB_STORED_VALUE_MARK_${index}__`, mark);
+  });
+  return changed ? out : text;
+}
+
+function text_of_a_value_for_a_card(value: unknown): string {
+  return typeof value === "string"
+    ? pretty_card_text(value)
+    : json_with_stored_value_marks_kept(value, 2);
 }
 
 /** Screen §7.13: what a crossing arrow says. */
@@ -737,14 +948,14 @@ function who_made_it_words(node: DrawnBoxNode, by_call_id: Map<string, RecordedC
 /** The data of a went-in line, as §7.5's "went in" line shows it. */
 function text_of_what_the_call_was_given(data: Record<string, unknown>): string {
   const parts: string[] = [];
-  if (data.given !== undefined && String(data.given) !== "") {
-    parts.push(`given ${String(data.given)}`);
+  if (data.given !== undefined && text_of_a_data_value(data.given) !== "") {
+    parts.push(`given ${text_of_a_data_value(data.given)}`);
   }
   if (data.on !== undefined) {
-    parts.push(`on ${String(data.on)}`);
+    parts.push(`on ${text_of_a_data_value(data.on)}`);
   }
   if (data.level !== undefined) {
-    parts.push(`level ${String(data.level)}`);
+    parts.push(`level ${text_of_a_data_value(data.level)}`);
   }
   return parts.join(" · ");
 }
@@ -753,21 +964,21 @@ function text_of_what_the_call_was_given(data: Record<string, unknown>): string 
 function text_of_what_the_call_answered(data: Record<string, unknown>): string {
   const parts: string[] = [];
   if (data.left_by_error !== undefined) {
-    parts.push(`left by error: ${String(data.left_by_error)}`);
+    parts.push(`left by error: ${text_of_a_data_value(data.left_by_error)}`);
   }
   if (data.answer !== undefined) {
-    parts.push(String(data.answer));
+    parts.push(text_of_a_data_value(data.answer));
   }
   if (data.on !== undefined) {
-    parts.push(`on ${String(data.on)}`);
+    parts.push(`on ${text_of_a_data_value(data.on)}`);
   }
   return parts.join(" · ");
 }
 
-/** One key to a line, for a card block (§11.9). Text values are already written as the copy wrote them. */
+/** One key to a line, for a card block (§11.9). Nested objects and lists are indented by two spaces. */
 function lines_of_data_for_a_card(data: Record<string, unknown>): string {
   return Object.entries(data)
-    .map(([key, value]) => `${key}: ${typeof value === "string" ? value : one_line_json(value)}`)
+    .map(([key, value]) => `${key}: ${text_of_a_value_for_a_card(value)}`)
     .join("\n");
 }
 
@@ -790,7 +1001,7 @@ function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
       label: words_for_the_screen_of_a_moment(moment.moment),
       text: text_of_a_moment_of_another_kind(moment),
       whether_refused: moment.data.refused !== undefined,
-      shown_from_step_index: null,
+      shown_from_step_index: moment.step_index,
     });
   }
   for (const change of call.changes) {
@@ -806,7 +1017,7 @@ function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
       label: "changed",
       text: changed_line_words_of_a_saved_entry(entry),
       whether_refused: false,
-      shown_from_step_index: null,
+      shown_from_step_index: call.ended_step_index,
     });
   }
   if (call.refusal) {
@@ -814,7 +1025,7 @@ function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
       label: "refused",
       text: refusal_line_words(call.refusal),
       whether_refused: true,
-      shown_from_step_index: null,
+      shown_from_step_index: call.ended_step_index,
     });
   }
   return out;
@@ -958,8 +1169,9 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
   for (const change of call.changes) {
     blocks.push({
       heading: "changed",
-      text: `${change.field_name_in_product_words}\n  from  ${one_line_json(change.value_before)}\n  to    ${one_line_json(change.value_after)}`,
+      text: `${change.field_name_in_product_words}\n  from  ${text_of_a_value_for_a_card(change.value_before)}\n  to    ${text_of_a_value_for_a_card(change.value_after)}`,
       whether_error: false,
+      shown_from_step_index: change.step_index,
     });
   }
   for (const entry of saved_entries_in(call.came_out_data)) {
@@ -967,6 +1179,7 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
       heading: "changed",
       text: changed_block_words_of_a_saved_entry(entry),
       whether_error: false,
+      shown_from_step_index: call.ended_step_index,
     });
   }
   if (call.refusal) {
@@ -977,6 +1190,7 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
           ? call.refusal.rule
           : `${call.refusal.rule}\n${call.refusal.words}`,
       whether_error: false,
+      shown_from_step_index: call.ended_step_index,
     });
   }
   blocks.push(...card_blocks_of_the_new_kinds(call));
@@ -1005,11 +1219,18 @@ function card_blocks_of_the_new_kinds(call: RecordedCall): CardBlockOnRunMap[] {
   for (const moment of call.moments_of_other_kinds) {
     moments_by_kind.set(moment.moment, [...(moments_by_kind.get(moment.moment) ?? []), moment]);
   }
-  return [...moments_by_kind.entries()].map(([moment, moments]) => ({
-    heading: words_for_the_screen_of_a_moment(moment),
-    text: moments.map((one) => lines_of_data_for_a_card(one.data)).join("\n"),
-    whether_error: false,
-  }));
+  return [...moments_by_kind.entries()].map(([moment, moments]) => {
+    const line_texts = moments.map((one) => lines_of_data_for_a_card(one.data));
+    return {
+      heading: words_for_the_screen_of_a_moment(moment),
+      text: line_texts.join("\n"),
+      whether_error: false,
+      line_steps: moments.map((one, index) => ({
+        text: line_texts[index] ?? "",
+        shown_from_step_index: one.step_index,
+      })),
+    };
+  });
 }
 
 /* ---------- the code of one call's card (screen §11.10–12, WB21) ---------- */
@@ -1113,8 +1334,8 @@ function saved_entries_in(
  * row has no old and a deleted row no new (:381), so that side of the arrow is empty.
  */
 function changed_line_words_of_a_saved_entry(entry: Record<string, unknown>): string {
-  const before = entry.old === undefined ? "" : `${String(entry.old)} `;
-  const after = entry.new === undefined ? "" : ` ${String(entry.new)}`;
+  const before = entry.old === undefined ? "" : `${text_of_a_data_value(entry.old)} `;
+  const after = entry.new === undefined ? "" : ` ${text_of_a_data_value(entry.new)}`;
   return `${String(entry.field ?? "")}: ${before}→${after}`;
 }
 
@@ -1122,10 +1343,10 @@ function changed_line_words_of_a_saved_entry(entry: Record<string, unknown>): st
 function changed_block_words_of_a_saved_entry(entry: Record<string, unknown>): string {
   const lines = [String(entry.field ?? "")];
   if (entry.old !== undefined) {
-    lines.push(`  from  ${String(entry.old)}`);
+    lines.push(`  from  ${text_of_a_value_for_a_card(entry.old)}`);
   }
   if (entry.new !== undefined) {
-    lines.push(`  to    ${String(entry.new)}`);
+    lines.push(`  to    ${text_of_a_value_for_a_card(entry.new)}`);
   }
   return lines.join("\n");
 }
@@ -1296,6 +1517,8 @@ export function build_run_map_layout_from_recorded_run(
     whether_a_box_grows_for_its_name?: boolean;
     /** The card of one call is shown: its code is built and hung on its box. */
     card_of_one_call?: CardOfOneCallForLayout;
+    /** More than one card is shown (pinned and following): each call's code hangs on its box. */
+    cards_of_calls?: readonly CardOfOneCallForLayout[];
   },
 ): CallTreeLayoutModel {
   const g = RUN_MAP_GEOMETRY;
@@ -1536,13 +1759,16 @@ export function build_run_map_layout_from_recorded_run(
       card_blocks: card_blocks_for_box(node, run),
     };
   });
-  if (options?.card_of_one_call) {
-    // One card per tick: only the box of the call whose card is shown carries its code (:1129).
+  for (const card_of_one_call of [
+    ...(options?.card_of_one_call ? [options.card_of_one_call] : []),
+    ...(options?.cards_of_calls ?? []),
+  ]) {
+    // Only the box of each call whose card is shown carries its code (:1129).
     const box_of_the_card = boxes.find((box) =>
-      box.member_call_ids.includes(options.card_of_one_call!.call_id),
+      box.member_call_ids.includes(card_of_one_call.call_id),
     );
     if (box_of_the_card) {
-      box_of_the_card.card_code = options.card_of_one_call.code;
+      box_of_the_card.card_code = card_of_one_call.code;
     }
   }
 

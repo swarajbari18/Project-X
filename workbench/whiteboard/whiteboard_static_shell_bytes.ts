@@ -29,8 +29,13 @@ export const WHITEBOARD_INDEX_HTML = `<!DOCTYPE html>
 </html>
 `;
 
-export function make_the_whiteboard_layout_css(options: { whether_a_long_name_is_cut?: boolean } = {}): string {
-  return `/* The whiteboard's one stylesheet (WB18, screen §1.6–7). Greys only: every state is a word plus a
+export function make_the_whiteboard_layout_css(options: {
+  whether_a_long_name_is_cut?: boolean;
+  whether_the_bar_clips_the_more_list?: boolean;
+  whether_the_code_block_traps_vertical_scroll?: boolean;
+  whether_the_tab_rail_shows_native_scrollbar?: boolean;
+} = {}): string {
+  let css = `/* The whiteboard's one stylesheet (WB18, screen §1.6–7). Greys only: every state is a word plus a
    border or a pattern, never a hue. Every block below is copied from the part-14 picture that shows
    its rule (screen part 14), value for value; each block names its picture and its screen rule.
    Where two pictures draw the same element differently, the picture part 14 names for that rule wins;
@@ -127,7 +132,15 @@ button {
   font-size: 12px;
   background: #cfcfcf;
   border-bottom: 1px solid #999;
-  overflow: hidden;
+  overflow: visible;
+}
+
+.opened-tabs-holder {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .opened-tabs-group {
@@ -139,6 +152,38 @@ button {
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.opened-tabs-group::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* A thin line-like thumb on the bar's bottom border: it takes no layout space, so Home,
+   tabs and the running group never move when the rail overflows. */
+.tabs-scroll-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #777;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: left center;
+  transition: opacity 120ms linear, transform 120ms linear;
+}
+
+.tabs-scroll-indicator.is-scrollable {
+  opacity: 1;
+}
+
+.tab-bar:hover .tabs-scroll-indicator,
+.opened-tabs-holder:hover .tabs-scroll-indicator {
+  transform: scaleY(2);
 }
 
 .home-tab {
@@ -1003,8 +1048,15 @@ button.day:hover {
   background-image: radial-gradient(#d0d0d0 1px, transparent 1px);
   background-size: 22px 22px;
   overscroll-behavior: contain;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: grab;
+}
+
+.map-world,
+.map-tools,
+.minimap,
+.follow-button {
+  touch-action: none;
 }
 
 .map-viewport.is-dragging {
@@ -1169,7 +1221,35 @@ button.day:hover {
 }
 
 .box-face {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+}
+
+.moments-clip {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.box-more-hint {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 4px;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: #333;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #bbb;
+  border-radius: 3px;
+}
+
+.map-box.is-overflowing .box-more-hint {
+  display: block;
 }
 
 .call-title {
@@ -1247,12 +1327,20 @@ button.day:hover {
   display: flex;
   gap: 6px;
   align-items: baseline;
+  padding: 1px 0;
+  line-height: 1.35;
+}
+
+.moment + .moment {
+  border-top: 1px solid #eee;
 }
 
 .moment dt {
-  flex: 0 0 56px;
+  flex: 0 0 84px;
+  min-width: 56px;
   font-size: 10.5px;
   color: #666;
+  white-space: nowrap;
 }
 
 .moment dd {
@@ -1260,6 +1348,9 @@ button.day:hover {
   min-width: 0;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* In a box, each moment takes one line; data too long is cut with "…" (§7.6). */
@@ -1580,12 +1671,14 @@ button.day:hover {
 /* ---------- the two cards (screen §11; try_10 + try_06_to_09_shared_parts) ---------- */
 
 .hover-card,
-.pinned-card {
+.pinned-card,
+.following-card {
   position: absolute;
   z-index: 6;
   padding: 10px 12px 14px;
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   background: #fff;
   border: 1.5px solid #111;
   border-radius: 8px;
@@ -1606,6 +1699,30 @@ button.day:hover {
   border-width: 2px;
 }
 
+.following-card {
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: 470px;
+  border-width: 2px;
+}
+
+.map-viewport.has-pinned-card .following-card:not([hidden]) {
+  right: 490px;
+}
+
+.pinned-card.is-minimized,
+.following-card.is-minimized {
+  bottom: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.pinned-card.is-minimized .card-body,
+.following-card.is-minimized .card-body {
+  display: none;
+}
+
 .card-top {
   display: flex;
   align-items: center;
@@ -1613,7 +1730,10 @@ button.day:hover {
   margin-bottom: 6px;
 }
 
-.card-top .small-button:last-child {
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
 }
 
@@ -1644,6 +1764,14 @@ button.day:hover {
   margin: 2px 0 8px;
   font-size: 11px;
   color: #555;
+}
+
+.card-step-state {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 2px dashed #777;
+  border-radius: 4px;
 }
 
 .mini-heading {
@@ -1692,7 +1820,9 @@ button.day:hover {
   font-size: 11.5px;
   line-height: 1.5;
   overflow-x: auto;
-  overscroll-behavior: contain;
+  overflow-y: hidden;
+  overscroll-behavior: auto;
+  max-height: none;
   background: #fbfbfb;
   border: 1px solid #ccc;
   border-radius: 4px;
@@ -2042,6 +2172,19 @@ button.day:hover {
   white-space: nowrap;
 }
 `;
+  if (options.whether_the_bar_clips_the_more_list) {
+    css = css.replace(/(\.tab-bar\s*\{[^}]*?)overflow:\s*visible;/, "$1overflow: hidden;");
+  }
+  if (options.whether_the_code_block_traps_vertical_scroll) {
+    css = css.replace(
+      /(\.card-code\s*\{[^}]*?)overflow-x:\s*auto;\n\s*overflow-y:\s*hidden;\n\s*overscroll-behavior:\s*auto;/,
+      "$1overflow-x: auto;\n  overscroll-behavior: contain;",
+    );
+  }
+  if (options.whether_the_tab_rail_shows_native_scrollbar) {
+    css = css.replace(/(\.opened-tabs-group\s*\{[^}]*?)scrollbar-width:\s*none;/, "$1scrollbar-width: auto;");
+  }
+  return css;
 }
 
 /** The page's stylesheet as it ships: no options on. */

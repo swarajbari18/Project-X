@@ -5,7 +5,11 @@ import {
   get_whiteboard_client_session,
   set_walk_step,
 } from "./hold_open_tabs_and_poll_cursor_state";
-import { read_last_run_slices, repaint_whiteboard_from_last_tick } from "./apply_poll_tick_json_to_screen";
+import {
+  read_last_run_slices,
+  repaint_walk_step_from_last_tick,
+  repaint_whiteboard_from_last_tick,
+} from "./apply_poll_tick_json_to_screen";
 import {
   map_keyboard_escape,
   map_keyboard_follow,
@@ -54,12 +58,12 @@ export function walk_finished_run(doc: MinimalDocument, how: "next" | "previous"
   }
   if (how === "to-end") {
     set_walk_step(map.layout.steps.length - 1);
-    repaint_whiteboard_from_last_tick(doc);
+    repaint_walk_step_from_last_tick(doc);
     map_show_whole_run_for("run");
     return;
   }
   advance_walk_step(how === "next" ? 1 : -1);
-  repaint_whiteboard_from_last_tick(doc);
+  repaint_walk_step_from_last_tick(doc);
 }
 
 function typing_in_a_box(event: { target?: unknown }): boolean {
@@ -71,7 +75,14 @@ export function register_walk_and_map_keyboard_from_boot(doc: MinimalDocument): 
   const target = doc as unknown as {
     addEventListener?: (
       type: string,
-      listener: (event: { key: string; target?: unknown; preventDefault?: () => void; ctrlKey?: boolean; metaKey?: boolean }) => void,
+      listener: (event: {
+        key: string;
+        target?: unknown;
+        preventDefault?: () => void;
+        ctrlKey?: boolean;
+        metaKey?: boolean;
+        repeat?: boolean;
+      }) => void,
     ) => void;
   };
   if (typeof target.addEventListener !== "function") {
@@ -84,6 +95,10 @@ export function register_walk_and_map_keyboard_from_boot(doc: MinimalDocument): 
     }
     const s = get_whiteboard_client_session();
     const key = event.key;
+    // A held arrow key does not run away through the steps; each real press is one step.
+    if (event.repeat && (key === "ArrowRight" || key === "ArrowLeft")) {
+      return;
+    }
     if (key === "Escape") {
       set_more_running_list_open(false);
       close_compare_choose_menu();

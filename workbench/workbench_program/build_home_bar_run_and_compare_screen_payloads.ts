@@ -314,6 +314,10 @@ export type ScreenPayloadBuildInput = {
     call_id_whose_card_is_shown?: string;
     /** The build's code record, read this tick from CODE_RECORD_OF_ONE_BUILD. */
     code_record_of_this_build?: CodeRecordForTheCard;
+    /** The call whose following card is shown when a pinned card is also open. */
+    call_id_whose_following_card_is_shown?: string;
+    build_id_of_the_following_card_call?: string;
+    code_record_of_the_following_card_build?: CodeRecordForTheCard;
   };
   compare?: {
     list_of_recording_keys_in_flip_order: string[];
@@ -539,6 +543,8 @@ export function build_home_bar_run_and_compare_screen_payloads(
   compare_flip_screen_slice?: CompareFlipScreenSlice;
   /** The code of the call whose card is shown, when the request named one (:1129). */
   code_of_the_card_shown?: CodeOfTheCardShown;
+  /** The code of the call whose following card is shown when a pinned card is also open. */
+  code_of_the_following_card_shown?: CodeOfTheCardShown;
 } {
   const attempt_by_key = new Map(input.all_attempts.map((a) => [a.recording_key, a]));
 
@@ -593,6 +599,7 @@ export function build_home_bar_run_and_compare_screen_payloads(
   let run_strip_screen_slice: RunStripScreenSlice | undefined;
   let run_map_layout_slice: RunMapLayoutSlice | undefined;
   let code_of_the_card_shown: CodeOfTheCardShown | undefined;
+  let code_of_the_following_card_shown: CodeOfTheCardShown | undefined;
   if (input.active_run && input.which_screen_is_visible === "run_tab") {
     const whether_temporary_run = input.active_run.which_watched_recording_tier === "tier_2";
     const whether_temporary_run_lines_are_gone =
@@ -611,6 +618,19 @@ export function build_home_bar_run_and_compare_screen_payloads(
           build: input.active_run.build_id_of_the_shown_call ?? "",
         })
       : undefined;
+    const call_id_whose_following_card_is_shown =
+      typeof input.active_run.call_id_whose_following_card_is_shown === "string" &&
+      input.active_run.call_id_whose_following_card_is_shown
+        ? input.active_run.call_id_whose_following_card_is_shown
+        : "";
+    code_of_the_following_card_shown = call_id_whose_following_card_is_shown
+      ? build_code_of_the_card_shown(
+          run,
+          call_id_whose_following_card_is_shown,
+          input.active_run.code_record_of_the_following_card_build,
+          { build: input.active_run.build_id_of_the_following_card_call ?? "" },
+        )
+      : undefined;
     /* A kept run is live until it ends. A temporary run has no ending record, so it is live while
        any of its calls is still open. A temporary run whose lines are gone is not live. */
     const whether_live = whether_temporary_run_lines_are_gone
@@ -620,16 +640,17 @@ export function build_home_bar_run_and_compare_screen_payloads(
         : meta
           ? meta.outcome === null
           : !run.whether_run_ended;
+    const cards_of_calls = [
+      ...(code_of_the_card_shown && call_id_whose_card_is_shown
+        ? [{ call_id: call_id_whose_card_is_shown, code: code_of_the_card_shown }]
+        : []),
+      ...(code_of_the_following_card_shown && call_id_whose_following_card_is_shown
+        ? [{ call_id: call_id_whose_following_card_is_shown, code: code_of_the_following_card_shown }]
+        : []),
+    ];
     const layout = build_run_map_layout_from_recorded_run(run, {
       whether_live,
-      ...(code_of_the_card_shown
-        ? {
-            card_of_one_call: {
-              call_id: String(input.active_run.call_id_whose_card_is_shown),
-              code: code_of_the_card_shown,
-            },
-          }
-        : {}),
+      ...(cards_of_calls.length > 0 ? { cards_of_calls } : {}),
     });
     const same_thing = meta
       ? input.all_attempts
@@ -776,5 +797,6 @@ export function build_home_bar_run_and_compare_screen_payloads(
     run_map_layout_slice,
     compare_flip_screen_slice,
     code_of_the_card_shown,
+    code_of_the_following_card_shown,
   };
 }

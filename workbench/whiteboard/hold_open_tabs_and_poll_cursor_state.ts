@@ -48,6 +48,8 @@ export type WhiteboardClientSessionState = {
   whether_walk_is_at_rest: boolean;
   /** The call whose card is pinned on the run page, or null: the poll asks for its code (:1107). */
   call_id_whose_card_is_shown: string | null;
+  /** The call whose following card is shown when a pinned card is also open. */
+  call_id_whose_following_card_is_shown: string | null;
   compare_selection: {
     list_of_recording_keys_in_flip_order: string[];
     which_recording_key_is_baseline: string;
@@ -64,6 +66,8 @@ export type WhiteboardClientSessionState = {
   last_poll_generation_seen_for_scratch_discovery: number | undefined;
   /** The log service's start id of the last answer applied; undefined until one has been. */
   last_dev_log_service_start_id_seen: string | undefined;
+  /** Trigger words learned with a newly discovered scratch tab, before its first tab read. */
+  scratch_trigger_words_learned_from_discovery: Record<string, string>;
   /** Scratch keys whose whole record came back empty while the log service was reachable. */
   ephemeral_watch_keys_whose_lines_are_gone: string[];
   /** Stored values the page has asked for and not received yet, as `{ program, value_number }`. */
@@ -102,6 +106,7 @@ export function create_empty_whiteboard_client_session(): WhiteboardClientSessio
     total_walk_step_count: 0,
     whether_walk_is_at_rest: true,
     call_id_whose_card_is_shown: null,
+    call_id_whose_following_card_is_shown: null,
     compare_selection: null,
     compare_flip_index: 0,
     compare_choosing_picked_keys: [],
@@ -109,6 +114,7 @@ export function create_empty_whiteboard_client_session(): WhiteboardClientSessio
     ephemeral_watch_keys_closed_by_user_this_session: [],
     last_poll_generation_seen_for_scratch_discovery: undefined,
     last_dev_log_service_start_id_seen: undefined,
+    scratch_trigger_words_learned_from_discovery: {},
     ephemeral_watch_keys_whose_lines_are_gone: [],
     value_numbers_the_page_does_not_hold: [],
     value_pieces_held: {},
@@ -550,6 +556,9 @@ export function snapshot_for_poll_request(): Record<string, unknown> {
     // The pinned card's call: the answer carries its code, and no other tick carries code (:1107).
     body.call_id_whose_card_is_shown = s.call_id_whose_card_is_shown;
   }
+  if (s.which_screen_is_visible === "run_tab" && s.call_id_whose_following_card_is_shown) {
+    body.call_id_whose_following_card_is_shown = s.call_id_whose_following_card_is_shown;
+  }
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
     body.home_day_line_when_visible = { ...s.home_day_line };
   }
@@ -650,6 +659,12 @@ export function set_the_call_whose_inside_is_open_in_tab(tab_key: string, call_i
  */
 export function set_the_call_whose_card_is_shown_on_whiteboard_session(call_id: string | null): void {
   get_whiteboard_client_session().call_id_whose_card_is_shown = call_id;
+}
+
+export function set_the_call_whose_following_card_is_shown_on_whiteboard_session(
+  call_id: string | null,
+): void {
+  get_whiteboard_client_session().call_id_whose_following_card_is_shown = call_id;
 }
 
 /**

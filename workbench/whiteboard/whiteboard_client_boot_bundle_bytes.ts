@@ -70,6 +70,7 @@ function create_empty_whiteboard_client_session() {
     total_walk_step_count: 0,
     whether_walk_is_at_rest: true,
     call_id_whose_card_is_shown: null,
+    call_id_whose_following_card_is_shown: null,
     compare_selection: null,
     compare_flip_index: 0,
     compare_choosing_picked_keys: [],
@@ -77,6 +78,7 @@ function create_empty_whiteboard_client_session() {
     ephemeral_watch_keys_closed_by_user_this_session: [],
     last_poll_generation_seen_for_scratch_discovery: void 0,
     last_dev_log_service_start_id_seen: void 0,
+    scratch_trigger_words_learned_from_discovery: {},
     ephemeral_watch_keys_whose_lines_are_gone: [],
     value_numbers_the_page_does_not_hold: [],
     value_pieces_held: {},
@@ -429,6 +431,9 @@ function snapshot_for_poll_request() {
   if (s.which_screen_is_visible === "run_tab" && s.call_id_whose_card_is_shown) {
     body.call_id_whose_card_is_shown = s.call_id_whose_card_is_shown;
   }
+  if (s.which_screen_is_visible === "run_tab" && s.call_id_whose_following_card_is_shown) {
+    body.call_id_whose_following_card_is_shown = s.call_id_whose_following_card_is_shown;
+  }
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
     body.home_day_line_when_visible = { ...s.home_day_line };
   }
@@ -504,6 +509,9 @@ function set_the_call_whose_inside_is_open_in_tab(tab_key, call_id) {
 }
 function set_the_call_whose_card_is_shown_on_whiteboard_session(call_id) {
   get_whiteboard_client_session().call_id_whose_card_is_shown = call_id;
+}
+function set_the_call_whose_following_card_is_shown_on_whiteboard_session(call_id) {
+  get_whiteboard_client_session().call_id_whose_following_card_is_shown = call_id;
 }
 function remember_the_inside_lines_the_page_received(tab_key, display_line_numbers) {
   const tab = get_whiteboard_client_session().open_watch_tabs.find(
@@ -664,7 +672,7 @@ function opened_tab_html(tab, current, words_by_key) {
   }
   const words = words_by_key.get(tab.tab_key);
   if (tab.tab_kind === "tier_2_scratch") {
-    const trigger = words?.scratch_trigger_words ?? "unknown trigger";
+    const trigger = words?.scratch_trigger_words ?? get_whiteboard_client_session().scratch_trigger_words_learned_from_discovery[tab.tab_key] ?? "unknown trigger";
     return \`<span class="opened-tab is-scratch\${is_current}" data-key="tab-\${key}" data-bar-act="open" data-tab-key="\${key}"><span class="scratch-word">scratch</span><span class="mono">\${escape_html(trigger)}</span>\${close_html(tab.tab_key)}</span>\`;
   }
   const thing = words?.thing_name ?? "";
@@ -677,11 +685,11 @@ function top_bar_html(slice) {
   const current = s.current_tab_key;
   const words_by_key = new Map((slice?.opened_tabs ?? []).map((tab) => [tab.tab_key, tab]));
   let html = \`<button class="home-tab\${current === "home" ? " is-current" : ""}" type="button" data-key="home" data-bar-act="home">\\u2302 Home</button>\`;
-  html += \`<span class="opened-tabs-group" data-key="opened-tabs-group">\`;
+  html += \`<span class="opened-tabs-holder" data-key="opened-tabs-holder"><span class="opened-tabs-group" data-key="opened-tabs-group">\`;
   for (const tab of s.opened_tabs_in_bar) {
     html += opened_tab_html(tab, current, words_by_key);
   }
-  html += \`</span>\`;
+  html += \`</span><span class="tabs-scroll-indicator" data-key="tabs-scroll-indicator" aria-hidden="true"></span></span>\`;
   const running = slice?.running;
   let right = running && running.count > 0 ? \`<span class="running-count">\${running.count} running</span>\` : \`<span class="nothing-running">nothing running</span>\`;
   for (const tab of running?.visible_tabs ?? []) {
@@ -766,6 +774,37 @@ function keep_the_page_from_sliding_sideways() {
     page.body.scrollLeft = 0;
   }
 }
+var groups_with_a_scroll_listener = /* @__PURE__ */ new WeakSet();
+function update_tabs_scroll_indicator(mount) {
+  if (typeof mount.querySelector !== "function") {
+    return;
+  }
+  const group = mount.querySelector(".opened-tabs-group");
+  const indicator = mount.querySelector(".tabs-scroll-indicator");
+  if (!group || !indicator?.style || !indicator.classList) {
+    return;
+  }
+  if (typeof group.addEventListener === "function" && !groups_with_a_scroll_listener.has(group)) {
+    groups_with_a_scroll_listener.add(group);
+    group.addEventListener("scroll", () => update_tabs_scroll_indicator(mount));
+  }
+  const client_width = Number(group.clientWidth ?? 0);
+  const scroll_width = Number(group.scrollWidth ?? 0);
+  const scroll_left = Number(group.scrollLeft ?? 0);
+  const overflow = scroll_width > client_width + 1 && client_width > 0;
+  if (!overflow) {
+    indicator.classList.remove("is-scrollable");
+    indicator.style.width = "0px";
+    indicator.style.transform = "translateX(0px)";
+    return;
+  }
+  indicator.classList.add("is-scrollable");
+  const thumb = Math.max(24, Math.round(client_width * client_width / scroll_width));
+  const remaining = Math.max(1, scroll_width - client_width);
+  const left = Math.round((client_width - thumb) * scroll_left / remaining);
+  indicator.style.width = \`\${thumb}px\`;
+  indicator.style.transform = \`translateX(\${left}px)\`;
+}
 function render_top_bar_from_tick_payload(doc, slice) {
   if (slice) {
     last_bar_slice = slice;
@@ -776,6 +815,23 @@ function render_top_bar_from_tick_payload(doc, slice) {
   }
   patch_whiteboard_region_in_place_from_html(mount, top_bar_html(slice ?? last_bar_slice));
   bring_the_tab_that_must_be_seen_into_the_opened_group(mount);
+  update_tabs_scroll_indicator(mount);
+}
+if (globalThis.addEventListener) {
+  try {
+    globalThis.addEventListener(
+      "resize",
+      () => {
+        const bar = globalThis.document?.getElementById?.(
+          "whiteboard-bar"
+        );
+        if (bar) {
+          update_tabs_scroll_indicator(bar);
+        }
+      }
+    );
+  } catch {
+  }
 }
 
 // whiteboard/render_home_rows_from_tick_payload.ts
@@ -1081,7 +1137,8 @@ function temporary_run_strip_html(slice, step_words) {
   const total = slice.total_walk_step_count;
   const step = Math.min(s.walk_step_index, Math.max(0, total - 1));
   let html = state_word_html(live ? "running" : "finished");
-  html += \`<span class="strip-thing"><span class="scratch-word">scratch</span> <span class="mono">\${escape_html(slice.scratch_trigger_words ?? "unknown trigger")}</span></span>\`;
+  const trigger = slice.scratch_trigger_words || get_whiteboard_client_session().scratch_trigger_words_learned_from_discovery[slice.recording_key] || "unknown trigger";
+  html += \`<span class="strip-thing"><span class="scratch-word">scratch</span> <span class="mono">\${escape_html(trigger)}</span></span>\`;
   if (!live && total > 0) {
     html += walk_controls_html(total, step, step_words);
   }
@@ -1153,6 +1210,18 @@ var cancel_frame = (handle) => {
   }
 };
 var clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+function css_escape(text) {
+  return text.replace(/["\\\\]/g, "\\\\\$&");
+}
+function set_class_flag(element, name, whether_on) {
+  if (element?.classList) {
+    if (whether_on) {
+      element.classList.add(name);
+    } else {
+      element.classList.remove(name);
+    }
+  }
+}
 var level_of = (scale) => scale < 0.45 ? "far" : scale < 0.8 ? "middle" : "near";
 var LEVEL_WORDS = { far: "names only", middle: "names and tags", near: "names and data" };
 function is_real_page_element(element) {
@@ -1258,9 +1327,38 @@ function box_face_html(box, c, state, is_focus) {
     }
   }
   if (moments) {
-    html += \`<dl class="moments">\${moments}</dl>\`;
+    html += \`<div class="moments-clip"><dl class="moments">\${moments}</dl><span class="box-more-hint" aria-hidden="true">\\u2026 more</span></div>\`;
   }
   return html;
+}
+function box_classes_for(box, c, state, is_focus, pinned_box_id) {
+  const classes = ["call-box", "map-box"];
+  if (box.whether_crossing) {
+    classes.push("is-crossing");
+  }
+  if (box.whether_pile) {
+    classes.push("is-stacked");
+  }
+  if (box.box_id === pinned_box_id) {
+    classes.push("is-selected");
+  }
+  if (c.whether_live) {
+    if (box.live_state === "working") {
+      classes.push("is-working");
+    } else if (box.live_state === "waiting") {
+      classes.push("is-waiting-live");
+    }
+  } else if (state === "not-yet") {
+    classes.push("is-not-yet");
+  } else if (is_focus) {
+    classes.push("is-this-step");
+  } else if (state === "alive") {
+    classes.push("is-waiting");
+  }
+  if (c.compare_boxes?.[box.box_id]?.mark === "called_only_in_this_attempt") {
+    classes.push("is-only-here");
+  }
+  return classes;
 }
 function world_html(inst, c) {
   const layout = c.layout;
@@ -1345,32 +1443,7 @@ function world_html(inst, c) {
     }
     const state = state_by_id.get(box.box_id) ?? "done";
     const is_focus = box.box_id === focus;
-    const classes = ["call-box", "map-box"];
-    if (box.whether_crossing) {
-      classes.push("is-crossing");
-    }
-    if (box.whether_pile) {
-      classes.push("is-stacked");
-    }
-    if (box.box_id === pinned_box) {
-      classes.push("is-selected");
-    }
-    if (c.whether_live) {
-      if (box.live_state === "working") {
-        classes.push("is-working");
-      } else if (box.live_state === "waiting") {
-        classes.push("is-waiting-live");
-      }
-    } else if (state === "not-yet") {
-      classes.push("is-not-yet");
-    } else if (is_focus) {
-      classes.push("is-this-step");
-    } else if (state === "alive") {
-      classes.push("is-waiting");
-    }
-    if (c.compare_boxes?.[box.box_id]?.mark === "called_only_in_this_attempt") {
-      classes.push("is-only-here");
-    }
+    const classes = box_classes_for(box, c, state, is_focus, pinned_box);
     html += \`<article class="\${classes.join(" ")}" data-key="box-\${escape_html(box.box_id)}" data-box-id="\${escape_html(box.box_id)}" style="\${style}"><div class="box-face">\${box_face_html(box, c, state, is_focus)}</div></article>\`;
   }
   return html;
@@ -1384,10 +1457,47 @@ function card_blocks_html(blocks, program) {
     (block) => \`<div class="card-block\${block.whether_error ? " is-error" : ""}"><p class="mini-heading">\${escape_html(block.heading)}</p>\${body(block)}</div>\`
   ).join("")}</div>\`;
 }
+function card_blocks_at_this_step(box, c) {
+  if (c.whether_live || c.whether_at_rest) {
+    return { blocks: box.card_blocks, state_line: "" };
+  }
+  const state = box_state(box, c);
+  if (state === "not-yet") {
+    return { blocks: [], state_line: "Not gone in yet, at this step." };
+  }
+  const blocks = [];
+  for (const block of box.card_blocks) {
+    if (block.line_steps && block.line_steps.length > 0) {
+      const visible = block.line_steps.filter((line) => line.shown_from_step_index <= c.step_index).map((line) => line.text);
+      if (visible.length > 0) {
+        blocks.push({ ...block, text: visible.join("\\n"), line_steps: void 0 });
+      }
+      continue;
+    }
+    if (block.shown_from_step_index !== void 0 && block.shown_from_step_index !== null && block.shown_from_step_index > c.step_index) {
+      continue;
+    }
+    if (state === "alive" && (block.heading === "came out" || block.heading === "error")) {
+      continue;
+    }
+    blocks.push(block);
+  }
+  return {
+    blocks,
+    state_line: state === "alive" ? "Has not come out yet, at this step." : ""
+  };
+}
 function card_of_box_html(box, c) {
   const flipped = c.compare_boxes?.[box.box_id] ?? null;
+  const program = flipped ? flipped.program : box.program;
+  if (flipped) {
+    return \`<p class="card-name">\${escape_html(box.card_full_name)}</p>
+    <p class="card-where">\${escape_html(box.card_where_words)}</p>\${card_blocks_html(flipped.card_blocks, program)}\${card_code_html(box.card_code, program)}\`;
+  }
+  const at_step = card_blocks_at_this_step(box, c);
+  const state_line = at_step.state_line ? \`<p class="card-step-state">\${escape_html(at_step.state_line)}</p>\` : "";
   return \`<p class="card-name">\${escape_html(box.card_full_name)}</p>
-    <p class="card-where">\${escape_html(box.card_where_words)}</p>\${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}\${card_code_html(box.card_code, flipped ? flipped.program : box.program)}\`;
+    <p class="card-where">\${escape_html(box.card_where_words)}</p>\${state_line}\${card_blocks_html(at_step.blocks, program)}\${card_code_html(box.card_code, program)}\`;
 }
 function card_code_html(code, program) {
   if (!code) {
@@ -1443,32 +1553,73 @@ function editable_input_html(c) {
 function input_card_body_html(c) {
   return c.whether_temporary_run ? io_block_html("input", c) : editable_input_html(c);
 }
-function pinned_card_html(inst, c) {
-  const close = \`<button class="small-button" type="button" data-map-act="close-card">\\xD7 close (Esc)</button>\`;
-  const pinned = inst.pinned;
-  if (!pinned) {
+function card_content_for_target(target, c) {
+  if (!target) {
     return "";
   }
-  if (pinned.kind === "input") {
-    return \`<p class="card-top"><span class="pinned-tag">pinned</span>\${close}</p>\${input_card_body_html(c)}\`;
+  if (target.kind === "input") {
+    return input_card_body_html(c);
   }
-  if (pinned.kind === "output") {
-    return \`<p class="card-top"><span class="pinned-tag">pinned</span>\${close}</p>\${io_block_html("output", c)}\`;
+  if (target.kind === "output") {
+    return io_block_html("output", c);
   }
-  const box = c.layout.boxes.find((b) => b.box_id === pinned.box_id);
+  const box = c.layout.boxes.find((b) => b.box_id === target.box_id);
   if (!box) {
     return "";
   }
-  const go = c.whether_live || c.compare_boxes ? "" : \`<button class="small-button" type="button" data-map-act="go-to-step" data-step="\${box.went_in_step_index}">go to this step</button>\`;
-  return \`<p class="card-top"><span class="pinned-tag">pinned</span>\${go}\${close}</p>\${card_of_box_html(box, c)}\`;
+  return card_of_box_html(box, c);
+}
+function top_line_of_a_card(inst, which, target, c) {
+  const minimized = which === "pinned" ? inst.pinned_minimized : inst.following_minimized;
+  const tag = \`<span class="pinned-tag\${which === "following" ? " is-following" : ""}">\${which}</span>\`;
+  const pin_button = which === "following" ? \`<button class="small-button" type="button" data-map-act="pin-card" title="Pin this card">\\u{1F4CC} pin</button>\` : "";
+  let go = "";
+  if (target.kind === "box" && !c.whether_live && !c.compare_boxes) {
+    const box = c.layout.boxes.find((b) => b.box_id === target.box_id);
+    if (box) {
+      go = \`<button class="small-button" type="button" data-map-act="go-to-step" data-step="\${box.went_in_step_index}">go to this step</button>\`;
+    }
+  }
+  const minimize_button = \`<button class="small-button" type="button" data-map-act="minimize-card" data-card-kind="\${which}">\${minimized ? "restore" : "minimize"}</button>\`;
+  const close_button = \`<button class="small-button" type="button" data-map-act="close-card" data-card-kind="\${which}">\\xD7 close (Esc)</button>\`;
+  return \`<p class="card-top">\${tag}\${pin_button}\${go}<span class="card-actions">\${minimize_button}\${close_button}</span></p>\`;
+}
+function pinned_card_html(inst, c) {
+  if (!inst.pinned) {
+    return "";
+  }
+  const body = card_content_for_target(inst.pinned, c);
+  if (!body) {
+    return "";
+  }
+  return \`\${top_line_of_a_card(inst, "pinned", inst.pinned, c)}<div class="card-body">\${body}</div>\`;
+}
+function following_card_html(inst, c) {
+  if (!inst.following_card_target) {
+    return "";
+  }
+  const body = card_content_for_target(inst.following_card_target, c);
+  if (!body) {
+    return "";
+  }
+  return \`\${top_line_of_a_card(inst, "following", inst.following_card_target, c)}<div class="card-body">\${body}</div>\`;
 }
 function world_size(inst) {
   const layout = inst.contents?.layout;
   return { w: Math.max(1, layout?.world_width ?? 1), h: Math.max(1, layout?.world_height ?? 1) };
 }
 function usable_width(inst) {
-  const pinned_open = !inst.pinned_card.hidden || !inst.compare_card.hidden;
-  return inst.viewport.clientWidth - (pinned_open ? PINNED_WIDTH + 20 : 0);
+  let covered = 0;
+  if (!inst.pinned_card.hidden) {
+    covered += PINNED_WIDTH + 20;
+  }
+  if (!inst.following_card.hidden) {
+    covered += PINNED_WIDTH + 20;
+  }
+  if (!inst.compare_card.hidden) {
+    covered += PINNED_WIDTH + 20;
+  }
+  return Math.max(120, inst.viewport.clientWidth - covered);
 }
 function apply_view(inst) {
   const { w, h } = world_size(inst);
@@ -1589,6 +1740,8 @@ function draw_minimap(inst) {
   const c = inst.contents;
   if (!c) {
     inst.minimap.innerHTML = "";
+    inst.minimap_base_html = "";
+    inst.minimap_base_key = "";
     return;
   }
   const { w, h } = world_size(inst);
@@ -1596,19 +1749,43 @@ function draw_minimap(inst) {
   inst.minimap.setAttribute("width", String(Math.round(w * k)));
   inst.minimap.setAttribute("height", String(Math.round(h * k)));
   const focus = focus_box_id(c);
-  let svg = "";
-  for (const area of c.layout.areas) {
-    svg += \`<rect x="\${area.left * k}" y="\${area.top * k}" width="\${area.width * k}" height="\${area.height * k}" rx="2" fill="\${area.whether_tend ? "#d2d2d2" : "#e6e6e6"}" />\`;
-  }
-  for (const box of c.layout.boxes) {
-    svg += \`<rect x="\${box.x * k}" y="\${box.y * k}" width="\${box.width * k}" height="\${box.height * k}" fill="\${box.box_id === focus ? "#111" : "#fff"}" stroke="#333" stroke-width="0.6" />\`;
-  }
+  const focus_box = focus ? c.layout.boxes.find((box) => box.box_id === focus) : void 0;
   const x = -inst.shift_x / inst.scale * k;
   const y = -inst.shift_y / inst.scale * k;
   const vw = inst.viewport.clientWidth / inst.scale * k;
   const vh = inst.viewport.clientHeight / inst.scale * k;
-  svg += \`<rect class="minimap-view" x="\${x}" y="\${y}" width="\${vw}" height="\${vh}" />\`;
-  inst.minimap.innerHTML = svg;
+  const base_key = \`\${c.identity}:\${c.layout.boxes.length}:\${c.layout.areas.length}:\${w}:\${h}\`;
+  if (inst.minimap_base_key !== base_key) {
+    let base = "";
+    for (const area of c.layout.areas) {
+      base += \`<rect x="\${area.left * k}" y="\${area.top * k}" width="\${area.width * k}" height="\${area.height * k}" rx="2" fill="\${area.whether_tend ? "#d2d2d2" : "#e6e6e6"}" />\`;
+    }
+    for (const box of c.layout.boxes) {
+      base += \`<rect x="\${box.x * k}" y="\${box.y * k}" width="\${box.width * k}" height="\${box.height * k}" fill="#fff" stroke="#333" stroke-width="0.6" />\`;
+    }
+    inst.minimap_base_html = base;
+    inst.minimap_base_key = base_key;
+    const fx = focus_box ? focus_box.x * k : 0;
+    const fy = focus_box ? focus_box.y * k : 0;
+    const fw = focus_box ? focus_box.width * k : 0;
+    const fh = focus_box ? focus_box.height * k : 0;
+    inst.minimap.innerHTML = \`<g class="minimap-base">\${base}</g><rect class="minimap-focus" x="\${fx}" y="\${fy}" width="\${fw}" height="\${fh}" fill="#111" /><rect class="minimap-view" x="\${x}" y="\${y}" width="\${vw}" height="\${vh}" />\`;
+    return;
+  }
+  const focus_el = inst.minimap.querySelector?.(".minimap-focus");
+  if (focus_el?.setAttribute) {
+    focus_el.setAttribute("x", String(focus_box ? focus_box.x * k : 0));
+    focus_el.setAttribute("y", String(focus_box ? focus_box.y * k : 0));
+    focus_el.setAttribute("width", String(focus_box ? focus_box.width * k : 0));
+    focus_el.setAttribute("height", String(focus_box ? focus_box.height * k : 0));
+  }
+  const view_el = inst.minimap.querySelector?.(".minimap-view");
+  if (view_el?.setAttribute) {
+    view_el.setAttribute("x", String(x));
+    view_el.setAttribute("y", String(y));
+    view_el.setAttribute("width", String(vw));
+    view_el.setAttribute("height", String(vh));
+  }
 }
 function jump_from_minimap(inst, event) {
   const { w, h } = world_size(inst);
@@ -1644,9 +1821,9 @@ function place_card_beside(inst, anchor) {
 }
 function pin_words_when_the_pointer_rests_on_an_input_or_output_node(target, whether_temporary_run) {
   if (target === "input" && !whether_temporary_run) {
-    return "Click the node to pin this and change it.";
+    return "Click the node to open this card and change it.";
   }
-  return "Click the node to pin this.";
+  return "Click the node to open this card.";
 }
 function open_hover(inst, target, anchor) {
   const c = inst.contents;
@@ -1664,59 +1841,145 @@ function open_hover(inst, target, anchor) {
     if (!box) {
       return;
     }
-    inst.hover_card.innerHTML = \`\${card_of_box_html(box, c)}<p class="card-hint">Click the box to pin this card.</p>\`;
+    inst.hover_card.innerHTML = \`\${card_of_box_html(box, c)}<p class="card-hint">Click the box to open this card.</p>\`;
   }
   inst.hover_card.hidden = false;
   place_card_beside(inst, anchor);
   inst.hover_target = target;
 }
-function repaint_pinned_card(inst) {
+function remember_the_calls_shown_for_the_poll(inst) {
+  const pinned_box = inst.pinned?.kind === "box" ? inst.pinned.box_id : null;
+  const following_box = inst.following_card_target?.kind === "box" ? inst.following_card_target.box_id : null;
+  set_the_call_whose_card_is_shown_on_whiteboard_session(pinned_box);
+  set_the_call_whose_following_card_is_shown_on_whiteboard_session(following_box);
+  inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned_box ?? following_box);
+}
+function repaint_cards(inst, options = {}) {
   const c = inst.contents;
-  if (!c || !inst.pinned) {
+  if (!c) {
+    inst.pinned_card.hidden = true;
+    inst.following_card.hidden = true;
+    inst.pinned_card.innerHTML = "";
+    inst.following_card.innerHTML = "";
+    set_class_flag(inst.viewport, "has-pinned-card", false);
+    return;
+  }
+  let card_target_cleared = false;
+  let pinned_cleared = false;
+  const pinned_html = pinned_card_html(inst, c);
+  const pinned_before_scroll = Number(inst.pinned_card.scrollTop ?? 0);
+  if (!pinned_html) {
+    if (inst.pinned) {
+      card_target_cleared = true;
+      pinned_cleared = true;
+    }
+    inst.pinned = null;
+    inst.pinned_minimized = false;
     inst.pinned_card.hidden = true;
     inst.pinned_card.innerHTML = "";
-    return;
-  }
-  const html = pinned_card_html(inst, c);
-  if (!html) {
-    inst.pinned = null;
-    remember_the_pinned_call_for_the_poll(inst);
-    inst.pinned_card.hidden = true;
-    return;
-  }
-  patch_whiteboard_region_in_place_from_html(inst.pinned_card, html);
-  inst.pinned_card.hidden = false;
-  if (inst.pinned.kind === "input") {
-    check_input_edit(inst);
-  }
-}
-function remember_the_pinned_call_for_the_poll(inst) {
-  set_the_call_whose_card_is_shown_on_whiteboard_session(
-    inst.pinned?.kind === "box" ? inst.pinned.box_id : null
-  );
-}
-function pin(inst, pinned) {
-  inst.pinned = pinned;
-  remember_the_pinned_call_for_the_poll(inst);
-  inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned?.kind === "box" ? pinned.box_id : null);
-  inst.compare_card.hidden = true;
-  hide_hover_now(inst);
-  inst.pinned_card.innerHTML = "";
-  repaint_pinned_card(inst);
-  inst.pinned_card.scrollTop = 0;
-  if (inst.contents) {
-    inst.world.querySelectorAll(".map-box.is-selected").forEach((el) => el.classList.remove("is-selected"));
-    if (pinned?.kind === "box") {
-      inst.world.querySelector(\`[data-box-id="\${css_escape(pinned.box_id)}"]\`)?.classList.add("is-selected");
-      bring_into_view(inst, pinned.box_id);
+  } else {
+    patch_whiteboard_region_in_place_from_html(inst.pinned_card, pinned_html);
+    inst.pinned_card.hidden = false;
+    inst.pinned_card.className = \`pinned-card\${inst.pinned_minimized ? " is-minimized" : ""}\`;
+    inst.pinned_card.scrollTop = options.resetPinned ? 0 : pinned_before_scroll;
+    if (inst.pinned?.kind === "input") {
+      check_input_edit(inst, inst.pinned_card);
     }
   }
-  if (pinned?.kind === "input") {
-    check_input_edit(inst);
+  const following_html = following_card_html(inst, c);
+  const following_before_scroll = Number(inst.following_card.scrollTop ?? 0);
+  if (!following_html) {
+    if (inst.following_card_target) {
+      card_target_cleared = true;
+    }
+    inst.following_card_target = null;
+    inst.following_minimized = false;
+    inst.following_card.hidden = true;
+    inst.following_card.innerHTML = "";
+  } else {
+    patch_whiteboard_region_in_place_from_html(inst.following_card, following_html);
+    inst.following_card.hidden = false;
+    inst.following_card.className = \`following-card\${inst.following_minimized ? " is-minimized" : ""}\`;
+    inst.following_card.scrollTop = options.resetFollowing ? 0 : following_before_scroll;
+    if (inst.following_card_target?.kind === "input") {
+      check_input_edit(inst, inst.following_card);
+    }
+  }
+  set_class_flag(inst.viewport, "has-pinned-card", !inst.pinned_card.hidden);
+  if (card_target_cleared) {
+    remember_the_calls_shown_for_the_poll(inst);
+    if (pinned_cleared) {
+      update_selected_box_on_world(inst);
+    }
   }
 }
-function css_escape(text) {
-  return text.replace(/["\\\\]/g, "\\\\\$&");
+function update_selected_box_on_world(inst) {
+  if (!inst.contents) {
+    return;
+  }
+  const pinned_box = inst.pinned?.kind === "box" ? inst.pinned.box_id : null;
+  for (const box of inst.contents.layout.boxes) {
+    const element = inst.world.querySelector(\`[data-box-id="\${css_escape(box.box_id)}"]\`);
+    if (!element) {
+      continue;
+    }
+    const had_overflowing = element.classList?.contains?.("is-overflowing") === true || String(element.className ?? "").split(/\\s+/).includes("is-overflowing");
+    const classes = box_classes_for(
+      box,
+      inst.contents,
+      box_state(box, inst.contents),
+      box.box_id === focus_box_id(inst.contents),
+      pinned_box
+    );
+    if (had_overflowing) {
+      classes.push("is-overflowing");
+    }
+    element.className = classes.join(" ");
+  }
+}
+function open_following_for(inst, target) {
+  const previous = inst.following_card_target;
+  const same = previous !== null && (target.kind === "box" ? previous.kind === "box" && previous.box_id === target.box_id : previous.kind === target.kind);
+  inst.following_card_target = target;
+  if (!same) {
+    inst.following_minimized = false;
+  }
+  inst.compare_card.hidden = true;
+  hide_hover_now(inst);
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetFollowing: !same });
+  if (target.kind === "box") {
+    bring_into_view(inst, target.box_id);
+  }
+}
+function pin_the_following_card(inst) {
+  if (!inst.following_card_target) {
+    return;
+  }
+  const pinned_target = inst.following_card_target;
+  inst.pinned = pinned_target;
+  inst.following_card_target = null;
+  inst.following_minimized = false;
+  inst.pinned_minimized = false;
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetPinned: true, resetFollowing: true });
+  update_selected_box_on_world(inst);
+  if (pinned_target.kind === "box") {
+    bring_into_view(inst, pinned_target.box_id);
+  }
+}
+function close_pinned_card(inst) {
+  inst.pinned = null;
+  inst.pinned_minimized = false;
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetPinned: true });
+  update_selected_box_on_world(inst);
+}
+function close_following_card(inst) {
+  inst.following_card_target = null;
+  inst.following_minimized = false;
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetFollowing: true });
 }
 function open_compare_card(inst, box_id) {
   const html = inst.callbacks.compare_card_html_for_box?.(box_id);
@@ -1725,23 +1988,27 @@ function open_compare_card(inst, box_id) {
   }
   hide_hover_now(inst);
   inst.pinned = null;
-  remember_the_pinned_call_for_the_poll(inst);
+  inst.following_card_target = null;
+  remember_the_calls_shown_for_the_poll(inst);
   inst.pinned_card.hidden = true;
+  inst.following_card.hidden = true;
+  set_class_flag(inst.viewport, "has-pinned-card", false);
   inst.compare_card.innerHTML = \`<p class="card-top"><span class="pinned-tag">every attempt</span><button class="small-button" type="button" data-map-act="close-card">\\xD7 close (Esc)</button></p>\${html}\`;
   inst.compare_card.hidden = false;
   inst.compare_card.scrollTop = 0;
+  set_class_flag(inst.viewport, "has-pinned-card", false);
   bring_into_view(inst, box_id);
 }
-function check_input_edit(inst) {
+function check_input_edit(inst, card) {
   const c = inst.contents;
-  const box = inst.pinned_card.querySelector(".io-edit");
+  const box = card.querySelector(".io-edit");
   if (!c || !box) {
     return;
   }
   const recorded = c.layout.input_and_output?.input_whole_text ?? "";
-  const run_button = inst.pinned_card.querySelector('[data-map-act="run-input"]');
-  const undo_button = inst.pinned_card.querySelector('[data-map-act="undo-input"]');
-  const message = inst.pinned_card.querySelector(".io-message");
+  const run_button = card.querySelector('[data-map-act="run-input"]');
+  const undo_button = card.querySelector('[data-map-act="undo-input"]');
+  const message = card.querySelector(".io-message");
   const changed = box.value !== recorded;
   undo_button.disabled = !changed;
   message.className = "io-message";
@@ -1760,9 +2027,9 @@ function check_input_edit(inst) {
     message.textContent = \`Not valid JSON yet, so it cannot run: \${error.message}\`;
   }
 }
-function run_edited_input(inst) {
-  const box = inst.pinned_card.querySelector(".io-edit");
-  const run_button = inst.pinned_card.querySelector('[data-map-act="run-input"]');
+function run_edited_input(inst, card) {
+  const box = card.querySelector(".io-edit");
+  const run_button = card.querySelector('[data-map-act="run-input"]');
   if (!box || !run_button || run_button.disabled) {
     return;
   }
@@ -1781,6 +2048,7 @@ var SKELETON = \`<div class="map-viewport" data-map-viewport>
   <svg class="minimap" aria-label="The whole run, small. Click or drag to jump."></svg>
   <aside class="hover-card" hidden></aside>
   <aside class="pinned-card" hidden></aside>
+  <aside class="following-card" hidden></aside>
   <aside class="compare-card" hidden></aside>
 </div>\`;
 function create_instance(name, host) {
@@ -1795,6 +2063,7 @@ function create_instance(name, host) {
     follow_button: host.querySelector(".follow-button"),
     hover_card: host.querySelector(".hover-card"),
     pinned_card: host.querySelector(".pinned-card"),
+    following_card: host.querySelector(".following-card"),
     compare_card: host.querySelector(".compare-card"),
     zoom_readout: host.querySelector("[data-zoom-readout]"),
     zoom_level: host.querySelector("[data-zoom-level]"),
@@ -1806,6 +2075,13 @@ function create_instance(name, host) {
     contents: null,
     callbacks: {},
     pinned: null,
+    following_card_target: null,
+    pinned_minimized: false,
+    following_minimized: false,
+    pinned_scroll_top: 0,
+    following_scroll_top: 0,
+    minimap_base_html: "",
+    minimap_base_key: "",
     hover_timer: null,
     hover_close_timer: null,
     hover_target: null,
@@ -1818,12 +2094,12 @@ function create_instance(name, host) {
   return inst;
 }
 function wire_instance(inst) {
-  const { viewport, world, hover_card, pinned_card, minimap } = inst;
+  const { viewport, world, hover_card, pinned_card, following_card, minimap } = inst;
   const window_like = globalThis.window ?? globalThis;
   viewport.addEventListener(
     "wheel",
     (event) => {
-      if (event.target.closest(".pinned-card, .hover-card, .compare-card") && !event.ctrlKey) {
+      if (event.target.closest(".pinned-card, .following-card, .hover-card, .compare-card") && !event.ctrlKey) {
         return;
       }
       event.preventDefault();
@@ -1860,7 +2136,7 @@ function wire_instance(inst) {
     zoom_at(inst, scale_at_gesture_start * event.scale, event.clientX - rect.left, event.clientY - rect.top);
   });
   viewport.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || event.target.closest(".map-box, .io-node, .map-tools, .minimap, .pinned-card, .hover-card, .compare-card, .follow-button")) {
+    if (event.button !== 0 || event.target.closest(".map-box, .io-node, .map-tools, .minimap, .pinned-card, .following-card, .hover-card, .compare-card, .follow-button")) {
       return;
     }
     inst.drag = { x: event.clientX, y: event.clientY, shift_x: inst.shift_x, shift_y: inst.shift_y };
@@ -1908,7 +2184,8 @@ function wire_instance(inst) {
     }
     const target = anchor.dataset.boxId ?? anchor.dataset.ioNode;
     const pinned_target = inst.pinned?.kind === "box" ? inst.pinned.box_id : inst.pinned?.kind;
-    if (!target || target === inst.hover_target || target === pinned_target) {
+    const following_target = inst.following_card_target?.kind === "box" ? inst.following_card_target.box_id : inst.following_card_target?.kind;
+    if (!target || target === inst.hover_target || target === pinned_target || target === following_target) {
       return;
     }
     if (inst.hover_timer) {
@@ -1940,7 +2217,7 @@ function wire_instance(inst) {
       if (inst.callbacks.compare_card_html_for_box) {
         open_compare_card(inst, box_id);
       } else {
-        pin(inst, { kind: "box", box_id });
+        open_following_for(inst, { kind: "box", box_id });
       }
       return;
     }
@@ -1948,7 +2225,7 @@ function wire_instance(inst) {
     if (node && inst.callbacks.compare_card_html_for_box) {
       open_compare_card(inst, node.dataset.ioNode === "input" ? "io:input" : "io:output");
     } else if (node) {
-      pin(inst, { kind: node.dataset.ioNode === "input" ? "input" : "output" });
+      open_following_for(inst, { kind: node.dataset.ioNode === "input" ? "input" : "output" });
     }
   });
   world.addEventListener("dblclick", (event) => {
@@ -1973,33 +2250,53 @@ function wire_instance(inst) {
       glide_zoom(inst, 1 / 1.3);
     } else if (act === "follow") {
       start_following(inst);
+    } else if (act === "pin-card") {
+      pin_the_following_card(inst);
+    } else if (act === "minimize-card") {
+      const kind = button.dataset.cardKind;
+      if (kind === "following") {
+        inst.following_minimized = !inst.following_minimized;
+      } else {
+        inst.pinned_minimized = !inst.pinned_minimized;
+      }
+      repaint_cards(inst);
     } else if (act === "close-card") {
-      pin(inst, null);
-      inst.compare_card.hidden = true;
+      const kind = button.dataset.cardKind;
+      if (kind === "following") {
+        close_following_card(inst);
+      } else if (button.closest(".compare-card")) {
+        inst.compare_card.hidden = true;
+      } else {
+        close_pinned_card(inst);
+      }
     } else if (act === "go-to-step") {
       inst.callbacks.go_to_step?.(Number(button.dataset.step));
     } else if (act === "undo-input") {
-      const box = pinned_card.querySelector(".io-edit");
+      const input_card = button.closest(".following-card") ? following_card : pinned_card;
+      const box = input_card.querySelector(".io-edit");
       box.value = inst.contents?.layout.input_and_output?.input_whole_text ?? "";
-      check_input_edit(inst);
+      check_input_edit(inst, input_card);
       box.focus();
     } else if (act === "run-input") {
-      run_edited_input(inst);
+      const input_card = button.closest(".following-card") ? following_card : pinned_card;
+      run_edited_input(inst, input_card);
     }
   });
-  pinned_card.addEventListener("input", () => check_input_edit(inst));
-  pinned_card.addEventListener("keydown", (event) => {
-    if (!event.target.closest(".io-edit")) {
-      return;
-    }
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      event.preventDefault();
-      run_edited_input(inst);
-    } else if (event.key === "Escape") {
-      event.stopPropagation();
-      event.target.blur();
-    }
-  });
+  for (const card of [pinned_card, following_card]) {
+    card.addEventListener("input", () => check_input_edit(inst, card));
+    card.addEventListener("keydown", (event) => {
+      if (!event.target.closest(".io-edit")) {
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        run_edited_input(inst, card);
+      } else if (event.key === "Escape") {
+        event.stopPropagation();
+        event.target.blur();
+      }
+    });
+  }
   window_like.addEventListener?.("resize", () => apply_view(inst));
 }
 function opening_view_of_a_finished_run(layout, options = {}) {
@@ -2051,8 +2348,14 @@ function start_following(inst) {
   if (inst.contents && !inst.contents.whether_live) {
     const view = follow_view_of_a_finished_run(inst.contents.layout);
     if (view.box_id) {
-      inst.last_follow_box_id = view.box_id;
-      bring_into_view(inst, view.box_id, view.scale);
+      inst.callbacks.go_to_step?.(0);
+      inst.following = true;
+      inst.follow_button.hidden = true;
+      inst.last_follow_box_id = null;
+      const latest_view = inst.contents ? follow_view_of_a_finished_run(inst.contents.layout) : view;
+      const box_id = latest_view.box_id ?? view.box_id;
+      inst.last_follow_box_id = box_id;
+      bring_into_view(inst, box_id, latest_view.scale);
       return;
     }
   }
@@ -2075,6 +2378,141 @@ function follow_now(inst) {
   inst.last_follow_box_id = target;
   bring_into_view(inst, target);
 }
+function call_box_of_current_step(c) {
+  const focus = focus_box_id(c);
+  if (focus) {
+    return focus;
+  }
+  return c.layout.steps[c.step_index]?.box_id ?? null;
+}
+function sync_following_card_to_step(inst, c) {
+  if (!inst.following_card_target) {
+    return false;
+  }
+  const box_id = call_box_of_current_step(c);
+  if (!box_id) {
+    return false;
+  }
+  if (inst.following_card_target.kind === "box" && inst.following_card_target.box_id === box_id) {
+    return false;
+  }
+  inst.following_card_target = { kind: "box", box_id };
+  remember_the_calls_shown_for_the_poll(inst);
+  return true;
+}
+function mark_box_overflow(article) {
+  const clip = article.querySelector?.(".moments-clip");
+  if (!clip) {
+    if (article.classList) {
+      article.classList.remove("is-overflowing");
+    }
+    return;
+  }
+  const scroll_height = Number(clip.scrollHeight ?? 0);
+  const client_height = Number(clip.clientHeight ?? 0);
+  const overflows = scroll_height > client_height + 1;
+  if (article.classList) {
+    if (overflows) {
+      article.classList.add("is-overflowing");
+    } else {
+      article.classList.remove("is-overflowing");
+    }
+  }
+}
+function mark_boxes_whose_moments_overflow(inst) {
+  if (typeof inst.world.querySelectorAll !== "function") {
+    return;
+  }
+  for (const article of inst.world.querySelectorAll(".map-box")) {
+    mark_box_overflow(article);
+  }
+}
+function arrow_classes_for(edge, to_state, to_box, c, focus) {
+  const classes = ["arrow"];
+  if (edge.whether_crossing) {
+    classes.push("is-crossing");
+  }
+  if (to_state === "not-yet") {
+    classes.push("is-not-yet");
+  }
+  const lit = c.whether_live ? Boolean(to_box && to_box.live_state !== null) : edge.to_box_id === focus;
+  if (lit) {
+    classes.push("is-lit");
+  }
+  return { classes: classes.join(" "), marker: edge.whether_crossing || lit ? "head_big" : "head" };
+}
+function update_walk_step_in_dom(inst, old_contents, new_contents) {
+  const c = new_contents;
+  const old_focus = focus_box_id(old_contents);
+  const new_focus = focus_box_id(c);
+  const pinned_box = inst.pinned?.kind === "box" ? inst.pinned.box_id : null;
+  const old_states = /* @__PURE__ */ new Map();
+  for (const box of old_contents.layout.boxes) {
+    old_states.set(box.box_id, box_state(box, old_contents));
+  }
+  const new_states = /* @__PURE__ */ new Map();
+  for (const box of c.layout.boxes) {
+    new_states.set(box.box_id, box_state(box, c));
+  }
+  for (const box of c.layout.boxes) {
+    const element = inst.world.querySelector(\`[data-box-id="\${css_escape(box.box_id)}"]\`);
+    if (!element) {
+      continue;
+    }
+    const old_state = old_states.get(box.box_id) ?? "done";
+    const new_state = new_states.get(box.box_id) ?? "done";
+    const old_focus_here = old_focus === box.box_id;
+    const new_focus_here = new_focus === box.box_id;
+    const moments_become_visible = box.moments.some(
+      (line) => line.shown_from_step_index !== null && line.shown_from_step_index > old_contents.step_index !== line.shown_from_step_index > c.step_index
+    );
+    const face_changed = old_state !== new_state || old_focus_here !== new_focus_here || moments_become_visible || old_contents.whether_at_rest !== c.whether_at_rest || old_contents.whether_live !== c.whether_live;
+    const had_overflowing = element.classList?.contains?.("is-overflowing") === true || String(element.className ?? "").split(/\\s+/).includes("is-overflowing");
+    const classes = box_classes_for(box, c, new_state, new_focus_here, pinned_box);
+    if (had_overflowing && !face_changed) {
+      classes.push("is-overflowing");
+    }
+    element.className = classes.join(" ");
+    if (face_changed) {
+      const face = element.querySelector(".box-face");
+      if (face) {
+        face.innerHTML = box_face_html(box, c, new_state, new_focus_here);
+      }
+      mark_box_overflow(element);
+    }
+  }
+  for (const edge of c.layout.edges) {
+    const element = inst.world.querySelector(\`[data-key="edge-\${css_escape(edge.to_box_id)}"]\`);
+    if (!element) {
+      continue;
+    }
+    const to_state = new_states.get(edge.to_box_id);
+    const to_box = c.layout.boxes.find((box) => box.box_id === edge.to_box_id);
+    const arrow = arrow_classes_for(edge, to_state, to_box, c, new_focus);
+    element.setAttribute("class", arrow.classes);
+    element.setAttribute("marker-end", \`url(#\${inst.name}-\${arrow.marker})\`);
+  }
+  const old_output_done = output_done_at(old_contents);
+  const new_output_done = output_done_at(c);
+  if (old_output_done !== new_output_done) {
+    const output_edge = inst.world.querySelector('[data-key="edge-output"]');
+    if (output_edge) {
+      output_edge.setAttribute("class", \`arrow is-io\${new_output_done ? "" : " is-not-yet"}\`);
+      output_edge.setAttribute("marker-end", \`url(#\${inst.name}-head_big)\`);
+    }
+    const output_node = inst.world.querySelector('[data-key="io-output"]');
+    if (output_node) {
+      const differs = c.compare_io?.output.whether_differs ? " io-differs" : "";
+      output_node.className = \`io-node is-output\${new_output_done ? "" : " is-not-yet"}\${differs}\`;
+      const peek = output_node.querySelector(".io-node-peek");
+      if (peek) {
+        const io = c.layout.input_and_output;
+        const words = new_output_done ? io?.output_peek_text ?? "" : c.whether_live ? "nothing yet: call 1 has not come out" : "not yet, at this step";
+        peek.textContent = text_with_its_marks_drawn(words, io?.program ?? "");
+      }
+    }
+  }
+}
 function paint_map_into_host(name, host, contents, callbacks) {
   if (!host) {
     return;
@@ -2094,29 +2532,52 @@ function paint_map_into_host(name, host, contents, callbacks) {
     inst.contents = null;
     inst.world.innerHTML = "";
     inst.pinned = null;
-    remember_the_pinned_call_for_the_poll(inst);
-    inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
+    inst.following_card_target = null;
+    remember_the_calls_shown_for_the_poll(inst);
     inst.pinned_card.hidden = true;
+    inst.following_card.hidden = true;
     inst.compare_card.hidden = true;
+    set_class_flag(inst.viewport, "has-pinned-card", false);
     hide_hover_now(inst);
     draw_minimap(inst);
     return;
   }
-  const is_new = inst.contents?.identity !== contents.identity;
-  const was_live = inst.contents?.whether_live ?? false;
-  inst.contents = contents;
+  const previous = inst.contents;
+  const is_new = !previous || previous.identity !== contents.identity;
+  const was_live = previous?.whether_live ?? false;
+  const same_layout_object = previous !== null && previous.layout === contents.layout && previous.identity === contents.identity && previous.whether_live === contents.whether_live && previous.compare_boxes === contents.compare_boxes && previous.compare_io === contents.compare_io && previous.whether_temporary_run === contents.whether_temporary_run && previous.attempt_number === contents.attempt_number && previous.next_attempt_number === contents.next_attempt_number && previous.thing_name === contents.thing_name;
+  const step_only = !is_new && previous !== null && same_layout_object && (previous.step_index !== contents.step_index || previous.whether_at_rest !== contents.whether_at_rest);
   if (is_new) {
     inst.pinned = null;
-    remember_the_pinned_call_for_the_poll(inst);
-    inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
+    inst.following_card_target = null;
+    inst.pinned_minimized = false;
+    inst.following_minimized = false;
+    remember_the_calls_shown_for_the_poll(inst);
     inst.pinned_card.hidden = true;
+    inst.following_card.hidden = true;
     inst.compare_card.hidden = true;
+    set_class_flag(inst.viewport, "has-pinned-card", false);
     hide_hover_now(inst);
     inst.world.innerHTML = "";
     inst.following = true;
     inst.follow_button.hidden = true;
     inst.last_follow_box_id = null;
   }
+  if (step_only && previous) {
+    inst.contents = contents;
+    const following_target_changed2 = sync_following_card_to_step(inst, contents);
+    update_walk_step_in_dom(inst, previous, contents);
+    repaint_cards(inst, { resetFollowing: following_target_changed2 });
+    if (!contents.whether_live && !contents.whether_at_rest && inst.last_walk_step_index !== contents.step_index) {
+      inst.following = true;
+      inst.follow_button.hidden = true;
+    }
+    inst.last_walk_step_index = contents.step_index;
+    draw_minimap(inst);
+    follow_now(inst);
+    return;
+  }
+  inst.contents = contents;
   inst.world.className = \`map-world\${contents.whether_live ? " is-live" : ""}\`;
   const inserted = patch_whiteboard_region_in_place_from_html(inst.world, world_html(inst, contents));
   if (contents.whether_live && !is_new) {
@@ -2130,7 +2591,10 @@ function paint_map_into_host(name, host, contents, callbacks) {
       }
     }
   }
-  repaint_pinned_card(inst);
+  mark_boxes_whose_moments_overflow(inst);
+  const step_changed = previous !== null && (previous.step_index !== contents.step_index || previous.whether_at_rest !== contents.whether_at_rest);
+  const following_target_changed = step_changed ? sync_following_card_to_step(inst, contents) : false;
+  repaint_cards(inst, { resetFollowing: following_target_changed });
   if (is_new) {
     if (contents.whether_live) {
       inst.scale = 1;
@@ -2181,12 +2645,14 @@ function map_keyboard_escape() {
   if (!inst) {
     return false;
   }
-  const open = !inst.hover_card.hidden || !inst.pinned_card.hidden || !inst.compare_card.hidden;
+  const open = !inst.hover_card.hidden || !inst.following_card.hidden || !inst.pinned_card.hidden || !inst.compare_card.hidden;
   hide_hover_now(inst);
-  if (inst.pinned || !inst.compare_card.hidden) {
-    pin(inst, null);
-    inst.compare_card.hidden = true;
+  if (inst.following_card_target) {
+    close_following_card(inst);
+  } else if (inst.pinned) {
+    close_pinned_card(inst);
   }
+  inst.compare_card.hidden = true;
   return open;
 }
 function map_show_whole_run_for(name) {
@@ -2625,16 +3091,29 @@ function paint_run_page(doc) {
     }
   });
 }
-function repaint_whiteboard_from_last_tick(doc) {
-  show_or_hide_whiteboard_screen_regions(doc);
+var last_painted_reachability_words = null;
+function reachability_words_now() {
+  return [
+    last_close_did_not_finish_words || last_reachability,
+    last_temporary_memory_is_full_words,
+    last_missing_lines_words
+  ].filter((words) => words).join(" ");
+}
+function paint_reachability_words_if_changed(doc) {
+  const words = reachability_words_now();
+  if (words === last_painted_reachability_words) {
+    return;
+  }
   const reach = doc.getElementById("whiteboard-reachability");
   if (reach) {
-    reach.textContent = [
-      last_close_did_not_finish_words || last_reachability,
-      last_temporary_memory_is_full_words,
-      last_missing_lines_words
-    ].filter((words) => words).join(" ");
+    reach.textContent = words;
   }
+  last_painted_reachability_words = words;
+}
+function repaint_whiteboard_from_last_tick(doc) {
+  show_or_hide_whiteboard_screen_regions(doc);
+  last_painted_reachability_words = null;
+  paint_reachability_words_if_changed(doc);
   render_top_bar_from_tick_payload(doc, null);
   const s = get_whiteboard_client_session();
   if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
@@ -2643,7 +3122,178 @@ function repaint_whiteboard_from_last_tick(doc) {
   paint_run_page(doc);
   render_compare_flip_from_tick_payload(doc, null);
 }
+function repaint_walk_step_from_last_tick(doc) {
+  paint_run_page(doc);
+}
+var last_repaint_signature_by_document = /* @__PURE__ */ new WeakMap();
+function stable_value_signature(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? String(value);
+  }
+  if (Array.isArray(value)) {
+    return \`[\${value.map(stable_value_signature).join(",")}]\`;
+  }
+  const record = value;
+  return \`{\${Object.keys(record).sort().map((key) => \`\${JSON.stringify(key)}:\${stable_value_signature(record[key])}\`).join(",")}}\`;
+}
+function hash_text_into(hash, text) {
+  const value = String(text ?? "");
+  let next = hash | 0;
+  for (let index = 0; index < value.length; index += 1) {
+    next = Math.imul(next, 31) + value.charCodeAt(index) | 0;
+  }
+  return next;
+}
+function map_content_digest(map) {
+  if (!map) {
+    return "";
+  }
+  let hash = 0;
+  const add = (value) => {
+    hash = hash_text_into(hash, value);
+    hash = hash_text_into(hash, "\\0");
+  };
+  add(map.recording_key);
+  add(map.whether_run_is_live);
+  add(map.whether_temporary_run === true);
+  add(map.layout.world_width);
+  add(map.layout.world_height);
+  const io = map.layout.input_and_output;
+  if (io) {
+    add(io.node_left);
+    add(io.input_top);
+    add(io.output_top);
+    add(io.input_arrow_d);
+    add(io.output_arrow_d);
+    add(io.input_peek_text);
+    add(io.output_peek_text);
+    add(io.input_whole_text);
+    add(io.output_whole_text);
+    add(io.program);
+    add(io.first_call_ended_step_index);
+    add(io.output_comes_at_words);
+  }
+  for (const area of map.layout.areas) {
+    add(area.first_box_id);
+    add(area.part_name);
+    add(area.kind_words);
+    add(area.whether_tend);
+    add(area.left);
+    add(area.top);
+    add(area.width);
+    add(area.height);
+  }
+  for (const edge of map.layout.edges) {
+    add(edge.from_box_id);
+    add(edge.to_box_id);
+    add(edge.path_d);
+    add(edge.whether_crossing);
+    add(edge.crossing_words);
+  }
+  for (const box of map.layout.boxes) {
+    add(box.box_id);
+    add(box.call_number);
+    add(box.number_label);
+    add(box.class_name);
+    add(box.function_name);
+    add(box.part);
+    add(box.program);
+    add(box.x);
+    add(box.y);
+    add(box.width);
+    add(box.height);
+    add(box.whether_crossing);
+    add(box.whether_pile);
+    add(box.whether_threw);
+    add(box.whether_refused);
+    add(box.pile_words);
+    add(box.live_state);
+    add(box.went_in_step_index);
+    add(box.ended_step_index);
+    add(box.card_full_name);
+    add(box.card_where_words);
+    for (const moment of box.moments) {
+      add(moment.label);
+      add(moment.text);
+      add(moment.whether_refused);
+      add(moment.shown_from_step_index);
+    }
+    if (box.ending) {
+      add(box.ending.kind);
+      add("text" in box.ending ? box.ending.text : "");
+    }
+    for (const block of box.card_blocks) {
+      add(block.heading);
+      add(block.text);
+      add(block.whether_error);
+      add(block.shown_from_step_index);
+      for (const line of block.line_steps ?? []) {
+        add(line.text);
+        add(line.shown_from_step_index);
+      }
+    }
+    if (box.card_code) {
+      add(box.card_code.build);
+      add(box.card_code.file);
+      add(box.card_code.words);
+      for (const line of box.card_code.lines ?? []) {
+        add(line.line_number);
+        add(line.text);
+      }
+      for (const band of box.card_code.bands ?? []) {
+        add(band.line_number);
+        add(band.words);
+      }
+    }
+  }
+  for (const step of map.layout.steps) {
+    add(step.call_id);
+    add(step.call_number);
+    add(step.kind);
+    add(step.box_id);
+    add(step.words);
+  }
+  return String(hash >>> 0);
+}
+function new_lines_count_in_tick(tick) {
+  let count = 0;
+  for (const batch of Object.values(tick.per_tab_new_watch_lines ?? {})) {
+    count += batch.new_dev_log_lines?.length ?? 0;
+  }
+  return count;
+}
+function repaint_signature_for_tick(tick) {
+  const s = get_whiteboard_client_session();
+  const map = tick.run_map_layout_slice;
+  return JSON.stringify({
+    screen: s.which_screen_is_visible,
+    current: s.current_tab_key,
+    reachability: tick.reachability?.reachability_message_for_page ?? "",
+    memory_full: tick.whether_temporary_memory_is_full === true,
+    missing: Number(tick.how_many_lines_of_the_run_were_not_saved ?? 0),
+    bar: tick.bar_screen_slice ?? null,
+    home: tick.home_screen_slice ?? null,
+    strip: tick.run_strip_screen_slice ?? null,
+    map: map ? {
+      recording_key: map.recording_key,
+      whether_live: map.whether_run_is_live,
+      whether_temporary: map.whether_temporary_run === true,
+      digest: map_content_digest(map)
+    } : null,
+    compare: tick.compare_flip_screen_slice ?? null,
+    code: tick.code_of_the_card_shown ?? null,
+    following_code: tick.code_of_the_following_card_shown ?? null,
+    profile: tick.profile_flags_slice ? stable_value_signature(tick.profile_flags_slice) : null,
+    new_keys: tick.new_ephemeral_watch_keys_to_open_tabs_for ?? [],
+    new_key_words: tick.scratch_trigger_words_for_new_temporary_runs ?? null,
+    new_lines: new_lines_count_in_tick(tick),
+    values: tick.value_pieces_for_page ?? [],
+    pinned_id: s.call_id_whose_card_is_shown,
+    following_id: s.call_id_whose_following_card_is_shown
+  });
+}
 function apply_poll_tick_json_to_screen(doc, tick) {
+  const had_close_fail_words_before_the_poll = last_close_did_not_finish_words !== "";
   last_close_did_not_finish_words = "";
   last_reachability = tick.reachability?.reachability_message_for_page ?? "";
   last_temporary_memory_is_full_words = tick.whether_temporary_memory_is_full === true ? "Temporary memory is full, so new lines are refused." : "";
@@ -2652,17 +3302,67 @@ function apply_poll_tick_json_to_screen(doc, tick) {
   );
   last_missing_lines_words = Number.isFinite(how_many_lines_were_not_saved) && how_many_lines_were_not_saved > 0 ? \`\${how_many_lines_were_not_saved} lines of this run were not saved\` : "";
   let newest_added_scratch_key;
+  const learned_trigger_words = tick.scratch_trigger_words_for_new_temporary_runs ?? {};
   for (const key of tick.new_ephemeral_watch_keys_to_open_tabs_for ?? []) {
     if (add_striped_tab_for_new_temporary_run_without_switching_screen(key)) {
       newest_added_scratch_key = key;
+    }
+    if (typeof learned_trigger_words[key] === "string" && learned_trigger_words[key] !== "") {
+      get_whiteboard_client_session().scratch_trigger_words_learned_from_discovery[key] = learned_trigger_words[key];
     }
   }
   if (newest_added_scratch_key) {
     remember_tab_to_bring_into_the_opened_group(newest_added_scratch_key);
   }
+  let profile_changed = false;
   if (tick.profile_flags_slice) {
-    render_simulation_controls_from_profile_flags(doc, tick.profile_flags_slice);
+    const current_flags = get_whiteboard_client_session().profile_flags;
+    if (!current_flags || stable_value_signature(current_flags) !== stable_value_signature(tick.profile_flags_slice)) {
+      set_profile_flags_on_whiteboard_session(tick.profile_flags_slice);
+      render_simulation_controls_from_profile_flags(doc, tick.profile_flags_slice);
+      profile_changed = true;
+    }
   }
+  const session_before = get_whiteboard_client_session();
+  const pending_unanswered_asks = session_before.value_numbers_the_page_does_not_hold.some(
+    (mark) => !session_before.value_numbers_the_page_asked_and_the_answer_held_no_whole_text.some(
+      (asked) => asked.program === mark.program && asked.value_number === mark.value_number
+    )
+  );
+  const repaint_needed = profile_changed || pending_unanswered_asks || Boolean(newest_added_scratch_key);
+  const signature = repaint_signature_for_tick(tick);
+  const previous_signature = last_repaint_signature_by_document.get(doc);
+  const unchanged = previous_signature === signature && !repaint_needed;
+  if (unchanged) {
+    if (had_close_fail_words_before_the_poll) {
+      const reach = doc.getElementById("whiteboard-reachability");
+      const words = reachability_words_now();
+      if (reach) {
+        reach.textContent = words;
+      }
+      last_painted_reachability_words = words;
+    } else {
+      paint_reachability_words_if_changed(doc);
+    }
+    for (const [watch_key, batch] of Object.entries(tick.per_tab_new_watch_lines ?? {})) {
+      const identities = (batch.new_dev_log_lines ?? []).map((row) => ({
+        program: String(row.program ?? ""),
+        number: Number(row.number ?? 0)
+      }));
+      if (batch.highest_display_line_number_in_batch != null) {
+        update_poll_cursor_after_draw(watch_key, batch.highest_display_line_number_in_batch, identities);
+      }
+    }
+    if (typeof tick.poll_generation_for_scratch_discovery === "number" && typeof tick.dev_log_service_start_id === "string") {
+      remember_scratch_discovery_numbers_of_the_applied_answer(
+        tick.poll_generation_for_scratch_discovery,
+        tick.dev_log_service_start_id
+      );
+    }
+    the_opened_group_has_finished_bringing_the_remembered_tab();
+    return;
+  }
+  last_repaint_signature_by_document.set(doc, signature);
   if (tick.bar_screen_slice) {
     render_top_bar_from_tick_payload(doc, tick.bar_screen_slice);
   }
@@ -2710,7 +3410,10 @@ function apply_poll_tick_json_to_screen(doc, tick) {
   }
   remember_stored_value_marks_the_page_does_not_hold(stored_value_marks_the_page_draws(tick));
   if (typeof tick.poll_generation_for_scratch_discovery === "number" && typeof tick.dev_log_service_start_id === "string") {
-    remember_scratch_discovery_numbers_of_the_applied_answer(tick.poll_generation_for_scratch_discovery, tick.dev_log_service_start_id);
+    remember_scratch_discovery_numbers_of_the_applied_answer(
+      tick.poll_generation_for_scratch_discovery,
+      tick.dev_log_service_start_id
+    );
   }
   the_opened_group_has_finished_bringing_the_remembered_tab();
 }
@@ -2777,12 +3480,12 @@ function walk_finished_run(doc, how) {
   }
   if (how === "to-end") {
     set_walk_step(map.layout.steps.length - 1);
-    repaint_whiteboard_from_last_tick(doc);
+    repaint_walk_step_from_last_tick(doc);
     map_show_whole_run_for("run");
     return;
   }
   advance_walk_step(how === "next" ? 1 : -1);
-  repaint_whiteboard_from_last_tick(doc);
+  repaint_walk_step_from_last_tick(doc);
 }
 function typing_in_a_box(event) {
   const target = event.target;
@@ -2799,6 +3502,9 @@ function register_walk_and_map_keyboard_from_boot(doc) {
     }
     const s = get_whiteboard_client_session();
     const key = event.key;
+    if (event.repeat && (key === "ArrowRight" || key === "ArrowLeft")) {
+      return;
+    }
     if (key === "Escape") {
       set_more_running_list_open(false);
       close_compare_choose_menu();

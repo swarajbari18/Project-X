@@ -12,6 +12,7 @@ import type { MinimalElement } from "./minimal_dom_for_whiteboard_tests";
 import { escape_html, patch_whiteboard_region_in_place_from_html } from "./patch_whiteboard_region_in_place_from_html";
 import {
   set_the_call_whose_card_is_shown_on_whiteboard_session,
+  set_the_call_whose_following_card_is_shown_on_whiteboard_session,
   stored_value_text_held_by_the_page,
   whether_the_page_asked_and_the_answer_held_no_whole_text,
 } from "./hold_open_tabs_and_poll_cursor_state";
@@ -79,6 +80,7 @@ type MapInstance = {
   follow_button: Dom;
   hover_card: Dom;
   pinned_card: Dom;
+  following_card: Dom;
   compare_card: Dom;
   zoom_readout: Dom;
   zoom_level: Dom;
@@ -90,6 +92,13 @@ type MapInstance = {
   contents: MapPaintContents | null;
   callbacks: MapCallbacks;
   pinned: { kind: "box"; box_id: string } | { kind: "input" } | { kind: "output" } | null;
+  following_card_target: { kind: "box"; box_id: string } | { kind: "input" } | { kind: "output" } | null;
+  pinned_minimized: boolean;
+  following_minimized: boolean;
+  pinned_scroll_top: number;
+  following_scroll_top: number;
+  minimap_base_html: string;
+  minimap_base_key: string;
   hover_timer: ReturnType<typeof setTimeout> | null;
   hover_close_timer: ReturnType<typeof setTimeout> | null;
   hover_target: string | null;
@@ -116,6 +125,18 @@ const cancel_frame = (handle: number): void => {
 };
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+function css_escape(text: string): string {
+  return text.replace(/["\\]/g, "\\$&");
+}
+function set_class_flag(element: Dom, name: string, whether_on: boolean): void {
+  if (element?.classList) {
+    if (whether_on) {
+      element.classList.add(name);
+    } else {
+      element.classList.remove(name);
+    }
+  }
+}
 const level_of = (scale: number) => (scale < 0.45 ? "far" : scale < 0.8 ? "middle" : "near");
 const LEVEL_WORDS: Record<string, string> = { far: "names only", middle: "names and tags", near: "names and data" };
 
@@ -246,7 +267,7 @@ function box_face_html(box: RunMapBox, c: MapPaintContents, state: BoxState, is_
     }
   }
   if (moments) {
-    html += `<dl class="moments">${moments}</dl>`;
+    html += `<div class="moments-clip"><dl class="moments">${moments}</dl><span class="box-more-hint" aria-hidden="true">… more</span></div>`;
   }
   return html;
 }
@@ -265,6 +286,42 @@ export function box_face_html_for_a_machine_check(
 }
 
 /* ======================= the world: areas, arrows, boxes, nodes ======================= */
+
+function box_classes_for(
+  box: RunMapBox,
+  c: MapPaintContents,
+  state: BoxState,
+  is_focus: boolean,
+  pinned_box_id: string | null,
+): string[] {
+  const classes = ["call-box", "map-box"];
+  if (box.whether_crossing) {
+    classes.push("is-crossing");
+  }
+  if (box.whether_pile) {
+    classes.push("is-stacked");
+  }
+  if (box.box_id === pinned_box_id) {
+    classes.push("is-selected");
+  }
+  if (c.whether_live) {
+    if (box.live_state === "working") {
+      classes.push("is-working");
+    } else if (box.live_state === "waiting") {
+      classes.push("is-waiting-live");
+    }
+  } else if (state === "not-yet") {
+    classes.push("is-not-yet");
+  } else if (is_focus) {
+    classes.push("is-this-step");
+  } else if (state === "alive") {
+    classes.push("is-waiting");
+  }
+  if (c.compare_boxes?.[box.box_id]?.mark === "called_only_in_this_attempt") {
+    classes.push("is-only-here");
+  }
+  return classes;
+}
 
 function world_html(inst: MapInstance, c: MapPaintContents): string {
   const layout = c.layout;
@@ -362,32 +419,7 @@ function world_html(inst: MapInstance, c: MapPaintContents): string {
     }
     const state = state_by_id.get(box.box_id) ?? "done";
     const is_focus = box.box_id === focus;
-    const classes = ["call-box", "map-box"];
-    if (box.whether_crossing) {
-      classes.push("is-crossing");
-    }
-    if (box.whether_pile) {
-      classes.push("is-stacked");
-    }
-    if (box.box_id === pinned_box) {
-      classes.push("is-selected");
-    }
-    if (c.whether_live) {
-      if (box.live_state === "working") {
-        classes.push("is-working");
-      } else if (box.live_state === "waiting") {
-        classes.push("is-waiting-live");
-      }
-    } else if (state === "not-yet") {
-      classes.push("is-not-yet");
-    } else if (is_focus) {
-      classes.push("is-this-step");
-    } else if (state === "alive") {
-      classes.push("is-waiting");
-    }
-    if (c.compare_boxes?.[box.box_id]?.mark === "called_only_in_this_attempt") {
-      classes.push("is-only-here");
-    }
+    const classes = box_classes_for(box, c, state, is_focus, pinned_box);
     html += `<article class="${classes.join(" ")}" data-key="box-${escape_html(box.box_id)}" data-box-id="${escape_html(box.box_id)}" style="${style}"><div class="box-face">${box_face_html(box, c, state, is_focus)}</div></article>`;
   }
   return html;
@@ -417,10 +449,64 @@ function card_blocks_html(
     .join("")}</div>`;
 }
 
+/**
+ * What the card's data blocks show at this step: walking a finished run shows the call's data
+ * as it was at the step (nothing from before it went in or after it came out at that step),
+ * and at rest or while live it shows the whole recorded data.
+ */
+function card_blocks_at_this_step(
+  box: RunMapBox,
+  c: MapPaintContents,
+): { blocks: CardBlockOnRunMap[]; state_line: string } {
+  if (c.whether_live || c.whether_at_rest) {
+    return { blocks: box.card_blocks, state_line: "" };
+  }
+  const state = box_state(box, c);
+  if (state === "not-yet") {
+    return { blocks: [], state_line: "Not gone in yet, at this step." };
+  }
+  const blocks: CardBlockOnRunMap[] = [];
+  for (const block of box.card_blocks) {
+    if (block.line_steps && block.line_steps.length > 0) {
+      const visible = block.line_steps
+        .filter((line) => line.shown_from_step_index <= c.step_index)
+        .map((line) => line.text);
+      if (visible.length > 0) {
+        blocks.push({ ...block, text: visible.join("\n"), line_steps: undefined });
+      }
+      continue;
+    }
+    if (
+      block.shown_from_step_index !== undefined &&
+      block.shown_from_step_index !== null &&
+      block.shown_from_step_index > c.step_index
+    ) {
+      continue;
+    }
+    if (state === "alive" && (block.heading === "came out" || block.heading === "error")) {
+      continue;
+    }
+    blocks.push(block);
+  }
+  return {
+    blocks,
+    state_line: state === "alive" ? "Has not come out yet, at this step." : "",
+  };
+}
+
 function card_of_box_html(box: RunMapBox, c: MapPaintContents): string {
   const flipped = c.compare_boxes?.[box.box_id] ?? null;
+  const program = flipped ? flipped.program : box.program;
+  if (flipped) {
+    return `<p class="card-name">${escape_html(box.card_full_name)}</p>
+    <p class="card-where">${escape_html(box.card_where_words)}</p>${card_blocks_html(flipped.card_blocks, program)}${card_code_html(box.card_code, program)}`;
+  }
+  const at_step = card_blocks_at_this_step(box, c);
+  const state_line = at_step.state_line
+    ? `<p class="card-step-state">${escape_html(at_step.state_line)}</p>`
+    : "";
   return `<p class="card-name">${escape_html(box.card_full_name)}</p>
-    <p class="card-where">${escape_html(box.card_where_words)}</p>${card_blocks_html(flipped ? flipped.card_blocks : box.card_blocks, flipped ? flipped.program : box.program)}${card_code_html(box.card_code, flipped ? flipped.program : box.program)}`;
+    <p class="card-where">${escape_html(box.card_where_words)}</p>${state_line}${card_blocks_html(at_step.blocks, program)}${card_code_html(box.card_code, program)}`;
 }
 
 /**
@@ -492,26 +578,70 @@ export function input_card_body_html(c: MapPaintContents): string {
   return c.whether_temporary_run ? io_block_html("input", c) : editable_input_html(c);
 }
 
-function pinned_card_html(inst: MapInstance, c: MapPaintContents): string {
-  const close = `<button class="small-button" type="button" data-map-act="close-card">× close (Esc)</button>`;
-  const pinned = inst.pinned;
-  if (!pinned) {
+function card_content_for_target(
+  target: MapInstance["pinned"],
+  c: MapPaintContents,
+): string {
+  if (!target) {
     return "";
   }
-  if (pinned.kind === "input") {
-    return `<p class="card-top"><span class="pinned-tag">pinned</span>${close}</p>${input_card_body_html(c)}`;
+  if (target.kind === "input") {
+    return input_card_body_html(c);
   }
-  if (pinned.kind === "output") {
-    return `<p class="card-top"><span class="pinned-tag">pinned</span>${close}</p>${io_block_html("output", c)}`;
+  if (target.kind === "output") {
+    return io_block_html("output", c);
   }
-  const box = c.layout.boxes.find((b) => b.box_id === pinned.box_id);
+  const box = c.layout.boxes.find((b) => b.box_id === target.box_id);
   if (!box) {
     return "";
   }
-  const go = c.whether_live || c.compare_boxes
-    ? ""
-    : `<button class="small-button" type="button" data-map-act="go-to-step" data-step="${box.went_in_step_index}">go to this step</button>`;
-  return `<p class="card-top"><span class="pinned-tag">pinned</span>${go}${close}</p>${card_of_box_html(box, c)}`;
+  return card_of_box_html(box, c);
+}
+
+function top_line_of_a_card(
+  inst: MapInstance,
+  which: "pinned" | "following",
+  target: NonNullable<MapInstance["pinned"]>,
+  c: MapPaintContents,
+): string {
+  const minimized = which === "pinned" ? inst.pinned_minimized : inst.following_minimized;
+  const tag = `<span class="pinned-tag${which === "following" ? " is-following" : ""}">${which}</span>`;
+  const pin_button =
+    which === "following"
+      ? `<button class="small-button" type="button" data-map-act="pin-card" title="Pin this card">📌 pin</button>`
+      : "";
+  let go = "";
+  if (target.kind === "box" && !c.whether_live && !c.compare_boxes) {
+    const box = c.layout.boxes.find((b) => b.box_id === target.box_id);
+    if (box) {
+      go = `<button class="small-button" type="button" data-map-act="go-to-step" data-step="${box.went_in_step_index}">go to this step</button>`;
+    }
+  }
+  const minimize_button = `<button class="small-button" type="button" data-map-act="minimize-card" data-card-kind="${which}">${minimized ? "restore" : "minimize"}</button>`;
+  const close_button = `<button class="small-button" type="button" data-map-act="close-card" data-card-kind="${which}">× close (Esc)</button>`;
+  return `<p class="card-top">${tag}${pin_button}${go}<span class="card-actions">${minimize_button}${close_button}</span></p>`;
+}
+
+function pinned_card_html(inst: MapInstance, c: MapPaintContents): string {
+  if (!inst.pinned) {
+    return "";
+  }
+  const body = card_content_for_target(inst.pinned, c);
+  if (!body) {
+    return "";
+  }
+  return `${top_line_of_a_card(inst, "pinned", inst.pinned, c)}<div class="card-body">${body}</div>`;
+}
+
+function following_card_html(inst: MapInstance, c: MapPaintContents): string {
+  if (!inst.following_card_target) {
+    return "";
+  }
+  const body = card_content_for_target(inst.following_card_target, c);
+  if (!body) {
+    return "";
+  }
+  return `${top_line_of_a_card(inst, "following", inst.following_card_target, c)}<div class="card-body">${body}</div>`;
 }
 
 /* ======================= moving and zooming (screen §6.10–17) ======================= */
@@ -522,8 +652,17 @@ function world_size(inst: MapInstance): { w: number; h: number } {
 }
 
 function usable_width(inst: MapInstance): number {
-  const pinned_open = !inst.pinned_card.hidden || !inst.compare_card.hidden;
-  return inst.viewport.clientWidth - (pinned_open ? PINNED_WIDTH + 20 : 0);
+  let covered = 0;
+  if (!inst.pinned_card.hidden) {
+    covered += PINNED_WIDTH + 20;
+  }
+  if (!inst.following_card.hidden) {
+    covered += PINNED_WIDTH + 20;
+  }
+  if (!inst.compare_card.hidden) {
+    covered += PINNED_WIDTH + 20;
+  }
+  return Math.max(120, inst.viewport.clientWidth - covered);
 }
 
 function apply_view(inst: MapInstance): void {
@@ -676,6 +815,8 @@ function draw_minimap(inst: MapInstance): void {
   const c = inst.contents;
   if (!c) {
     inst.minimap.innerHTML = "";
+    inst.minimap_base_html = "";
+    inst.minimap_base_key = "";
     return;
   }
   const { w, h } = world_size(inst);
@@ -683,19 +824,43 @@ function draw_minimap(inst: MapInstance): void {
   inst.minimap.setAttribute("width", String(Math.round(w * k)));
   inst.minimap.setAttribute("height", String(Math.round(h * k)));
   const focus = focus_box_id(c);
-  let svg = "";
-  for (const area of c.layout.areas) {
-    svg += `<rect x="${area.left * k}" y="${area.top * k}" width="${area.width * k}" height="${area.height * k}" rx="2" fill="${area.whether_tend ? "#d2d2d2" : "#e6e6e6"}" />`;
-  }
-  for (const box of c.layout.boxes) {
-    svg += `<rect x="${box.x * k}" y="${box.y * k}" width="${box.width * k}" height="${box.height * k}" fill="${box.box_id === focus ? "#111" : "#fff"}" stroke="#333" stroke-width="0.6" />`;
-  }
+  const focus_box = focus ? c.layout.boxes.find((box) => box.box_id === focus) : undefined;
   const x = (-inst.shift_x / inst.scale) * k;
   const y = (-inst.shift_y / inst.scale) * k;
   const vw = (inst.viewport.clientWidth / inst.scale) * k;
   const vh = (inst.viewport.clientHeight / inst.scale) * k;
-  svg += `<rect class="minimap-view" x="${x}" y="${y}" width="${vw}" height="${vh}" />`;
-  inst.minimap.innerHTML = svg;
+  const base_key = `${c.identity}:${c.layout.boxes.length}:${c.layout.areas.length}:${w}:${h}`;
+  if (inst.minimap_base_key !== base_key) {
+    let base = "";
+    for (const area of c.layout.areas) {
+      base += `<rect x="${area.left * k}" y="${area.top * k}" width="${area.width * k}" height="${area.height * k}" rx="2" fill="${area.whether_tend ? "#d2d2d2" : "#e6e6e6"}" />`;
+    }
+    for (const box of c.layout.boxes) {
+      base += `<rect x="${box.x * k}" y="${box.y * k}" width="${box.width * k}" height="${box.height * k}" fill="#fff" stroke="#333" stroke-width="0.6" />`;
+    }
+    inst.minimap_base_html = base;
+    inst.minimap_base_key = base_key;
+    const fx = focus_box ? focus_box.x * k : 0;
+    const fy = focus_box ? focus_box.y * k : 0;
+    const fw = focus_box ? focus_box.width * k : 0;
+    const fh = focus_box ? focus_box.height * k : 0;
+    inst.minimap.innerHTML = `<g class="minimap-base">${base}</g><rect class="minimap-focus" x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="#111" /><rect class="minimap-view" x="${x}" y="${y}" width="${vw}" height="${vh}" />`;
+    return;
+  }
+  const focus_el = inst.minimap.querySelector?.(".minimap-focus");
+  if (focus_el?.setAttribute) {
+    focus_el.setAttribute("x", String(focus_box ? focus_box.x * k : 0));
+    focus_el.setAttribute("y", String(focus_box ? focus_box.y * k : 0));
+    focus_el.setAttribute("width", String(focus_box ? focus_box.width * k : 0));
+    focus_el.setAttribute("height", String(focus_box ? focus_box.height * k : 0));
+  }
+  const view_el = inst.minimap.querySelector?.(".minimap-view");
+  if (view_el?.setAttribute) {
+    view_el.setAttribute("x", String(x));
+    view_el.setAttribute("y", String(y));
+    view_el.setAttribute("width", String(vw));
+    view_el.setAttribute("height", String(vh));
+  }
 }
 
 function jump_from_minimap(inst: MapInstance, event: Dom): void {
@@ -742,9 +907,9 @@ export function pin_words_when_the_pointer_rests_on_an_input_or_output_node(
   whether_temporary_run: boolean,
 ): string {
   if (target === "input" && !whether_temporary_run) {
-    return "Click the node to pin this and change it.";
+    return "Click the node to open this card and change it.";
   }
-  return "Click the node to pin this.";
+  return "Click the node to open this card.";
 }
 
 function open_hover(inst: MapInstance, target: string, anchor: Dom): void {
@@ -763,69 +928,165 @@ function open_hover(inst: MapInstance, target: string, anchor: Dom): void {
     if (!box) {
       return;
     }
-    inst.hover_card.innerHTML = `${card_of_box_html(box, c)}<p class="card-hint">Click the box to pin this card.</p>`;
+    inst.hover_card.innerHTML = `${card_of_box_html(box, c)}<p class="card-hint">Click the box to open this card.</p>`;
   }
   inst.hover_card.hidden = false;
   place_card_beside(inst, anchor);
   inst.hover_target = target;
 }
 
-function repaint_pinned_card(inst: MapInstance): void {
+function remember_the_calls_shown_for_the_poll(inst: MapInstance): void {
+  const pinned_box = inst.pinned?.kind === "box" ? inst.pinned.box_id : null;
+  const following_box =
+    inst.following_card_target?.kind === "box" ? inst.following_card_target.box_id : null;
+  set_the_call_whose_card_is_shown_on_whiteboard_session(pinned_box);
+  set_the_call_whose_following_card_is_shown_on_whiteboard_session(following_box);
+  inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned_box ?? following_box);
+}
+
+function repaint_cards(
+  inst: MapInstance,
+  options: { resetPinned?: boolean; resetFollowing?: boolean } = {},
+): void {
   const c = inst.contents;
-  if (!c || !inst.pinned) {
+  if (!c) {
+    inst.pinned_card.hidden = true;
+    inst.following_card.hidden = true;
+    inst.pinned_card.innerHTML = "";
+    inst.following_card.innerHTML = "";
+    set_class_flag(inst.viewport, "has-pinned-card", false);
+    return;
+  }
+  let card_target_cleared = false;
+  let pinned_cleared = false;
+  const pinned_html = pinned_card_html(inst, c);
+  const pinned_before_scroll = Number(inst.pinned_card.scrollTop ?? 0);
+  if (!pinned_html) {
+    if (inst.pinned) {
+      card_target_cleared = true;
+      pinned_cleared = true;
+    }
+    inst.pinned = null;
+    inst.pinned_minimized = false;
     inst.pinned_card.hidden = true;
     inst.pinned_card.innerHTML = "";
-    return;
-  }
-  const html = pinned_card_html(inst, c);
-  if (!html) {
-    inst.pinned = null;
-    remember_the_pinned_call_for_the_poll(inst);
-    inst.pinned_card.hidden = true;
-    return;
-  }
-  patch_whiteboard_region_in_place_from_html(inst.pinned_card, html);
-  inst.pinned_card.hidden = false;
-  if (inst.pinned.kind === "input") {
-    // The patch puts back the markup's grey buttons and first message; the state comes from what
-    // the box holds now, so it is worked out again before the browser paints.
-    check_input_edit(inst);
-  }
-}
-
-/**
- * The session keeps the pinned card's call, so the poll asks for its code (and for no other
- * box's): :1107. A pinned input or output node, or a closed card, clears it.
- */
-function remember_the_pinned_call_for_the_poll(inst: MapInstance): void {
-  set_the_call_whose_card_is_shown_on_whiteboard_session(
-    inst.pinned?.kind === "box" ? inst.pinned.box_id : null,
-  );
-}
-
-function pin(inst: MapInstance, pinned: MapInstance["pinned"]): void {
-  inst.pinned = pinned;
-  remember_the_pinned_call_for_the_poll(inst);
-  inst.callbacks.open_or_close_the_inside_of_a_call?.(pinned?.kind === "box" ? pinned.box_id : null);
-  inst.compare_card.hidden = true;
-  hide_hover_now(inst);
-  inst.pinned_card.innerHTML = "";
-  repaint_pinned_card(inst);
-  inst.pinned_card.scrollTop = 0;
-  if (inst.contents) {
-    inst.world.querySelectorAll(".map-box.is-selected").forEach((el: Dom) => el.classList.remove("is-selected"));
-    if (pinned?.kind === "box") {
-      inst.world.querySelector(`[data-box-id="${css_escape(pinned.box_id)}"]`)?.classList.add("is-selected");
-      bring_into_view(inst, pinned.box_id);
+  } else {
+    patch_whiteboard_region_in_place_from_html(inst.pinned_card, pinned_html);
+    inst.pinned_card.hidden = false;
+    inst.pinned_card.className = `pinned-card${inst.pinned_minimized ? " is-minimized" : ""}`;
+    inst.pinned_card.scrollTop = options.resetPinned ? 0 : pinned_before_scroll;
+    if (inst.pinned?.kind === "input") {
+      check_input_edit(inst, inst.pinned_card);
     }
   }
-  if (pinned?.kind === "input") {
-    check_input_edit(inst);
+  const following_html = following_card_html(inst, c);
+  const following_before_scroll = Number(inst.following_card.scrollTop ?? 0);
+  if (!following_html) {
+    if (inst.following_card_target) {
+      card_target_cleared = true;
+    }
+    inst.following_card_target = null;
+    inst.following_minimized = false;
+    inst.following_card.hidden = true;
+    inst.following_card.innerHTML = "";
+  } else {
+    patch_whiteboard_region_in_place_from_html(inst.following_card, following_html);
+    inst.following_card.hidden = false;
+    inst.following_card.className = `following-card${inst.following_minimized ? " is-minimized" : ""}`;
+    inst.following_card.scrollTop = options.resetFollowing ? 0 : following_before_scroll;
+    if (inst.following_card_target?.kind === "input") {
+      check_input_edit(inst, inst.following_card);
+    }
+  }
+  set_class_flag(inst.viewport, "has-pinned-card", !inst.pinned_card.hidden);
+  if (card_target_cleared) {
+    remember_the_calls_shown_for_the_poll(inst);
+    if (pinned_cleared) {
+      update_selected_box_on_world(inst);
+    }
   }
 }
 
-function css_escape(text: string): string {
-  return text.replace(/["\\]/g, "\\$&");
+function update_selected_box_on_world(inst: MapInstance): void {
+  if (!inst.contents) {
+    return;
+  }
+  const pinned_box = inst.pinned?.kind === "box" ? inst.pinned.box_id : null;
+  for (const box of inst.contents.layout.boxes) {
+    const element = inst.world.querySelector(`[data-box-id="${css_escape(box.box_id)}"]`);
+    if (!element) {
+      continue;
+    }
+    const had_overflowing =
+      element.classList?.contains?.("is-overflowing") === true ||
+      String(element.className ?? "").split(/\s+/).includes("is-overflowing");
+    const classes = box_classes_for(
+      box,
+      inst.contents,
+      box_state(box, inst.contents),
+      box.box_id === focus_box_id(inst.contents),
+      pinned_box,
+    );
+    if (had_overflowing) {
+      classes.push("is-overflowing");
+    }
+    element.className = classes.join(" ");
+  }
+}
+
+function open_following_for(
+  inst: MapInstance,
+  target: NonNullable<MapInstance["pinned"]>,
+): void {
+  const previous = inst.following_card_target;
+  const same =
+    previous !== null &&
+    (target.kind === "box"
+      ? previous.kind === "box" && previous.box_id === target.box_id
+      : previous.kind === target.kind);
+  inst.following_card_target = target;
+  if (!same) {
+    inst.following_minimized = false;
+  }
+  inst.compare_card.hidden = true;
+  hide_hover_now(inst);
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetFollowing: !same });
+  if (target.kind === "box") {
+    bring_into_view(inst, target.box_id);
+  }
+}
+
+function pin_the_following_card(inst: MapInstance): void {
+  if (!inst.following_card_target) {
+    return;
+  }
+  const pinned_target = inst.following_card_target;
+  inst.pinned = pinned_target;
+  inst.following_card_target = null;
+  inst.following_minimized = false;
+  inst.pinned_minimized = false;
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetPinned: true, resetFollowing: true });
+  update_selected_box_on_world(inst);
+  if (pinned_target.kind === "box") {
+    bring_into_view(inst, pinned_target.box_id);
+  }
+}
+
+function close_pinned_card(inst: MapInstance): void {
+  inst.pinned = null;
+  inst.pinned_minimized = false;
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetPinned: true });
+  update_selected_box_on_world(inst);
+}
+
+function close_following_card(inst: MapInstance): void {
+  inst.following_card_target = null;
+  inst.following_minimized = false;
+  remember_the_calls_shown_for_the_poll(inst);
+  repaint_cards(inst, { resetFollowing: true });
 }
 
 function open_compare_card(inst: MapInstance, box_id: string): void {
@@ -835,25 +1096,29 @@ function open_compare_card(inst: MapInstance, box_id: string): void {
   }
   hide_hover_now(inst);
   inst.pinned = null;
-  remember_the_pinned_call_for_the_poll(inst);
+  inst.following_card_target = null;
+  remember_the_calls_shown_for_the_poll(inst);
   inst.pinned_card.hidden = true;
+  inst.following_card.hidden = true;
+  set_class_flag(inst.viewport, "has-pinned-card", false);
   inst.compare_card.innerHTML = `<p class="card-top"><span class="pinned-tag">every attempt</span><button class="small-button" type="button" data-map-act="close-card">× close (Esc)</button></p>${html}`;
   inst.compare_card.hidden = false;
   inst.compare_card.scrollTop = 0;
+  set_class_flag(inst.viewport, "has-pinned-card", false);
   bring_into_view(inst, box_id);
 }
 
-/* The pinned input card: a text box from the start; Run stays grey until the text differs and is valid JSON (§12.1–6). */
-function check_input_edit(inst: MapInstance): void {
+/* The input card: a text box from the start; Run stays grey until the text differs and is valid JSON (§12.1–6). */
+function check_input_edit(inst: MapInstance, card: Dom): void {
   const c = inst.contents;
-  const box = inst.pinned_card.querySelector(".io-edit");
+  const box = card.querySelector(".io-edit");
   if (!c || !box) {
     return;
   }
   const recorded = c.layout.input_and_output?.input_whole_text ?? "";
-  const run_button = inst.pinned_card.querySelector('[data-map-act="run-input"]');
-  const undo_button = inst.pinned_card.querySelector('[data-map-act="undo-input"]');
-  const message = inst.pinned_card.querySelector(".io-message");
+  const run_button = card.querySelector('[data-map-act="run-input"]');
+  const undo_button = card.querySelector('[data-map-act="undo-input"]');
+  const message = card.querySelector(".io-message");
   const changed = box.value !== recorded;
   undo_button.disabled = !changed;
   message.className = "io-message";
@@ -873,9 +1138,9 @@ function check_input_edit(inst: MapInstance): void {
   }
 }
 
-function run_edited_input(inst: MapInstance): void {
-  const box = inst.pinned_card.querySelector(".io-edit");
-  const run_button = inst.pinned_card.querySelector('[data-map-act="run-input"]');
+function run_edited_input(inst: MapInstance, card: Dom): void {
+  const box = card.querySelector(".io-edit");
+  const run_button = card.querySelector('[data-map-act="run-input"]');
   if (!box || !run_button || run_button.disabled) {
     return;
   }
@@ -897,6 +1162,7 @@ const SKELETON = `<div class="map-viewport" data-map-viewport>
   <svg class="minimap" aria-label="The whole run, small. Click or drag to jump."></svg>
   <aside class="hover-card" hidden></aside>
   <aside class="pinned-card" hidden></aside>
+  <aside class="following-card" hidden></aside>
   <aside class="compare-card" hidden></aside>
 </div>`;
 
@@ -912,6 +1178,7 @@ function create_instance(name: string, host: Dom): MapInstance {
     follow_button: host.querySelector(".follow-button"),
     hover_card: host.querySelector(".hover-card"),
     pinned_card: host.querySelector(".pinned-card"),
+    following_card: host.querySelector(".following-card"),
     compare_card: host.querySelector(".compare-card"),
     zoom_readout: host.querySelector("[data-zoom-readout]"),
     zoom_level: host.querySelector("[data-zoom-level]"),
@@ -923,6 +1190,13 @@ function create_instance(name: string, host: Dom): MapInstance {
     contents: null,
     callbacks: {},
     pinned: null,
+    following_card_target: null,
+    pinned_minimized: false,
+    following_minimized: false,
+    pinned_scroll_top: 0,
+    following_scroll_top: 0,
+    minimap_base_html: "",
+    minimap_base_key: "",
     hover_timer: null,
     hover_close_timer: null,
     hover_target: null,
@@ -936,14 +1210,14 @@ function create_instance(name: string, host: Dom): MapInstance {
 }
 
 function wire_instance(inst: MapInstance): void {
-  const { viewport, world, hover_card, pinned_card, minimap } = inst;
+  const { viewport, world, hover_card, pinned_card, following_card, minimap } = inst;
   const window_like = (globalThis as Dom).window ?? globalThis;
 
   /* Trackpad: two fingers arrive as wheel messages; a pinch arrives as a wheel message with ctrlKey set (§6.10–11). */
   viewport.addEventListener(
     "wheel",
     (event: Dom) => {
-      if (event.target.closest(".pinned-card, .hover-card, .compare-card") && !event.ctrlKey) {
+      if (event.target.closest(".pinned-card, .following-card, .hover-card, .compare-card") && !event.ctrlKey) {
         return;
       }
       event.preventDefault();
@@ -984,7 +1258,7 @@ function wire_instance(inst: MapInstance): void {
   viewport.addEventListener("pointerdown", (event: Dom) => {
     if (
       event.button !== 0 ||
-      event.target.closest(".map-box, .io-node, .map-tools, .minimap, .pinned-card, .hover-card, .compare-card, .follow-button")
+      event.target.closest(".map-box, .io-node, .map-tools, .minimap, .pinned-card, .following-card, .hover-card, .compare-card, .follow-button")
     ) {
       return;
     }
@@ -1036,7 +1310,11 @@ function wire_instance(inst: MapInstance): void {
     }
     const target = anchor.dataset.boxId ?? anchor.dataset.ioNode;
     const pinned_target = inst.pinned?.kind === "box" ? inst.pinned.box_id : inst.pinned?.kind;
-    if (!target || target === inst.hover_target || target === pinned_target) {
+    const following_target =
+      inst.following_card_target?.kind === "box"
+        ? inst.following_card_target.box_id
+        : inst.following_card_target?.kind;
+    if (!target || target === inst.hover_target || target === pinned_target || target === following_target) {
       return;
     }
     if (inst.hover_timer) {
@@ -1070,7 +1348,7 @@ function wire_instance(inst: MapInstance): void {
       if (inst.callbacks.compare_card_html_for_box) {
         open_compare_card(inst, box_id);
       } else {
-        pin(inst, { kind: "box", box_id });
+        open_following_for(inst, { kind: "box", box_id });
       }
       return;
     }
@@ -1079,7 +1357,7 @@ function wire_instance(inst: MapInstance): void {
       // Compare: the same kind of card, for the input or the output (§5.6).
       open_compare_card(inst, node.dataset.ioNode === "input" ? "io:input" : "io:output");
     } else if (node) {
-      pin(inst, { kind: node.dataset.ioNode === "input" ? "input" : "output" });
+      open_following_for(inst, { kind: node.dataset.ioNode === "input" ? "input" : "output" });
     }
   });
   world.addEventListener("dblclick", (event: Dom) => {
@@ -1106,34 +1384,54 @@ function wire_instance(inst: MapInstance): void {
       glide_zoom(inst, 1 / 1.3);
     } else if (act === "follow") {
       start_following(inst);
+    } else if (act === "pin-card") {
+      pin_the_following_card(inst);
+    } else if (act === "minimize-card") {
+      const kind = button.dataset.cardKind;
+      if (kind === "following") {
+        inst.following_minimized = !inst.following_minimized;
+      } else {
+        inst.pinned_minimized = !inst.pinned_minimized;
+      }
+      repaint_cards(inst);
     } else if (act === "close-card") {
-      pin(inst, null);
-      inst.compare_card.hidden = true;
+      const kind = button.dataset.cardKind;
+      if (kind === "following") {
+        close_following_card(inst);
+      } else if (button.closest(".compare-card")) {
+        inst.compare_card.hidden = true;
+      } else {
+        close_pinned_card(inst);
+      }
     } else if (act === "go-to-step") {
       inst.callbacks.go_to_step?.(Number(button.dataset.step));
     } else if (act === "undo-input") {
-      const box = pinned_card.querySelector(".io-edit");
+      const input_card = button.closest(".following-card") ? following_card : pinned_card;
+      const box = input_card.querySelector(".io-edit");
       box.value = inst.contents?.layout.input_and_output?.input_whole_text ?? "";
-      check_input_edit(inst);
+      check_input_edit(inst, input_card);
       box.focus();
     } else if (act === "run-input") {
-      run_edited_input(inst);
+      const input_card = button.closest(".following-card") ? following_card : pinned_card;
+      run_edited_input(inst, input_card);
     }
   });
-  pinned_card.addEventListener("input", () => check_input_edit(inst));
-  pinned_card.addEventListener("keydown", (event: Dom) => {
-    if (!event.target.closest(".io-edit")) {
-      return;
-    }
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      event.preventDefault();
-      run_edited_input(inst);
-    } else if (event.key === "Escape") {
-      // While typing, every key belongs to the text; Escape leaves the box (§12.7).
-      event.stopPropagation();
-      event.target.blur();
-    }
-  });
+  for (const card of [pinned_card, following_card]) {
+    card.addEventListener("input", () => check_input_edit(inst, card));
+    card.addEventListener("keydown", (event: Dom) => {
+      if (!event.target.closest(".io-edit")) {
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        run_edited_input(inst, card);
+      } else if (event.key === "Escape") {
+        // While typing, every key belongs to the text; Escape leaves the box (§12.7).
+        event.stopPropagation();
+        event.target.blur();
+      }
+    });
+  }
 
   window_like.addEventListener?.("resize", () => apply_view(inst));
 }
@@ -1213,8 +1511,16 @@ function start_following(inst: MapInstance): void {
   if (inst.contents && !inst.contents.whether_live) {
     const view = follow_view_of_a_finished_run(inst.contents.layout);
     if (view.box_id) {
-      inst.last_follow_box_id = view.box_id;
-      bring_into_view(inst, view.box_id, view.scale);
+      // Follow goes to step 1 at 100 percent zoom: the session walk moves, the strip and map
+      // repaint, and the viewport shows step 1's box at scale 1 (MAP2, screen §6.9, §8.14).
+      inst.callbacks.go_to_step?.(0);
+      inst.following = true;
+      inst.follow_button.hidden = true;
+      inst.last_follow_box_id = null;
+      const latest_view = inst.contents ? follow_view_of_a_finished_run(inst.contents.layout) : view;
+      const box_id = latest_view.box_id ?? view.box_id;
+      inst.last_follow_box_id = box_id;
+      bring_into_view(inst, box_id, latest_view.scale);
       return;
     }
   }
@@ -1244,6 +1550,184 @@ function follow_now(inst: MapInstance): void {
 
 /* ======================= the entry points ======================= */
 
+function call_box_of_current_step(c: MapPaintContents): string | null {
+  const focus = focus_box_id(c);
+  if (focus) {
+    return focus;
+  }
+  return c.layout.steps[c.step_index]?.box_id ?? null;
+}
+
+function sync_following_card_to_step(inst: MapInstance, c: MapPaintContents): boolean {
+  if (!inst.following_card_target) {
+    return false;
+  }
+  const box_id = call_box_of_current_step(c);
+  if (!box_id) {
+    return false;
+  }
+  if (inst.following_card_target.kind === "box" && inst.following_card_target.box_id === box_id) {
+    return false;
+  }
+  inst.following_card_target = { kind: "box", box_id };
+  remember_the_calls_shown_for_the_poll(inst);
+  return true;
+}
+
+function mark_box_overflow(article: Dom): void {
+  const clip = article.querySelector?.(".moments-clip");
+  if (!clip) {
+    if (article.classList) {
+      article.classList.remove("is-overflowing");
+    }
+    return;
+  }
+  const scroll_height = Number(clip.scrollHeight ?? 0);
+  const client_height = Number(clip.clientHeight ?? 0);
+  const overflows = scroll_height > client_height + 1;
+  if (article.classList) {
+    if (overflows) {
+      article.classList.add("is-overflowing");
+    } else {
+      article.classList.remove("is-overflowing");
+    }
+  }
+}
+
+/** One box's overflow hint state for a machine check without a browser. */
+export function mark_box_overflow_for_a_machine_check(article: {
+  classList?: { add: (name: string) => void; remove: (name: string) => void };
+  querySelector?: (selector: string) => { scrollHeight?: number; clientHeight?: number } | null;
+}): void {
+  mark_box_overflow(article);
+}
+
+function mark_boxes_whose_moments_overflow(inst: MapInstance): void {
+  if (typeof inst.world.querySelectorAll !== "function") {
+    return;
+  }
+  for (const article of inst.world.querySelectorAll(".map-box")) {
+    mark_box_overflow(article);
+  }
+}
+
+function arrow_classes_for(
+  edge: { to_box_id: string; whether_crossing: boolean },
+  to_state: BoxState | undefined,
+  to_box: RunMapBox | undefined,
+  c: MapPaintContents,
+  focus: string | null,
+): { classes: string; marker: "head" | "head_big" } {
+  const classes = ["arrow"];
+  if (edge.whether_crossing) {
+    classes.push("is-crossing");
+  }
+  if (to_state === "not-yet") {
+    classes.push("is-not-yet");
+  }
+  const lit = c.whether_live ? Boolean(to_box && to_box.live_state !== null) : edge.to_box_id === focus;
+  if (lit) {
+    classes.push("is-lit");
+  }
+  return { classes: classes.join(" "), marker: edge.whether_crossing || lit ? "head_big" : "head" };
+}
+
+/**
+ * Walking one step changes only what the step changes: the box faces and classes whose state,
+ * focus or visible moments differ, the arrows, the output node and the cards. Every other box
+ * stays the same element; the whole map is never parsed and diffed again for a step.
+ */
+function update_walk_step_in_dom(
+  inst: MapInstance,
+  old_contents: MapPaintContents,
+  new_contents: MapPaintContents,
+): void {
+  const c = new_contents;
+  const old_focus = focus_box_id(old_contents);
+  const new_focus = focus_box_id(c);
+  const pinned_box = inst.pinned?.kind === "box" ? inst.pinned.box_id : null;
+  const old_states = new Map<string, BoxState>();
+  for (const box of old_contents.layout.boxes) {
+    old_states.set(box.box_id, box_state(box, old_contents));
+  }
+  const new_states = new Map<string, BoxState>();
+  for (const box of c.layout.boxes) {
+    new_states.set(box.box_id, box_state(box, c));
+  }
+  for (const box of c.layout.boxes) {
+    const element = inst.world.querySelector(`[data-box-id="${css_escape(box.box_id)}"]`);
+    if (!element) {
+      continue;
+    }
+    const old_state = old_states.get(box.box_id) ?? "done";
+    const new_state = new_states.get(box.box_id) ?? "done";
+    const old_focus_here = old_focus === box.box_id;
+    const new_focus_here = new_focus === box.box_id;
+    const moments_become_visible = box.moments.some(
+      (line) =>
+        line.shown_from_step_index !== null &&
+        (line.shown_from_step_index > old_contents.step_index) !==
+          (line.shown_from_step_index > c.step_index),
+    );
+    const face_changed =
+      old_state !== new_state ||
+      old_focus_here !== new_focus_here ||
+      moments_become_visible ||
+      old_contents.whether_at_rest !== c.whether_at_rest ||
+      old_contents.whether_live !== c.whether_live;
+    const had_overflowing =
+      element.classList?.contains?.("is-overflowing") === true ||
+      String(element.className ?? "").split(/\s+/).includes("is-overflowing");
+    const classes = box_classes_for(box, c, new_state, new_focus_here, pinned_box);
+    if (had_overflowing && !face_changed) {
+      classes.push("is-overflowing");
+    }
+    element.className = classes.join(" ");
+    if (face_changed) {
+      const face = element.querySelector(".box-face");
+      if (face) {
+        face.innerHTML = box_face_html(box, c, new_state, new_focus_here);
+      }
+      mark_box_overflow(element);
+    }
+  }
+  for (const edge of c.layout.edges) {
+    const element = inst.world.querySelector(`[data-key="edge-${css_escape(edge.to_box_id)}"]`);
+    if (!element) {
+      continue;
+    }
+    const to_state = new_states.get(edge.to_box_id);
+    const to_box = c.layout.boxes.find((box) => box.box_id === edge.to_box_id);
+    const arrow = arrow_classes_for(edge, to_state, to_box, c, new_focus);
+    element.setAttribute("class", arrow.classes);
+    element.setAttribute("marker-end", `url(#${inst.name}-${arrow.marker})`);
+  }
+  const old_output_done = output_done_at(old_contents);
+  const new_output_done = output_done_at(c);
+  if (old_output_done !== new_output_done) {
+    const output_edge = inst.world.querySelector('[data-key="edge-output"]');
+    if (output_edge) {
+      output_edge.setAttribute("class", `arrow is-io${new_output_done ? "" : " is-not-yet"}`);
+      output_edge.setAttribute("marker-end", `url(#${inst.name}-head_big)`);
+    }
+    const output_node = inst.world.querySelector('[data-key="io-output"]');
+    if (output_node) {
+      const differs = c.compare_io?.output.whether_differs ? " io-differs" : "";
+      output_node.className = `io-node is-output${new_output_done ? "" : " is-not-yet"}${differs}`;
+      const peek = output_node.querySelector(".io-node-peek");
+      if (peek) {
+        const io = c.layout.input_and_output;
+        const words = new_output_done
+          ? io?.output_peek_text ?? ""
+          : c.whether_live
+            ? "nothing yet: call 1 has not come out"
+            : "not yet, at this step";
+        peek.textContent = text_with_its_marks_drawn(words, io?.program ?? "");
+      }
+    }
+  }
+}
+
 /** One map per place it is shown: "run" for the run page, "compare" for the compare tab. */
 export function paint_map_into_host(
   name: string,
@@ -1270,29 +1754,67 @@ export function paint_map_into_host(
     inst.contents = null;
     inst.world.innerHTML = "";
     inst.pinned = null;
-    remember_the_pinned_call_for_the_poll(inst);
-    inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
+    inst.following_card_target = null;
+    remember_the_calls_shown_for_the_poll(inst);
     inst.pinned_card.hidden = true;
+    inst.following_card.hidden = true;
     inst.compare_card.hidden = true;
+    set_class_flag(inst.viewport, "has-pinned-card", false);
     hide_hover_now(inst);
     draw_minimap(inst);
     return;
   }
-  const is_new = inst.contents?.identity !== contents.identity;
-  const was_live = inst.contents?.whether_live ?? false;
-  inst.contents = contents;
+  const previous = inst.contents;
+  const is_new = !previous || previous.identity !== contents.identity;
+  const was_live = previous?.whether_live ?? false;
+  const same_layout_object =
+    previous !== null &&
+    previous.layout === contents.layout &&
+    previous.identity === contents.identity &&
+    previous.whether_live === contents.whether_live &&
+    previous.compare_boxes === contents.compare_boxes &&
+    previous.compare_io === contents.compare_io &&
+    previous.whether_temporary_run === contents.whether_temporary_run &&
+    previous.attempt_number === contents.attempt_number &&
+    previous.next_attempt_number === contents.next_attempt_number &&
+    previous.thing_name === contents.thing_name;
+  const step_only =
+    !is_new &&
+    previous !== null &&
+    same_layout_object &&
+    (previous.step_index !== contents.step_index ||
+      previous.whether_at_rest !== contents.whether_at_rest);
   if (is_new) {
     inst.pinned = null;
-    remember_the_pinned_call_for_the_poll(inst);
-    inst.callbacks.open_or_close_the_inside_of_a_call?.(null);
+    inst.following_card_target = null;
+    inst.pinned_minimized = false;
+    inst.following_minimized = false;
+    remember_the_calls_shown_for_the_poll(inst);
     inst.pinned_card.hidden = true;
+    inst.following_card.hidden = true;
     inst.compare_card.hidden = true;
+    set_class_flag(inst.viewport, "has-pinned-card", false);
     hide_hover_now(inst);
     inst.world.innerHTML = "";
     inst.following = true;
     inst.follow_button.hidden = true;
     inst.last_follow_box_id = null;
   }
+  if (step_only && previous) {
+    inst.contents = contents;
+    const following_target_changed = sync_following_card_to_step(inst, contents);
+    update_walk_step_in_dom(inst, previous, contents);
+    repaint_cards(inst, { resetFollowing: following_target_changed });
+    if (!contents.whether_live && !contents.whether_at_rest && inst.last_walk_step_index !== contents.step_index) {
+      inst.following = true;
+      inst.follow_button.hidden = true;
+    }
+    inst.last_walk_step_index = contents.step_index;
+    draw_minimap(inst);
+    follow_now(inst);
+    return;
+  }
+  inst.contents = contents;
   inst.world.className = `map-world${contents.whether_live ? " is-live" : ""}`;
   const inserted = patch_whiteboard_region_in_place_from_html(inst.world, world_html(inst, contents)) as Dom[];
   if (contents.whether_live && !is_new) {
@@ -1307,7 +1829,13 @@ export function paint_map_into_host(
       }
     }
   }
-  repaint_pinned_card(inst);
+  mark_boxes_whose_moments_overflow(inst);
+  const step_changed =
+    previous !== null &&
+    (previous.step_index !== contents.step_index ||
+      previous.whether_at_rest !== contents.whether_at_rest);
+  const following_target_changed = step_changed ? sync_following_card_to_step(inst, contents) : false;
+  repaint_cards(inst, { resetFollowing: following_target_changed });
   if (is_new) {
     if (contents.whether_live) {
       inst.scale = 1;
@@ -1367,12 +1895,18 @@ export function map_keyboard_escape(): boolean {
   if (!inst) {
     return false;
   }
-  const open = !inst.hover_card.hidden || !inst.pinned_card.hidden || !inst.compare_card.hidden;
+  const open =
+    !inst.hover_card.hidden ||
+    !inst.following_card.hidden ||
+    !inst.pinned_card.hidden ||
+    !inst.compare_card.hidden;
   hide_hover_now(inst);
-  if (inst.pinned || !inst.compare_card.hidden) {
-    pin(inst, null);
-    inst.compare_card.hidden = true;
+  if (inst.following_card_target) {
+    close_following_card(inst);
+  } else if (inst.pinned) {
+    close_pinned_card(inst);
   }
+  inst.compare_card.hidden = true;
   return open;
 }
 

@@ -64,7 +64,10 @@ function opened_tab_html(
   }
   const words = words_by_key.get(tab.tab_key);
   if (tab.tab_kind === "tier_2_scratch") {
-    const trigger = words?.scratch_trigger_words ?? "unknown trigger";
+    const trigger =
+      words?.scratch_trigger_words ??
+      get_whiteboard_client_session().scratch_trigger_words_learned_from_discovery[tab.tab_key] ??
+      "unknown trigger";
     return `<span class="opened-tab is-scratch${is_current}" data-key="tab-${key}" data-bar-act="open" data-tab-key="${key}"><span class="scratch-word">scratch</span><span class="mono">${escape_html(trigger)}</span>${close_html(tab.tab_key)}</span>`;
   }
   const thing = words?.thing_name ?? "";
@@ -78,11 +81,11 @@ export function top_bar_html(slice: BarScreenSlice | null): string {
   const current = s.current_tab_key;
   const words_by_key = new Map((slice?.opened_tabs ?? []).map((tab) => [tab.tab_key, tab]));
   let html = `<button class="home-tab${current === "home" ? " is-current" : ""}" type="button" data-key="home" data-bar-act="home">⌂ Home</button>`;
-  html += `<span class="opened-tabs-group" data-key="opened-tabs-group">`;
+  html += `<span class="opened-tabs-holder" data-key="opened-tabs-holder"><span class="opened-tabs-group" data-key="opened-tabs-group">`;
   for (const tab of s.opened_tabs_in_bar) {
     html += opened_tab_html(tab, current, words_by_key);
   }
-  html += `</span>`;
+  html += `</span><span class="tabs-scroll-indicator" data-key="tabs-scroll-indicator" aria-hidden="true"></span></span>`;
   const running = slice?.running;
   let right = running && running.count > 0
     ? `<span class="running-count">${running.count} running</span>`
@@ -201,6 +204,51 @@ function keep_the_page_from_sliding_sideways(): void {
   }
 }
 
+const groups_with_a_scroll_listener = new WeakSet<object>();
+
+function update_tabs_scroll_indicator(mount: { querySelector?: (selector: string) => unknown }): void {
+  if (typeof mount.querySelector !== "function") {
+    return;
+  }
+  const group = mount.querySelector(".opened-tabs-group") as
+    | {
+        clientWidth?: number;
+        scrollWidth?: number;
+        scrollLeft?: number;
+        addEventListener?: (type: string, listener: () => void) => void;
+      }
+    | null;
+  const indicator = mount.querySelector(".tabs-scroll-indicator") as
+    | {
+        style?: { width?: string; transform?: string };
+        classList?: { add: (name: string) => void; remove: (name: string) => void };
+      }
+    | null;
+  if (!group || !indicator?.style || !indicator.classList) {
+    return;
+  }
+  if (typeof group.addEventListener === "function" && !groups_with_a_scroll_listener.has(group)) {
+    groups_with_a_scroll_listener.add(group);
+    group.addEventListener("scroll", () => update_tabs_scroll_indicator(mount));
+  }
+  const client_width = Number(group.clientWidth ?? 0);
+  const scroll_width = Number(group.scrollWidth ?? 0);
+  const scroll_left = Number(group.scrollLeft ?? 0);
+  const overflow = scroll_width > client_width + 1 && client_width > 0;
+  if (!overflow) {
+    indicator.classList.remove("is-scrollable");
+    indicator.style.width = "0px";
+    indicator.style.transform = "translateX(0px)";
+    return;
+  }
+  indicator.classList.add("is-scrollable");
+  const thumb = Math.max(24, Math.round((client_width * client_width) / scroll_width));
+  const remaining = Math.max(1, scroll_width - client_width);
+  const left = Math.round(((client_width - thumb) * scroll_left) / remaining);
+  indicator.style.width = `${thumb}px`;
+  indicator.style.transform = `translateX(${left}px)`;
+}
+
 export function render_top_bar_from_tick_payload(doc: MinimalDocument, slice: BarScreenSlice | null): void {
   if (slice) {
     last_bar_slice = slice;
@@ -211,4 +259,23 @@ export function render_top_bar_from_tick_payload(doc: MinimalDocument, slice: Ba
   }
   patch_whiteboard_region_in_place_from_html(mount, top_bar_html(slice ?? last_bar_slice));
   bring_the_tab_that_must_be_seen_into_the_opened_group(mount as { querySelector?: (selector: string) => unknown });
+  update_tabs_scroll_indicator(mount as { querySelector?: (selector: string) => unknown });
+}
+
+if ((globalThis as { addEventListener?: (type: string, listener: () => void) => void }).addEventListener) {
+  try {
+    (globalThis as { addEventListener: (type: string, listener: () => void) => void }).addEventListener(
+      "resize",
+      () => {
+        const bar = (globalThis as { document?: { getElementById?: (id: string) => unknown } }).document?.getElementById?.(
+          "whiteboard-bar",
+        );
+        if (bar) {
+          update_tabs_scroll_indicator(bar as { querySelector?: (selector: string) => unknown });
+        }
+      },
+    );
+  } catch {
+    // No browser window; the next bar paint updates the indicator.
+  }
 }
