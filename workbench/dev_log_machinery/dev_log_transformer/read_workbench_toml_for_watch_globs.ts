@@ -7,6 +7,12 @@ export type WorkbenchTomlReadResult = {
   whether_instrumentation_runs: boolean;
   ignore_folders: string[];
   ignore_files: string[];
+  /** Exact URL paths that run with no recording: no key, no line, no send. */
+  paths_never_watched: string[];
+  /** Field names the program says are not secrets, matched exactly. */
+  names_that_are_not_secrets: string[];
+  /** The file holding the story door, empty when the program has none. */
+  story_door_file: string;
 };
 
 type TomlValue = string | boolean | TomlValue[] | { other: string };
@@ -195,9 +201,10 @@ function a_list_of_strings(value: TomlValue | undefined, key: string, toml_path:
 
 /**
  * Reads `workbench.toml` at the consumer root: `component_name` (required, not blank),
- * `whether_instrumentation_runs` (required), and the `ignore_folders` and `ignore_files` lists
- * exactly as written (a missing list is an empty list). A commented-out line does not count,
- * and only top-level keys count.
+ * `whether_instrumentation_runs` (required), and the `ignore_folders`, `ignore_files`,
+ * `paths_never_watched`, `names_that_are_not_secrets` and `story_door_file` values exactly as
+ * written (a missing list is an empty list; a missing story door is empty text). A
+ * commented-out line does not count, and only top-level keys count.
  */
 export function read_workbench_toml_for_watch_globs(
   consumerRoot: string,
@@ -229,10 +236,17 @@ export function read_workbench_toml_for_watch_globs(
       `workbench.toml at ${tomlPath} must set whether_instrumentation_runs to true or false`,
     );
   }
+  const storyDoor = keys.get("story_door_file");
+  if (storyDoor !== undefined && typeof storyDoor !== "string") {
+    throw new Error(`${tomlPath}: story_door_file must be text, for example story_door_file = "story_entry.ts"`);
+  }
   return {
     component_name: name.trim(),
     whether_instrumentation_runs: whetherInstrumentationRuns,
     ignore_folders: a_list_of_strings(keys.get("ignore_folders"), "ignore_folders", tomlPath),
     ignore_files: a_list_of_strings(keys.get("ignore_files"), "ignore_files", tomlPath),
+    paths_never_watched: a_list_of_strings(keys.get("paths_never_watched"), "paths_never_watched", tomlPath),
+    names_that_are_not_secrets: a_list_of_strings(keys.get("names_that_are_not_secrets"), "names_that_are_not_secrets", tomlPath),
+    story_door_file: storyDoor ?? "",
   };
 }

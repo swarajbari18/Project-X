@@ -3,17 +3,15 @@ main = "serve_dev_log_service_worker.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = [ "nodejs_compat" ]
 
-[[durable_objects.bindings]]
-name = "DEV_LOG_COORDINATOR"
-class_name = "DevLogServiceCoordinator"
-
+# The dev log service owns the run-store class: the store decides "already saved" in the same
+# transaction as the save (DL32). There is no coordinator and no ledger.
 [[durable_objects.bindings]]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
 
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
+new_sqlite_classes = ["Tier1RunStoreDurableObject"]
 
 [dev]
 port = 8788

@@ -31,8 +31,8 @@ export type PlanForTheHeldDisplayNumbers =
   | {
       kind: "renumber_the_rows_whose_number_changes";
       held_rows_whose_number_changes: Array<{
-        logical_line_id: string;
-        fragment_index: number;
+        program: string;
+        number: number;
         number_before: number;
         number_after: number;
       }>;
@@ -48,71 +48,12 @@ export type DisplayLineNumberAssignmentOutcome = {
   plan_for_the_held_display_numbers: PlanForTheHeldDisplayNumbers;
 };
 
-function row_identity_key(row: DevLogLineRow): string {
-  return `${row.logical_line_id}:${row.fragment_index}`;
+/** One line's place in the bucket: the identity is (`program`, `number`) of table 1.2. */
+export function row_identity_key(row: { program: string; number: number }): string {
+  return `${row.program}\u0000${row.number}`;
 }
 
-function moment_order_within_same_call(moment: string): number {
-  if (moment === "function_went_in") {
-    return 0;
-  }
-  if (moment === "function_came_out") {
-    return 2;
-  }
-  return 1;
-}
-
-function sort_moments_on_one_call(rows: DevLogLineRow[]): DevLogLineRow[] {
-  return [...rows].sort((a, b) => {
-    const by_moment =
-      moment_order_within_same_call(a.moment) -
-      moment_order_within_same_call(b.moment);
-    if (by_moment !== 0) {
-      return by_moment;
-    }
-    const by_where = compare_two_where_values(a.where, b.where);
-    if (by_where !== 0) {
-      return by_where;
-    }
-    // Moments on the same source line are ordered by their logical line id as plain text, so that
-    // the order is the same whatever order they arrived in; the fragments of one logical line then
-    // stay together, in fragment order.
-    if (a.logical_line_id !== b.logical_line_id) {
-      return a.logical_line_id < b.logical_line_id ? -1 : 1;
-    }
-    return a.fragment_index - b.fragment_index;
-  });
-}
-
-/**
- * `where` is a source line number. Two values made only of digits are compared as numbers (so 9
- * comes before 10); a value made only of digits comes before any other text; other text is
- * compared as plain text. This is one total order, so the result never depends on arrival order.
- */
-function compare_two_where_values(a: string, b: string): number {
-  const a_is_a_number = /^[0-9]+$/.test(a);
-  const b_is_a_number = /^[0-9]+$/.test(b);
-  if (a_is_a_number && b_is_a_number) {
-    // Compared as numbers without converting them: leading zeros dropped, then the longer is
-    // bigger, then the same length is compared as text. No length of digits breaks the order.
-    const a_digits = a.replace(/^0+/, "");
-    const b_digits = b.replace(/^0+/, "");
-    if (a_digits.length !== b_digits.length) {
-      return a_digits.length < b_digits.length ? -1 : 1;
-    }
-    if (a_digits !== b_digits) {
-      return a_digits < b_digits ? -1 : 1;
-    }
-  } else if (a_is_a_number !== b_is_a_number) {
-    return a_is_a_number ? -1 : 1;
-  }
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * The number after the last "-" in a call id, as a number; the whole id when it has no "-".
- * Siblings at the same position are ordered by this number ("7.2-9" before "7.2-10").
- */
+/** The number after the last "-" in a call id, as a number; 0 when it has none. */
 export function number_after_the_last_dash_in_a_call_id(call_id: string): number {
   const after_the_last_dash = call_id.slice(call_id.lastIndexOf("-") + 1);
   const number = Number(after_the_last_dash);
@@ -123,36 +64,75 @@ function compare_two_call_ids_as_plain_text(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function position_as_number(position: string): number {
+  const number = Number(position);
+  return Number.isFinite(number) ? number : 0;
+}
+
+/** A call's own place: who made it, at which position, read from its opening line. */
+type CallMeta = { called_by: string; position: number };
+
+function is_an_opening_moment(moment: string): boolean {
+  return moment === "function_went_in" || moment === "outside_call_went_in";
+}
+
+function is_a_closing_moment(moment: string): boolean {
+  return moment === "function_came_out" || moment === "outside_call_came_out";
+}
+
 /**
- * Depth-first call-tree order: for each call, went_in, then other moments on
- * that call, then child calls by position, then came_out. Uses called_by /
- * position / call — not storage insert order.
- *
- * A call's own place (who made it, at which position) is read from its `function_went_in`
- * row, because the other rows of a call carry position 0. When that row is not here yet,
- * the call is placed from its other rows and moves once the went-in row arrives.
- * Calls whose caller has no rows yet are placed after every call whose caller is known, in
- * a fixed order (by caller id, position, then the number after the last dash), and move
- * under their caller once its rows arrive.
+ * One call's lines in DL11 order: by position, and for the same position by the program's line
+ * number (which is the order they were made). An opening line comes before other lines at the
+ * same position, a closing line after them.
  */
-function build_call_tree_display_order(rows: DevLogLineRow[]): DevLogLineRow[] {
-  if (rows.length === 0) {
+function sort_lines_of_one_call(rows: DevLogLineRow[]): DevLogLineRow[] {
+  return [...rows].sort((a, b) => {
+    const by_position = position_as_number(a.position) - position_as_number(b.position);
+    if (by_position !== 0) {
+      return by_position;
+    }
+    const moment_order = (moment: string) =>
+      is_an_opening_moment(moment) ? 0 : is_a_closing_moment(moment) ? 2 : 1;
+    const by_moment = moment_order(a.moment) - moment_order(b.moment);
+    if (by_moment !== 0) {
+      return by_moment;
+    }
+    return a.number - b.number;
+  });
+}
+
+/**
+ * Depth-first call-tree order, in DL11 order: `called_by`, then `position`, then the number after
+ * the last dash of the call id. A call's lines and the calls it made are merged by position, so
+ * an inner call sits between the lines made before and after it. The source line number is never
+ * used.
+ *
+ * A call whose caller has no rows yet is placed after every call whose caller is known, in a
+ * fixed order, and moves under its caller once its rows arrive.
+ */
+export function build_call_tree_display_order(all_rows: DevLogLineRow[]): DevLogLineRow[] {
+  if (all_rows.length === 0) {
     return [];
   }
+  // Lines of no call (call "0": machinery such as `run ended`) are not part of the tree. They are
+  // written after the work, so they come after it, in the order they were made.
+  const rows_of_no_call = all_rows
+    .filter((row) => row.call === "0")
+    .sort((left, right) => left.number - right.number);
+  const rows = all_rows.filter((row) => row.call !== "0");
   const rows_by_call = new Map<string, DevLogLineRow[]>();
   for (const row of rows) {
     const list = rows_by_call.get(row.call) ?? [];
     list.push(row);
     rows_by_call.set(row.call, list);
   }
-  const call_meta = new Map<string, { called_by: string; position: number }>();
+  const call_meta = new Map<string, CallMeta>();
   for (const [call, list] of rows_by_call) {
-    const sample =
-      list.find((row) => row.moment === "function_went_in") ??
-      sort_moments_on_one_call(list)[0]!;
+    const opening = sort_lines_of_one_call(list).find((row) => is_an_opening_moment(row.moment));
+    const sample = opening ?? sort_lines_of_one_call(list)[0]!;
     call_meta.set(call, {
       called_by: sample.called_by,
-      position: Number(sample.position),
+      position: position_as_number(sample.position),
     });
   }
   const children_by_parent = new Map<string, string[]>();
@@ -171,14 +151,12 @@ function build_call_tree_display_order(rows: DevLogLineRow[]): DevLogLineRow[] {
   }
   const sort_calls_by_position = (calls: string[]) => {
     calls.sort((a, b) => {
-      const by_position =
-        (call_meta.get(a)?.position ?? 0) - (call_meta.get(b)?.position ?? 0);
+      const by_position = (call_meta.get(a)?.position ?? 0) - (call_meta.get(b)?.position ?? 0);
       if (by_position !== 0) {
         return by_position;
       }
       const by_number_after_last_dash =
-        number_after_the_last_dash_in_a_call_id(a) -
-        number_after_the_last_dash_in_a_call_id(b);
+        number_after_the_last_dash_in_a_call_id(a) - number_after_the_last_dash_in_a_call_id(b);
       if (by_number_after_last_dash !== 0) {
         return by_number_after_last_dash;
       }
@@ -190,10 +168,7 @@ function build_call_tree_display_order(rows: DevLogLineRow[]): DevLogLineRow[] {
   }
   sort_calls_by_position(root_calls);
   calls_whose_caller_has_no_rows.sort((a, b) => {
-    const by_caller = compare_two_call_ids_as_plain_text(
-      call_meta.get(a)!.called_by,
-      call_meta.get(b)!.called_by,
-    );
+    const by_caller = compare_two_call_ids_as_plain_text(call_meta.get(a)!.called_by, call_meta.get(b)!.called_by);
     if (by_caller !== 0) {
       return by_caller;
     }
@@ -202,8 +177,7 @@ function build_call_tree_display_order(rows: DevLogLineRow[]): DevLogLineRow[] {
       return by_position;
     }
     const by_number_after_last_dash =
-      number_after_the_last_dash_in_a_call_id(a) -
-      number_after_the_last_dash_in_a_call_id(b);
+      number_after_the_last_dash_in_a_call_id(a) - number_after_the_last_dash_in_a_call_id(b);
     if (by_number_after_last_dash !== 0) {
       return by_number_after_last_dash;
     }
@@ -217,26 +191,39 @@ function build_call_tree_display_order(rows: DevLogLineRow[]): DevLogLineRow[] {
       return;
     }
     visited_calls.add(call);
-    const moments = sort_moments_on_one_call(rows_by_call.get(call) ?? []);
-    const went_in = moments.filter((row) => row.moment === "function_went_in");
-    const came_out = moments.filter(
-      (row) => row.moment === "function_came_out",
-    );
-    const other = moments.filter(
-      (row) =>
-        row.moment !== "function_went_in" && row.moment !== "function_came_out",
-    );
-    for (const row of went_in) {
+    const children = children_by_parent.get(call) ?? [];
+    const own_lines = sort_lines_of_one_call(rows_by_call.get(call) ?? []);
+    // The opening line of this call took its position under its caller, not here: it comes
+    // first. Every other line of the call, and the opening of every child call, takes the next
+    // position of this call's own counter, so they are one sequence ordered by position.
+    for (const row of own_lines.filter((line) => is_an_opening_moment(line.moment))) {
       ordered.push(row);
     }
-    for (const row of other) {
-      ordered.push(row);
-    }
-    for (const child of children_by_parent.get(call) ?? []) {
-      visit_call(child);
-    }
-    for (const row of came_out) {
-      ordered.push(row);
+    const items: Array<{ position: number; row?: DevLogLineRow; child?: string }> = [
+      ...own_lines
+        .filter((row) => !is_an_opening_moment(row.moment))
+        .map((row) => ({ position: position_as_number(row.position), row })),
+      ...children.map((child) => ({ position: call_meta.get(child)!.position, child })),
+    ];
+    items.sort((a, b) => {
+      if (a.position !== b.position) {
+        return a.position - b.position;
+      }
+      // Same position in bad data: a line before a call, then by the number after the last dash.
+      if (Boolean(a.row) !== Boolean(b.row)) {
+        return a.row ? -1 : 1;
+      }
+      return (
+        number_after_the_last_dash_in_a_call_id(a.child ?? a.row?.call ?? "") -
+        number_after_the_last_dash_in_a_call_id(b.child ?? b.row?.call ?? "")
+      );
+    });
+    for (const item of items) {
+      if (item.row) {
+        ordered.push(item.row);
+      } else if (item.child) {
+        visit_call(item.child);
+      }
     }
   };
   for (const root of root_calls) {
@@ -245,20 +232,16 @@ function build_call_tree_display_order(rows: DevLogLineRow[]): DevLogLineRow[] {
   for (const call of calls_whose_caller_has_no_rows) {
     visit_call(call);
   }
-  // A call that hangs under a caller that is itself held back is reached through that caller.
-  // Anything still unvisited (a loop in bad data) is placed last, in a fixed order.
   const calls_still_unvisited = [...rows_by_call.keys()]
     .filter((call) => !visited_calls.has(call))
     .sort(compare_two_call_ids_as_plain_text);
   for (const call of calls_still_unvisited) {
     visit_call(call);
   }
-  return ordered;
+  return [...ordered, ...rows_of_no_call];
 }
 
-function build_tree_order_index(
-  rows: DevLogLineRow[],
-): Map<string, number> {
+function build_tree_order_index(rows: DevLogLineRow[]): Map<string, number> {
   const ordered = build_call_tree_display_order(rows);
   const index = new Map<string, number>();
   ordered.forEach((row, i) => {
@@ -267,83 +250,46 @@ function build_tree_order_index(
   return index;
 }
 
-function compare_using_tree_index(
-  a: DevLogLineRow,
-  b: DevLogLineRow,
-  tree_index: Map<string, number>,
-): number {
+function compare_using_tree_index(a: DevLogLineRow, b: DevLogLineRow, tree_index: Map<string, number>): number {
   const index_a = tree_index.get(row_identity_key(a));
   const index_b = tree_index.get(row_identity_key(b));
   if (index_a === undefined || index_b === undefined) {
-    throw new Error(
-      "Display numberer could not place a line in call-tree order for ranking.",
-    );
+    throw new Error("Display numberer could not place a line in call-tree order for ranking.");
   }
   return index_a - index_b;
 }
 
-function strip_display_line_number(
-  row: RowWithDisplayLineNumber,
-): DevLogLineRow {
+function strip_display_line_number(row: RowWithDisplayLineNumber): DevLogLineRow {
   const { display_line_number: _ignored, ...fields } = row;
   return fields;
 }
 
-function sort_rows_by_display_line_number(
-  rows: RowWithDisplayLineNumber[],
-): RowWithDisplayLineNumber[] {
-  return [...rows].sort(
-    (left, right) => left.display_line_number - right.display_line_number,
-  );
-}
-
-function held_numbers_are_exactly_one_to_n(rows: RowWithDisplayLineNumber[]): boolean {
-  return rows
-    .map((row) => row.display_line_number)
-    .sort((a, b) => a - b)
-    .every((number, index) => number === index + 1);
+function sort_rows_by_display_line_number(rows: RowWithDisplayLineNumber[]): RowWithDisplayLineNumber[] {
+  return [...rows].sort((left, right) => left.display_line_number - right.display_line_number);
 }
 
 function every_incoming_ranks_after_all_existing(
+  tree_index: Map<string, number>,
   existing_rows: RowWithDisplayLineNumber[],
   incoming_rows: DevLogLineRow[],
 ): boolean {
   if (existing_rows.length === 0) {
     return true;
   }
-  const combined = [
-    ...existing_rows.map(strip_display_line_number),
-    ...incoming_rows,
-  ];
-  const tree_index = build_tree_order_index(combined);
   let max_existing_index = -1;
   for (const row of existing_rows) {
-    max_existing_index = Math.max(
-      max_existing_index,
-      tree_index.get(row_identity_key(row)) ?? -1,
-    );
+    max_existing_index = Math.max(max_existing_index, tree_index.get(row_identity_key(row)) ?? -1);
   }
-  return incoming_rows.every(
-    (row) => (tree_index.get(row_identity_key(row)) ?? -1) > max_existing_index,
-  );
+  return incoming_rows.every((row) => (tree_index.get(row_identity_key(row)) ?? -1) > max_existing_index);
 }
 
 function assign_fast_tail_append(
+  tree_index: Map<string, number>,
   existing_rows: RowWithDisplayLineNumber[],
   incoming_rows: DevLogLineRow[],
 ): DisplayLineNumberAssignmentOutcome {
-  const max_existing = existing_rows.reduce(
-    (max, row) => Math.max(max, row.display_line_number),
-    0,
-  );
-  const combined = [
-    ...existing_rows.map(strip_display_line_number),
-    ...incoming_rows,
-  ];
-  const tree_index = build_tree_order_index(combined);
-  const incoming_sorted = [...incoming_rows].sort((a, b) =>
-    compare_using_tree_index(a, b, tree_index),
-  );
+  const max_existing = existing_rows.reduce((max, row) => Math.max(max, row.display_line_number), 0);
+  const incoming_sorted = [...incoming_rows].sort((a, b) => compare_using_tree_index(a, b, tree_index));
   const newly_numbered = incoming_sorted.map((row, index) => ({
     ...row,
     display_line_number: max_existing + index + 1,
@@ -366,10 +312,7 @@ function renumber_whole_bucket_after_merge_sort(
   existing_rows: RowWithDisplayLineNumber[],
   incoming_rows: DevLogLineRow[],
 ): DisplayLineNumberAssignmentOutcome {
-  const merged = build_call_tree_display_order([
-    ...existing_rows.map(strip_display_line_number),
-    ...incoming_rows,
-  ]);
+  const merged = build_call_tree_display_order([...existing_rows.map(strip_display_line_number), ...incoming_rows]);
   const all_rows_in_display_order = merged.map((row, index) => ({
     ...row,
     display_line_number: index + 1,
@@ -378,8 +321,8 @@ function renumber_whole_bucket_after_merge_sort(
     existing_rows.map((row) => [row_identity_key(row), row.display_line_number] as const),
   );
   const held_rows_whose_number_changes: Array<{
-    logical_line_id: string;
-    fragment_index: number;
+    program: string;
+    number: number;
     number_before: number;
     number_after: number;
   }> = [];
@@ -390,8 +333,8 @@ function renumber_whole_bucket_after_merge_sort(
       incoming_rows_with_their_numbers.push(row);
     } else if (number_before !== row.display_line_number) {
       held_rows_whose_number_changes.push({
-        logical_line_id: row.logical_line_id,
-        fragment_index: row.fragment_index,
+        program: row.program,
+        number: row.number,
         number_before,
         number_after: row.display_line_number,
       });
@@ -410,91 +353,18 @@ function renumber_whole_bucket_after_merge_sort(
 }
 
 /**
- * Rank k of one incoming row among the rows already placed (existing rows plus incoming rows
- * placed before it), measured on the tree of the whole merged bucket. The tree is built from
- * existing rows and every incoming row together, so a call's place never depends on whether
- * its own other lines are in this batch yet.
- */
-function display_rank_k_among_working(
-  working: RowWithDisplayLineNumber[],
-  incoming: DevLogLineRow,
-  tree_index: Map<string, number>,
-): number {
-  let rows_before = 0;
-  for (const row of working) {
-    if (compare_using_tree_index(row, incoming, tree_index) < 0) {
-      rows_before += 1;
-    }
-  }
-  return rows_before + 1;
-}
-
-function incoming_rows_in_merged_tree_order(
-  existing_rows: RowWithDisplayLineNumber[],
-  incoming_rows: DevLogLineRow[],
-): { tree_index: Map<string, number>; in_order: DevLogLineRow[] } {
-  const tree_index = build_tree_order_index([
-    ...existing_rows.map(strip_display_line_number),
-    ...incoming_rows,
-  ]);
-  const in_order = [...incoming_rows].sort((a, b) =>
-    compare_using_tree_index(a, b, tree_index),
-  );
-  return { tree_index, in_order };
-}
-
-function estimate_shift_touch_count_if_applied_in_order(
-  existing_rows: RowWithDisplayLineNumber[],
-  incoming_rows: DevLogLineRow[],
-): { mid_rank_insert_count: number; estimated_row_touches: number } {
-  const working = existing_rows.map((row) => ({ ...row }));
-  const { tree_index, in_order } = incoming_rows_in_merged_tree_order(
-    existing_rows,
-    incoming_rows,
-  );
-  let mid_rank_insert_count = 0;
-  let estimated_row_touches = 0;
-  for (const chosen of in_order) {
-    const k = display_rank_k_among_working(working, chosen, tree_index);
-    const max_display = working.reduce(
-      (max, row) => Math.max(max, row.display_line_number),
-      0,
-    );
-    if (k <= max_display) {
-      mid_rank_insert_count += 1;
-      for (const row of working) {
-        if (row.display_line_number >= k) {
-          estimated_row_touches += 1;
-        }
-      }
-    }
-    for (const row of working) {
-      if (row.display_line_number >= k) {
-        row.display_line_number += 1;
-      }
-    }
-    working.push({ ...chosen, display_line_number: k });
-  }
-  return { mid_rank_insert_count, estimated_row_touches };
-}
-
-/**
  * A shift can only open a gap for a new row. It cannot move rows that are already numbered.
  * When the incoming rows change where already-numbered rows belong (a caller arrives after the
- * calls it made, or a call's went-in line arrives after its other lines), the rows already
- * numbered no longer follow the order of the merged tree, so a shift would number them wrongly.
+ * calls it made), the rows already numbered no longer follow the order of the merged tree, so a
+ * shift would number them wrongly.
  */
 function incoming_rows_change_the_order_of_rows_already_numbered(
+  tree_index: Map<string, number>,
   existing_rows: RowWithDisplayLineNumber[],
-  incoming_rows: DevLogLineRow[],
 ): boolean {
   if (existing_rows.length < 2) {
     return false;
   }
-  const tree_index = build_tree_order_index([
-    ...existing_rows.map(strip_display_line_number),
-    ...incoming_rows,
-  ]);
   const existing_in_stored_order = sort_rows_by_display_line_number(existing_rows);
   let highest_index_so_far = -1;
   for (const row of existing_in_stored_order) {
@@ -507,59 +377,69 @@ function incoming_rows_change_the_order_of_rows_already_numbered(
   return false;
 }
 
-function shifts_would_thrash(
-  existing_rows: RowWithDisplayLineNumber[],
-  incoming_rows: DevLogLineRow[],
-): boolean {
-  if (incoming_rows.length < 2 || existing_rows.length === 0) {
-    return false;
-  }
-  const { mid_rank_insert_count, estimated_row_touches } =
-    estimate_shift_touch_count_if_applied_in_order(existing_rows, incoming_rows);
-  if (mid_rank_insert_count < 2) {
-    return false;
-  }
-  const bucket_size_after = existing_rows.length + incoming_rows.length;
-  return estimated_row_touches > bucket_size_after;
-}
-
+/**
+ * The real shift, in one pass over the stored rows. Each incoming row is inserted at its rank k
+ * of the merged tree, and every stored row whose number is at or after k moves up by one.
+ *
+ * A stored row with number n moves once for every insertion whose rank is at or before its
+ * number after the moves before that insertion. The ranks are ascending, so the i-th insertion
+ * (from 1) moves the row only while `rank_i - i <= n - 1`; `rank_i - i` never decreases, so one
+ * binary search finds how many insertions move it. No stored row is rescanned per incoming row.
+ */
 function assign_shift_on_insert(
+  tree_index: Map<string, number>,
   existing_rows: RowWithDisplayLineNumber[],
   incoming_rows: DevLogLineRow[],
 ): DisplayLineNumberAssignmentOutcome {
-  const working = existing_rows.map((row) => ({ ...row }));
-  const { tree_index, in_order } = incoming_rows_in_merged_tree_order(
-    existing_rows,
-    incoming_rows,
-  );
-  const insertions_in_ascending_rank_order: Array<{ rank_k: number; row: RowWithDisplayLineNumber }> = [];
-  for (const chosen of in_order) {
-    const k = display_rank_k_among_working(working, chosen, tree_index);
-    for (const row of working) {
-      if (row.display_line_number >= k) {
-        row.display_line_number += 1;
+  const insertions = incoming_rows
+    .map((row) => ({ rank_k: (tree_index.get(row_identity_key(row)) ?? 0) + 1, row }))
+    .sort((left, right) => left.rank_k - right.rank_k);
+  const rank_minus_place = insertions.map((insertion, index) => insertion.rank_k - (index + 1));
+  const count_of_moves_before = (number: number): number => {
+    let low = 0;
+    let high = rank_minus_place.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (rank_minus_place[middle]! <= number - 1) {
+        low = middle + 1;
+      } else {
+        high = middle;
       }
     }
-    const placed = { ...chosen, display_line_number: k };
-    working.push(placed);
-    insertions_in_ascending_rank_order.push({ rank_k: k, row: { ...placed } });
-  }
+    return low;
+  };
+  const existing_after_the_shifts: RowWithDisplayLineNumber[] = existing_rows.map((row) => ({
+    ...row,
+    display_line_number: row.display_line_number + count_of_moves_before(row.display_line_number),
+  }));
+  const incoming_after_the_shifts: RowWithDisplayLineNumber[] = insertions.map((insertion) => ({
+    ...insertion.row,
+    display_line_number: insertion.rank_k,
+  }));
   return {
     which_assignment_path_ran: "shift_on_insert",
-    all_rows_in_display_order: sort_rows_by_display_line_number(working),
+    all_rows_in_display_order: sort_rows_by_display_line_number([
+      ...existing_after_the_shifts,
+      ...incoming_after_the_shifts,
+    ]),
     newly_assigned_incoming_count: incoming_rows.length,
     plan_for_the_held_display_numbers: {
       kind: "shift_on_insert",
-      insertions_in_ascending_rank_order,
+      insertions_in_ascending_rank_order: insertions.map((insertion) => ({
+        rank_k: insertion.rank_k,
+        row: { ...insertion.row, display_line_number: insertion.rank_k },
+      })),
     },
   };
 }
 
 /**
- * Shared display numberer for tier-1 SQLite append and tier-2 scratch.
+ * Shared display numberer for tier-1 SQLite append and tier-2 scratch. Identity is
+ * (`program`, `number`). Order is DL11: `called_by`, then `position`, then the number after the
+ * last dash of the call id.
+ *
  * Fast path when every new row ranks after all existing and the stored order still follows the
- * merged tree; otherwise real shift
- * on mid-rank insert; fallback whole-bucket renumber only when shifts would thrash or when
+ * merged tree; otherwise real shift on mid-rank insert; fallback whole-bucket renumber only when
  * the incoming rows change the order of rows already numbered (a shift cannot move those).
  * Rejected: fallback as the only non-fast path.
  */
@@ -570,29 +450,18 @@ export function assign_display_line_number_for_incoming_dev_log_rows(
   if (incoming_rows.length === 0) {
     return {
       which_assignment_path_ran: "fast_tail_append",
-      all_rows_in_display_order: sort_rows_by_display_line_number(
-        existing_rows.map((row) => ({ ...row })),
-      ),
+      all_rows_in_display_order: sort_rows_by_display_line_number(existing_rows.map((row) => ({ ...row }))),
       newly_assigned_incoming_count: 0,
       plan_for_the_held_display_numbers: { kind: "tail_append", incoming_rows_with_their_numbers: [] },
     };
   }
-  // A rank k is a count of rows, and a storage compares it with the numbers it holds. Both agree
-  // only while the held numbers are exactly 1 to n. When they are not (a held row was removed by
-  // someone), the held rows are numbered again, changing only the rows whose number changes.
-  if (!held_numbers_are_exactly_one_to_n(existing_rows)) {
+  // One tree of the whole merged bucket decides the path: at most one pass over the stored rows.
+  const tree_index = build_tree_order_index([...existing_rows.map(strip_display_line_number), ...incoming_rows]);
+  if (incoming_rows_change_the_order_of_rows_already_numbered(tree_index, existing_rows)) {
     return renumber_whole_bucket_after_merge_sort(existing_rows, incoming_rows);
   }
-  // Neither the fast path nor a shift can move rows that are already numbered, so both need the
-  // stored order to still be the order of the merged tree.
-  if (incoming_rows_change_the_order_of_rows_already_numbered(existing_rows, incoming_rows)) {
-    return renumber_whole_bucket_after_merge_sort(existing_rows, incoming_rows);
+  if (every_incoming_ranks_after_all_existing(tree_index, existing_rows, incoming_rows)) {
+    return assign_fast_tail_append(tree_index, existing_rows, incoming_rows);
   }
-  if (every_incoming_ranks_after_all_existing(existing_rows, incoming_rows)) {
-    return assign_fast_tail_append(existing_rows, incoming_rows);
-  }
-  if (shifts_would_thrash(existing_rows, incoming_rows)) {
-    return renumber_whole_bucket_after_merge_sort(existing_rows, incoming_rows);
-  }
-  return assign_shift_on_insert(existing_rows, incoming_rows);
+  return assign_shift_on_insert(tree_index, existing_rows, incoming_rows);
 }

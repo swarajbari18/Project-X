@@ -1,19 +1,34 @@
 import { AsyncLocalStorage } from "async_hooks";
 
-import type {
-  DevLogBatchEnvelope,
-  DevLogLineRow,
-  WatchedRecordingContextSnapshot,
-} from "./types_for_dev_log_line_and_envelope";
+import {
+  mark_these_values_sent,
+  take_the_unsent_values_of_this_program,
+} from "./copy_a_value_for_a_line";
+import {
+  part_of_this_program_from_the_build,
+  place_row_of_number,
+  read_build_id_of_this_program,
+} from "./make_one_line";
 import {
   clear_call_tree_state_for_run,
+  program_prefix_of_this_isolate,
   read_call_tree_state_of_this_flow,
 } from "./maintain_call_tree_state_for_run";
-import { cut_one_dev_log_line_into_fragments_that_each_fit } from "./cut_one_dev_log_line_into_fragments_that_each_fit";
 import {
+  cut_a_value_text_into_pieces_that_fit,
+  cut_one_line_until_it_fits_alone,
   push_dev_log_batch_in_deliveries_and_say_which_lines_were_accepted,
   type DevLogServiceBindingEnv,
 } from "./push_dev_log_batch_to_dev_log_service";
+
+export { cut_a_value_text_into_pieces_that_fit };
+import type {
+  DevLogBatchEnvelope,
+  DevLogLineRow,
+  DevLogPlaceRow,
+  DevLogValuePiece,
+  WatchedRecordingContextSnapshot,
+} from "./types_for_dev_log_line_and_envelope";
 
 type HowAClosedRecordingSendsALateLine = {
   env: DevLogServiceBindingEnv;
@@ -22,30 +37,38 @@ type HowAClosedRecordingSendsALateLine = {
 
 type BatchBuffer = {
   lines: DevLogLineRow[];
-  snapshot: WatchedRecordingContextSnapshot | null;
-  sequence: number;
+  recording: WatchedRecordingContextSnapshot | null;
+  /** Deliveries made in this program's run. */
+  delivery_number: number;
   /** True once the drain found no open work and nothing left to send. */
   closed: boolean;
-  /** Where a line written after the recording closed is sent, when the entry told the buffer. */
   how_a_late_line_is_sent: HowAClosedRecordingSendsALateLine | null;
   /** Sends are one after another, so two sends never carry the same lines. */
   sends_so_far: Promise<unknown>;
   /** How many lines were ever added while the recording was open; a drain sees a line arrive by this. */
   lines_added_while_open: number;
+  /** Every line this program made, sent or still held. */
+  lines_made: number;
+  /** Lines the push gave up on (DL39): the next delivery says how many and why. */
+  dropped_before: { how_many_lines: number; why: string } | undefined;
 };
 
 const bufferStorage = new AsyncLocalStorage<BatchBuffer>();
+
+
 
 export function run_with_dev_log_batch_buffer<T>(work: () => T): T {
   return bufferStorage.run(
     {
       lines: [],
-      snapshot: null,
-      sequence: 0,
+      recording: null,
+      delivery_number: 0,
       closed: false,
       how_a_late_line_is_sent: null,
       sends_so_far: Promise.resolve(),
       lines_added_while_open: 0,
+      lines_made: 0,
+      dropped_before: undefined,
     },
     work,
   );
@@ -80,25 +103,24 @@ export function append_dev_log_line_row(row: DevLogLineRow): void {
   if (!buffer) {
     return;
   }
-  // A line longer than one fragment holds is held as its fragments (a line that fits stays one row).
-  const fragments = cut_one_dev_log_line_into_fragments_that_each_fit(row);
+  buffer.lines_made += 1;
   if (!buffer.closed) {
-    buffer.lines.push(...fragments);
-    buffer.lines_added_while_open += fragments.length;
+    buffer.lines.push(row);
+    buffer.lines_added_while_open += 1;
     return;
   }
-  if (buffer.snapshot?.which_watched_recording_tier !== "tier_2") {
+  if (buffer.recording?.which_watched_recording_tier !== "tier_2") {
     return;
   }
   const how = buffer.how_a_late_line_is_sent;
   if (!how || typeof how.wait_until !== "function") {
     return;
   }
-  buffer.lines.push(...fragments);
+  buffer.lines.push(row);
   try {
     how.wait_until(send_what_the_buffer_holds_and_never_throw(buffer, how.env));
   } catch {
-    buffer.lines = buffer.lines.filter((held) => !fragments.includes(held));
+    buffer.lines = buffer.lines.filter((held) => held !== row);
   }
 }
 
@@ -109,7 +131,7 @@ export function set_recording_context_snapshot_for_batch(
   if (!buffer) {
     return;
   }
-  buffer.snapshot = snapshot;
+  buffer.recording = snapshot;
 }
 
 export function whether_batch_has_lines(): boolean {
@@ -121,29 +143,110 @@ export function whether_a_batch_buffer_is_in_scope(): boolean {
   return getBuffer() !== undefined;
 }
 
+/* ---------- values ---------- */
+
+function the_values_of_this_program_as_pieces(): {
+  pieces: DevLogValuePiece[];
+  value_numbers_sent: number[];
+} {
+  const program = program_prefix_of_this_isolate();
+  const pieces: DevLogValuePiece[] = [];
+  const value_numbers_sent: number[] = [];
+  for (const value of take_the_unsent_values_of_this_program()) {
+    const text_pieces = cut_a_value_text_into_pieces_that_fit(value.text);
+    text_pieces.forEach((text, index) => {
+      pieces.push({
+        program,
+        value_number: value.value_number,
+        piece: index,
+        pieces: text_pieces.length,
+        text,
+      });
+    });
+    value_numbers_sent.push(value.value_number);
+  }
+  return { pieces, value_numbers_sent };
+}
+
+/* ---------- the delivery ---------- */
+
+function the_places_these_lines_use(lines: readonly DevLogLineRow[]): DevLogPlaceRow[] {
+  const seen = new Set<number>();
+  const places: DevLogPlaceRow[] = [];
+  for (const line of lines) {
+    if (line.place === 0 || seen.has(line.place)) {
+      continue;
+    }
+    seen.add(line.place);
+    const row = place_row_of_number(line.place);
+    if (row) {
+      places.push(row);
+    }
+  }
+  return places;
+}
+
+function the_hangs_under_of_this_program(): { call: string; position: number } {
+  const state = read_call_tree_state_of_this_flow();
+  return state ? state.hangs_under_of_this_program() : { call: "0", position: 0 };
+}
+
+function whether_the_lines_hold_the_end_of_the_run(lines: readonly DevLogLineRow[]): boolean {
+  return lines.some((line) => line.moment === "run ended");
+}
+
 async function send_what_the_buffer_holds_now(
   buffer: BatchBuffer,
   env: DevLogServiceBindingEnv,
 ): Promise<boolean> {
-  if (buffer.lines.length === 0 || !buffer.snapshot) {
+  if (buffer.lines.length === 0 || !buffer.recording) {
     return true;
   }
+  const lines = buffer.lines.map(
+    (line) => cut_one_line_until_it_fits_alone(line, program_prefix_of_this_isolate()).line,
+  );
+  const values = the_values_of_this_program_as_pieces();
   const envelope: DevLogBatchEnvelope = {
-    recording_context_snapshot: buffer.snapshot,
-    lines: [...buffer.lines],
-    batch_sequence_in_request: buffer.sequence,
+    wire_version: 2,
+    recording: buffer.recording,
+    build: read_build_id_of_this_program(),
+    part: part_of_this_program_from_the_build(),
+    program: program_prefix_of_this_isolate(),
+    places: the_places_these_lines_use(lines),
+    hangs_under: the_hangs_under_of_this_program(),
+    delivery_number: buffer.delivery_number,
+    lines,
+    values: values.pieces,
+    ...(buffer.dropped_before ? { dropped_before: buffer.dropped_before } : {}),
+    ...(whether_the_lines_hold_the_end_of_the_run(lines)
+      ? { last: { lines_made: buffer.lines_made } }
+      : {}),
   };
-  if (buffer.snapshot.which_watched_recording_tier === "tier_2") {
-    envelope.ephemeral_watch_key =
-      buffer.snapshot.ephemeral_watch_key_for_tier_2;
-  }
+  buffer.dropped_before = undefined;
   const pushed = await push_dev_log_batch_in_deliveries_and_say_which_lines_were_accepted(env, envelope);
-  buffer.sequence += Math.max(1, pushed.deliveries_tried);
-  // Only the lines of the deliveries that were accepted leave the buffer; a line that was not
-  // accepted stays to be sent again, and a line written while the send waited stays.
-  // The call tree is kept: later lines of the same recording continue its numbering.
-  const accepted_lines = new Set(pushed.lines_that_were_accepted);
-  buffer.lines = buffer.lines.filter((held) => !accepted_lines.has(held));
+  buffer.delivery_number += Math.max(1, pushed.deliveries_tried);
+  // The lines of accepted deliveries leave the buffer, and so do the lines of a given-up
+  // delivery: they were tried once more and are dropped (DL39). A line added while the push ran
+  // is not in the envelope, and stays for the next push.
+  const key_of_one_line = (line: DevLogLineRow) => `${line.program}\u0000${line.number}`;
+  const settled_lines = new Set(
+    [...pushed.lines_that_were_accepted, ...pushed.lines_that_were_given_up].map(key_of_one_line),
+  );
+  buffer.lines = buffer.lines.filter((held) => !settled_lines.has(key_of_one_line(held)));
+  // A value counts as sent only when its delivery was accepted (module table): a text of a
+  // given-up delivery stays unsent, and a later push sends it again (T10).
+  mark_these_values_sent(
+    values.value_numbers_sent.filter((value_number) =>
+      pushed.value_numbers_whose_text_was_accepted.includes(value_number),
+    ),
+  );
+  if (pushed.lines_that_were_given_up.length > 0) {
+    // The next delivery says how many lines were dropped, and it is still sent.
+    buffer.dropped_before = {
+      how_many_lines: pushed.lines_that_were_given_up.length,
+      why: "The dev log service did not accept this delivery after its one retry, so these lines were dropped (DL39).",
+    };
+  }
   return pushed.accepted_every_delivery;
 }
 
@@ -182,8 +285,7 @@ export async function flush_dev_log_batch_to_service(
 /**
  * Resolves after the promise queue has run empty: every `.then` callback that is already queued,
  * and every callback those queue in turn, has run. It waits for the queue, not for a length of
- * time: a delay of zero runs only after the promise queue is empty, and nothing here decides
- * anything by how much time has passed.
+ * time: a delay of zero runs only after the promise queue is empty.
  */
 function let_every_queued_callback_run(): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -191,12 +293,9 @@ function let_every_queued_callback_run(): Promise<void> {
 
 /**
  * Waits until no call of this recording is open (the count the drain reads), and does not use a
- * clock. Before every look at the count it lets every callback that is already queued run (a
- * chain of `.then` callbacks included), so a call that a callback makes right after the product
- * returned is counted; it looks again when anything closed or opened meanwhile. A call that
- * never settles keeps it waiting, as it keeps the drain waiting: the platform's own limit ends
- * both. Called by the story's end before `run ended` is written. With no call tree in scope
- * there is nothing to wait for.
+ * clock. Before every look at the count it lets every callback that is already queued run, so a
+ * call that a callback makes right after the product returned is counted; it looks again when
+ * anything closed or opened meanwhile. Called by the story's end before `run ended` is written.
  */
 export async function wait_until_no_call_of_this_recording_is_open(): Promise<void> {
   const state = read_call_tree_state_of_this_flow();
@@ -219,8 +318,7 @@ export async function wait_until_no_call_of_this_recording_is_open(): Promise<vo
 /**
  * Sends what this recording scope holds once, then closes the recording, so a tier 1 line written
  * after it is dropped without a throw and the last line sent (`run ended`) stays the last line
- * stored. The recording is closed even when the send throws; the error still reaches the caller.
- * Must be called inside the scope that holds the lines.
+ * stored. Must be called inside the scope that holds the lines.
  */
 export async function send_the_held_lines_once_and_close_the_recording(
   env: DevLogServiceBindingEnv,
@@ -239,7 +337,6 @@ export async function send_the_held_lines_once_and_close_the_recording(
 /**
  * Sends what this recording scope has held, and never lets a sending problem reach the caller:
  * the business answer must not change because the dev log service was slow or down.
- * Must be called inside the same batch buffer scope that recorded the lines.
  */
 export async function flush_dev_log_batch_and_never_throw(
   env: DevLogServiceBindingEnv,
@@ -253,12 +350,9 @@ export async function flush_dev_log_batch_and_never_throw(
 
 /**
  * The drain of one recording scope. It sends the held lines and, while work is still open (a
- * call has not come out, a generator is being resumed), waits for the next change (a call
- * closes or a line is added) and sends again. It ends when a send finds open work at zero and
- * nothing changed while it ran; then the recording is closed. No clock decides when it ends: the
- * platform's own limit on work after a response ends a drain that waits on work that never
- * settles. A send that is not accepted (after its one retry) leaves the lines held and never
- * throws. Must be called inside the scope that holds the lines.
+ * call has not come out, a generator is being resumed), waits for the next change and sends
+ * again. It ends when a send finds open work at zero and nothing changed while it ran; then the
+ * recording is closed. No clock decides when it ends.
  */
 export async function send_until_no_work_is_open_and_close_the_recording(
   env: DevLogServiceBindingEnv,
@@ -266,14 +360,6 @@ export async function send_until_no_work_is_open_and_close_the_recording(
   return send_until_nothing_is_left_and_close_the_recording(env, true);
 }
 
-/**
- * The loop of both drains. With `wait_for_open_work` it ends when open work is zero and nothing
- * changed during the send (the drain handed to `waitUntil`). Without it, it ends when nothing was
- * added during the send, or after a second send (the case where the platform gave no `waitUntil`:
- * the isolate cannot be kept alive for work still open, so only what is already recorded, and
- * what is written during the first send, is sent; the response is never held for work that may
- * never settle, nor for a program that keeps writing).
- */
 async function send_until_nothing_is_left_and_close_the_recording(
   env: DevLogServiceBindingEnv,
   wait_for_open_work: boolean,
@@ -297,8 +383,6 @@ async function send_until_nothing_is_left_and_close_the_recording(
         break;
       }
       if (!wait_for_open_work) {
-        // No waitUntil: lines written during the first send get one more send, then the
-        // recording closes, so a program that keeps writing cannot hold the response.
         if (sends_made >= 2) {
           break;
         }
@@ -316,9 +400,7 @@ async function send_until_nothing_is_left_and_close_the_recording(
 /**
  * Starts the drain inside the recording scope that holds the lines and hands the pending drain to
  * `waitUntil` as ONE registration, so the response does not wait for it. With no `waitUntil`
- * (or when the platform refuses it) only what is already recorded is sent here and the recording
- * is closed: the response is not held for work that has not settled. When the buffer holds no
- * lines and no work is open there is nothing to send and no request is made.
+ * only what is already recorded is sent here and the recording is closed.
  */
 export async function hand_the_drain_to_wait_until_and_never_throw(
   env: DevLogServiceBindingEnv,
@@ -331,8 +413,6 @@ export async function hand_the_drain_to_wait_until_and_never_throw(
       wait_until(pending_drain);
       return;
     } catch {
-      // waitUntil refused: the drain has already started and is not registered, so it keeps
-      // running on its own. The response must not wait for it.
       return;
     }
   }
@@ -343,9 +423,11 @@ export function reset_dev_log_batch_buffer_for_tests(): void {
   const buffer = getBuffer();
   if (buffer) {
     buffer.lines = [];
-    buffer.snapshot = null;
-    buffer.sequence = 0;
+    buffer.recording = null;
+    buffer.delivery_number = 0;
     buffer.closed = false;
+    buffer.lines_made = 0;
+    buffer.dropped_before = undefined;
   }
   clear_call_tree_state_for_run();
 }

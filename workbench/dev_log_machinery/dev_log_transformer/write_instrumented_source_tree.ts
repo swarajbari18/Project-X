@@ -26,6 +26,7 @@ export const DEFAULT_INSTRUMENTED_OUTPUT_DIR = NAME_OF_THE_LOGGED_COPY_FOLDER;
 export function write_instrumented_source_tree(
   plan: ResolvedWatchPlan,
   transformedByRelativePath: Map<string, string>,
+  generatedFiles: Map<string, string> = new Map(),
   outputDirName = DEFAULT_INSTRUMENTED_OUTPUT_DIR,
 ): string {
   const consumerRoot = plan.consumer_root_absolute;
@@ -68,6 +69,15 @@ export function write_instrumented_source_tree(
     outputRoot,
     relativePathsKept,
   );
+  // Generated modules (the place table) have no original to be walked; they are written after
+  // the cleanup, which would otherwise remove them as files with no original.
+  for (const [relative_path, text] of generatedFiles) {
+    const destination = path.join(outputRoot, relative_path);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    if (!fs.existsSync(destination) || fs.readFileSync(destination, "utf8") !== text) {
+      fs.writeFileSync(destination, text, "utf8");
+    }
+  }
   return outputRoot;
 }
 
