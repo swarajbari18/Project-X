@@ -54,6 +54,30 @@ export const FORTY_FIVE_SECONDS_IN_MILLISECONDS = 45_000;
 /** The thing whose third attempt sets the alarm (the law's words are "set by attempt 3"). */
 export const THE_THING_THAT_SETS_THE_ALARM = "10.7-late-alarm";
 
+/**
+ * The fresh thing of the re-armed-alarm scenario: its story attempt sets the alarm once, the
+ * story ends, and the platform alarm is later re-armed to another instant outside the story.
+ */
+export const THE_REARMED_STORY_THING = "10.7-rearmed-late-alarm";
+
+/** The fresh alarm object whose alarm the story sets and the test re-arms after the story. */
+export const THE_REARMED_ALARM_OBJECT_NAME = "the-rearmed-late-alarm-story-object";
+
+/** The re-armed instant: 90 seconds after the named clock's instant (CL4, a platform alarm). */
+export const NINETY_SECONDS_IN_MILLISECONDS = 90_000;
+
+/**
+ * The fresh thing of the door-entered-alarm scenario: the story has no open call frame of its
+ * own and enters its alarm object directly through the recording door, so the door program's
+ * lines are stored in the story run under call ids starting `0.1-`. The alarm kept run must
+ * never reuse any of them.
+ */
+export const THE_DOOR_ENTERED_STORY_THING = "10.7-door-entered-late-alarm";
+
+/** The fresh alarm object the door-entered story sets its alarm on. */
+export const THE_DOOR_ENTERED_ALARM_OBJECT_NAME =
+  "the-door-entered-late-alarm-story-object";
+
 /** The one watched call the story makes, so the finished attempt has content of its own. */
 export const THE_STORY_WORK_FUNCTION_NAME = "the_story_work";
 
@@ -242,6 +266,41 @@ export type TraceOfTheLateAlarm = {
   alarm_join_rows_after_ringing: LateAlarmJoinRow[];
   /** The object's real-clock window around its last `setAlarm` call (CL4). */
   window_of_the_last_alarm_set: AlarmSetWindowForTheRow | null;
+};
+
+/** Everything the re-armed alarm scenario read, before any of it is judged. */
+export type TraceOfTheRearmedLateAlarm = {
+  story_recording_key: string;
+  story_attempt_number: number;
+  finished_lines_before: Array<Record<string, unknown>>;
+  finished_lines_after: Array<Record<string, unknown>>;
+  finished_program_rows_before: string[];
+  finished_program_rows_after: string[];
+  finished_screen_before: PollAnswerForGate | null;
+  finished_screen_after: PollAnswerForGate | null;
+  late_alarm_lines: Array<{ words: string; alarm_recording_key: string }>;
+  alarm_screen: PollAnswerForGate | null;
+  alarm_stored_lines: Array<Record<string, unknown>>;
+  alarm_set_by_words: string | null;
+  /** The instant the story set the alarm for. */
+  the_first_fire_at_epoch_ms: number;
+  /** The new instant the alarm was re-armed to outside the story, at which it rang. */
+  the_rearmed_fire_at_epoch_ms: number;
+  /** The join rows of this object before the re-armed alarm rang: the pending join for the first set. */
+  alarm_join_rows_before_ringing: LateAlarmJoinRow[];
+  /** The join rows of this object after the re-armed alarm rang. */
+  alarm_join_rows_after_ringing: LateAlarmJoinRow[];
+  /** The object's real-clock window around the story's `setAlarm` call (CL4). */
+  window_of_the_last_alarm_set: AlarmSetWindowForTheRow | null;
+};
+
+/** Everything the door-entered-alarm scenario read, before any of it is judged. */
+export type TraceOfTheDoorEnteredLateAlarm = {
+  story_recording_key: string;
+  /** The finished attempt's stored lines, including the door-entered program's calls. */
+  story_stored_lines: Array<Record<string, unknown>>;
+  /** The alarm's own kept run's stored lines, read from the shared run store by its key. */
+  alarm_stored_lines: Array<Record<string, unknown>>;
 };
 
 /** Every text inside a poll answer, at any depth: the screen's words, wherever the page keeps them. */
@@ -543,11 +602,289 @@ export function assert_the_late_alarm_kept_its_own_run(
   }
 }
 
+/**
+ * The re-armed alarm's own checks in the same row order: the story set the alarm once, ended,
+ * the alarm was re-armed to another instant outside the recording, then it rang with the
+ * platform's instant for that re-armed alarm. The pending join is still the story's join; when
+ * the re-armed alarm rings it claims that join, records the instant it actually rang on it, and
+ * gets its own kept run joined to the story (:422, DL42).
+ */
+export function assert_the_rearmed_late_alarm_kept_its_own_run(
+  trace: TraceOfTheRearmedLateAlarm,
+): void {
+  const before = JSON.stringify(trace.finished_lines_before);
+  const after = JSON.stringify(trace.finished_lines_after);
+  if (before !== after) {
+    throw new Error(
+      `The finished attempt's stored rows: the alarm must not change them (DL42, :422); before the alarm there were ${trace.finished_lines_before.length} lines and after it ${trace.finished_lines_after.length}.`,
+    );
+  }
+  if (
+    trace.finished_program_rows_before.join(",") !==
+    trace.finished_program_rows_after.join(",")
+  ) {
+    throw new Error(
+      `The finished attempt's stored rows: the alarm must not change them (DL42, :422); its run store's program rows were ${JSON.stringify(trace.finished_program_rows_before)} and are now ${JSON.stringify(trace.finished_program_rows_after)} - a late delivery reached the finished attempt and wrote its program row before RS10 refused its lines.`,
+    );
+  }
+
+  if (trace.late_alarm_lines.length !== 1) {
+    throw new Error(
+      `The alarm's kept run: opening the alarm line must show one kept run (T23); the finished attempt's strip holds ${trace.late_alarm_lines.length} alarm line(s): ${JSON.stringify(trace.late_alarm_lines)}.`,
+    );
+  }
+  const the_alarm_line = trace.late_alarm_lines[0]!;
+  if (!the_alarm_line.alarm_recording_key) {
+    throw new Error(
+      `The alarm's kept run: the alarm line must name the kept run it opens (T23); it holds no recording key: ${JSON.stringify(the_alarm_line)}.`,
+    );
+  }
+
+  const run_ended_lines = trace.alarm_stored_lines.filter(
+    (line) => line.moment === "run ended",
+  );
+  if (run_ended_lines.length !== 1) {
+    throw new Error(
+      `The alarm run's stored lines: exactly one \`run ended\` must be stored (RS10); got ${run_ended_lines.length}: ${short_lines(trace.alarm_stored_lines)}.`,
+    );
+  }
+  const story_line_identities = new Set(
+    trace.finished_lines_before.map(the_identity_of_one_line),
+  );
+  const repeated_story_lines = trace.alarm_stored_lines.filter((line) =>
+    story_line_identities.has(the_identity_of_one_line(line)),
+  );
+  if (repeated_story_lines.length > 0) {
+    throw new Error(
+      `The alarm run's stored lines: the alarm's run holds only what the alarm did (:422); ${repeated_story_lines.length} of its lines are the finished attempt's own: ${short_lines(repeated_story_lines)}.`,
+    );
+  }
+  const story_call_ids = new Set(
+    trace.finished_lines_before.map((line) => String(line.call ?? "")),
+  );
+  const went_in_call_ids = new Set(
+    trace.alarm_stored_lines
+      .filter((line) => line.moment === "function_went_in")
+      .map((line) => String(line.call ?? "")),
+  );
+  const the_alarms_own_call = trace.alarm_stored_lines.some(
+    (line) =>
+      line.moment === "function_came_out" &&
+      went_in_call_ids.has(String(line.call ?? "")) &&
+      !story_call_ids.has(String(line.call ?? "")),
+  );
+  if (!the_alarms_own_call) {
+    throw new Error(
+      `The alarm run's stored lines: the alarm's watched work must leave its own ${JSON.stringify(THE_LATE_ALARM_WORK_FUNCTION_NAME)} call, with a function_went_in and a function_came_out under one call id that is none of the story's (:422, table 1.4); the run holds ${short_lines(trace.alarm_stored_lines)}.`,
+    );
+  }
+
+  const expected_set_by_words = `set by attempt ${trace.story_attempt_number}`;
+  if (trace.alarm_set_by_words !== expected_set_by_words) {
+    throw new Error(
+      `The alarm run's screen: it must say ${JSON.stringify(expected_set_by_words)} (:422, T23); it says ${JSON.stringify(trace.alarm_set_by_words)}.`,
+    );
+  }
+
+  const map_before = JSON.stringify(
+    trace.finished_screen_before?.run_map_layout_slice?.layout ?? null,
+  );
+  const map_after = JSON.stringify(
+    trace.finished_screen_after?.run_map_layout_slice?.layout ?? null,
+  );
+  if (map_before !== map_after) {
+    throw new Error(
+      "The finished attempt's screen: its map must stay as it was when the attempt ended (:1684), and the alarm must not draw into it.",
+    );
+  }
+  const the_seconds = seconds_in_the_alarm_line(the_alarm_line.words);
+  if (the_seconds === null) {
+    throw new Error(
+      `The finished attempt's screen: it must show one line ${JSON.stringify(THE_ALARM_LINE_START + "<N>" + THE_ALARM_LINE_END)} (:422, T23, :1684); it shows ${JSON.stringify(the_alarm_line.words)}.`,
+    );
+  }
+
+  const ending = run_ended_lines[0]!;
+  const join = (ending.data ?? {}) as Record<string, unknown>;
+  for (const field of [
+    "joined_to_recording_key",
+    "joined_to_attempt_number",
+    "set_at",
+    "rang_at",
+  ]) {
+    if (join[field] === undefined || join[field] === null || join[field] === "") {
+      throw new Error(
+        `The alarm run's run ended: it must hold ${field} (:422); it holds ${JSON.stringify(join)}.`,
+      );
+    }
+  }
+  if (String(join.joined_to_recording_key) !== trace.story_recording_key) {
+    throw new Error(
+      `The alarm run's run ended: joined_to_recording_key must be the story's recording key ${JSON.stringify(trace.story_recording_key)} (:422); it is ${JSON.stringify(join.joined_to_recording_key)}.`,
+    );
+  }
+  if (Number(join.joined_to_attempt_number) !== trace.story_attempt_number) {
+    throw new Error(
+      `The alarm run's run ended: joined_to_attempt_number must be the attempt that set the alarm, attempt ${trace.story_attempt_number} (:422, T23; the story ran as attempt ${trace.story_attempt_number}); it is ${JSON.stringify(join.joined_to_attempt_number)}.`,
+    );
+  }
+  for (const field of ["set_at", "rang_at"]) {
+    if (Number.isNaN(Date.parse(String(join[field])))) {
+      throw new Error(
+        `The alarm run's run ended: ${field} must be an instant (:422); it is ${JSON.stringify(join[field])}.`,
+      );
+    }
+  }
+
+  /* 7. The re-arm after the story ended carries no recording door, so the pending join is still
+     the story's one join for the first set. When the re-armed alarm rings, it claims that join
+     and records on it the instant it actually rang (DL42, :422). */
+  const pending_joins_before_ringing = trace.alarm_join_rows_before_ringing.filter(
+    (join_row) => !join_row.alarm_recording_key,
+  );
+  if (pending_joins_before_ringing.length !== 1) {
+    throw new Error(
+      `The alarm's join rows: the story's one pending join must still be pending when the alarm is re-armed outside the story (DL42, :422); the catalog held ${pending_joins_before_ringing.length} pending join(s) for the object: ${join_rows_in_words(trace.alarm_join_rows_before_ringing)}.`,
+    );
+  }
+  const the_pending_join = pending_joins_before_ringing[0]!;
+  if (the_pending_join.alarm_fire_at_epoch_ms !== trace.the_first_fire_at_epoch_ms) {
+    throw new Error(
+      `The alarm's join rows: the pending join must stay for the story's set at ${trace.the_first_fire_at_epoch_ms} (DL42, :422); it is for ${the_pending_join.alarm_fire_at_epoch_ms}, and the alarm was only re-armed to ${trace.the_rearmed_fire_at_epoch_ms} outside the story.`,
+    );
+  }
+  if (trace.alarm_join_rows_after_ringing.length !== 1) {
+    throw new Error(
+      `The alarm's join rows: the catalog must hold exactly one join row for the object after its re-armed alarm rang (DL42, :422); it holds ${trace.alarm_join_rows_after_ringing.length}: ${join_rows_in_words(trace.alarm_join_rows_after_ringing)}.`,
+    );
+  }
+  const the_join_of_the_rung_run = trace.alarm_join_rows_after_ringing[0]!;
+  if (the_join_of_the_rung_run.alarm_recording_key !== the_alarm_line.alarm_recording_key) {
+    throw new Error(
+      `The alarm's join rows: the kept run ${JSON.stringify(the_alarm_line.alarm_recording_key)} must be the join's own run (DL42, :422); the catalog holds ${join_rows_in_words(trace.alarm_join_rows_after_ringing)}.`,
+    );
+  }
+  if (
+    the_join_of_the_rung_run.alarm_fire_at_epoch_ms !==
+    trace.the_rearmed_fire_at_epoch_ms
+  ) {
+    throw new Error(
+      `The alarm's join rows: the claimed join must record the instant the re-armed alarm actually rang, ${trace.the_rearmed_fire_at_epoch_ms} (DL42, :422); it records ${the_join_of_the_rung_run.alarm_fire_at_epoch_ms}, and the story set ${trace.the_first_fire_at_epoch_ms} before the re-arm.`,
+    );
+  }
+  if (
+    the_join_of_the_rung_run.joined_to_recording_key !== trace.story_recording_key ||
+    Number(the_join_of_the_rung_run.joined_to_attempt_number) !==
+      trace.story_attempt_number
+  ) {
+    throw new Error(
+      `The alarm's join rows: the run that rang must be joined to the story ${JSON.stringify(trace.story_recording_key)} as attempt ${trace.story_attempt_number} (DL42, :422); it is joined to ${JSON.stringify(the_join_of_the_rung_run.joined_to_recording_key)} as attempt ${the_join_of_the_rung_run.joined_to_attempt_number}.`,
+    );
+  }
+  if (the_join_of_the_rung_run.set_at !== the_pending_join.set_at) {
+    throw new Error(
+      `The alarm's join rows: the claimed join's set_at must stay the story's original set moment ${JSON.stringify(the_pending_join.set_at)} (:422, CL4); it is ${JSON.stringify(the_join_of_the_rung_run.set_at)}.`,
+    );
+  }
+
+  /* 8. `set_at` is the moment the alarm was really set, from the real clock a Durable Object
+     alarm uses (CL4), and the finished attempt's line counts its seconds from it. */
+  const window_of_the_set = trace.window_of_the_last_alarm_set;
+  const set_at_ms = Date.parse(String(join.set_at));
+  if (!window_of_the_set) {
+    throw new Error(
+      `The alarm run's set_at: the object recorded no window around its setAlarm call, so the moment cannot be judged (CL4); the join holds set_at ${JSON.stringify(join.set_at)}.`,
+    );
+  }
+  if (
+    !(
+      set_at_ms >= window_of_the_set.before_epoch_ms &&
+      set_at_ms <= window_of_the_set.after_epoch_ms
+    )
+  ) {
+    const whether_after = set_at_ms > window_of_the_set.after_epoch_ms;
+    const how_far_ms = whether_after
+      ? set_at_ms - window_of_the_set.after_epoch_ms
+      : window_of_the_set.before_epoch_ms - set_at_ms;
+    throw new Error(
+      `The alarm run's set_at: it must be the moment the alarm was set, inside [${window_of_the_set.before_epoch_ms}, ${window_of_the_set.after_epoch_ms}], which the object read around its setAlarm call on the real clock (CL4, :422); it is ${set_at_ms} (${JSON.stringify(join.set_at)}), ${how_far_ms} ms ${whether_after ? "after" : "before"} the window.`,
+    );
+  }
+  const rang_at_ms = Date.parse(String(join.rang_at));
+  const whole_seconds_from_the_two_moments = Math.max(
+    0,
+    Math.round((rang_at_ms - set_at_ms) / 1000),
+  );
+  if (the_seconds !== whole_seconds_from_the_two_moments) {
+    throw new Error(
+      `The alarm run's set_at: the finished attempt draws ${the_seconds} s, so the two moments it counts from must give the same (CL4, :422); rang_at ${JSON.stringify(join.rang_at)} - set_at ${JSON.stringify(join.set_at)} is ${whole_seconds_from_the_two_moments} s.`,
+    );
+  }
+}
+
+/** The distinct call ids of stored work lines, leaving out the `run ended` pseudo call "0". */
+function call_ids_of_stored_work_lines(
+  lines: readonly Record<string, unknown>[],
+): string[] {
+  const call_ids: string[] = [];
+  for (const line of lines) {
+    if (line.moment === "run ended") {
+      continue;
+    }
+    const call = String(line.call ?? "");
+    if (call === "" || call === "0") {
+      continue;
+    }
+    if (!call_ids.includes(call)) {
+      call_ids.push(call);
+    }
+  }
+  return call_ids;
+}
+
+/**
+ * The door-entered story's recording holds lines from a program entered at call 0 position 1
+ * (call ids `0.1-<start id>-...`). The alarm kept run, entered in its own recording through the
+ * door, must use different call ids: it holds only what the alarm did (:422), so none of its
+ * call ids may also be one of the story recording's.
+ */
+export function assert_the_alarm_kept_run_shares_no_call_ids_with_the_story(
+  trace: TraceOfTheDoorEnteredLateAlarm,
+): void {
+  const story_call_ids = call_ids_of_stored_work_lines(trace.story_stored_lines);
+  const alarm_call_ids = call_ids_of_stored_work_lines(trace.alarm_stored_lines);
+  if (alarm_call_ids.length === 0) {
+    throw new Error(
+      `The alarm's run holds only what the alarm did: the alarm kept run holds no call id of its own for story ${JSON.stringify(trace.story_recording_key)}; the story recording holds ${story_call_ids.length} call id(s).`,
+    );
+  }
+  if (!story_call_ids.some((call) => call.startsWith("0.1-"))) {
+    throw new Error(
+      `The alarm's run holds only what the alarm did: the story recording holds no door-entered 0.1- call id to check the alarm kept run against; the story recording holds ${JSON.stringify(story_call_ids.slice(0, 12))}.`,
+    );
+  }
+  const alarm_call_id_set = new Set(alarm_call_ids);
+  const shared_call_ids = story_call_ids.filter((call) =>
+    alarm_call_id_set.has(call),
+  );
+  if (shared_call_ids.length > 0) {
+    const shown = shared_call_ids.slice(0, 12).join(", ");
+    const more =
+      shared_call_ids.length > 12
+        ? `, ... (${shared_call_ids.length} in all)`
+        : "";
+    throw new Error(
+      `The alarm's run holds only what the alarm did: the alarm kept run shares ${shared_call_ids.length} call id(s) with the story recording: ${shown}${more}.`,
+    );
+  }
+}
+
 /** The row's own checks in order, by the words each failure starts with. */
 export const joints_of_the_late_alarm_row_in_order = [
   "The finished attempt's stored rows:",
   "The alarm's kept run:",
   "The alarm run's stored lines:",
+  "The alarm's run holds only what the alarm did:",
   "The alarm run's screen:",
   "The finished attempt's screen:",
   "The alarm run's run ended:",
@@ -579,5 +916,25 @@ export const broken_versions_of_the_late_alarm_row: BrokenVersionOfThisRow[] = [
       piece: "expression",
     },
     the_words_the_row_fails_with: "The alarm's kept run:",
+  },
+  {
+    name: "a re-armed alarm cannot claim its pending join",
+    broken_version: {
+      file: "workbench_program/late_alarm_join_claim.ts",
+      text: "export const WHETHER_A_REARMED_ALARM_MAY_CLAIM_A_PENDING_JOIN = true;",
+      by: "export const WHETHER_A_REARMED_ALARM_MAY_CLAIM_A_PENDING_JOIN = false;",
+      piece: "statement",
+    },
+    the_words_the_row_fails_with: "The alarm's kept run:",
+  },
+  {
+    name: "the alarm kept run reuses the story's door entry call ids",
+    broken_version: {
+      file: "starters/run_a_late_alarm_with_its_own_kept_run.ts",
+      text: '{ calling_call_id: "0", position_under_calling_call: 2 }',
+      by: '{ calling_call_id: "0", position_under_calling_call: 1 }',
+      piece: "expression",
+    },
+    the_words_the_row_fails_with: "The alarm's run holds only what the alarm did:",
   },
 ];

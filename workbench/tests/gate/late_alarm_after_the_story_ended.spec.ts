@@ -29,6 +29,10 @@ import {
   run_an_outside_call_inside_its_frame,
   run_call_inside_its_frame,
 } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
+import {
+  RECORDING_DOOR_HEADER_NAME,
+  write_the_recording_door_value,
+} from "../../dev_log_machinery/dev_log_runtime/recording_door";
 import { begin_tier_1_watched_recording_for_thing } from "../../starters/begin_tier_1_watched_recording_for_thing";
 import { end_tier_1_watched_recording_with_outcome } from "../../starters/end_tier_1_watched_recording_with_outcome";
 import {
@@ -37,21 +41,30 @@ import {
 } from "../../workbench_program/call_home_catalog_for_home_and_running_bar";
 import { read_lines_after, record_a_marked_attempt_row } from "./harness_for_run_store_rows";
 import {
+  assert_the_alarm_kept_run_shares_no_call_ids_with_the_story,
   assert_the_late_alarm_kept_its_own_run,
+  assert_the_rearmed_late_alarm_kept_its_own_run,
   FORTY_FIVE_SECONDS_IN_MILLISECONDS,
+  NINETY_SECONDS_IN_MILLISECONDS,
   SET_THE_ALARM_AGAIN_FUNCTION_NAME,
   SET_THE_ALARM_FUNCTION_NAME,
   SET_THE_ALARM_PATH,
   THE_ALARM_OBJECT_NAME,
+  THE_DOOR_ENTERED_ALARM_OBJECT_NAME,
+  THE_DOOR_ENTERED_STORY_THING,
   THE_INSTANT_THE_STORY_STARTS,
   THE_NAMED_CLOCK_FOR_THE_LATE_ALARM,
+  THE_REARMED_ALARM_OBJECT_NAME,
+  THE_REARMED_STORY_THING,
   THE_STORY_SETS_THE_ALARM_FUNCTION_NAME,
   THE_STORY_WORK_FUNCTION_NAME,
   THE_THING_THAT_SETS_THE_ALARM,
   THIRTY_SECONDS_IN_MILLISECONDS,
   type LateAlarmStoryDurableObjectBeforeWrapping,
   type RunStripAlarmFieldsForTheRow,
+  type TraceOfTheDoorEnteredLateAlarm,
   type TraceOfTheLateAlarm,
+  type TraceOfTheRearmedLateAlarm,
 } from "./late_alarm_after_the_story_ended";
 import { one_open_tab, poll_the_workbench_program, type PollAnswerForGate } from "./poll_boxes_and_trigger";
 import {
@@ -310,6 +323,277 @@ async function follow_the_late_alarm_through_the_product(): Promise<TraceOfTheLa
   };
 }
 
+/**
+ * The re-armed alarm's scenario: attempt 3 of a fresh thing sets the alarm for one future
+ * instant inside a tier 1 recording; the recording ends; outside the story the object's alarm
+ * is re-armed to a new future instant with no recording door, so the catalog's pending join
+ * still holds the story's first set; then the wrapped alarm entry rings with the platform's
+ * alarm info for the re-armed instant. The catalog's join, the kept run and the screens are read.
+ */
+async function follow_the_rearmed_late_alarm_through_the_product(): Promise<TraceOfTheRearmedLateAlarm> {
+  for (const earlier_attempt of [
+    "earlier-rearmed-attempt-1",
+    "earlier-rearmed-attempt-2",
+  ]) {
+    await record_a_marked_attempt_row(
+      gate_env,
+      THE_REARMED_STORY_THING,
+      earlier_attempt,
+    );
+  }
+
+  const namespace = gate_env.LATE_ALARM_STORY;
+  const the_alarm_object = namespace.get(
+    namespace.idFromName(THE_REARMED_ALARM_OBJECT_NAME),
+  );
+
+  let story_recording_key = "";
+  let story_attempt_number = 0;
+  let the_first_fire_at_epoch_ms = 0;
+  let the_rearmed_fire_at_epoch_ms = 0;
+  await begin_tier_1_watched_recording_for_thing(
+    gate_env as never,
+    { thing_name: THE_REARMED_STORY_THING, how_started: "gate" },
+    async (ceremony) => {
+      story_recording_key = ceremony.recording_key;
+      story_attempt_number = ceremony.attempt_number_for_thing;
+      try {
+        const the_clock_epoch_ms = Date.parse(
+          read_time_from_registry(THE_NAMED_CLOCK_FOR_THE_LATE_ALARM),
+        );
+        the_first_fire_at_epoch_ms =
+          the_clock_epoch_ms + THIRTY_SECONDS_IN_MILLISECONDS;
+        the_rearmed_fire_at_epoch_ms =
+          the_clock_epoch_ms + NINETY_SECONDS_IN_MILLISECONDS;
+        await run_call_inside_its_frame(
+          {
+            went_in_kind: "function_went_in",
+            came_out_kind: "function_came_out",
+          },
+          0,
+          THE_STORY_SETS_THE_ALARM_FUNCTION_NAME,
+          undefined,
+          false,
+          () => [],
+          async () => {
+            const arguments_ = [
+              new Request(`https://late-alarm-story${SET_THE_ALARM_PATH}`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  fire_at_epoch_ms: the_first_fire_at_epoch_ms,
+                }),
+              }),
+            ];
+            await run_an_outside_call_inside_its_frame(
+              0,
+              SET_THE_ALARM_FUNCTION_NAME,
+              the_alarm_object,
+              arguments_,
+              () => the_alarm_object.fetch(arguments_[0] as Request),
+            );
+          },
+        );
+      } finally {
+        await end_tier_1_watched_recording_with_outcome(gate_env as never, {
+          outcome: "finished",
+        });
+      }
+    },
+  );
+
+  // The object's own facts: its id and the real-clock window around the story's setAlarm (CL4).
+  const the_alarm_objects_facts = await runInDurableObject(
+    the_alarm_object,
+    (instance, state) => ({
+      alarm_object_id: String(state.id.toString()),
+      window_of_the_last_alarm_set: (
+        instance as unknown as LateAlarmStoryDurableObjectBeforeWrapping
+      ).window_of_the_last_alarm_set,
+    }),
+  );
+
+  // Re-arm the platform alarm to the new instant after the story ended, with no recording
+  // door: the catalog's pending join is not rewritten and still names the story's first set.
+  await runInDurableObject(the_alarm_object, async (_instance, state) => {
+    await state.storage.setAlarm(the_rearmed_fire_at_epoch_ms);
+  });
+  const the_join_rows_before_ringing = await the_alarm_join_rows_of(
+    the_alarm_objects_facts.alarm_object_id,
+  );
+
+  const story_run_store = gate_env.RUN_STORE.get(
+    gate_env.RUN_STORE.idFromName(story_recording_key),
+  );
+  const the_finished_attempts_rows_before = (
+    await read_lines_after(story_run_store, 0)
+  ).lines;
+  const the_finished_attempts_program_rows_before =
+    await the_program_rows_of_the_run_store(story_run_store);
+  await poll_the_run(story_recording_key);
+  const the_finished_attempts_screen_before = await poll_the_run(
+    story_recording_key,
+  );
+
+  // Ring the real wrapped alarm entry at the re-armed instant, with the platform's alarm
+  // info: the wrapper reads `scheduledTime` from this argument.
+  await runInDurableObject(the_alarm_object, async (instance, state) => {
+    const stored_alarm_epoch_ms = await state.storage.getAlarm();
+    if (stored_alarm_epoch_ms !== the_rearmed_fire_at_epoch_ms) {
+      throw new Error(
+        `Rearming the alarm did not store the new instant ${the_rearmed_fire_at_epoch_ms}; getAlarm returned ${String(stored_alarm_epoch_ms)}.`,
+      );
+    }
+    await state.storage.deleteAlarm();
+    await (
+      instance as unknown as {
+        alarm: (info: {
+          scheduledTime: number;
+          retryCount: number;
+          isRetry: boolean;
+        }) => Promise<void>;
+      }
+    ).alarm({
+      scheduledTime: the_rearmed_fire_at_epoch_ms,
+      retryCount: 0,
+      isRetry: false,
+    });
+  });
+  const the_join_rows_after_ringing = await the_alarm_join_rows_of(
+    the_alarm_objects_facts.alarm_object_id,
+  );
+
+  const the_finished_attempts_rows_after = (
+    await read_lines_after(story_run_store, 0)
+  ).lines;
+  const the_finished_attempts_program_rows_after =
+    await the_program_rows_of_the_run_store(story_run_store);
+  const the_finished_attempts_screen_after = await poll_the_run(
+    story_recording_key,
+  );
+  const the_alarm_lines =
+    the_finished_attempts_screen_after.run_strip_screen_slice?.late_alarm_lines ??
+    [];
+  const the_alarms_recording_key =
+    the_alarm_lines.length === 1 ? the_alarm_lines[0]!.alarm_recording_key : "";
+  const the_alarms_screen = the_alarms_recording_key
+    ? await poll_the_run(the_alarms_recording_key)
+    : null;
+  const the_alarms_stored_lines = the_alarms_recording_key
+    ? (
+        await read_lines_after(
+          gate_env.RUN_STORE.get(
+            gate_env.RUN_STORE.idFromName(the_alarms_recording_key),
+          ),
+          0,
+        )
+      ).lines
+    : [];
+
+  return {
+    story_recording_key,
+    story_attempt_number,
+    finished_lines_before: the_finished_attempts_rows_before,
+    finished_lines_after: the_finished_attempts_rows_after,
+    finished_program_rows_before: the_finished_attempts_program_rows_before,
+    finished_program_rows_after: the_finished_attempts_program_rows_after,
+    finished_screen_before: the_finished_attempts_screen_before,
+    finished_screen_after: the_finished_attempts_screen_after,
+    late_alarm_lines: the_alarm_lines,
+    alarm_screen: the_alarms_screen,
+    alarm_stored_lines: the_alarms_stored_lines,
+    alarm_set_by_words:
+      the_alarms_screen?.run_strip_screen_slice?.set_by_words ?? null,
+    the_first_fire_at_epoch_ms,
+    the_rearmed_fire_at_epoch_ms,
+    alarm_join_rows_before_ringing: the_join_rows_before_ringing,
+    alarm_join_rows_after_ringing: the_join_rows_after_ringing,
+    window_of_the_last_alarm_set:
+      the_alarm_objects_facts.window_of_the_last_alarm_set,
+  };
+}
+
+/**
+ * The door-entered alarm's scenario: the story has no open call frame of its own; it enters a
+ * fresh alarm object straight through the recording door, so the object's program starts at
+ * call 0 position 1 and its watched work lines are stored in the story recording under
+ * `0.1-...` call ids. The story ends, the wrapped alarm rings and gets its own kept run, and
+ * both runs' stored lines are read to compare their call ids.
+ */
+async function follow_the_door_entered_late_alarm_through_the_product(): Promise<TraceOfTheDoorEnteredLateAlarm> {
+  const namespace = gate_env.LATE_ALARM_STORY;
+  const the_alarm_object = namespace.get(
+    namespace.idFromName(THE_DOOR_ENTERED_ALARM_OBJECT_NAME),
+  );
+
+  let story_recording_key = "";
+  await begin_tier_1_watched_recording_for_thing(
+    gate_env as never,
+    { thing_name: THE_DOOR_ENTERED_STORY_THING, how_started: "gate" },
+    async (ceremony) => {
+      story_recording_key = ceremony.recording_key;
+      try {
+        const the_clock_epoch_ms = Date.parse(
+          read_time_from_registry(THE_NAMED_CLOCK_FOR_THE_LATE_ALARM),
+        );
+        const the_fire_at_epoch_ms =
+          the_clock_epoch_ms + THIRTY_SECONDS_IN_MILLISECONDS;
+        const door_wire = write_the_recording_door_value();
+        if (!door_wire) {
+          throw new Error(
+            "The story recording was open, so the recording door wire must exist.",
+          );
+        }
+        const response = await the_alarm_object.fetch(
+          new Request(`https://late-alarm-story${SET_THE_ALARM_PATH}`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              [RECORDING_DOOR_HEADER_NAME]: door_wire,
+            },
+            body: JSON.stringify({ fire_at_epoch_ms: the_fire_at_epoch_ms }),
+          }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            `The door-entered alarm object refused the set: ${response.status} ${await response.text()}`,
+          );
+        }
+      } finally {
+        await end_tier_1_watched_recording_with_outcome(gate_env as never, {
+          outcome: "finished",
+        });
+      }
+    },
+  );
+
+  await runDurableObjectAlarm(the_alarm_object);
+  const story_screen = await poll_the_run(story_recording_key);
+  const alarm_lines =
+    story_screen.run_strip_screen_slice?.late_alarm_lines ?? [];
+  const alarm_recording_key =
+    alarm_lines.length === 1 ? alarm_lines[0]!.alarm_recording_key : "";
+  const story_stored_lines = (
+    await read_lines_after(
+      gate_env.RUN_STORE.get(
+        gate_env.RUN_STORE.idFromName(story_recording_key),
+      ),
+      0,
+    )
+  ).lines;
+  const alarm_stored_lines = alarm_recording_key
+    ? (
+        await read_lines_after(
+          gate_env.RUN_STORE.get(
+            gate_env.RUN_STORE.idFromName(alarm_recording_key),
+          ),
+          0,
+        )
+      ).lines
+    : [];
+  return { story_recording_key, story_stored_lines, alarm_stored_lines };
+}
+
 describe("T23: a late alarm's own kept run", () => {
   beforeEach(() => {
     reset_all_movable_clocks_for_isolated_test_run();
@@ -333,6 +617,48 @@ describe("T23: a late alarm's own kept run", () => {
           throw new Error("The trace was never made.");
         }
         assert_the_late_alarm_kept_its_own_run(trace);
+      },
+    });
+  });
+
+  it("a re-armed alarm after the story ended claims its pending join and gets its own kept run", async () => {
+    const bindings = env as unknown as Record<string, string | undefined>;
+    const raw_broken_version =
+      bindings[ENV_NAME_OF_THE_ONE_BROKEN_VERSION] ?? "";
+    const wanted: OneBrokenVersionInMemory | undefined = raw_broken_version
+      ? (JSON.parse(raw_broken_version) as OneBrokenVersionInMemory)
+      : undefined;
+    let trace: TraceOfTheRearmedLateAlarm | undefined;
+    await run_one_row_with_its_broken_version(wanted, {
+      prepare: async () => {
+        trace = await follow_the_rearmed_late_alarm_through_the_product();
+      },
+      expect_the_row: () => {
+        if (!trace) {
+          throw new Error("The trace was never made.");
+        }
+        assert_the_rearmed_late_alarm_kept_its_own_run(trace);
+      },
+    });
+  });
+
+  it("the alarm's kept run never shares call ids with the story recording's own door-entered calls", async () => {
+    const bindings = env as unknown as Record<string, string | undefined>;
+    const raw_broken_version =
+      bindings[ENV_NAME_OF_THE_ONE_BROKEN_VERSION] ?? "";
+    const wanted: OneBrokenVersionInMemory | undefined = raw_broken_version
+      ? (JSON.parse(raw_broken_version) as OneBrokenVersionInMemory)
+      : undefined;
+    let trace: TraceOfTheDoorEnteredLateAlarm | undefined;
+    await run_one_row_with_its_broken_version(wanted, {
+      prepare: async () => {
+        trace = await follow_the_door_entered_late_alarm_through_the_product();
+      },
+      expect_the_row: () => {
+        if (!trace) {
+          throw new Error("The trace was never made.");
+        }
+        assert_the_alarm_kept_run_shares_no_call_ids_with_the_story(trace);
       },
     });
   });
