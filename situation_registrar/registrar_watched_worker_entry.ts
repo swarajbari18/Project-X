@@ -1,13 +1,24 @@
 /**
  * Watched Worker entry for the Situation Registrar consumer.
- * May import workbench once to wrap fetch for watched-run wiring (PR11).
+ * This entry is the only registrar file that imports workbench: it wraps fetch for
+ * watched-run wiring (PR11), calls the situation Durable Object through the recording
+ * door, and exports the situation class wrapped for the recording door.
  * Product modules under write_checks / situation_save / save_path_freshness /
  * notice_delivery must not import workbench.
  */
 
+import { call_durable_object_with_recording_door } from "../workbench/dev_log_machinery/dev_log_runtime/call_durable_object_with_recording_door";
+import { wrap_durable_object_class_for_recording_door } from "../workbench/dev_log_machinery/dev_log_runtime/restore_recording_context_at_durable_object_door";
 import { wrap_worker_handler_for_watched_run } from "../workbench/dev_log_machinery/dev_log_runtime/wrap_worker_handler_for_watched_run";
+import { SituationDurableObject as SituationDurableObjectWithoutRecordingDoor } from "./situation_durable_object";
 
-export { SituationDurableObject } from "./situation_durable_object";
+/**
+ * The class Wrangler registers for the SITUATION binding: the product class, wrapped so each
+ * request restores the recording the calling Worker had and sends the object's own lines.
+ */
+export const SituationDurableObject = wrap_durable_object_class_for_recording_door(
+  SituationDurableObjectWithoutRecordingDoor,
+);
 
 export type RegistrarWatchedWorkerEnv = {
   SITUATION: DurableObjectNamespace;
@@ -15,7 +26,7 @@ export type RegistrarWatchedWorkerEnv = {
   whether_scratch_watches_are_allowed?: boolean;
 };
 
-async function handle_registrar_watched_request(
+export async function handle_registrar_watched_request(
   request: Request,
   env: RegistrarWatchedWorkerEnv,
 ): Promise<Response> {
@@ -53,7 +64,8 @@ async function handle_registrar_watched_request(
       }
       const id = env.SITUATION.idFromName(String(from_body));
       const stub = env.SITUATION.get(id);
-      return stub.fetch(
+      return call_durable_object_with_recording_door(
+        stub,
         new Request("https://situation/accept_write", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -63,7 +75,8 @@ async function handle_registrar_watched_request(
     }
     const id = env.SITUATION.idFromName(situation_id);
     const stub = env.SITUATION.get(id);
-    return stub.fetch(
+    return call_durable_object_with_recording_door(
+      stub,
       new Request("https://situation/accept_write", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -84,7 +97,8 @@ async function handle_registrar_watched_request(
     }
     const id = env.SITUATION.idFromName(situation_id);
     const stub = env.SITUATION.get(id);
-    return stub.fetch(
+    return call_durable_object_with_recording_door(
+      stub,
       new Request("https://situation/drain_pending", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -99,7 +113,8 @@ async function handle_registrar_watched_request(
     }
     const id = env.SITUATION.idFromName(situation_id);
     const stub = env.SITUATION.get(id);
-    return stub.fetch(
+    return call_durable_object_with_recording_door(
+      stub,
       `https://situation/read_tip?situation_id=${encodeURIComponent(situation_id)}`,
     );
   }
@@ -117,7 +132,8 @@ async function handle_registrar_watched_request(
     }
     const id = env.SITUATION.idFromName(situation_id);
     const stub = env.SITUATION.get(id);
-    return stub.fetch(
+    return call_durable_object_with_recording_door(
+      stub,
       `https://situation/read_person_file_hold?situation_id=${encodeURIComponent(situation_id)}&person_id=${encodeURIComponent(person_id)}`,
     );
   }
@@ -134,6 +150,7 @@ const wrapped = wrap_worker_handler_for_watched_run(
       request,
       env as unknown as RegistrarWatchedWorkerEnv,
     ),
+  { paths_never_watched: ["/health"] },
 );
 
 export default {
