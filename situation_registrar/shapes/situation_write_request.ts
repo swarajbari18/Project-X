@@ -429,8 +429,8 @@ export function create_situation_write_request(
     caused_by: caused.caused_by,
     numbers_first_recorded,
     why: record.why,
-    partners: { ...(record.partners as Record<string, unknown>) },
-    payload: { ...(record.payload as Record<string, unknown>) },
+    partners: JSON.parse(JSON.stringify(record.partners)) as Record<string, unknown>,
+    payload: JSON.parse(JSON.stringify(record.payload)) as Record<string, unknown>,
   };
   if (person.value !== undefined) {
     write.belongs_to_person_id = person.value;
@@ -449,16 +449,25 @@ export function create_situation_write_request_as_old_code(
   raw: unknown,
 ): CreateSituationWriteRequestResult {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    return create_refused_write_result("shape_wrong");
+    return create_refused_write_result(
+      "shape_wrong",
+      "R36",
+      "Situation write body must be a plain object.",
+    );
   }
   const record = raw as Record<string, unknown>;
   const shape_version = record.shape_version;
   if (typeof shape_version !== "number" || !Number.isInteger(shape_version)) {
-    return create_refused_write_result("shape_wrong");
+    return create_refused_write_result(
+      "shape_wrong",
+      "R82",
+      "shape_version must be an integer.",
+    );
   }
   if (!situation_write_shape_version_is_accepted_by_old_code(shape_version)) {
     return create_refused_write_result(
       "unknown_shape_version",
+      "R82",
       "Old registrar code refuses a newer shape_version.",
     );
   }

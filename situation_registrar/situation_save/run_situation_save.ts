@@ -148,6 +148,7 @@ export function run_situation_save(
   } catch (error) {
     return create_fault_write_result(
       "store_unavailable",
+      "R53",
       error instanceof Error
         ? error.message
         : "Situation store could not begin a save transaction.",
@@ -162,6 +163,7 @@ export function run_situation_save(
       transaction.rollback();
       return create_fault_write_result(
         "store_unavailable",
+        "R37",
         "Tip read failed inside situation_save before append.",
       );
     }
@@ -230,6 +232,7 @@ export function run_situation_save(
       transaction.rollback();
       return create_fault_write_result(
         "store_unavailable",
+        "R53",
         `Situation save for ${checked_write.situation_id} crashed before commit; nothing new landed.`,
       );
     }
@@ -271,6 +274,7 @@ export function run_situation_save(
     transaction.rollback();
     return create_fault_write_result(
       "store_unavailable",
+      "R53",
       error instanceof Error
         ? error.message
         : "Situation save rolled back after a mid-transaction failure.",

@@ -37,8 +37,8 @@ export type RefusedOrFaultWriteResult = {
   ok: false;
   outcome: "refused" | "fault";
   reason_kind: WriteReasonKind;
-  /** The numbered rule this answer follows, when the site knows it. */
-  rule_id?: string;
+  /** The numbered rule this answer enforces at its site. */
+  rule_id: string;
   detail?: string;
 };
 
@@ -70,12 +70,14 @@ export type WriteChecksResult =
 
 export function create_refused_write_result(
   reason_kind: WriteReasonKind,
+  rule_id: string,
   detail?: string,
 ): RefusedOrFaultWriteResult {
   const result: RefusedOrFaultWriteResult = {
     ok: false,
     outcome: "refused",
     reason_kind,
+    rule_id,
   };
   if (detail !== undefined) {
     result.detail = detail;
@@ -83,44 +85,16 @@ export function create_refused_write_result(
   return result;
 }
 
-/**
- * A refusal that carries the numbered rule it follows. The Spec requires a
- * rule id at every refusal site it builds; this door names it explicitly.
- */
+/** Same refusal door under its older descriptive name. */
 export function create_refused_write_result_with_rule_id(
   reason_kind: WriteReasonKind,
   rule_id: string,
   detail?: string,
 ): RefusedOrFaultWriteResult {
-  const result: RefusedOrFaultWriteResult = {
-    ok: false,
-    outcome: "refused",
-    reason_kind,
-    rule_id,
-  };
-  if (detail !== undefined) {
-    result.detail = detail;
-  }
-  return result;
+  return create_refused_write_result(reason_kind, rule_id, detail);
 }
 
 export function create_fault_write_result(
-  reason_kind: WriteReasonKind,
-  detail?: string,
-): RefusedOrFaultWriteResult {
-  const result: RefusedOrFaultWriteResult = {
-    ok: false,
-    outcome: "fault",
-    reason_kind,
-  };
-  if (detail !== undefined) {
-    result.detail = detail;
-  }
-  return result;
-}
-
-/** A fault that also carries the numbered rule it follows. */
-export function create_fault_write_result_with_rule_id(
   reason_kind: WriteReasonKind,
   rule_id: string,
   detail?: string,
@@ -135,6 +109,15 @@ export function create_fault_write_result_with_rule_id(
     result.detail = detail;
   }
   return result;
+}
+
+/** Same fault door under its older descriptive name. */
+export function create_fault_write_result_with_rule_id(
+  reason_kind: WriteReasonKind,
+  rule_id: string,
+  detail?: string,
+): RefusedOrFaultWriteResult {
+  return create_fault_write_result(reason_kind, rule_id, detail);
 }
 
 export function create_already_saved_write_result(

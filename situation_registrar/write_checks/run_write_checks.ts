@@ -125,6 +125,7 @@ export function run_write_checks(
   if (!tip_read.ok) {
     return create_fault_write_result(
       "store_unavailable",
+      "R37",
       "Tip read through the situation store door failed.",
     );
   }
