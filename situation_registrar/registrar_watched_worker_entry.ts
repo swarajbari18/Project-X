@@ -263,6 +263,26 @@ export async function handle_registrar_watched_request(
     });
   }
 
+  if (
+    request.method === "GET" &&
+    url.pathname === "/situation/read_undelivered_notice_rows"
+  ) {
+    const situation_id = url.searchParams.get("situation_id") ?? "";
+    if (situation_id.length === 0) {
+      return new Response(
+        "Read undelivered notice rows needs situation_id in the query; nothing was forwarded.",
+        { status: 400 },
+      );
+    }
+    return forward_a_read({
+      store: env.SITUATION_STORE,
+      object_name: `${settings.shop}:${situation_id}`,
+      object_url: `https://situation-store/read_undelivered_notice_rows?situation_id=${encodeURIComponent(situation_id)}`,
+      request,
+      settings,
+    });
+  }
+
   if (request.method === "GET" && url.pathname === "/situation/read_person_file_hold") {
     const person_id = url.searchParams.get("person_id") ?? "";
     if (person_id.length === 0) {
@@ -293,7 +313,7 @@ export async function handle_registrar_watched_request(
   }
 
   return new Response(
-    "Situation Registrar watched consumer. Routes: /health, /situation/accept_write, /accept_write, /situation/drain_pending, /situation/read_tip, /situation/read_open_waits, /situation/read_person_file_hold, /situation/read_situations_under_number.",
+    "Situation Registrar watched consumer. Routes: /health, /situation/accept_write, /accept_write, /situation/drain_pending, /situation/read_tip, /situation/read_open_waits, /situation/read_undelivered_notice_rows, /situation/read_person_file_hold, /situation/read_situations_under_number.",
     { status: 404 },
   );
 }

@@ -67,6 +67,7 @@ import {
   remove_a_link_row,
 } from "./business_register_store/link_door";
 import {
+  read_the_private_door_settings,
   read_the_private_door_settings_from_the_request_header,
   set_the_private_door_settings_header_on,
   type ThePrivateDoorSettings,
@@ -78,6 +79,12 @@ import type {
 } from "./save_path_freshness/business_register_door";
 import type { PersonFileObjectStub } from "./save_path_freshness/person_file_door";
 import { run_deliver_pending_notices } from "./notice_delivery/run_deliver_pending_notices";
+import { arm_retry_alarm } from "./notice_delivery/arm_retry_alarm";
+import {
+  create_the_objects_own_alarm_door,
+  type DeliveryRetryAlarmDoor,
+} from "./notice_delivery/delivery_retry_alarm_door";
+import type { HearerServiceBinding } from "./notice_delivery/hearer_door";
 import { HEARER_PERSON_FILE, HEARER_REGISTER } from "./situation_save/change_kind_hearer_map";
 import {
   wire_situation_doors_for_running_consumer,
@@ -89,6 +96,18 @@ export type RegistrarStoreBindings = {
   PERSON_FILE_STORE?: DurableObjectNamespace;
   ADDRESS_ENTRY_STORE?: DurableObjectNamespace;
   BUSINESS_REGISTER_STORE?: DurableObjectNamespace;
+  /**
+   * The Worker’s vars. A request carries its settings in the private door
+   * header; an alarm wake has no request and no header, so the running
+   * Worker’s vars are the settings source for its outgoing calls.
+   */
+  TEND_SHOP?: string;
+  TEND_AUTHOR?: string;
+  /**
+   * The hearer stand-in program for memory and knowledge, when this Worker
+   * binds it (piece 6.3). Without it the local hearer door answers.
+   */
+  HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN?: HearerServiceBinding;
 };
 
 /**
@@ -113,6 +132,41 @@ export function store_executor_from_durable_object_storage(
       return storage.transactionSync(work);
     },
   };
+}
+
+/**
+ * The object’s own alarm slot as the delivery-retry alarm door (R73): the
+ * platform’s getAlarm/setAlarm/deleteAlarm, never a Set in memory. The door
+ * keeps times as the saved rows do (ISO text); the platform keeps them as
+ * milliseconds.
+ */
+function the_objects_own_alarm_door_from(
+  storage: DurableObjectStorage,
+): DeliveryRetryAlarmDoor {
+  // A Durable Object’s storage keeps the alarm. A storage double that models
+  // no alarm slot holds none: setting or clearing is a no-op there rather
+  // than a crash, and no Set stands in for the alarm.
+  const has_the_alarm_slot =
+    typeof storage.setAlarm === "function" &&
+    typeof storage.getAlarm === "function" &&
+    typeof storage.deleteAlarm === "function";
+  return create_the_objects_own_alarm_door({
+    set_alarm: (at) => {
+      if (has_the_alarm_slot) void storage.setAlarm(Date.parse(at));
+    },
+    read_alarm: () => {
+      // The platform’s getAlarm answers a promise; this door is synchronous.
+      // Only a synchronous answer (a test double’s storage) can be read here.
+      // The object’s own path never asks whether the alarm is armed: the
+      // schedule either sets it or clears it.
+      if (!has_the_alarm_slot) return undefined;
+      const at = storage.getAlarm() as unknown as number | null;
+      return typeof at === "number" ? new Date(at).toISOString() : undefined;
+    },
+    delete_alarm: () => {
+      if (has_the_alarm_slot) void storage.deleteAlarm();
+    },
+  });
 }
 
 /** The Person file object of one person in this shop, from the env binding. */
@@ -396,9 +450,27 @@ export class SituationStoreDurableObject {
 
     const door = create_the_situation_store_door(executor);
     // One wiring for this object’s neighbour doors: the person file and the
-    // register are the real Durable Object classes, and the hearer doors and
-    // the delivery-retry alarm are named stand-ins until piece 6.3.
-    const neighbour_doors = this.running_consumer_doors(checked.shop);
+    // register are the real Durable Object classes, and the delivery-retry
+    // alarm is this object’s own alarm (R73).
+    const neighbour_doors = this.running_consumer_doors(
+      checked.shop,
+      checked.settings,
+    );
+
+    // R74: the registrar keeps its retry schedule in stored rows. A wake after
+    // a restart finds the platform’s alarm gone, so the stored time is
+    // re-armed exactly: a wake is not a try, so no clock is handed and no gap
+    // is computed. Nothing is armed when no row remains (R75).
+    if (
+      door.list_undelivered_pending_notice_rows(checked.situation_id).length > 0
+    ) {
+      arm_retry_alarm({
+        situation_id: checked.situation_id,
+        undelivered_remain: true,
+        delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+        situation_store: door,
+      });
+    }
 
     if (request.method === "POST" && url.pathname === "/accept_write") {
       const outer_chain_steps: OuterChainStepName[] = [];
@@ -490,8 +562,63 @@ export class SituationStoreDurableObject {
         delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
         person_file: neighbour_doors.person_file,
         register: neighbour_doors.register,
+        // R27: the object hands Tend’s one clock; R80: the random fraction is
+        // passed in too, so the gap is never read from the platform inside
+        // the schedule.
+        clock: the_registrar_clock_reading_the_platform,
+        random_fraction: () => Math.random(),
       });
       return Response.json({ drain });
+    }
+
+    if (request.method === "POST" && url.pathname === "/store_an_owed_arrival") {
+      // R17: the destination's own table takes the arrival the sender owes it -
+      // one pending row for its worker, naming the sender and the version it
+      // owed. A repeat of the same sender, version and kind is a no-op. The
+      // answer is ok only when the row is stored; the sender marks its row
+      // delivered only on that answer. No send row is written here.
+      const stored = door.store_an_owed_arrival({
+        situation_id: String(body.situation_id ?? ""),
+        from_situation_id: String(body.from_situation_id ?? ""),
+        version_number: Number(body.version_number ?? 0),
+        notice_kind:
+          body.notice_kind === "return_arrival"
+            ? "return_arrival"
+            : "withdrawn_arrival",
+      });
+      // R17: "The destination's own alarm delivers it to its worker." The
+      // alarm is this object's own (R73), armed through its only caller while
+      // undelivered rows remain (R75); a repeat that stored nothing new
+      // re-arms harmlessly. No try has run here, so the wake is for now.
+      if (
+        door.list_undelivered_pending_notice_rows(checked.situation_id).length >
+        0
+      ) {
+        arm_retry_alarm({
+          situation_id: checked.situation_id,
+          undelivered_remain: true,
+          delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+          situation_store: door,
+          clock: the_registrar_clock_reading_the_platform,
+        });
+      }
+      return Response.json({
+        ok: stored.ok,
+        already_stored: stored.already_stored,
+      });
+    }
+
+    if (
+      request.method === "GET" &&
+      url.pathname === "/read_undelivered_notice_rows"
+    ) {
+      // R104: each undelivered notice row with its hearer, attempt count, last
+      // try time, last failure reason and next try time; a typed cannot-read
+      // when the store cannot answer, never an empty list as an error.
+      const answer = door.read_undelivered_notice_rows(checked.situation_id);
+      return answer.ok
+        ? Response.json({ rows: answer.rows })
+        : typed_read_failure(answer.detail);
     }
 
     if (request.method === "GET" && url.pathname === "/read_tip") {
@@ -707,26 +834,100 @@ export class SituationStoreDurableObject {
     }
 
     return new Response(
-      "Situation store routes: /accept_write, /drain_pending, /read_tip, /read_open_waits, /read_version, /read_full_history, /read_current_understanding, /look_at_another_situation.",
+      "Situation store routes: /accept_write, /drain_pending, /store_an_owed_arrival, /read_tip, /read_open_waits, /read_version, /read_full_history, /read_current_understanding, /read_undelivered_notice_rows, /look_at_another_situation.",
       { status: 404 },
     );
   }
 
   /**
+   * R73: this object’s own alarm. When it rings the object drains its pending
+   * notices and re-arms. R74: a wake is not a try, so the stored next-try time
+   * is re-armed exactly before the drain runs; the drain then arms the gap its
+   * own tries set (R80).
+   */
+  async alarm(): Promise<void> {
+    const executor = store_executor_from_durable_object_storage(
+      this.state.storage,
+    );
+    const wake = check_the_situation_store_tables_on_wake(executor);
+    if (!wake.ok) {
+      return;
+    }
+    const split = split_a_store_object_name(this.state.id.name ?? "");
+    if (!("ok" in split) || split.ok !== true) {
+      return;
+    }
+    const situation_id = split.rest;
+    const door = create_the_situation_store_door(executor);
+    const neighbour_doors = this.running_consumer_doors(
+      split.shop,
+      this.settings_for_an_outgoing_call(split.shop),
+    );
+
+    if (door.list_undelivered_pending_notice_rows(situation_id).length > 0) {
+      arm_retry_alarm({
+        situation_id,
+        undelivered_remain: true,
+        delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+        situation_store: door,
+      });
+    }
+
+    await run_deliver_pending_notices({
+      situation_id,
+      situation_store: door,
+      hearer_doors: neighbour_doors.hearer_doors,
+      delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+      person_file: neighbour_doors.person_file,
+      register: neighbour_doors.register,
+      clock: the_registrar_clock_reading_the_platform,
+      random_fraction: () => Math.random(),
+    });
+  }
+
+  /**
    * The running consumer’s neighbour doors for this shop: the person file and
    * the register are the real Durable Object classes, reached through this
-   * object’s env bindings; the hearer doors and the delivery-retry alarm are
-   * the named stand-ins until piece 6.3, and the review recorder is real.
+   * object’s env bindings; the delivery-retry alarm is this object’s own alarm
+   * (R73), and an owed arrival reaches its destination situation’s object
+   * (R17).
    */
   private running_consumer_doors(
     shop: string,
+    settings?: ThePrivateDoorSettings,
   ): RunningConsumerSituationDoors {
     return wire_situation_doors_for_running_consumer({
       shop,
       person_file_object_for: (person_id) =>
         person_file_object_from_env(this.env, shop, person_id),
       register_object: () => register_object_from_env(this.env, shop),
+      situation_store_object_for: (situation_id) => {
+        const namespace = this.env.SITUATION_STORE;
+        return namespace === undefined
+          ? undefined
+          : namespace.get(namespace.idFromName(`${shop}:${situation_id}`));
+      },
+      ...(settings !== undefined ? { settings } : {}),
+      hearer_stand_in_bindings: {
+        HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN:
+          this.env.HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN,
+      },
+      delivery_retry_alarm: the_objects_own_alarm_door_from(this.state.storage),
     });
+  }
+
+  /**
+   * The settings an outgoing call from this object carries when there is no
+   * request to read them from (an alarm wake): the running Worker’s vars, as
+   * the entry would use them when no binding props are supplied, with this
+   * object’s own shop. A Worker without them cannot be let in, and the call
+   * answers failed rather than guessing a shop.
+   */
+  private settings_for_an_outgoing_call(
+    shop: string,
+  ): ThePrivateDoorSettings | undefined {
+    const read = read_the_private_door_settings({ vars: this.env });
+    return read.ok ? { shop, author: read.settings.author } : undefined;
   }
 
   /**
@@ -1198,6 +1399,10 @@ export class SituationDurableObject {
       person_file_object_for: (person_id) =>
         person_file_object_from_env(this.env, shop, person_id),
       register_object: () => register_object_from_env(this.env, shop),
+      hearer_stand_in_bindings: {
+        HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN:
+          this.env.HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN,
+      },
     });
   }
 
