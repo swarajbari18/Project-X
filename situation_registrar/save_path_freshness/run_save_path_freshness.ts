@@ -6,6 +6,7 @@ import {
 } from "../situation_save/change_kind_hearer_map";
 import type { DeliveryRetryAlarmDoor } from "../notice_delivery/delivery_retry_alarm_door";
 import { arm_retry_alarm } from "../notice_delivery/arm_retry_alarm";
+import type { RegistrarClock } from "../shapes/the_registrar_clock";
 import type { TheSituationStoreDoor } from "../situation_store/situation_store_sqlite";
 import type { BusinessRegisterDoor } from "./business_register_door";
 import type { PersonFileDoor } from "./person_file_door";
@@ -26,6 +27,12 @@ export type RunSavePathFreshnessInput = {
   register: BusinessRegisterDoor;
   /** When owed writes stay missing, the wake is armed through this door. */
   delivery_retry_alarm?: DeliveryRetryAlarmDoor;
+  /**
+   * Tend’s one clock, handed in at the object (R27). The wake is armed for
+   * the current time from it (:439); without it the stored time is re-armed
+   * exactly (R74).
+   */
+  clock?: RegistrarClock;
   /**
    * The register’s created-row write and the link-row write for this save
    * (R61). Both are parts the save path is handed: the outer door passes the
@@ -83,10 +90,20 @@ export async function run_save_path_freshness(
 ): Promise<RunSavePathFreshnessResult> {
   function arm_the_retry_wake(): void {
     if (input.delivery_retry_alarm === undefined) return;
+    // R75: arm only when undelivered rows remain; a wake with nothing to
+    // deliver is a useless alarm. low_level_spec.md:439: the write path arms
+    // for the current time from the clock the object hands (R27) and returns;
+    // it never drains here. Without a clock the stored time is re-armed
+    // exactly (R74).
     arm_retry_alarm({
       situation_id: input.situation_id,
-      undelivered_remain: true,
+      undelivered_remain:
+        input.situation_store.list_undelivered_pending_notice_rows(
+          input.situation_id,
+        ).length > 0,
       delivery_retry_alarm: input.delivery_retry_alarm,
+      situation_store: input.situation_store,
+      ...(input.clock !== undefined ? { clock: input.clock } : {}),
     });
   }
 

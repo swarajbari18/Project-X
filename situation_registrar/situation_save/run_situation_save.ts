@@ -116,6 +116,17 @@ export type RunSituationSaveOptions = {
     write: SituationWriteRequest,
     stored_opened_for_reason: string | undefined,
   ) => string[] | null;
+  /**
+   * R16: this save comes from another situation. It is counted against the
+   * RECEIVING situation’s send budget inside this save’s own transaction, in
+   * the same uninterrupted step, so a faulted or refused save leaves no
+   * counted row and a retried save counts once. The sending situation never
+   * writes this store.
+   */
+  count_a_send_from_another_situation?: {
+    sending_situation_id: string;
+    sent_at: string;
+  };
 };
 
 /**
@@ -177,13 +188,15 @@ export function run_situation_save(
           transaction,
         });
 
+    const where_the_work_stands_after =
+      checked_write.where_the_work_stands_after ??
+      tip_read.tip.where_the_work_stands;
+
     (options.write_the_waits ?? write_wait_rows_for_this_save)({
       checked_write,
       version_number: next_version_number,
       transaction,
-      where_the_work_stands_after:
-        checked_write.where_the_work_stands_after ??
-        tip_read.tip.where_the_work_stands,
+      where_the_work_stands_after,
       read_wait_rows: () => store.list_wait_rows(checked_write.situation_id),
     });
 
@@ -193,6 +206,13 @@ export function run_situation_save(
       transaction,
       tip_belongs_to_person_id: tip_read.tip.belongs_to_person_id,
       tip_newest_version: tip_read.tip.newest_version,
+      where_the_work_stands_after,
+      // R17: the waits before the save (a cancel ends one early and owes a
+      // withdrawal) and the pending rows already on the situation (an ending
+      // save owes a return to the situations it holds arrivals from).
+      read_wait_rows: () => store.list_wait_rows(checked_write.situation_id),
+      read_pending_rows: () =>
+        store.list_pending_notice_rows(checked_write.situation_id),
       // H9 reads the situation’s STORED opened-for reason (fixed at version 1),
       // never the present write’s partners. Version 1 is stored by this very
       // save, so at version 1 the reason is read from the version row this
@@ -214,7 +234,31 @@ export function run_situation_save(
       );
     }
 
-    const committed = transaction.commit();
+    let send_refusal: RefusedOrFaultWriteResult | undefined;
+    const committed = transaction.commit(
+      options.count_a_send_from_another_situation === undefined
+        ? undefined
+        : () => {
+            // R16: the count runs inside the save's own SQL transaction, in
+            // the receiving situation's store. A refusal keeps only its stored
+            // refusal row (nothing is saved); a fault after a count rolls the
+            // count back with the save; a retried save counts once.
+            const counted = store.count_a_send_against_the_budget({
+              receiving_situation_id: checked_write.situation_id,
+              sending_situation_id:
+                options.count_a_send_from_another_situation!.sending_situation_id,
+              sent_at: options.count_a_send_from_another_situation!.sent_at,
+            });
+            if (!counted.ok) {
+              send_refusal = counted;
+              return counted;
+            }
+            return undefined;
+          },
+    );
+    if (send_refusal !== undefined) {
+      return send_refusal;
+    }
 
     return {
       ok: true,

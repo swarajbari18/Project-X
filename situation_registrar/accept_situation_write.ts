@@ -33,7 +33,7 @@ import type {
 } from "./save_path_freshness/write_created_row_into_register";
 import type { DeliveryRetryAlarmDoor } from "./notice_delivery/delivery_retry_alarm_door";
 import type { HearerDoorRegistry } from "./notice_delivery/hearer_door";
-import { run_deliver_pending_notices } from "./notice_delivery/run_deliver_pending_notices";
+import { arm_retry_alarm } from "./notice_delivery/arm_retry_alarm";
 import type { ProductReviewRecorder } from "./review_evidence/product_review_recorder";
 
 export type SituationWriteSaveDone = {
@@ -152,8 +152,9 @@ export type AcceptSituationWriteOptions = {
  * With situation_store only: write_checks → situation_save (piece 2 harness).
  * With situation_store + person_file + register: write_checks → situation_save
  * → save_path_freshness; writer success after required freshness (piece 3).
- * With hearer_doors + delivery_retry_alarm as well: starts notice_delivery
- * after freshness (piece 4 product path). Delivery may still run or retry.
+ * With hearer_doors + delivery_retry_alarm as well: after freshness it arms
+ * the object’s delivery wake for the current time and returns (low_level_spec.md:439);
+ * the drain runs from the object’s alarm() handler, never inside this call.
  */
 export function accept_situation_write(
   raw_write: unknown,
@@ -215,6 +216,21 @@ export async function accept_situation_write(
       situation_store: options.situation_store,
       clock: options.clock,
       hearers_for: options.hearers_for,
+      // R16: one save from another situation is one send, counted in the
+      // RECEIVING situation's own store inside the save's own transaction - the
+      // same uninterrupted step - so a faulted or refused save leaves no
+      // counted row and a retried save counts once. A central update, a
+      // withdrawal and a return carry another caused_by kind and are never
+      // counted.
+      ...(checks.write.caused_by.kind === "claim_from_another_situation"
+        ? {
+            count_a_send_from_another_situation: {
+              sending_situation_id:
+                checks.write.caused_by.situation_id ?? "",
+              sent_at: options.clock.now(),
+            },
+          }
+        : {}),
     });
     options.review?.b_door("run_situation_save", "came_out");
     if (!save.ok) {
@@ -249,6 +265,7 @@ export async function accept_situation_write(
         person_file: options.person_file,
         register: options.register,
         delivery_retry_alarm: options.delivery_retry_alarm,
+        clock: options.clock,
         write_created_row_into_register: options.register_created_row_writer,
         write_link_rows_into_register: options.register_link_row_writer,
       });
@@ -286,14 +303,13 @@ export async function accept_situation_write(
 
       if (product_delivery_ready) {
         options.record_outer_chain_step?.("notice_delivery");
-        await run_deliver_pending_notices({
+        // :439: the write path arms the object’s alarm for the current time
+        // and returns; it never runs the drain inside the writer’s request.
+        arm_the_delivery_wake({
           situation_id: checks.write.situation_id,
           situation_store: options.situation_store,
-          hearer_doors: options.hearer_doors!,
           delivery_retry_alarm: options.delivery_retry_alarm!,
-          person_file: options.person_file,
-          register: options.register,
-          review: options.review,
+          clock: options.clock,
         });
       }
 
@@ -356,13 +372,16 @@ async function finish_the_owed_writes(
       missing: ["person_file", "register"],
     };
   }
+  const person_file = options.person_file;
+  const register = options.register;
   const freshness = await run_save_path_freshness({
     situation_id,
     version_number,
     situation_store: options.situation_store,
-    person_file: options.person_file,
-    register: options.register,
+    person_file,
+    register,
     delivery_retry_alarm: options.delivery_retry_alarm,
+    clock: options.clock,
     write_created_row_into_register: options.register_created_row_writer,
     write_link_rows_into_register: options.register_link_row_writer,
   });
@@ -374,6 +393,18 @@ async function finish_the_owed_writes(
       missing: freshness.missing ?? ["required_copy"],
     };
   }
+  if (
+    options.hearer_doors !== undefined &&
+    options.delivery_retry_alarm !== undefined &&
+    options.skip_notice_delivery !== true
+  ) {
+    arm_the_delivery_wake({
+      situation_id,
+      situation_store: options.situation_store,
+      delivery_retry_alarm: options.delivery_retry_alarm,
+      clock: options.clock,
+    });
+  }
   // No transaction committed in this call, so there is no change record to
   // carry: the answer holds none rather than a made-up one.
   return {
@@ -382,6 +413,31 @@ async function finish_the_owed_writes(
     version_number,
     version_row: undefined as never,
   };
+}
+
+/**
+ * :439: after the save and its required freshness, the write path calls
+ * `arm_retry_alarm` for the current time and returns. It never runs the drain
+ * inside the writer’s request: the alarm wakes the object, and its alarm()
+ * handler drains. A slow or failing hearer therefore never changes the
+ * writer’s answer (R76, R77).
+ */
+function arm_the_delivery_wake(input: {
+  situation_id: string;
+  situation_store: TheSituationStoreDoor;
+  delivery_retry_alarm: DeliveryRetryAlarmDoor;
+  clock: RegistrarClock;
+}): void {
+  arm_retry_alarm({
+    situation_id: input.situation_id,
+    undelivered_remain:
+      input.situation_store.list_undelivered_pending_notice_rows(
+        input.situation_id,
+      ).length > 0,
+    delivery_retry_alarm: input.delivery_retry_alarm,
+    situation_store: input.situation_store,
+    clock: input.clock,
+  });
 }
 
 /** Piece 1 never invokes situation_save; probes use this to prove that. */
