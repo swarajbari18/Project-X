@@ -1,9 +1,14 @@
 import {
   assign_display_line_number_for_incoming_dev_log_rows,
+  row_identity_key,
   type WhichDisplayAssignmentPathRan,
 } from "../dev_log_machinery/dev_log_runtime/assign_display_line_number_for_incoming_dev_log_rows";
-import { derive_the_columns_kept_beside_a_line_payload } from "../dev_log_machinery/dev_log_runtime/derive_the_columns_kept_beside_a_line_payload";
-import type { DevLogLineRow } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
+import type {
+  DevLogLineRow,
+  DevLogPlaceRow,
+  DevLogValuePiece,
+} from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
+import { remember_the_places_in_memory_for_the_gate_fault } from "./read_tier_1_lines_after_display_number";
 
 type SqlStorageLike = {
   exec: (query: string, ...params: unknown[]) => {
@@ -15,204 +20,243 @@ type StorageWithTransaction = {
   transactionSync: (work: () => void) => void;
 };
 
-function row_key(logical_line_id: string, fragment_index: number): string {
-  return `${logical_line_id}:${fragment_index}`;
-}
+/** One delivery as the run store keeps it: the lines, their places, their values, and where the program hangs. */
+export type Tier1DeliveryForTheRunStore = {
+  recording_key: string;
+  program: string;
+  part: string;
+  build: string;
+  places: DevLogPlaceRow[];
+  hangs_under: { call: string; position: number };
+  lines: DevLogLineRow[];
+  values: DevLogValuePiece[];
+  lines_made: number;
+};
 
-/**
- * The numberer and the duplicate check need where each stored row stands (its call, moment, place and
- * number), never what it says. A stored row can hold a fragment of up to about 1 MiB, so the payload
- * column is not read: reading every stored payload to store one more line would grow with the run
- * until the Durable Object ran out of memory.
- */
-function load_existing_rows_with_display(
-  sql: SqlStorageLike,
-): Array<DevLogLineRow & { display_line_number: number }> {
+function load_existing_rows_with_display(sql: SqlStorageLike): Array<DevLogLineRow & { display_line_number: number }> {
   const rows = sql
     .exec(
       `
-      SELECT
-        logical_line_id,
-        fragment_index,
-        fragment_count,
-        run,
-        call,
-        called_by,
-        position,
-        part,
-        "where" AS where_field,
-        moment,
-        display_line_number
-      FROM tier_1_dev_log_lines
+      SELECT program, number, moment, place, call, called_by, position, time, display_line_number
+      FROM lines
       ORDER BY display_line_number ASC
     `,
     )
     .toArray();
-  return rows.map((row) => {
-    const payload: Record<string, unknown> = {};
-    return {
-      logical_line_id: String(row.logical_line_id),
-      fragment_index: Number(row.fragment_index),
-      fragment_count: Number(row.fragment_count),
-      run: String(row.run),
-      call: String(row.call),
-      called_by: String(row.called_by),
-      position: String(row.position),
-      part: String(row.part),
-      where: String(row.where_field),
-      moment: String(row.moment),
-      payload,
-      display_line_number: Number(row.display_line_number),
-    };
-  });
+  return rows.map((row) => ({
+    program: String(row.program),
+    number: Number(row.number),
+    moment: String(row.moment),
+    place: Number(row.place),
+    call: String(row.call),
+    called_by: String(row.called_by),
+    position: String(row.position),
+    time: Number(row.time),
+    data: {},
+    display_line_number: Number(row.display_line_number),
+  }));
 }
 
-function insert_line_row(
-  sql: SqlStorageLike,
-  row: DevLogLineRow & { display_line_number: number },
-  recording_key: string,
-): void {
-  const { outcome, changed_json, full_data_pointer } =
-    derive_the_columns_kept_beside_a_line_payload(row.payload);
+function save_the_places_of_the_build(sql: SqlStorageLike, build: string, places: DevLogPlaceRow[]): void {
+  for (const place of places) {
+    sql.exec(
+      `
+      INSERT OR IGNORE INTO places (
+        build, place_number, file, line, "function", "class", name, kind_word,
+        source_text_of_the_test, written_types, written_inside, asks_an_ai_model
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+      build,
+      place.place_number,
+      place.file,
+      place.line,
+      place.function_name,
+      place.class_name,
+      place.name,
+      place.kind_word,
+      place.source_text_of_the_test,
+      place.written_types,
+      place.written_inside,
+      place.asks_an_ai_model ? 1 : 0,
+    );
+  }
+}
+
+function save_the_values(sql: SqlStorageLike, values: DevLogValuePiece[]): number {
+  let saved = 0;
+  for (const value of values) {
+    const result = sql.exec(
+      `
+      INSERT OR IGNORE INTO line_values (program, value_number, piece, pieces, text)
+      VALUES (?, ?, ?, ?, ?)
+    `,
+      value.program,
+      value.value_number,
+      value.piece,
+      value.pieces,
+      value.text,
+    );
+    if (Number((result as { changes?: number }).changes ?? 0) > 0) {
+      saved += 1;
+    }
+  }
+  return saved;
+}
+
+function save_the_program_row(sql: SqlStorageLike, delivery: Tier1DeliveryForTheRunStore): void {
   sql.exec(
     `
-    INSERT INTO tier_1_dev_log_lines (
-      logical_line_id,
-      fragment_index,
-      fragment_count,
-      run,
-      call,
-      called_by,
-      position,
-      part,
-      "where",
-      moment,
-      outcome,
-      changed_json,
-      full_data_pointer,
-      payload_json,
-      display_line_number
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO programs (program, part, build, hangs_under_json, lines_made)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (program) DO UPDATE SET lines_made = excluded.lines_made
   `,
-    row.logical_line_id,
-    row.fragment_index,
-    row.fragment_count,
-    row.run.trim() || recording_key,
+    delivery.program,
+    delivery.part,
+    delivery.build,
+    JSON.stringify(delivery.hangs_under),
+    delivery.lines_made,
+  );
+}
+
+function insert_line_row(sql: SqlStorageLike, row: DevLogLineRow & { display_line_number: number }): void {
+  sql.exec(
+    `
+    INSERT INTO lines (
+      program, number, moment, place, call, called_by, position, time, data_json, display_line_number
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `,
+    row.program,
+    row.number,
+    row.moment,
+    row.place,
     row.call,
     row.called_by,
     row.position,
-    row.part,
-    row.where,
-    row.moment,
-    outcome,
-    changed_json,
-    full_data_pointer,
-    JSON.stringify(row.payload ?? {}),
+    row.time,
+    JSON.stringify(row.data ?? {}),
     row.display_line_number,
   );
 }
 
 /**
- * One transaction per batch. The shared display numberer decides the plan (fast tail append,
- * shift on insert, or renumber of the rows that really change) and this function applies exactly
- * that plan to the table: no UPDATE at all on the fast path; the two bulk statements per incoming
- * row on the shift path; two phases over only the changed rows on the fallback.
- * Rejected: updating every stored row on every batch.
+ * One transaction per delivery. The store decides "already saved" in the same transaction as the
+ * save (DL32, RS6): a line whose (`program`, `number`) is stored is skipped. The shared display
+ * numberer decides the plan (fast tail append, shift on insert, or renumber of the rows that really
+ * change) and this function applies exactly that plan: no UPDATE at all on the fast path; the two
+ * bulk statements per incoming row on the shift path; two phases over only the changed rows on the
+ * fallback. Rejected: a separate ledger deciding "already saved"; updating every stored row on
+ * every delivery.
  */
 export function append_tier_1_line_rows_to_sqlite(
   sql: SqlStorageLike,
   storage: StorageWithTransaction,
-  recording_key: string,
-  incoming_lines: DevLogLineRow[],
+  delivery: Tier1DeliveryForTheRunStore,
 ): {
   newly_stored_count: number;
+  stored_value_count: number;
   which_assignment_path_ran: WhichDisplayAssignmentPathRan;
+  run_closed: boolean;
+  stored_outcome?: string;
+  later_lines_not_kept: number;
 } {
   let newly_stored_count = 0;
-  let which_assignment_path_ran: WhichDisplayAssignmentPathRan =
-    "fast_tail_append";
+  let stored_value_count = 0;
+  let which_assignment_path_ran: WhichDisplayAssignmentPathRan = "fast_tail_append";
+  let run_closed = false;
+  let stored_outcome: string | undefined;
+  let later_lines_not_kept = 0;
 
   storage.transactionSync(() => {
+    save_the_places_of_the_build(sql, delivery.build, delivery.places);
+    remember_the_places_in_memory_for_the_gate_fault(delivery.build, delivery.places);
+    stored_value_count = save_the_values(sql, delivery.values);
+    save_the_program_row(sql, delivery);
+    // RS10: one `run ended` for each run. The first one stored stands; after it, later lines are
+    // not kept and are counted.
+    const ending_rows = sql.exec(`SELECT data_json FROM lines WHERE moment = 'run ended' LIMIT 1`).toArray();
+    if (ending_rows.length > 0) {
+      run_closed = true;
+      try {
+        const outcome = (JSON.parse(String(ending_rows[0]!.data_json)) as { outcome?: unknown }).outcome;
+        stored_outcome = typeof outcome === "string" ? outcome : undefined;
+      } catch {
+        stored_outcome = undefined;
+      }
+      later_lines_not_kept = delivery.lines.length;
+      return;
+    }
+    let whether_the_ending_was_kept = false;
+    const lines_to_store = delivery.lines.filter((row) => {
+      if (row.moment !== "run ended") {
+        return true;
+      }
+      if (whether_the_ending_was_kept) {
+        later_lines_not_kept += 1;
+        return false;
+      }
+      whether_the_ending_was_kept = true;
+      return true;
+    });
     const existing = load_existing_rows_with_display(sql);
-    const existing_keys = new Set(
-      existing.map((row) => row_key(row.logical_line_id, row.fragment_index)),
-    );
-    const deduped_incoming = incoming_lines.filter(
-      (row) => !existing_keys.has(row_key(row.logical_line_id, row.fragment_index)),
-    );
+    const existing_keys = new Set(existing.map(row_identity_key));
+    // A line sent twice in one delivery is stored once too (RS6).
+    const keys_seen_in_this_delivery = new Set<string>();
+    const deduped_incoming = lines_to_store.filter((row) => {
+      const key = row_identity_key(row);
+      if (existing_keys.has(key) || keys_seen_in_this_delivery.has(key)) {
+        return false;
+      }
+      keys_seen_in_this_delivery.add(key);
+      return true;
+    });
     if (deduped_incoming.length === 0) {
       which_assignment_path_ran = "fast_tail_append";
       newly_stored_count = 0;
       return;
     }
-
-    const assignment = assign_display_line_number_for_incoming_dev_log_rows(
-      existing,
-      deduped_incoming,
-    );
+    const assignment = assign_display_line_number_for_incoming_dev_log_rows(existing, deduped_incoming);
     which_assignment_path_ran = assignment.which_assignment_path_ran;
-
     const plan = assignment.plan_for_the_held_display_numbers;
     if (plan.kind === "tail_append") {
-      // Every incoming row comes after every stored row: no stored row is touched.
       for (const row of plan.incoming_rows_with_their_numbers) {
-        insert_line_row(sql, row, recording_key);
+        insert_line_row(sql, row);
         newly_stored_count += 1;
       }
     } else if (plan.kind === "shift_on_insert") {
-      // For each incoming row, in ascending rank k: move every row numbered k or higher up by one
-      // (negative first, then flipped back, so UNIQUE(display_line_number) holds at every step),
-      // then store the row at k. Rows numbered below the smallest k are never touched.
       for (const insertion of plan.insertions_in_ascending_rank_order) {
         sql.exec(
-          `
-          UPDATE tier_1_dev_log_lines
-          SET display_line_number = -(display_line_number + 1)
-          WHERE display_line_number >= ?
-        `,
+          `UPDATE lines SET display_line_number = -(display_line_number + 1) WHERE display_line_number >= ?`,
           insertion.rank_k,
         );
-        sql.exec(
-          `
-          UPDATE tier_1_dev_log_lines
-          SET display_line_number = -display_line_number
-          WHERE display_line_number < 0
-        `,
-        );
-        insert_line_row(sql, insertion.row, recording_key);
+        sql.exec(`UPDATE lines SET display_line_number = -display_line_number WHERE display_line_number < 0`);
+        insert_line_row(sql, insertion.row);
         newly_stored_count += 1;
       }
     } else {
-      // The incoming rows change the order of rows already numbered, or shifting would touch more
-      // rows than the bucket holds. Only the rows whose number really changes are updated, in two
-      // phases: first to their final number made negative, then flipped to positive.
       for (const change of plan.held_rows_whose_number_changes) {
         sql.exec(
-          `
-          UPDATE tier_1_dev_log_lines
-          SET display_line_number = ?
-          WHERE logical_line_id = ? AND fragment_index = ?
-        `,
+          `UPDATE lines SET display_line_number = ? WHERE program = ? AND number = ?`,
           -change.number_after,
-          change.logical_line_id,
-          change.fragment_index,
+          change.program,
+          change.number,
         );
       }
       if (plan.held_rows_whose_number_changes.length > 0) {
-        sql.exec(
-          `
-          UPDATE tier_1_dev_log_lines
-          SET display_line_number = -display_line_number
-          WHERE display_line_number < 0
-        `,
-        );
+        sql.exec(`UPDATE lines SET display_line_number = -display_line_number WHERE display_line_number < 0`);
       }
       for (const row of plan.incoming_rows_with_their_numbers) {
-        insert_line_row(sql, row, recording_key);
+        insert_line_row(sql, row);
         newly_stored_count += 1;
       }
     }
   });
 
-  return { newly_stored_count, which_assignment_path_ran };
+  return {
+    newly_stored_count,
+    stored_value_count,
+    which_assignment_path_ran,
+    run_closed,
+    stored_outcome,
+    later_lines_not_kept,
+  };
 }
