@@ -4,7 +4,10 @@
  * real answer unchanged, and remembers what it saw. It also reads scratch lines back through
  * the dev log service's own read operation, because the acceptance answer (which carries the
  * scratch key) goes only to the sender and the dev log service has no operation that lists keys.
- * It changes nothing in the dev log service and alters no batch.
+ * By default it changes nothing in the dev log service and alters no batch. A live row may arm
+ * one controlled omission (`POST /probe/lose_one_line_in_a_consecutive_batch`): the next batch
+ * whose lines are one program's consecutive numbers is forwarded with its middle line removed,
+ * so the real dev log service, run store, poll and page see a real gap and name it (DL39).
  */
 
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -34,13 +37,48 @@ const seen_batches: BatchSeenByProbe[] =
   ((globalThis as unknown as { __probe_seen_batches?: BatchSeenByProbe[] })
     .__probe_seen_batches ??= []);
 
+const probeControl = ((globalThis as unknown as {
+  __probe_control?: {
+    armed: boolean;
+    lost_line: { program: string; number: number; lines_in_batch: number } | null;
+  };
+}).__probe_control ??= { armed: false, lost_line: null });
+
 async function read_one_batch_and_forward_it(request: Request, env: ProbeEnv): Promise<Response> {
   const body_text = await request.text();
+  let body_to_forward = body_text;
+  if (probeControl.armed) {
+    try {
+      const parsed = JSON.parse(body_text) as { lines?: Array<{ program?: string; number?: number }> };
+      const lines = parsed.lines;
+      if (Array.isArray(lines) && lines.length >= 3) {
+        const program = String(lines[0]?.program ?? "");
+        const one_program_consecutive = lines.every(
+          (line, index) =>
+            String(line.program ?? "") === program &&
+            (index === 0 || Number(line.number) === Number(lines[index - 1]?.number ?? NaN) + 1),
+        );
+        if (one_program_consecutive) {
+          const middle = Math.floor(lines.length / 2);
+          const [lost] = lines.splice(middle, 1);
+          probeControl.lost_line = {
+            program,
+            number: Number(lost?.number ?? 0),
+            lines_in_batch: lines.length + 1,
+          };
+          probeControl.armed = false;
+          body_to_forward = JSON.stringify(parsed);
+        }
+      }
+    } catch {
+      // not a batch envelope; forwarded unchanged and the control stays armed
+    }
+  }
   const real_answer = await env.DEV_LOG_SERVICE.fetch(
     new Request(request.url, {
       method: request.method,
       headers: request.headers,
-      body: body_text,
+      body: body_to_forward,
     }),
   );
   const answer_text = await real_answer.text();
@@ -145,6 +183,14 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/probe/batches") {
       return Response.json({ batches_seen: seen_batches });
+    }
+    if (request.method === "POST" && url.pathname === "/probe/lose_one_line_in_a_consecutive_batch") {
+      probeControl.armed = true;
+      probeControl.lost_line = null;
+      return Response.json({ armed: true });
+    }
+    if (request.method === "GET" && url.pathname === "/probe/lost_line") {
+      return Response.json({ ...probeControl });
     }
     if (request.method === "GET" && url.pathname === "/probe/lines") {
       const key = url.searchParams.get("key") ?? "";

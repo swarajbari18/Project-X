@@ -28,7 +28,8 @@
  *    it". No clock ever ends a run (DL18).
  *  - DL39 (:279): "A line that could not be delivered is tried once more, then dropped. A
  *    delivery that is given up never stops the deliveries after it (T9). The reader counts the
- *    gaps in each program's numbers and says "N lines of this run were not saved"."
+ *    gaps inside each program's numbers from that run's own lowest stored number to its highest
+ *    and says "N lines of this run were not saved"."
  *
  * How a function is made to never answer: once a call is open in the registrar, the registrar's
  * whole process group is sent SIGSTOP. A stopped program answers nothing and throws nothing, so
@@ -72,7 +73,6 @@ import { create_minimal_whiteboard_document } from "../../whiteboard/minimal_dom
 import { remove_or_keep_the_run_folders_when_the_run_ends } from "./remove_or_keep_the_run_folders_when_the_run_ends";
 import {
   poll_the_workbench_program_with_no_tab_open,
-  restart_only_the_dev_log_service,
   start_the_three_programs_for_the_curl_tab_rows,
   stop_the_three_programs_by_process_id,
   whether_nothing_answers_on_port,
@@ -85,8 +85,20 @@ import {
   PRIVATE_PORTS,
   process_groups_started_by_this_script_that_are_alive,
   remember_the_process_group_started_by_this_script,
+  wait_until_url_answers_with_status,
 } from "./start_and_stop_wrangler_programs_on_private_ports";
-import { REPOSITORY_ROOT_ABSOLUTE } from "./start_the_private_programs_around_a_temporary_registrar_copy";
+import {
+  REPOSITORY_ROOT_ABSOLUTE,
+  run_folders_of_this_private_world,
+  start_the_private_programs_around_a_temporary_registrar_copy,
+  stop_every_program_this_check_started,
+} from "./start_the_private_programs_around_a_temporary_registrar_copy";
+
+/** The part of a live world the poll helpers read: the workbench program's address. */
+type WorkbenchProgramAddress = { base_urls: { workbench_program: string } };
+
+/** A world with the tee probe in front of its registrar copy (the DL39 missing-lines row). */
+type TeeProbeWorld = WorkbenchProgramAddress & { base_urls: { tee_probe: string } };
 
 /* ---------------------------------------------------------------------------------------------
  * The story, the ports and the time limits.
@@ -121,13 +133,6 @@ const MILLISECONDS_BETWEEN_RUN_TAB_LOOKS_WHILE_MEASURING_S1 = 150;
 /** How long a short story's command may run (the missing-lines row). */
 const MILLISECONDS_BEFORE_A_SHORT_STORY_COMMAND_GIVES_UP = 2 * 60 * 1000;
 
-/**
- * DL39: how long the dev log service stays down. A push retries its one retry at once, so a few
- * seconds covers several failed deliveries, and it is short enough that the story still runs
- * after it - the ending and the later lines must be stored.
- */
-const MILLISECONDS_THE_LOG_SERVICE_STAYS_DOWN_FOR_THE_MISSING_LINES_ROW = 3_000;
-
 /** S2, S9: how long a stopped story command gets to print and exit. */
 const MILLISECONDS_A_STOPPED_STORY_COMMAND_GETS_TO_EXIT = 30_000;
 
@@ -155,8 +160,21 @@ type HomeAnswer = {
  * Home's rows, from a poll with no tab open. A missing home_screen_slice is an error, never an
  * empty Home: an answer that did not build the screen cannot say "no row".
  */
-async function poll_home(world: CurlTabWorld): Promise<HomeAnswer> {
-  const answer = await poll_the_workbench_program_with_no_tab_open(world, {});
+function local_calendar_day_key_shifted_by(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+async function poll_home(world: WorkbenchProgramAddress, calendar_day_key_being_shown?: string): Promise<HomeAnswer> {
+  const answer = await poll_the_workbench_program_with_no_tab_open(
+    world,
+    calendar_day_key_being_shown ? { calendar_day_key_being_shown } : {},
+  );
   const home = answer.raw_answer.home_screen_slice as HomeScreenSlice | undefined;
   if (!home) {
     throw new Error("The Home poll answer has no home_screen_slice.");
@@ -172,20 +190,32 @@ function home_tiles_of_row(row: HomeRowForPage): HomeTileForPage[] {
   return [...(row.latest_tile ? [row.latest_tile] : []), ...row.small_tiles];
 }
 
-/** Every attempt tile of the story on Home, in no particular order. */
-async function read_the_story_tiles_on_home(world: CurlTabWorld): Promise<HomeTileForPage[]> {
-  const home = await poll_home(world);
-  return home.rows.filter((row) => row.thing_name === BLOOM_WRITE_STORY_ID).flatMap(home_tiles_of_row);
+/** Every attempt tile of the story on Home today or yesterday (a ten-minute check can cross midnight). */
+async function read_the_story_tiles_on_home(world: WorkbenchProgramAddress): Promise<HomeTileForPage[]> {
+  const by_recording_key = new Map<string, HomeTileForPage>();
+  for (const days of [0, -1]) {
+    const day = local_calendar_day_key_shifted_by(days);
+    const home = await poll_home(world, day);
+    for (const row of home.rows) {
+      if (row.thing_name !== BLOOM_WRITE_STORY_ID) {
+        continue;
+      }
+      for (const tile of home_tiles_of_row(row)) {
+        by_recording_key.set(tile.recording_key, tile);
+      }
+    }
+  }
+  return [...by_recording_key.values()];
 }
 
 /** The highest attempt number of the story on Home now; 0 when the story has no row yet. */
-async function highest_attempt_number_on_home(world: CurlTabWorld): Promise<number> {
+async function highest_attempt_number_on_home(world: WorkbenchProgramAddress): Promise<number> {
   const numbers = (await read_the_story_tiles_on_home(world)).map((tile) => tile.attempt_number_for_thing);
   return numbers.length === 0 ? 0 : Math.max(...numbers);
 }
 
 /** The story's tile with this recording key, or undefined while Home does not show it. */
-async function tile_of_attempt_on_home(world: CurlTabWorld, recording_key: string): Promise<HomeTileForPage | undefined> {
+async function tile_of_attempt_on_home(world: WorkbenchProgramAddress, recording_key: string): Promise<HomeTileForPage | undefined> {
   return (await read_the_story_tiles_on_home(world)).find((tile) => tile.recording_key === recording_key);
 }
 
@@ -194,7 +224,7 @@ async function tile_of_attempt_on_home(world: CurlTabWorld, recording_key: strin
  * story run opened). A failed poll is looked past and tried again: a program may be restarting.
  */
 async function wait_for_a_new_attempt_on_home(
-  world: CurlTabWorld,
+  world: WorkbenchProgramAddress,
   highest_before: number,
   milliseconds: number,
 ): Promise<AttemptOnHome | undefined> {
@@ -226,7 +256,7 @@ type RunTabAnswer = {
 };
 
 /** One poll with the run tab open on one kept attempt, reading its whole record from display number 0. */
-async function poll_the_run_tab_for_one_attempt(world: CurlTabWorld, recording_key: string): Promise<RunTabAnswer> {
+async function poll_the_run_tab_for_one_attempt(world: WorkbenchProgramAddress, recording_key: string): Promise<RunTabAnswer> {
   const answer = await fetch_text_and_status(`${world.base_urls.workbench_program}/workbench/poll_tick`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -1018,10 +1048,10 @@ async function run_row_s9_ctrl_c_before_the_attempt_opens_ends_it_stopped(world:
 }
 
 /* ---------------------------------------------------------------------------------------------
- * The missing-lines row (DL39): with a call of the story open (so its lines are being sent), the
- * dev log service is stopped long enough for one send to be tried twice and given up, and started
- * again before the story ends; the page's words must name how many lines of the run were not
- * saved, and the run's map must still be drawn - never an empty screen.
+ * The missing-lines row (DL39): the tee probe in front of the real dev log service is armed to
+ * omit one middle line of a story batch that holds one program's consecutive line numbers; the
+ * real run store, poll and page must count that gap from the run's own lowest and highest stored
+ * numbers, name exactly how many lines of the run were not saved, and never read as nothing ran.
  * ------------------------------------------------------------------------------------------- */
 
 /** The page's locked words for missing lines, with the number they name (:279), read from the page. */
@@ -1056,9 +1086,10 @@ function count_the_number_gaps_in_stored_lines(lines: readonly Record<string, un
   const per_program: string[] = [];
   for (const [program, numbers] of numbers_by_program) {
     const highest = Math.max(...numbers);
-    const missing = highest - numbers.size;
+    const lowest = Math.min(...numbers);
+    const missing = Math.max(0, highest - lowest + 1 - numbers.size);
     gaps += missing;
-    per_program.push(`program ${JSON.stringify(program)}: highest number ${highest}, ${numbers.size} stored, ${missing} missing`);
+    per_program.push(`program ${JSON.stringify(program)}: numbers ${lowest} to ${highest}, ${numbers.size} stored, ${missing} missing`);
   }
   return { gaps, per_program };
 }
@@ -1086,12 +1117,21 @@ function top_level_keys_of_the_answer(answer_text: string): string {
   }
 }
 
-async function run_row_dl39_missing_lines_are_named(world: CurlTabWorld): Promise<LiveRowResult> {
+export async function run_row_dl39_missing_lines_are_named(world: TeeProbeWorld): Promise<LiveRowResult> {
   const row_in_words =
-    "DL39: with the dev log service stopped during a story, the page names how many lines of the run were not saved, and never draws an empty screen";
+    "DL39: when one line of a story's delivery is lost, the page names how many lines of the run were not saved, and never draws an empty screen";
   const seen_lines: string[] = [];
-  let whether_the_dev_log_service_is_running = true;
   const highest_before = await highest_attempt_number_on_home(world);
+  const armed_answer = await fetch_text_and_status(`http://localhost:${PRIVATE_PORTS.tee_probe.port}/probe/lose_one_line_in_a_consecutive_batch`, {
+    method: "POST",
+  });
+  if (armed_answer.status !== 200) {
+    return {
+      row_in_words,
+      passed: false,
+      seen_lines: [`The tee probe could not arm its one-line loss: status ${armed_answer.status} ${armed_answer.text.slice(0, 200)}`],
+    };
+  }
   const story = start_the_story_command(PRIVATE_PORTS.workbench_program.port);
   try {
     const attempt = await wait_for_a_new_attempt_on_home(world, highest_before, 15_000);
@@ -1099,53 +1139,20 @@ async function run_row_dl39_missing_lines_are_named(world: CurlTabWorld): Promis
       return {
         row_in_words,
         passed: false,
-        seen_lines: ["Home never showed the story's attempt within 15 seconds, so nothing could be stopped during it."],
+        seen_lines: ["Home never showed the story's attempt within 15 seconds, so there was no run to read."],
       };
     }
-    /* An open call means the story is waiting, so DL43's send (at most 500 ms after the first
-       moment of the wait) is tried during the outage: stop the dev log service now. */
-    let open_call: OpenCall | undefined;
-    const looking_deadline_at_ms = Date.now() + 30_000;
-    while (!open_call && Date.now() < looking_deadline_at_ms) {
-      try {
-        open_call = open_calls_in((await poll_the_run_tab_for_one_attempt(world, attempt.recording_key)).lines)[0];
-      } catch {
-        /* the run store may not answer yet; the next look tries again */
-      }
-      if (!open_call) {
-        await sleep_for_milliseconds(MILLISECONDS_BETWEEN_RUN_TAB_LOOKS);
-      }
-    }
-    if (!open_call) {
-      return {
-        row_in_words,
-        passed: false,
-        seen_lines: ["No call was open in 30 seconds, so no send could be made to fail.", ...command_output_lines(story)],
-      };
-    }
-    seen_lines.push(`The open call ${open_call.call_id} was seen (display ${open_call.went_in_display}); stopping the dev log service now.`);
-    seen_lines.push(await world.dev_log_service.stop_by_process_id_with_interrupt_first());
-    whether_the_dev_log_service_is_running = false;
-
-    /* Down long enough for a send to be tried twice and given up, then started again while the
-       story still runs: the ending and the later lines are stored, the given-up ones are not. */
-    await sleep_for_milliseconds(MILLISECONDS_THE_LOG_SERVICE_STAYS_DOWN_FOR_THE_MISSING_LINES_ROW);
-    const restarted = await restart_only_the_dev_log_service(world);
-    whether_the_dev_log_service_is_running = true;
-    seen_lines.push(
-      `Dev log service started again after ${MILLISECONDS_THE_LOG_SERVICE_STAYS_DOWN_FOR_THE_MISSING_LINES_ROW} ms down, process id ${restarted.new_process_id}.`,
-      restarted.stop_line,
-    );
-
+    seen_lines.push(`Attempt ${attempt.attempt_number_for_thing} (${attempt.recording_key}) is on Home; the tee probe will omit one middle line of one consecutive story batch.`);
     const ending = await story.wait_for_exit(MILLISECONDS_BEFORE_A_SHORT_STORY_COMMAND_GIVES_UP);
     seen_lines.push(
-      `The story command ended after the outage: exit code ${ending.exit_code}, timed out ${ending.whether_it_timed_out}.`,
+      `The story command ended: exit code ${ending.exit_code}, timed out ${ending.whether_it_timed_out}.`,
       ...command_output_lines(story),
     );
+    const lost_answer = await fetch_text_and_status(`http://localhost:${PRIVATE_PORTS.tee_probe.port}/probe/lost_line`, {});
+    seen_lines.push(`The tee probe's lost-line report: ${lost_answer.text.slice(0, 300)}`);
 
     /* One read of the whole record from display 0: the gaps are counted over the run, never over
-       one poll batch. A failed read (the service just started again) is tried again; a successful
-       one is kept as it is. */
+       one poll batch. A failed read is tried again; a successful one is kept as it is. */
     let whole: RunTabAnswer | undefined;
     let last_problem = "";
     for (let tries = 0; tries < 20 && !whole; tries += 1) {
@@ -1176,18 +1183,9 @@ async function run_row_dl39_missing_lines_are_named(world: CurlTabWorld): Promis
       `The answer's top-level keys: ${top_level_keys_of_the_answer(whole.raw_answer_text)}`,
       `The stored numbers: ${gaps.per_program.join("; ") || "no lines"} => ${gaps.gaps} line(s) missing by the gaps.`,
       `Run tab: ${strip ? `strip state ${JSON.stringify(strip.state_word)}, attempt ${strip.attempt_number_for_thing}` : "no strip"}; ${box_count} box(es); ${whole.lines.length} stored line(s); reachability ${JSON.stringify(whole.reachability_message ?? null)}.`,
-      /* The box count is evidence, not the promise: a dropped delivery can hold the run's first
-         lines (the root call), and then every stored line is an orphan in the layout. */
-      box_count === 0
-        ? `The map has 0 box(es) while ${whole.lines.length} line(s) are stored: the dropped delivery held the run's first lines (the root call), so every stored line is an orphan in the layout. The row does not fail on that alone while the page words name the missing lines.`
-        : `The map has ${box_count} box(es) for ${whole.lines.length} stored line(s).`,
+      `The map has ${box_count} box(es) for ${whole.lines.length} stored line(s).`,
       `The answer reads as nothing ran: ${whether_the_answer_reads_as_nothing_ran}.`,
     );
-    /* The owner's wish (:1033) is that the page says how many lines are missing; the screen law
-       (:1622) is that the screen never reads as "nothing ran". Those words, the drawn strip and
-       the stored lines judge the row; the box count is only reported.
-       A real gap is also the row's point: with none, no delivery was given up and the row fails
-       on its raw numbers rather than passing on a fully saved run. */
     const passed =
       gaps.gaps > 0 &&
       said !== undefined &&
@@ -1196,10 +1194,6 @@ async function run_row_dl39_missing_lines_are_named(world: CurlTabWorld): Promis
       !whether_the_answer_reads_as_nothing_ran;
     return { row_in_words, passed, seen_lines };
   } finally {
-    if (!whether_the_dev_log_service_is_running) {
-      const restarted = await restart_only_the_dev_log_service(world);
-      console.log(`The dev log service was started again on the way out: process id ${restarted.new_process_id}`);
-    }
     await stop_the_story_command_group_if_alive(story.process_id);
   }
 }
@@ -1406,7 +1400,42 @@ export async function run_the_s_rows_for_stopping_and_missing_lines(world: CurlT
   results.push(...(await run_the_rows_for_a_stuck_story(world)));
   results.push(await run_row_s3_stop_from_the_page_while_the_terminal_waits(world));
   results.push(await run_row_s9_ctrl_c_before_the_attempt_opens_ends_it_stopped(world));
-  results.push(await run_row_dl39_missing_lines_are_named(world));
+  /* The missing-lines row needs the tee probe in front of the registrar copy so it can omit one
+     line of a real delivery; the first world spent port 18790 on S9's holding proxy. Stop it,
+     open the tee-probe world on the same private ports, run the row, and remove its folders. */
+  for (const line of await stop_the_three_programs_by_process_id(world)) {
+    console.log(line);
+  }
+  const tee_world = await start_the_private_programs_around_a_temporary_registrar_copy({
+    whether_to_start_the_registrar_copy: true,
+  });
+  let missing_lines_row: LiveRowResult | undefined;
+  let stopped_by_dl39: string[] = [];
+  try {
+    const registrar_copy_up = await wait_until_url_answers_with_status(
+      `http://localhost:${PRIVATE_PORTS.registrar_copy.port}/health`,
+      200,
+      90_000,
+    );
+    if (!registrar_copy_up.answered) {
+      throw new Error(`The registrar copy for the missing-lines row did not answer /health on port ${PRIVATE_PORTS.registrar_copy.port}: ${registrar_copy_up.last_status_or_error}`);
+    }
+    console.log(`Tee-probe run folder for DL39: ${tee_world.check_folder_absolute}`);
+    missing_lines_row = await run_row_dl39_missing_lines_are_named(tee_world);
+  } finally {
+    stopped_by_dl39 = await stop_every_program_this_check_started(tee_world);
+  }
+  for (const line of stopped_by_dl39) {
+    console.log(line);
+  }
+  if (missing_lines_row) {
+    missing_lines_row.seen_lines.push(...stopped_by_dl39);
+    results.push(missing_lines_row);
+  }
+  remove_or_keep_the_run_folders_when_the_run_ends({
+    run_folders_absolute: run_folders_of_this_private_world(tee_world),
+    whether_the_run_ended_well: missing_lines_row?.passed === true,
+  });
   return results;
 }
 

@@ -21,10 +21,27 @@ import { boot_whiteboard_client_on_first_load } from "../../whiteboard/boot_whit
 import { build_map_paint_contents_for_the_run_page, read_last_run_slices } from "../../whiteboard/apply_poll_tick_json_to_screen";
 import {
   input_card_body_html,
+  map_keyboard_escape,
   pin_words_when_the_pointer_rests_on_an_input_or_output_node,
   scale_of_the_whole_run_fit_with_no_eighteen_percent_floor,
+  type MapPaintContents,
 } from "../../whiteboard/paint_run_map_from_layout_payload";
-import { get_whiteboard_client_session } from "../../whiteboard/hold_open_tabs_and_poll_cursor_state";
+import {
+  create_empty_whiteboard_client_session,
+  get_whiteboard_client_session,
+  open_tier_1_attempt_as_run_tab_on_whiteboard_session,
+  set_walk_step,
+} from "../../whiteboard/hold_open_tabs_and_poll_cursor_state";
+import {
+  build_run_map_layout_from_recorded_run,
+  read_recorded_run_from_dev_log_lines,
+  type DevLogLineForLayout,
+} from "../../workbench_program/build_call_tree_layout_from_dev_log_lines";
+import { trigger_words_of_an_alarm_without_a_story } from "../../starters/run_a_late_alarm_with_its_own_kept_run";
+import { apply_poll_tick_json_to_screen, type PollTickJsonForScreen } from "../../whiteboard/apply_poll_tick_json_to_screen";
+import { walk_finished_run } from "../../whiteboard/handle_walk_and_map_keyboard";
+import { create_a_map_painter_stand_in_document } from "../../tests/gate/a_page_stand_in_for_the_map_painters";
+import { make_the_whiteboard_layout_css } from "../../whiteboard/whiteboard_static_shell_bytes";
 import { create_minimal_whiteboard_document } from "../../whiteboard/minimal_dom_for_whiteboard_tests";
 import { run_one_poll_tick_against_workbench_program } from "../../whiteboard/run_poll_loop_against_workbench_program";
 import { send_the_locked_curl_to_the_registrar_copy } from "./send_the_locked_curl_to_the_registrar_copy";
@@ -261,7 +278,7 @@ function new_scratch_run_registry(): ScratchRunRegistry {
  * The same honest classification the curl-tab live rows use: the curl's write-path recording
  * requires all required write-path functions and exactly the write request's trigger words; an
  * armed alarm/delivery recording holds `alarm` without a request handler or
- * accept_situation_write and has empty trigger words. Anything else is unclassified and fails a
+ * accept_situation_write and names the notice delivery retry trigger. Anything else is unclassified and fails a
  * row rather than being ignored.
  */
 function classify_one_scratch_run(observation: ScratchRunObservation): ScratchRunClassification {
@@ -282,12 +299,15 @@ function classify_one_scratch_run(observation: ScratchRunObservation): ScratchRu
       reason: `all required write-path functions but trigger words are ${JSON.stringify(observation.trigger_words)}, not ${JSON.stringify(THE_CURLS_WRITE_PATH_TRIGGER_WORDS)}`,
     };
   }
-  if (names_open_an_alarm_delivery_run(observation.function_names) && observation.trigger_words === "") {
+  if (
+    names_open_an_alarm_delivery_run(observation.function_names) &&
+    /^notice delivery retry · S-/.test(observation.trigger_words)
+  ) {
     return {
       kind: "alarm_delivery",
       key: observation.key,
       observation,
-      reason: "holds alarm without handle_registrar_watched_request or accept_situation_write, and its trigger words are empty",
+      reason: "holds alarm without handle_registrar_watched_request or accept_situation_write, and its trigger words name the notice delivery retry",
     };
   }
   const sample_names = [...observation.function_names].slice(0, 12).join(", ");
@@ -471,6 +491,67 @@ async function tick_until_new_write_path_after(
     }
     await sleep_for_milliseconds(300);
   }
+}
+
+function fixture_line_for_the_page_checks(
+  over: Partial<DevLogLineForLayout> & { call: string; moment: string; display_line_number: number },
+): DevLogLineForLayout {
+  return { called_by: "0", position: "0", data: {}, time: 1000 + over.display_line_number, ...over };
+}
+
+function fixture_lines_for_card_and_follow(steps = 1): DevLogLineForLayout[] {
+  const lines: DevLogLineForLayout[] = [
+    fixture_line_for_the_page_checks({ call: "1", moment: "function_went_in", display_line_number: 1, data: { given: "root" } }),
+    fixture_line_for_the_page_checks({ call: "2", called_by: "1", position: "1", moment: "function_went_in", display_line_number: 2, data: { given: "child" } }),
+    fixture_line_for_the_page_checks({ call: "2", called_by: "1", position: "1", moment: "function_came_out", display_line_number: 3, data: { answer: "ok" } }),
+    fixture_line_for_the_page_checks({ call: "1", moment: "function_came_out", display_line_number: 4, data: { answer: "done" } }),
+  ];
+  let display = 5;
+  if (steps > 1) {
+    for (let index = 3; index < 3 + steps; index += 1) {
+      lines.push(
+        fixture_line_for_the_page_checks({
+          call: String(index + 1),
+          called_by: "1",
+          position: String(index),
+          moment: "function_went_in",
+          display_line_number: display++,
+          data: { given: `extra arg ${index}` },
+        }),
+      );
+      lines.push(
+        fixture_line_for_the_page_checks({
+          call: String(index + 1),
+          called_by: "1",
+          position: String(index),
+          moment: "function_came_out",
+          display_line_number: display++,
+          data: { answer: `extra answer ${index}` },
+        }),
+      );
+    }
+  }
+  lines.push(fixture_line_for_the_page_checks({ call: "0", moment: "run ended", display_line_number: display++, data: { outcome: "finished" } }));
+  return lines;
+}
+
+function contents_for_the_page_checks(
+  layout: ReturnType<typeof build_run_map_layout_from_recorded_run>,
+  step_index: number,
+  whether_at_rest: boolean,
+): MapPaintContents {
+  return {
+    identity: "live-page-card-fixture",
+    layout,
+    whether_live: false,
+    step_index,
+    whether_at_rest,
+    compare_boxes: null,
+    compare_io: null,
+    attempt_number: 1,
+    thing_name: "live_page_fixture_story",
+    next_attempt_number: 2,
+  };
 }
 
 export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowResult[]> {
@@ -903,6 +984,10 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     const css = fs.readFileSync(CSS_ABSOLUTE, "utf8");
     const bar = read_region(page, "whiteboard-bar");
     const group_in_html = bar.includes('class="opened-tabs-group"');
+    const holder_and_indicator_in_html =
+      bar.includes('class="opened-tabs-holder"') &&
+      bar.includes('class="tabs-scroll-indicator"');
+    const indicator_css = /\.tabs-scroll-indicator\s*\{/.test(css) && /\.opened-tabs-group\s*\{[^}]*scrollbar-width:\s*none/s.test(css);
     const scratch_words_whole = bar.includes(">scratch<") && bar.includes(">POST /situation/accept_write<");
     const page_stays_at_window =
       /html,\s*body\s*\{[^}]*width:\s*100%/s.test(css) &&
@@ -912,7 +997,7 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     const group_scrolls = /\.opened-tabs-group\s*\{[^}]*overflow-x:\s*auto/s.test(css);
     const tab_words_nowrap = /\.opened-tab\s*\{[^}]*white-space:\s*nowrap/s.test(css);
     const running_on_the_right = /\.running-group\s*\{[^}]*margin-left:\s*auto/s.test(css);
-    seen_lines.push(`Bar holds opened-tabs-group: ${group_in_html}; scratch and the trigger whole: ${scratch_words_whole}`);
+    seen_lines.push(`Bar holds opened-tabs-group: ${group_in_html}; holder and overlay indicator: ${holder_and_indicator_in_html}; indicator CSS hides native scrollbar: ${indicator_css}; scratch and the trigger whole: ${scratch_words_whole}`);
     seen_lines.push(`CSS keeps html, body and .page at the window: ${page_stays_at_window}; group scrolls sideways: ${group_scrolls}; tab words nowrap: ${tab_words_nowrap}; running group at the right: ${running_on_the_right}`);
     seen_lines.push(`Screen now ${get_whiteboard_client_session().which_screen_is_visible}; current ${get_whiteboard_client_session().current_tab_key}`);
     const honesty = await check_the_held_scratch_tabs(world, page, registry);
@@ -922,7 +1007,16 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     }
     results.push({
       row_in_words: "Opened tabs sit in their own group that can scroll sideways; the page stays at the window width; scratch and the trigger stay whole; nothing running stays at the right",
-      passed: group_in_html && scratch_words_whole && page_stays_at_window && group_scrolls && tab_words_nowrap && running_on_the_right && honesty.passed,
+      passed:
+        group_in_html &&
+        holder_and_indicator_in_html &&
+        indicator_css &&
+        scratch_words_whole &&
+        page_stays_at_window &&
+        group_scrolls &&
+        tab_words_nowrap &&
+        running_on_the_right &&
+        honesty.passed,
       seen_lines,
     });
   }
@@ -1130,7 +1224,7 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     seen_lines.push(`Long name ${long?.function_name ?? "none"} height ${long?.height}; every box one size: ${everyBoxIsOneSize} (${boxes[0]?.width} by ${boxes[0]?.height})`);
     seen_lines.push(`Temporary input hover: ${hover}; names wrap: ${names_wrap}; far type kept large: ${far_type}`);
     results.push({
-      row_in_words: "A long finished run fits the window with no 18% floor, every box is one fixed size tall enough for a three-line name, names wrap, far type stays large, and a temporary-run input hover says only Click the node to pin this.",
+      row_in_words: "A long finished run fits the window with no 18% floor, every box is one fixed size tall enough for a three-line name, names wrap, far type stays large, and a temporary-run input hover says only Click the node to open this card.",
       passed:
         appeared &&
         key !== undefined &&
@@ -1143,8 +1237,162 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
         everyBoxIsOneSize &&
         names_wrap &&
         far_type &&
-        hover === "Click the node to pin this." &&
+        hover === "Click the node to open this card." &&
         !hover.includes("and change it"),
+      seen_lines,
+    });
+  }
+
+
+  /* 15. Card following/pinning/minimize, step-aware card state, follow/F action and the
+     clipping/scroll/bar rules, on the real product code. */
+  {
+    const seen_lines: string[] = [];
+    const css = make_the_whiteboard_layout_css();
+    const checks: Array<[string, boolean]> = [
+      ["bar overlay indicator present", /\.tabs-scroll-indicator\s*\{/.test(css) && /\.opened-tabs-group\s*\{[^}]*scrollbar-width:\s*none/s.test(css)],
+      ["bar does not clip +N more (overflow visible)", /\.tab-bar\s*\{[^}]*overflow:\s*visible/s.test(css)],
+      ["box moments clipped inside inner wrapper", /\.moments-clip\s*\{[^}]*overflow:\s*hidden/s.test(css)],
+      ["box moment labels never wrap", /\.moment dt\s*\{[^}]*white-space:\s*nowrap/s.test(css)],
+      ["code block does not trap vertical scroll", !/\.card-code\s*\{[^}]*overscroll-behavior:\s*contain/s.test(css)],
+      ["following card style and touch pan present", /\.following-card\s*\{/.test(css) && /\.hover-card,\s*\.pinned-card,\s*\.following-card\s*\{[^}]*touch-action:\s*pan-y/s.test(css)],
+    ];
+    const layout = build_run_map_layout_from_recorded_run(
+      read_recorded_run_from_dev_log_lines(fixture_lines_for_card_and_follow()),
+      { whether_live: false },
+    );
+    const standin = create_a_map_painter_stand_in_document();
+    standin.paint(contents_for_the_page_checks(layout, 1, false));
+    standin.clickBox("1");
+    const following_opens = standin.cards.following.innerHTML.includes(">following</span>") && standin.cards.following.innerHTML.includes('data-map-act="pin-card"');
+    standin.clickMapAct("pin-card");
+    const pin_moves = standin.cards.following.innerHTML === "" && standin.cards.pinned.innerHTML.includes(">pinned</span>");
+    standin.clickBox("2");
+    const second_opens_beside_pin = standin.cards.following.innerHTML !== "" && standin.cards.pinned.innerHTML.includes(">pinned</span>");
+    const pinned_before = standin.cards.pinned.innerHTML;
+    standin.paint(contents_for_the_page_checks(layout, 0, false));
+    const pinned_stays_on_step = standin.cards.pinned.innerHTML === pinned_before;
+    standin.clickMapAct("minimize-card", { cardKind: "following" });
+    const minimizes = standin.cards.following.innerHTML.includes("restore");
+    standin.clickMapAct("minimize-card", { cardKind: "following" });
+    map_keyboard_escape();
+    const escape_closes_following = standin.cards.following.hidden && !standin.cards.pinned.hidden;
+    map_keyboard_escape();
+    const escape_closes_pinned = standin.cards.pinned.hidden;
+    const trigger_words = trigger_words_of_an_alarm_without_a_story("notice delivery retry", {
+      id: { name: "bloom:S-bloom-live-check" },
+    });
+    const trigger_ok = trigger_words === "notice delivery retry · S-bloom-live-check";
+    create_empty_whiteboard_client_session();
+    open_tier_1_attempt_as_run_tab_on_whiteboard_session("live-follow-run");
+    const session = get_whiteboard_client_session();
+    session.total_walk_step_count = layout.steps.length;
+    set_walk_step(layout.steps.length - 1);
+    const asked: number[] = [];
+    const follow_standin = create_a_map_painter_stand_in_document();
+    const follow_callbacks = {
+      go_to_step: (index: number) => {
+        asked.push(index);
+        set_walk_step(index);
+        follow_standin.paint(contents_for_the_page_checks(layout, get_whiteboard_client_session().walk_step_index, get_whiteboard_client_session().whether_walk_is_at_rest), follow_callbacks);
+      },
+    };
+    follow_standin.paint(contents_for_the_page_checks(layout, layout.steps.length - 1, true), follow_callbacks);
+    follow_standin.clickMapAct("follow");
+    const follow_goes_to_step_one = asked[0] === 0 && get_whiteboard_client_session().walk_step_index === 0 && get_whiteboard_client_session().whether_walk_is_at_rest === false;
+    for (const [name, ok] of checks) {
+      seen_lines.push(`${name}: ${ok}`);
+    }
+    seen_lines.push(
+      `Following opens on click: ${following_opens}; pin moves it to pinned: ${pin_moves}; second following opens beside pin: ${second_opens_beside_pin}; pinned stays on step: ${pinned_stays_on_step}; minimizes: ${minimizes}; Escape closes following then pinned: ${escape_closes_following && escape_closes_pinned}; retry trigger: ${JSON.stringify(trigger_words)}; follow click sets step 1: ${follow_goes_to_step_one} (asked ${JSON.stringify(asked)}, step ${session.walk_step_index})`,
+    );
+    results.push({
+      row_in_words:
+        "Card following/pinning/minimize/Escape and step-aware state, follow action to step 1, retry trigger words, bar overlay, box clipping and card scroll rules hold on the live product code",
+      passed:
+        checks.every(([, ok]) => ok) &&
+        following_opens &&
+        pin_moves &&
+        second_opens_beside_pin &&
+        pinned_stays_on_step &&
+        minimizes &&
+        escape_closes_following &&
+        escape_closes_pinned &&
+        trigger_ok &&
+        follow_goes_to_step_one,
+      seen_lines,
+    });
+  }
+
+  /* 16. Next on a populated finished run with a pinned card is incremental and within 100 ms. */
+  {
+    const seen_lines: string[] = [];
+    const layout = build_run_map_layout_from_recorded_run(
+      read_recorded_run_from_dev_log_lines(fixture_lines_for_card_and_follow(45)),
+      { whether_live: false },
+    );
+    create_empty_whiteboard_client_session();
+    const recording_key = "live-step-performance-run";
+    open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key);
+    const standin = create_a_map_painter_stand_in_document();
+    const doc = create_minimal_whiteboard_document();
+    const real_get = doc.getElementById.bind(doc);
+    (doc as unknown as { getElementById: (id: string) => unknown }).getElementById = (id: string) =>
+      id === "whiteboard-map" ? standin.host : real_get(id);
+    const strip = {
+      recording_key,
+      thing_kind_words: "Story",
+      thing_name: "live_step_performance",
+      plain_words: null,
+      attempt_number_for_thing: 1,
+      state_word: "finished",
+      error_message: null,
+      previous_attempt_recording_key: null,
+      next_attempt_recording_key: null,
+      last_record_words: null,
+      how_many_later_lines_were_not_kept: 0,
+      late_alarm_lines: [],
+      total_walk_step_count: layout.steps.length,
+      scratch_trigger_words: "",
+      whether_temporary_run: false,
+      whether_temporary_run_lines_are_gone: false,
+      note_plain_text: "",
+      calendar_day_key_of_attempt: "2026-12-24",
+      next_attempt_number_for_thing: 2,
+    };
+    apply_poll_tick_json_to_screen(doc, {
+      bar_screen_slice: {
+        opened_tabs: [],
+        running: { count: 0, visible_tabs: [], overflow_tabs: [] },
+        whether_simulation_controls_visible: false,
+      },
+      run_strip_screen_slice: strip,
+      run_map_layout_slice: {
+        recording_key,
+        which_watched_recording_tier: "tier_1",
+        whether_run_is_live: false,
+        whether_temporary_run: false,
+        layout,
+      },
+    } as unknown as PollTickJsonForScreen);
+    standin.clickBox(layout.boxes[0]!.box_id);
+    standin.clickMapAct("pin-card");
+    const session = get_whiteboard_client_session();
+    session.total_walk_step_count = layout.steps.length;
+    set_walk_step(0);
+    const world_before = standin.world.innerHTML;
+    const started = Date.now();
+    walk_finished_run(doc, "next");
+    const elapsed_ms = Date.now() - started;
+    const step_advanced = get_whiteboard_client_session().walk_step_index === 1;
+    const world_not_rebuilt = standin.world.innerHTML === world_before;
+    seen_lines.push(
+      `Layout ${layout.boxes.length} boxes and ${layout.steps.length} steps; step advanced to ${get_whiteboard_client_session().walk_step_index}: ${step_advanced}; world rebuilt: ${!world_not_rebuilt}; elapsed ${elapsed_ms} ms`,
+    );
+    results.push({
+      row_in_words:
+        "Pressing next on a populated finished run with a pinned card advances the step incrementally without rebuilding the map, within 100 ms",
+      passed: step_advanced && world_not_rebuilt && elapsed_ms <= 100,
       seen_lines,
     });
   }

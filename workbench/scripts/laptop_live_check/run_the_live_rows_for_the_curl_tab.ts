@@ -296,7 +296,13 @@ export type PollAnswerFields = {
 /** One poll to the workbench program, with no tab open, the way the page sends it. */
 export async function poll_the_workbench_program_with_no_tab_open(
   world: { base_urls: { workbench_program: string } },
-  options: { last_generation?: number; last_start_id?: string; closed_keys?: string[] },
+  options: {
+    last_generation?: number;
+    last_start_id?: string;
+    closed_keys?: string[];
+    /** Ask Home for this calendar day instead of the laptop's default day (midnight-spanning checks). */
+    calendar_day_key_being_shown?: string;
+  },
 ): Promise<PollAnswerFields> {
   const body: Record<string, unknown> = {
     poll_client_request_version: 1,
@@ -312,6 +318,14 @@ export async function poll_the_workbench_program_with_no_tab_open(
   }
   if (options.last_start_id !== undefined) {
     body.last_dev_log_service_start_id_seen = options.last_start_id;
+  }
+  if (options.calendar_day_key_being_shown) {
+    body.home_day_line_when_visible = {
+      which_home_row_filter_is_on: "what_ran_this_day",
+      calendar_day_key_being_shown: options.calendar_day_key_being_shown,
+      calendar_month_key_being_shown: options.calendar_day_key_being_shown.slice(0, 7),
+      whether_calendar_panel_is_open: false,
+    };
   }
   const answer = await fetch_text_and_status(`${world.base_urls.workbench_program}/workbench/poll_tick`, {
     method: "POST",
@@ -413,7 +427,7 @@ async function look_at_a_scratch_run_through_the_workbench_program(
  * The stored functions and trigger words decide what a new scratch key's run is: the curl's
  * write-path recording holds all required write-path functions and the write request's trigger
  * words; an armed alarm/delivery run holds `alarm` without a request handler or
- * accept_situation_write and has empty trigger words. Anything else is unclassified and fails the
+ * accept_situation_write and names the notice delivery retry trigger. Anything else is unclassified and fails the
  * row rather than being ignored.
  */
 function classify_one_scratch_run(observation: ScratchRunObservation): ScratchRunClassification {
@@ -434,12 +448,15 @@ function classify_one_scratch_run(observation: ScratchRunObservation): ScratchRu
       reason: `all required write-path functions but trigger words are ${JSON.stringify(observation.trigger_words)}, not ${JSON.stringify(THE_CURLS_WRITE_PATH_TRIGGER_WORDS)}`,
     };
   }
-  if (names_open_an_alarm_delivery_run(observation.function_names) && observation.trigger_words === "") {
+  if (
+    names_open_an_alarm_delivery_run(observation.function_names) &&
+    /^notice delivery retry · S-/.test(observation.trigger_words)
+  ) {
     return {
       kind: "alarm_delivery",
       key: observation.key,
       observation,
-      reason: "holds alarm without handle_registrar_watched_request or accept_situation_write, and its trigger words are empty",
+      reason: "holds alarm without handle_registrar_watched_request or accept_situation_write, and its trigger words name the notice delivery retry",
     };
   }
   const sample_names = [...observation.function_names].slice(0, 12).join(", ");

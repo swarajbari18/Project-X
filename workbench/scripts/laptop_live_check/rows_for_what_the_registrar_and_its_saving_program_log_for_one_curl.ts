@@ -457,8 +457,8 @@ export async function run_row_a_forged_recording_door_header_gives_tier_2_under_
         (entry) =>
           entry.which_watched_recording_tier === "tier_2" &&
           entry.recording_key_for_tier_1 === "" &&
-          entry.trigger_words_for_temporary_run === "" &&
-          entry.how_this_run_was_started_when_known === "",
+          /^notice delivery retry · S-/.test(entry.trigger_words_for_temporary_run) &&
+          entry.how_this_run_was_started_when_known === "alarm_retry",
       );
     const lines = lines_by_key.get(key) ?? [];
     return !context_says_alarm_temporary_work || !lines_open_an_alarm_delivery_run(lines);

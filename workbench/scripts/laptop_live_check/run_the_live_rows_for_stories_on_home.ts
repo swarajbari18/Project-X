@@ -201,6 +201,8 @@ type RunTabAnswer = {
   /** The stored lines from display number 0, in display order (the poll sorts them). */
   lines: Record<string, unknown>[];
   reachability_message: string | undefined;
+  /** How many lines of this run were not saved, as the run store counted them. */
+  how_many_lines_of_the_run_were_not_saved: number | null;
 };
 
 /** One poll with the run tab open on one kept attempt, reading its whole record from display number 0. */
@@ -234,12 +236,17 @@ async function poll_the_run_tab_for_one_attempt(
     run_strip_screen_slice?: RunStripScreenSlice;
     run_map_layout_slice?: RunMapLayoutSlice;
     reachability?: { reachability_message_for_page?: string };
+    how_many_lines_of_the_run_were_not_saved?: number;
   };
   return {
     strip: parsed.run_strip_screen_slice,
     map: parsed.run_map_layout_slice,
     lines: parsed.per_tab_new_watch_lines?.[recording_key]?.new_dev_log_lines ?? [],
     reachability_message: parsed.reachability?.reachability_message_for_page,
+    how_many_lines_of_the_run_were_not_saved:
+      typeof parsed.how_many_lines_of_the_run_were_not_saved === "number"
+        ? parsed.how_many_lines_of_the_run_were_not_saved
+        : null,
   };
 }
 
@@ -690,6 +697,37 @@ async function run_row_lw11_the_highest_display_line_of_one_attempt_is_run_ended
   return {
     row_in_words: `LW11 attempt ${attempt.attempt_number_for_thing}: the line with the highest display line number is run ended`,
     passed: moments_at_the_highest.length > 0 && moments_at_the_highest.every((moment) => moment === "run ended"),
+    seen_lines,
+  };
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * 10.7-no-false-missing-lines: a later story attempt in the same alive worker continues the
+ * program's numbering, and the page must say 0 lines were not saved.
+ * ------------------------------------------------------------------------------------------- */
+
+async function run_row_no_false_missing_lines_warning(
+  world: CurlTabWorld,
+  attempts: AttemptOnHome[],
+): Promise<LiveRowResult> {
+  const seen_lines: string[] = [];
+  const story_attempts = attempts.filter(
+    (attempt) => attempt.attempt_number_for_thing === 1 || attempt.attempt_number_for_thing === 3,
+  );
+  let passed = story_attempts.length === 2;
+  for (const attempt of story_attempts) {
+    const read = await poll_the_run_tab_for_one_attempt(world, attempt.recording_key);
+    seen_lines.push(
+      `Story attempt ${attempt.attempt_number_for_thing} (${attempt.recording_key}): ${read.lines.length} stored line(s); how_many_lines_of_the_run_were_not_saved = ${String(read.how_many_lines_of_the_run_were_not_saved)}`,
+    );
+    if (read.how_many_lines_of_the_run_were_not_saved !== 0) {
+      passed = false;
+    }
+  }
+  return {
+    row_in_words:
+      "10.7-no-false-missing-lines: two consecutive story attempts in the same alive worker both report 0 lines not saved, never the other run's numbering",
+    passed,
     seen_lines,
   };
 }
@@ -1305,6 +1343,7 @@ export async function run_the_l1_rows_for_stories_on_home(world: CurlTabWorld): 
           },
     );
   }
+  results.push(await run_row_no_false_missing_lines_warning(world, twice.attempts));
   results.push(await run_row_the_merged_call_count_is_zero(world, twice.attempts));
   return results;
 }
