@@ -36,6 +36,7 @@ watch_dir = [
   "situation_save",
   "situation_store",
   "tests",
+  "stop_switches",
   "write_checks",
 ]
 
@@ -62,6 +63,7 @@ new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObj
 [vars]
 TEND_SHOP = "bloom"
 TEND_AUTHOR = "conversation_manager"
+TEND_STAGE = "local"
 
 # Dev-log batches go only through this service binding (workbench DL35 pattern).
 # Start workbench/dev_log_service under wrangler dev on the laptop alongside this consumer.

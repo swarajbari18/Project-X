@@ -34,6 +34,7 @@ type StoryEnv = {
   BUSINESS_REGISTER_STORE: DurableObjectNamespace;
   TEND_SHOP: string;
   TEND_AUTHOR: string;
+  TEND_STAGE?: string;
 };
 
 const settings_for_the_registrar_stories: RecordingSettingsInTheCopy = {

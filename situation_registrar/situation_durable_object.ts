@@ -19,28 +19,24 @@
 import {
   accept_situation_write,
   type AcceptSituationWriteResult,
+  type CheckPartsSavedTogetherReads,
   type OuterChainStepName,
 } from "./accept_situation_write";
 import {
   create_business_register_store_object,
   create_person_file_store_object,
   split_a_store_object_name,
-} from "./shapes/create_store_objects";
-import type { RefusedOrFaultWriteResult } from "./shapes/refuse_and_fault_result";
-import type { StoreSqlExecutor } from "./shapes/store_sql_executor";
+  the_registrar_clock_reading_the_platform,
+  type RefusedOrFaultWriteResult,
+  type StoreSqlExecutor,
+} from "./shapes/shapes_door";
 import {
   check_the_situation_store_tables_on_wake,
   create_the_situation_store_door,
   ensure_the_situation_store_belongs_to,
+  look_at_another_situation,
   type TheSituationStoreDoor,
 } from "./situation_store/situation_store_sqlite";
-import type { CheckPartsSavedTogetherReads } from "./write_checks/check_parts_saved_together";
-import { the_registrar_clock_reading_the_platform } from "./shapes/the_registrar_clock";
-import { look_at_another_situation } from "./situation_store/look_at_another_situation";
-import type {
-  WriteCreatedRowIntoRegister,
-  WriteLinkRowsIntoRegister,
-} from "./save_path_freshness/write_created_row_into_register";
 import {
   check_the_person_file_store_tables_on_wake,
   ensure_the_person_file_store_belongs_to,
@@ -54,18 +50,16 @@ import {
 } from "./address_entry_store/address_entry_store_sqlite";
 import {
   check_the_business_register_store_tables_on_wake,
+  count_open_problems,
   ensure_the_business_register_store_belongs_to,
+  make_a_link_row,
+  mark_the_number_row_wrong,
   read_the_created_rows,
   read_the_number_lookup_with_marks,
+  remove_a_link_row,
   write_a_created_row_into_the_register,
   write_a_number_row_for_this_situation,
 } from "./business_register_store/business_register_store_sqlite";
-import {
-  count_open_problems,
-  make_a_link_row,
-  mark_the_number_row_wrong,
-  remove_a_link_row,
-} from "./business_register_store/link_door";
 import {
   read_the_private_door_settings,
   read_the_private_door_settings_from_the_request_header,
@@ -73,22 +67,27 @@ import {
   type ThePrivateDoorSettings,
   type ThePrivateDoorSettingsOutcome,
 } from "./the_private_doors_settings";
-import type {
-  BusinessRegisterDoor,
-  BusinessRegisterObjectStub,
-} from "./save_path_freshness/business_register_door";
-import type { PersonFileObjectStub } from "./save_path_freshness/person_file_door";
-import { run_deliver_pending_notices } from "./notice_delivery/run_deliver_pending_notices";
-import { arm_retry_alarm } from "./notice_delivery/arm_retry_alarm";
 import {
+  read_stop_switch_settings_from_request,
+  read_stop_switches,
+  throw_stop_switch,
+} from "./stop_switches/the_two_stop_switches";
+import type { ProductEvidencePoint } from "./review_evidence/product_review_recorder";
+import {
+  arm_retry_alarm,
   create_the_objects_own_alarm_door,
-  type DeliveryRetryAlarmDoor,
-} from "./notice_delivery/delivery_retry_alarm_door";
-import type { HearerServiceBinding } from "./notice_delivery/hearer_door";
-import { HEARER_PERSON_FILE, HEARER_REGISTER } from "./situation_save/change_kind_hearer_map";
-import {
+  HEARER_PERSON_FILE,
+  HEARER_REGISTER,
+  run_deliver_pending_notices,
   wire_situation_doors_for_running_consumer,
+  type BusinessRegisterDoor,
+  type BusinessRegisterObjectStub,
+  type DeliveryRetryAlarmDoor,
+  type HearerServiceBinding,
+  type PersonFileObjectStub,
   type RunningConsumerSituationDoors,
+  type WriteCreatedRowIntoRegister,
+  type WriteLinkRowsIntoRegister,
 } from "./packaging/wire_situation_doors_for_running_consumer";
 
 export type RegistrarStoreBindings = {
@@ -103,6 +102,7 @@ export type RegistrarStoreBindings = {
    */
   TEND_SHOP?: string;
   TEND_AUTHOR?: string;
+  TEND_STAGE?: string;
   /**
    * The hearer stand-in program for memory and knowledge, when this Worker
    * binds it (piece 6.3). Without it the local hearer door answers.
@@ -402,6 +402,8 @@ export class SituationStoreDurableObject {
 
     const object_name = this.state.id.name ?? "";
     const url = new URL(request.url);
+    // Normalize one or more leading slashes so a route reaches its handler.
+    url.pathname = `/${url.pathname.replace(/^\/+/, "")}`;
 
     if (request.method === "GET" && url.pathname === "/read_who_am_i") {
       return Response.json({ object_name });
@@ -451,25 +453,58 @@ export class SituationStoreDurableObject {
     const door = create_the_situation_store_door(executor);
     // One wiring for this object’s neighbour doors: the person file and the
     // register are the real Durable Object classes, and the delivery-retry
-    // alarm is this object’s own alarm (R73).
+    // alarm is this object’s own alarm (R73). Level A points are appended
+    // beside this situation in its own SQLite (R89).
     const neighbour_doors = this.running_consumer_doors(
       checked.shop,
       checked.settings,
+      (point) => {
+        door.append_product_evidence_point(
+          point,
+          the_registrar_clock_reading_the_platform.now(),
+        );
+      },
     );
 
     // R74: the registrar keeps its retry schedule in stored rows. A wake after
     // a restart finds the platform’s alarm gone, so the stored time is
     // re-armed exactly: a wake is not a try, so no clock is handed and no gap
-    // is computed. Nothing is armed when no row remains (R75).
+    // is computed. Nothing is armed when no row remains (R75). R94: while
+    // delivery is paused or its switch cannot be read, nothing is armed.
+    // The write, drain and owed-arrival routes read the switches themselves.
+    const is_a_write_route =
+      request.method === "POST" && url.pathname === "/accept_write";
+    const is_a_drain_route =
+      request.method === "POST" && url.pathname === "/drain_pending";
+    const is_an_owed_arrival_route =
+      request.method === "POST" && url.pathname === "/store_an_owed_arrival";
     if (
-      door.list_undelivered_pending_notice_rows(checked.situation_id).length > 0
+      !is_a_write_route &&
+      !is_a_drain_route &&
+      !is_an_owed_arrival_route &&
+      door.list_undelivered_pending_notice_rows(checked.situation_id).length >
+        0
     ) {
-      arm_retry_alarm({
-        situation_id: checked.situation_id,
-        undelivered_remain: true,
-        delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
-        situation_store: door,
-      });
+      let switches:
+        | {
+            ok: true;
+            stop_saving: boolean;
+            pause_notice_delivery: boolean;
+          }
+        | { ok: false; reason: "cannot_read" };
+      try {
+        switches = await neighbour_doors.register.read_stop_switches();
+      } catch {
+        switches = { ok: false, reason: "cannot_read" };
+      }
+      if (switches.ok && switches.pause_notice_delivery !== true) {
+        arm_retry_alarm({
+          situation_id: checked.situation_id,
+          undelivered_remain: true,
+          delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+          situation_store: door,
+        });
+      }
     }
 
     if (request.method === "POST" && url.pathname === "/accept_write") {
@@ -567,6 +602,7 @@ export class SituationStoreDurableObject {
         // the schedule.
         clock: the_registrar_clock_reading_the_platform,
         random_fraction: () => Math.random(),
+        review: neighbour_doors.review,
       });
       return Response.json({ drain });
     }
@@ -590,22 +626,49 @@ export class SituationStoreDurableObject {
       // alarm is this object's own (R73), armed through its only caller while
       // undelivered rows remain (R75); a repeat that stored nothing new
       // re-arms harmlessly. No try has run here, so the wake is for now.
+      // R94: while delivery is paused (or its switch cannot be read), arm
+      // nothing; the row is stored and waits.
       if (
         door.list_undelivered_pending_notice_rows(checked.situation_id).length >
         0
       ) {
-        arm_retry_alarm({
-          situation_id: checked.situation_id,
-          undelivered_remain: true,
-          delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
-          situation_store: door,
-          clock: the_registrar_clock_reading_the_platform,
-        });
+        let switches:
+          | {
+              ok: true;
+              stop_saving: boolean;
+              pause_notice_delivery: boolean;
+            }
+          | { ok: false; reason: "cannot_read" };
+        try {
+          switches = await neighbour_doors.register.read_stop_switches();
+        } catch {
+          switches = { ok: false, reason: "cannot_read" };
+        }
+        if (switches.ok && switches.pause_notice_delivery !== true) {
+          arm_retry_alarm({
+            situation_id: checked.situation_id,
+            undelivered_remain: true,
+            delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
+            situation_store: door,
+            clock: the_registrar_clock_reading_the_platform,
+          });
+        }
       }
       return Response.json({
         ok: stored.ok,
         already_stored: stored.already_stored,
       });
+    }
+
+    if (
+      request.method === "GET" &&
+      url.pathname === "/read_product_evidence"
+    ) {
+      const answer = door.read_product_evidence_points();
+      if (!answer.ok) {
+        return typed_read_failure(answer.detail);
+      }
+      return Response.json({ ok: true, rows: answer.rows });
     }
 
     if (
@@ -834,7 +897,7 @@ export class SituationStoreDurableObject {
     }
 
     return new Response(
-      "Situation store routes: /accept_write, /drain_pending, /store_an_owed_arrival, /read_tip, /read_open_waits, /read_version, /read_full_history, /read_current_understanding, /read_undelivered_notice_rows, /look_at_another_situation.",
+      "Situation store routes: /accept_write, /drain_pending, /store_an_owed_arrival, /read_product_evidence, /read_tip, /read_open_waits, /read_version, /read_full_history, /read_current_understanding, /read_undelivered_notice_rows, /look_at_another_situation.",
       { status: 404 },
     );
   }
@@ -862,17 +925,17 @@ export class SituationStoreDurableObject {
     const neighbour_doors = this.running_consumer_doors(
       split.shop,
       this.settings_for_an_outgoing_call(split.shop),
+      (point) => {
+        door.append_product_evidence_point(
+          point,
+          the_registrar_clock_reading_the_platform.now(),
+        );
+      },
     );
 
-    if (door.list_undelivered_pending_notice_rows(situation_id).length > 0) {
-      arm_retry_alarm({
-        situation_id,
-        undelivered_remain: true,
-        delivery_retry_alarm: neighbour_doors.delivery_retry_alarm,
-        situation_store: door,
-      });
-    }
-
+    // R94: the delivery start reads the switches once and, while delivery is
+    // paused or its switch cannot be read, delivers nothing and arms nothing.
+    // A drain that runs after the pause is lifted arms again while rows remain.
     await run_deliver_pending_notices({
       situation_id,
       situation_store: door,
@@ -882,6 +945,7 @@ export class SituationStoreDurableObject {
       register: neighbour_doors.register,
       clock: the_registrar_clock_reading_the_platform,
       random_fraction: () => Math.random(),
+      review: neighbour_doors.review,
     });
   }
 
@@ -895,6 +959,7 @@ export class SituationStoreDurableObject {
   private running_consumer_doors(
     shop: string,
     settings?: ThePrivateDoorSettings,
+    append_level_a?: (point: ProductEvidencePoint) => void,
   ): RunningConsumerSituationDoors {
     return wire_situation_doors_for_running_consumer({
       shop,
@@ -908,6 +973,8 @@ export class SituationStoreDurableObject {
           : namespace.get(namespace.idFromName(`${shop}:${situation_id}`));
       },
       ...(settings !== undefined ? { settings } : {}),
+      configuration: this.env,
+      ...(append_level_a !== undefined ? { append_level_a } : {}),
       hearer_stand_in_bindings: {
         HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN:
           this.env.HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN,
@@ -1194,6 +1261,74 @@ export class BusinessRegisterStoreDurableObject {
     }
 
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/read_stop_switches") {
+      const answer = read_stop_switches(executor);
+      return Response.json(answer, { status: answer.ok ? 200 : 503 });
+    }
+    if (request.method === "POST" && url.pathname === "/throw_stop_switch") {
+      const settings_read = read_stop_switch_settings_from_request(request);
+      if (!settings_read.ok) {
+        return Response.json(settings_read, { status: 400 });
+      }
+      let body: Record<string, unknown>;
+      try {
+        const parsed: unknown = await request.json();
+        if (
+          parsed === null ||
+          typeof parsed !== "object" ||
+          Array.isArray(parsed)
+        ) {
+          return Response.json(
+            {
+              ok: false,
+              outcome: "refused",
+              reason_kind: "shape_wrong",
+              rule_id: "R91",
+              detail: "The throw_stop_switch body must be one JSON object.",
+            },
+            { status: 400 },
+          );
+        }
+        body = parsed as Record<string, unknown>;
+      } catch {
+        return Response.json(
+          {
+            ok: false,
+            outcome: "refused",
+            reason_kind: "shape_wrong",
+            rule_id: "R91",
+            detail: "The throw_stop_switch body is not JSON.",
+          },
+          { status: 400 },
+        );
+      }
+      try {
+        const outcome = throw_stop_switch(
+          executor,
+          settings_read.settings,
+          {
+            switch_name: body.switch_name,
+            scope: body.scope,
+            turned_on: body.turned_on,
+            thrown_at: the_registrar_clock_reading_the_platform.now(),
+          },
+        );
+        return Response.json(outcome, { status: outcome.ok ? 200 : 400 });
+      } catch (error) {
+        return Response.json(
+          {
+            ok: false,
+            outcome: "fault",
+            reason_kind: "store_unavailable",
+            rule_id: "R93",
+            detail: `The Business register could not record the switch throw: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          },
+          { status: 503 },
+        );
+      }
+    }
     if (
       request.method === "POST" &&
       url.pathname === "/list_situation_under_number"
@@ -1351,7 +1486,7 @@ export class BusinessRegisterStoreDurableObject {
       });
     }
     return new Response(
-      "Business register routes: /list_situation_under_number, /read_situations_under_number, /read_created_rows, /mark_number_row_wrong, /count_open_problems.",
+      "Business register routes: /list_situation_under_number, /read_situations_under_number, /read_created_rows, /mark_number_row_wrong, /count_open_problems, /throw_stop_switch, /read_stop_switches.",
       { status: 404 },
     );
   }
@@ -1399,6 +1534,7 @@ export class SituationDurableObject {
       person_file_object_for: (person_id) =>
         person_file_object_from_env(this.env, shop, person_id),
       register_object: () => register_object_from_env(this.env, shop),
+      configuration: this.env,
       hearer_stand_in_bindings: {
         HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN:
           this.env.HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN,

@@ -19,6 +19,10 @@ import {
   type ThePrivateDoorSettings,
   type ThePrivateDoorSettingsOutcome,
 } from "./the_private_doors_settings";
+import {
+  read_stop_switch_settings_from_request,
+  write_stop_switch_settings_header_on,
+} from "./stop_switches/the_two_stop_switches";
 
 export {
   AddressEntryStoreDurableObject,
@@ -35,6 +39,7 @@ export type RegistrarWatchedWorkerEnv = {
   BUSINESS_REGISTER_STORE: DurableObjectNamespace;
   TEND_SHOP?: string;
   TEND_AUTHOR?: string;
+  TEND_STAGE?: string;
   DEV_LOG_SERVICE: { fetch: typeof fetch };
   whether_scratch_watches_are_allowed?: boolean;
 };
@@ -209,6 +214,36 @@ export async function handle_registrar_watched_request(
     });
   }
 
+  if (
+    request.method === "POST" &&
+    url.pathname === "/situation/throw_stop_switch"
+  ) {
+    // The stop-switch throw’s settings header names the thrower and role;
+    // forward it with those fields intact rather than overwriting it with
+    // this Worker’s author settings.
+    const switch_settings = read_stop_switch_settings_from_request(request);
+    if (!switch_settings.ok) {
+      return Response.json(switch_settings, { status: 400 });
+    }
+    const headers = new Headers({
+      "content-type":
+        request.headers.get("content-type") ?? "application/json",
+    });
+    write_stop_switch_settings_header_on(headers, switch_settings.settings);
+    const body_text = await request.text();
+    return env.BUSINESS_REGISTER_STORE.get(
+      env.BUSINESS_REGISTER_STORE.idFromName(
+        `${switch_settings.settings.shop}:register`,
+      ),
+    ).fetch(
+      new Request("https://business-register-store/throw_stop_switch", {
+        method: "POST",
+        headers,
+        body: body_text.length > 0 ? body_text : "{}",
+      }),
+    );
+  }
+
   const settings_read = read_the_settings_for_this_request(env, ctx);
   if (!settings_read.ok) {
     return Response.json(settings_read, { status: 400 });
@@ -242,6 +277,39 @@ export async function handle_registrar_watched_request(
       store: env.SITUATION_STORE,
       object_name: `${settings.shop}:${situation_id}`,
       object_url: `https://situation-store/read_tip?situation_id=${encodeURIComponent(situation_id)}`,
+      request,
+      settings,
+    });
+  }
+
+  if (
+    request.method === "GET" &&
+    url.pathname === "/situation/read_product_evidence"
+  ) {
+    const situation_id = url.searchParams.get("situation_id") ?? "";
+    if (situation_id.length === 0) {
+      return new Response(
+        "Read product evidence needs situation_id in the query; nothing was forwarded.",
+        { status: 400 },
+      );
+    }
+    return forward_a_read({
+      store: env.SITUATION_STORE,
+      object_name: `${settings.shop}:${situation_id}`,
+      object_url: `https://situation-store/read_product_evidence?situation_id=${encodeURIComponent(situation_id)}`,
+      request,
+      settings,
+    });
+  }
+
+  if (
+    request.method === "GET" &&
+    url.pathname === "/situation/read_stop_switches"
+  ) {
+    return forward_a_read({
+      store: env.BUSINESS_REGISTER_STORE,
+      object_name: `${settings.shop}:register`,
+      object_url: "https://business-register-store/read_stop_switches",
       request,
       settings,
     });
@@ -313,7 +381,7 @@ export async function handle_registrar_watched_request(
   }
 
   return new Response(
-    "Situation Registrar watched consumer. Routes: /health, /situation/accept_write, /accept_write, /situation/drain_pending, /situation/read_tip, /situation/read_open_waits, /situation/read_undelivered_notice_rows, /situation/read_person_file_hold, /situation/read_situations_under_number.",
+    "Situation Registrar watched consumer. Routes: /health, /situation/accept_write, /accept_write, /situation/drain_pending, /situation/read_tip, /situation/read_product_evidence, /situation/read_stop_switches, /situation/throw_stop_switch, /situation/read_open_waits, /situation/read_undelivered_notice_rows, /situation/read_person_file_hold, /situation/read_situations_under_number.",
     { status: 404 },
   );
 }

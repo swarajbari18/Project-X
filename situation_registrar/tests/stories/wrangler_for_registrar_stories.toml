@@ -43,6 +43,7 @@ new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObj
 [vars]
 TEND_SHOP = "bloom"
 TEND_AUTHOR = "conversation_manager"
+TEND_STAGE = "local"
 
 [[services]]
 binding = "WORKBENCH_PROGRAM"
