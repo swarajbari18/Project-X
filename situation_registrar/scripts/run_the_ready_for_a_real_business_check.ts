@@ -20,10 +20,11 @@ type StandIn = {
   replaced_by: string;
 };
 
-/** Folders that are not the product: the tests, the build’s copy, dependencies. */
-const NOT_THE_PRODUCT = ["tests", ".workbench-instrumented", "node_modules", ".wrangler"];
-/** This check names the stand-ins, so it is not itself a place where one lives. */
-const THIS_CHECK = "scripts/run_the_ready_for_a_real_business_check.ts";
+/**
+ * Folders that are not the product: the tests, the check tooling under
+ * scripts (R96), the build’s copy, dependencies.
+ */
+const NOT_THE_PRODUCT = ["tests", "scripts", ".workbench-instrumented", "node_modules", ".wrangler"];
 
 function every_product_file(folder = "", suffix = ".ts"): string[] {
   const path = join(COMPONENT_ROOT, folder);
@@ -109,7 +110,6 @@ function the_stand_ins_in_place(): StandIn[] {
 
   // Every named stand-in, wherever it really lives in the product tree.
   for (const file of every_product_file()) {
-    if (file === THIS_CHECK) continue;
     const source = readFileSync(join(COMPONENT_ROOT, file), "utf8");
     for (const named of THE_NAMED_STAND_INS) {
       if (new RegExp(`\\b${named.factory}\\b`).test(source)) {
