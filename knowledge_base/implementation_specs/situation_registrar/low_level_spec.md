@@ -826,51 +826,111 @@ Values: `running`, `waiting`, `blocked`, `completed`.
 
 ---
 
-|---|---|
-| PA1 | This Spec is one Spec for versions and notices. Co-save of notice rows with a version and delivery, retry, and second-copy-harmless live in the same Spec law. |
-| PA2 | Every situation write passes through the Situation Registrar. Intake and the situation worker never call each other. |
-| PA3 | The conversation manager holds intake, its arrival and update loops, and the communication layer. The situation worker is a separate part, outside the conversation manager. Communication does not contain the conversation manager. |
-| PA4 | Version, wait rows that belong with that save, and notice rows save together. Crash after save still leaves notice rows to deliver. |
-| PA5 | Notices deliver at least once; retry until delivered; a second delivery changes nothing. |
-| PA6 | Answered-from-holds wakes memory and knowledge, not the situation worker to reason. |
-| PA7 | Notice wakes the situation worker only when the ending needs work (routed or other new work), and for other hearer-table rows that name the worker. |
-| PA8 | The registrar never judges business merit and never calls an AI on the save path. |
-| PA9 | Whatever a person did or was told is in their person file before their next question or before Tend tells them; this is not remolded into waiting for a business-wide queue. |
-| PA10 | When a version first records an order or incident number for this situation, this situation’s id is listed under that number in the business register before that save counts as done (append even if the number already lists other situations). |
-| PA11 | Exact checks that a notice names go to the situation itself. Business-wide copies may lag and are for finding and showing, not for exact checks. |
-| PA12 | Each business has its own stores. No shop column. Only Tend’s own parts call the registrar; outside words pass intake or the tool layer first. |
-| PA13 | Neighbours beyond the arrival loop — status-check, owner view, tool layer, completed, platform-rule, consent, person file, register — are in scope for this Spec’s notice and freshness law. |
-| PA14 | Writers call one outer door on the situation object (`accept_situation_write`); that door chains checks, save, freshness, and start of delivery. |
-| PA15 | After tip read, a completed `idempotency_key` returns success with the existing version and does not append. A new key with a stale built-on refuses `built_on_old_version` and saves nothing. |
-| PA16 | Writer success returns after required save-path freshness; notice delivery may continue or retry after that. |
-| PA17 | Pending notice rows live in one table: hearer-table acting parts plus freshness destinations (causer person file always; register when a number is first recorded). |
+## Error meanings
 
-<!-- PA1–PA17; PL-10; decision 45; decisions 43–47 -->
+Expected refuses and soft faults are **return values**, not throws. Each carries its rule id.
+
+| Case | Outcome |
+|---|---|
+| Any refuse kind below | `{ ok: false, outcome: "refused", reason_kind, rule_id }` — nothing saved |
+| Store unavailable | `{ ok: false, outcome: "fault", reason_kind: "store_unavailable", rule_id }` — nothing saved |
+| Saved, copy missing | `{ ok: true, outcome: "situation_write_saved_not_finished", version_number, missing }` |
+| Idempotent retry after success | `{ ok: true, … }` with existing version — no second append |
+| Unknown `shape_version` on old code | `refused` / `unknown_shape_version` |
+
+| `reason_kind` | Meaning |
+|---|---|
+| `shape_wrong` | The write’s shape is wrong. |
+| `unknown_shape_version` | Newer shape than this code knows. |
+| `author_not_allowed` | This author may not make this kind of change. |
+| `parts_missing` | A required partner or field is missing or malformed. |
+| `state_move_not_allowed` | This state move is not allowed for this author. |
+| `built_on_old_version` | The write is built on an older version than the tip. |
+| `base_version_missing` | The base version does not exist. |
+| `store_unavailable` | A store could not answer; nothing saved. |
+| `already_saved` | This key finished; the answer carries its version. |
+| `idempotency_key_reused_with_different_content` | Same key, different write. |
+| `wait_unknown` | A wait to cancel is not open on this situation. |
+| `wait_id_reused` | A wait add uses an id that already exists. |
+| `person_mismatch` | The write names a different person than the situation belongs to. |
+| `object_name_is_not_this_shops` | The object’s name is not this shop’s id. |
+| `id_shape_wrong` | An id has the wrong shape. |
+| `opened_for_situation_unknown` | The situation an opened-for write asks for is not listed in this shop’s register. |
+| `opened_for_itself` | An opened-for write names its own situation. |
+| `send_budget_spent` | The three sends per pair in 24 hours are used up. |
+| `number_source_missing` | A number is recorded with no source. |
+| `link_reason_unknown` | A link names no known reason. |
+| `look_not_allowed` | The asking worker may not look at that situation’s typed fields. |
+| `stopped` | The stop-saving switch is on. |
+
+Exact may lock display strings later; `reason_kind` is the contract.
+
+**Which rule id each refusal carries.** `rule_id` is `"R" + number` for the rule whose requirement this answer enforces at this site. One reason kind may carry different rule ids at different sites. The gate asserts the value, not only that it is present. The refuse/fault result (`RefusedOrFaultWriteResult`) carries `rule_id: string` (an `R<n>` of this Spec): `create_refused_write_result(reason_kind, rule_id, detail?)` and `create_fault_write_result(reason_kind, rule_id, detail?)` require it, and the locked reason-kind set holds the full set from the table above.
+
+| reason_kind | Refusal site | rule_id |
+|---|---|---|
+| `shape_wrong` | route: body not JSON, null, or not an object | R36 |
+| `shape_wrong` | write body shape (field fault, unknown extra, shop id in body, `causer_person_id` carried) | R81 |
+| `shape_wrong` | the team rule: `team` on a later version, or a first version with neither `team` nor a person | R5 |
+| `shape_wrong` | `shape_version` not accepted and not newer | R82 |
+| `unknown_shape_version` | `shape_version` newer than the code knows | R82 |
+| `author_not_allowed` | author × change_kind | R45 |
+| `parts_missing` | required partner missing or malformed | R46 |
+| `parts_missing` | malformed wait add | R50 |
+| `state_move_not_allowed` | state move | R47 |
+| `built_on_old_version` | base older than tip (also the second writer) | R48 |
+| `base_version_missing` | built-on does not exist | R48 |
+| `idempotency_key_reused_with_different_content` | same key, different content | R44 |
+| `wait_unknown` | cancel of an unknown wait | R50 |
+| `wait_id_reused` | add with an existing wait id | R50 |
+| `person_mismatch` | `belongs_to_person_id` differs | R52 |
+| `object_name_is_not_this_shops` | object name vs message id | R35 |
+| `id_shape_wrong` | object name vs message id | R35 |
+| `id_shape_wrong` | create door given a raw name or constructor | R30 |
+| `opened_for_situation_unknown` | asking situation not in this shop’s register | R46 |
+| `opened_for_itself` | opened-for names itself | R46 |
+| `send_budget_spent` | send over budget (stored in the receiving object) | R16 |
+| `number_source_missing` | number entry with no source | R12 |
+| `link_reason_unknown` | link with an unknown reason | R9 |
+| `look_not_allowed` | looking at another situation’s typed fields when no look condition holds | R13 |
+| `stopped` | stop-saving switch on at the entry | R93 |
+| `store_unavailable` | tip read fault inside write_checks | R37 |
+| `store_unavailable` | save transaction fault (begin, append, waits, pending, commit) | R53 |
+| `store_unavailable` | any read door down | R37 |
+| `store_unavailable` | address lookup down | R39 |
+| `store_unavailable` | told-before-send person-file door down | R67 |
+| `store_unavailable` | stop-switch read | R93 |
+| `shape_wrong` | stop-switch throw: a third switch name | R91 |
+| `author_not_allowed` | stop-switch throw: a wrong role | R92 |
+| `parts_missing` | stop-switch throw: a missing or same second person | R92 |
+| `already_saved` (success, not a refuse) | finished idempotency key | R43 |
 
 ---
 
 ## Data shapes
 
-Runtime checks are handwritten. No Zod (or similar) in this Spec. A shape may use a static create door that runs those checks before the value exists; product code does not bypass that door with a raw constructor when the Spec names create. <!-- DS-RUNTIME; lean checks -->
+Runtime checks are handwritten. No Zod (or similar) in this Spec. A shape may use a static create door that runs those checks before the value exists; product code does not bypass that door with a raw constructor when the Spec names create.
 
 ### Write request
 
 | Field | Meaning |
 |---|---|
-| `shape_version` | Integer protocol version of this write shape. New code accepts current and previous. Old code refuses a newer `shape_version` with reason `shape_wrong`. |
+| `shape_version` | Integer protocol version of this write shape. The current shape is 3; the previous is 2. New code accepts 3 and 2. Shape 2 has the same fields as shape 3; the number only records which shape the writer used. Old code refuses a newer `shape_version` with reason `shape_wrong` or `unknown_shape_version`. A body that carries `causer_person_id` is refused `shape_wrong` whatever its `shape_version`. |
 | `situation_id` | Which situation this write targets (this business’s object). |
 | `built_on_version` | Version the writer read. `0` means no version yet (first version only). |
-| `idempotency_key` | Unique string for this write intent. A retry with the same key after a successful save returns the same success without appending another version. |
-| `written_by` | Author part: `conversation_manager`, `situation_worker`, `memory_link_keeper`, or `memory_cleaner`. |
+| `idempotency_key` | Unique string for this write intent. A retry with the same key after a finished save returns the same success without appending another version. |
+| `written_by` | Author part: `conversation_manager`, `situation_worker`, `memory_link_keeper`. |
 | `change_kind` | Which kind of change this write is (see author and partner tables; hearer map). |
-| `causer_person_id` | Which person caused this change. Required on every write on this path. Drives causer person-file freshness. |
-| `numbers_first_recorded` | List of order or incident numbers this version first records for this situation. Each entry has `number_kind` (`order` or `incident`) and `number` (the value). Empty list when this version records none. Drives register freshness. |
+| `caused_by` | What caused this version: `{ kind: "person" \| "outside_system" \| "time" \| "rule" \| "claim_from_another_situation", person_id?, situation_id?, request_id?, detail? }`. Required. A carrier’s event has no causing person. |
+| `belongs_to_person_id` | Optional. The person this situation belongs to. On the first version it sets the person; on a later version it may only equal the stored person, and absent keeps it; on an unassigned situation it assigns the person (the accept). A different value refuses `person_mismatch`. |
+| `team` | The business team that owns this situation while it has no person. Allowed only on the first version (`built_on_version` 0); required there when `belongs_to_person_id` is absent; a later version carrying it refuses `shape_wrong`. Never changes the stored team. |
+| `numbers_first_recorded` | List of order or incident numbers this version first records for this situation. Each entry: `number_kind` (`order` or `incident`), `number`, `source` (`business_system`, `person_confirmed`, or `typed_only`). Empty when none. |
 | `why` | Short reason tag for the version row. |
-| `where_the_work_stands_after` | Optional proposed value of where the work stands after this version; required when the change moves state. |
-| `partners` | Object of partner fields required by `change_kind` (outcome, owner, wait add/cancel set, answered-from-holds mark, outside-system wait mark, owner-alert-shaped mark, etc.). |
-| `payload` | Typed fields for this `change_kind` that must live on the version for it to be readable alone (e.g. arrival reference, understanding artifact reference). |
+| `where_the_work_stands_after` | Optional proposed value; required when the change moves state. |
+| `partners` | Object of partner fields required by `change_kind` (outcome, new owner, wait add/cancel set, answered-from-holds mark, outside-system wait mark, owner-alert-shaped mark, opened-for fields, link rows, etc.). |
+| `payload` | Typed fields for this `change_kind` that must live on the version for it to be readable alone. `payload.current_understanding` (optional, any change kind): what the problem is, in two to five sentences; never its status or waits. When present it replaces the situation’s current understanding; absent keeps it. |
 
-No shop / business id in the body. Business is fixed by which Durable Object runs.
+No shop / business id in the body.
 
 ### Tip snapshot (read for checks)
 
@@ -878,11 +938,11 @@ No shop / business id in the body. Business is fixed by which Durable Object run
 |---|---|
 | `newest_version` | Highest version number, or `0` if none. |
 | `where_the_work_stands` | Current where-the-work-stands, or absent if no version yet. |
-| `idempotency_keys_recent` | Enough recent keys to detect a retried successful write (implementation may store on version rows and look up by key). |
+| `belongs_to_person_id` | The situation’s person, or empty. |
+| `idempotency_keys_recent` | Enough recent keys to detect a retried write (implementation may store on version rows and look up by key). |
+| `unfinished_owed_writes_by_key` | For a key saved but unfinished, what is still owed. |
 
 ### Version row
-
-Minimum for “readable alone” (decision-relevant typed fields; not a full replay of every message body):
 
 | Field | Meaning |
 |---|---|
@@ -893,10 +953,11 @@ Minimum for “readable alone” (decision-relevant typed fields; not a full rep
 | `idempotency_key` | From the write. |
 | `written_by` | Author. |
 | `change_kind` | Kind. |
-| `causer_person_id` | From the write. |
-| `numbers_first_recorded` | From the write (may be empty). |
+| `caused_by` | From the write; what caused this version. |
+| `belongs_to_person_id` | The person the situation belongs to at save time. |
+| `numbers_first_recorded` | From the write (may be empty), with source. |
 | `why` | Reason tag. |
-| `when` | Time saved. |
+| `when` | Time saved, from Tend’s one clock. |
 | `where_the_work_stands` | After this version. |
 | `partners` | Partner fields saved with this version. |
 | `payload` | Change-kind payload needed to read this version alone. |
@@ -913,20 +974,36 @@ Never UPDATE an older version row.
 | `what_it_waits_on` | Typed description. |
 | `what_ends_it` | Typed end condition. |
 | `due_time` | Optional. |
+| `asked_of_situation_id` | When the wait is on another situation: which one. |
+| `request_id` | When the wait is on another situation: the request. |
+| `declared_by` | Which Tend part declared it. |
 | `written_in_version` | Version that last wrote this wait row. |
+| `ended_in_version` | Version that ended it, when ended. |
+
+### Send row
+
+| Field | Meaning |
+|---|---|
+| `situation_id` | Pointer: this receiving situation. |
+| `from_situation_id` | The sending situation. |
+| `sent_at` | Tend’s one clock. |
+| `outcome` | `counted` or `refused_send_budget_spent`. |
+
+The budget is three `counted` rows for one pair in the 24 hours before `sent_at`. A refused attempt writes one `refused_send_budget_spent` row and saves no version.
 
 ### Pending notice row
 
 | Field | Meaning |
 |---|---|
 | `situation_id` | Pointer. |
-| `version_number` | Version this notice is about. |
-| `hearer` | Named Tend part (worker, memory, consent, status_check, owner_view, intake, person_file, register, …). |
-| `notice_kind` | Kind aligned with the hearer table / freshness. |
-| `delivered` | Whether delivery succeeded. |
-| `attempt_count` | How many deliver tries so far. |
+| `version_number` | Version this row is about. |
+| `hearer` | Named Tend part or store (worker, memory, consent, status_check, owner_view, intake, person_file, register, …). |
+| `notice_kind` | Kind aligned with the hearer table / owed write, or an owed arrival (withdrawn, return). |
+| `from_situation_id` | Present exactly on owed-arrival rows: the situation the arrival came from. Absent on every other row. |
+| `delivered` | Whether it finished. |
+| `attempt_count` | How many tries so far, failed ones included. |
 
-Uniqueness: one row per `(situation_id, version_number, hearer, notice_kind)`.
+Uniqueness: one row per `(situation_id, version_number, hearer, notice_kind, from_situation_id)`, an absent `from_situation_id` being the empty string.
 
 ### Notice payload to a hearer
 
@@ -939,31 +1016,17 @@ Uniqueness: one row per `(situation_id, version_number, hearer, notice_kind)`.
 
 ### Refuse / fault result
 
-Expected refuses and soft faults are **return values**, not throws.
-
 | Field | Meaning |
 |---|---|
 | `ok` | `false` for refuse or fault handled as a value. |
 | `outcome` | `refused` or `fault`. |
-| `reason_kind` | One of: `shape_wrong`, `author_not_allowed`, `parts_missing`, `state_move_not_allowed`, `built_on_old_version`, `base_version_missing`, `unknown_shape_version`, `store_unavailable`, `already_saved` (idempotent replay). |
+| `reason_kind` | One of the locked set above. |
+| `rule_id` | The numbered rule (R…) this answer follows. |
 | `detail` | Optional short machine detail; not a substitute for `reason_kind`. |
 
-Success: `{ ok: true, version_number, … }` after save path completes (including required freshness). Idempotent replay of a completed `idempotency_key` returns success with the existing `version_number` and `reason_kind` absent or `already_saved` as the Spec’s Exact locks.
+Success: `{ ok: true, version_number, … }` after save path completes (including required freshness). A finished `idempotency_key` returns success with the existing `version_number` and `reason_kind` absent or `already_saved` as the Spec’s Exact locks. A saved-but-unfinished save returns `{ ok: true, outcome: "situation_write_saved_not_finished", version_number, missing }`.
 
 Throws are not used for the refuse kinds above.
-
----
-
-## Error meanings
-
-| Case | Outcome |
-|---|---|
-| Any refuse kind in Data shapes | `{ ok: false, outcome: "refused", reason_kind }` — nothing saved |
-| Tip / store unavailable | `{ ok: false, outcome: "fault", reason_kind: "store_unavailable" }` — nothing saved |
-| Idempotent retry after success | `{ ok: true, … }` with existing version — no second append |
-| Unknown `shape_version` on old code | `refused` / `unknown_shape_version` or `shape_wrong` |
-
-Exact may lock display strings later; `reason_kind` is the contract.
 
 ---
 
