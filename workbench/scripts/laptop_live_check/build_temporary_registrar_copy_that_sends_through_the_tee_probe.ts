@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { make_one_folder_that_git_ignores_itself } from "./make_fresh_folder_that_git_ignores_itself";
+import { remember_the_run_folder_of_this_process } from "./remove_or_keep_the_run_folders_when_the_run_ends";
 
 export const NAME_OF_THE_TEE_PROBE_WORKER = "laptop-live-check-tee-probe";
 
@@ -35,6 +36,8 @@ export function build_temporary_registrar_copy_that_sends_through_the_tee_probe(
 }): string {
   const real_registrar = path.join(options.repository_root_absolute, "situation_registrar");
   const copy_root = path.join(options.repository_root_absolute, options.copy_folder_name);
+  // The copy is a folder of the run that asked for it: removed when that run ends well, kept after a failure.
+  remember_the_run_folder_of_this_process(copy_root);
   copy_folder_without_the_folders_never_copied(real_registrar, copy_root);
   // The copy holds no logged copy of its own: LW1 starts it with the output tree deleted.
   fs.rmSync(path.join(copy_root, ".workbench-instrumented"), { recursive: true, force: true });
@@ -73,6 +76,7 @@ export function write_tee_probe_folder(options: {
       "[[services]]",
       'binding = "DEV_LOG_SERVICE"',
       'service = "workbench-dev-log-service"',
+      'entrypoint = "ReceiveDevLogLines"',
       "",
     ].join("\n"),
     "utf8",

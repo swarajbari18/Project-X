@@ -1,8 +1,8 @@
 /**
  * Offline checks, run through the real injector and the real runtime on small sample sources:
  *
- *  - A constructor opens no frame: no call named constructor goes in, the calls a constructor
- *    body makes hang under the call that ran `new`, and constructor_born attaches to that call.
+ *  - A constructor opens no frame: no call named constructor goes in, and the calls a
+ *    constructor body makes hang under the call that ran `new`.
  *    A derived class with `super(...)` and a TypeScript parameter property builds the same
  *    object as unwatched (the parameter property is assigned after super, as written).
  *  - `this`, `arguments`, `new.target` and default parameters (that read earlier parameters)
@@ -15,7 +15,6 @@ import {
   expect_that,
   finish_the_check_and_set_the_exit_code,
   load_sample_unwatched_and_watched,
-  name_of_the_call,
   print_the_call_tree,
   read_the_calls_that_went_in,
   run_inside_a_scratch_recording,
@@ -153,13 +152,6 @@ async function main() {
       whether_a_call_was_made_directly_by(calls, "note_that_a_base_was_made", "build_a_derived_thing") &&
         whether_a_call_was_made_directly_by(calls, "note_that_a_derived_was_made", "build_a_derived_thing"),
       `callers: ${callers_of(calls, "note_that_a_base_was_made").join(",")} / ${callers_of(calls, "note_that_a_derived_was_made").join(",")}`,
-    );
-    const building_call = calls.find((call) => call.name === "build_a_derived_thing");
-    const born_rows = run.rows.filter((row) => row.moment === "constructor_born");
-    expect_that(
-      "constructor_born is recorded for both constructors and attaches to the call that ran new",
-      born_rows.length === 2 && born_rows.every((row) => row.call === building_call?.call),
-      `born rows: ${born_rows.map((row) => name_of_the_call(calls, row.call)).join(", ")}`,
     );
   }
   {

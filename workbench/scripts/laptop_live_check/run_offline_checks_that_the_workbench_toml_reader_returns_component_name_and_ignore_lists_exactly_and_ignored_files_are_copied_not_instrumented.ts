@@ -11,7 +11,7 @@
  *    of the program into the plan.
  *  - A file that an ignore list names (an `ignore_folders` entry, another folder name, an
  *    `ignore_files` entry) is copied into the logged tree as its original text with only the
- *    imports that leave the consumer root rewritten, and holds no record_dev_log_moment.
+ *    imports that leave the consumer root rewritten, and holds no run_call_inside_its_frame import.
  *    Deleting the ignore lines makes the same files instrumented. No built-in ignore for
  *    `tests` exists.
  *  - The compile step's one printed line says how many files the logged tree holds, how many of
@@ -55,6 +55,10 @@ function make_a_consumer(sample_name: string, files: Record<string, string>): st
 }
 
 function run_the_compile_step_in(consumer: string): { status: number | null; printed: string } {
+  const wranglerPath = path.join(consumer, "wrangler.toml");
+  if (!fs.existsSync(wranglerPath)) {
+    fs.writeFileSync(wranglerPath, 'main = "main.ts"\n', "utf8");
+  }
   const run = spawnSync(TSX, [COMPILE_ENTRY], {
     cwd: consumer,
     env: { ...process.env, WRANGLER_COMMAND: "dev", NO_COLOR: "1" },
@@ -239,14 +243,14 @@ async function main() {
     const logged_files = list_typescript_files_in_the_logged_tree(consumer);
     expect_that(
       "The logged tree holds every .ts file once, ignored ones included",
-      JSON.stringify(logged_files) === JSON.stringify(["lonely_file.ts", "main.ts", "other_skipped/thing.ts", "tests/helper_test.ts", "types_only.ts"]),
+      JSON.stringify(logged_files) === JSON.stringify(["lonely_file.ts", "main.ts", "other_skipped/thing.ts", "tests/helper_test.ts", "types_only.ts", "workbench_generated_place_table.ts"]),
       JSON.stringify(logged_files),
     );
-    if (logged_files.length === 5) {
-      expect_that("main.ts is instrumented", the_logged_text_of(consumer, "main.ts").includes("record_dev_log_moment"), "no record_dev_log_moment in main.ts");
+    if (logged_files.length === 6) {
+      expect_that("main.ts is instrumented", the_logged_text_of(consumer, "main.ts").includes("run_call_inside_its_frame"), "no run_call_inside_its_frame in main.ts");
       const expected_test_file_copy = TEST_FILE_SOURCE.replace('"../../an_outside_file"', '"../../../an_outside_file"');
       expect_that(
-        "The ignored test file is the original text with only the import that leaves the root rewritten, and no record_dev_log_moment",
+        "The ignored test file is the original text with only the import that leaves the root rewritten, and no run_call_inside_its_frame import",
         the_logged_text_of(consumer, "tests/helper_test.ts") === expected_test_file_copy,
         the_logged_text_of(consumer, "tests/helper_test.ts").slice(0, 300),
       );
@@ -262,7 +266,7 @@ async function main() {
       );
     }
     const counts = read_the_counts_in(compile.printed);
-    const instrumented_on_disk = logged_files.filter((file) => the_logged_text_of(consumer, file).includes("record_dev_log_moment")).length;
+    const instrumented_on_disk = logged_files.filter((file) => the_logged_text_of(consumer, file).includes("run_call_inside_its_frame")).length;
     expect_that(
       "The printed line counts the logged tree truthfully: files held, instrumented, and copied as written (an ignored file counts as copied, a file with nothing to watch counts as copied)",
       counts !== undefined &&
@@ -278,7 +282,7 @@ async function main() {
     const compile = run_the_compile_step_in(consumer);
     expect_that("The compile step without ignore lines exits 0", compile.status === 0, `exit ${compile.status}; printed: ${compile.printed.slice(0, 400)}`);
     const logged_files = list_typescript_files_in_the_logged_tree(consumer);
-    const instrumented = logged_files.filter((file) => the_logged_text_of(consumer, file).includes("record_dev_log_moment"));
+    const instrumented = logged_files.filter((file) => the_logged_text_of(consumer, file).includes("run_call_inside_its_frame"));
     expect_that(
       "With the ignore lines deleted the same test file, other folder and lonely file are instrumented (tests is not a built-in ignore)",
       JSON.stringify(instrumented) === JSON.stringify(["lonely_file.ts", "main.ts", "other_skipped/thing.ts", "tests/helper_test.ts"]),
@@ -286,8 +290,8 @@ async function main() {
     );
     const counts = read_the_counts_in(compile.printed);
     expect_that(
-      "The printed line counts truthfully again: 5 files held, 4 instrumented, 1 copied as written",
-      counts !== undefined && counts.holds === 5 && counts.instrumented === 4 && counts.copied === 1,
+      "The printed line counts truthfully again: 6 files held, 4 instrumented, 2 copied as written",
+      counts !== undefined && counts.holds === 6 && counts.instrumented === 4 && counts.copied === 2,
       `printed: ${compile.printed.slice(-300)}`,
     );
   }
@@ -392,13 +396,13 @@ async function main() {
   /* ---- a source that only mentions the helper's name in a comment is not an instrumented source ---- */
   {
     const consumer = make_a_consumer("mentions_the_helper_name", {
-      "main.ts": "// the logged copy imports record_dev_log_moment; this original does not\nexport function a_function() {\n  return 1;\n}\n",
+      "main.ts": "// the logged copy imports run_call_inside_its_frame; this original does not\nexport function a_function() {\n  return 1;\n}\n",
       "workbench.toml": 'component_name = "X"\nwhether_instrumentation_runs = true\n',
     });
     const compile = run_the_compile_step_in(consumer);
     expect_that(
-      "A source that mentions record_dev_log_moment only in a comment is instrumented as usual",
-      compile.status === 0 && the_logged_text_of(consumer, "main.ts").includes("import { record_dev_log_moment }"),
+      "A source that mentions run_call_inside_its_frame only in a comment is instrumented as usual",
+      compile.status === 0 && the_logged_text_of(consumer, "main.ts").includes("run_call_inside_its_frame"),
       compile.printed.slice(-300),
     );
   }
@@ -406,22 +410,22 @@ async function main() {
   /* ---- the "already instrumented" guard looks at imports, not at words ---- */
   {
     const no_semicolons = make_a_consumer("guard_no_semicolons", {
-      "main.ts": 'import fs from "node:fs"\nexport function a_function() {\n  // import note: record_dev_log_moment is added by the build\n  return fs.existsSync("/");\n}\n',
+      "main.ts": 'import fs from "node:fs"\nexport function a_function() {\n  // import note: run_call_inside_its_frame is added by the build\n  return fs.existsSync("/");\n}\n',
       "workbench.toml": 'component_name = "X"\nwhether_instrumentation_runs = true\n',
     });
     const first = run_the_compile_step_in(no_semicolons);
     expect_that(
-      "A source with an import, and a later comment that mentions record_dev_log_moment, is instrumented as usual",
-      first.status === 0 && the_logged_text_of(no_semicolons, "main.ts").includes("import { record_dev_log_moment }"),
+      "A source with an import, and a later comment that mentions run_call_inside_its_frame, is instrumented as usual",
+      first.status === 0 && the_logged_text_of(no_semicolons, "main.ts").includes("run_call_inside_its_frame"),
       first.printed.slice(-300),
     );
     const really_instrumented = make_a_consumer("guard_real_import", {
-      "main.ts": 'import { record_dev_log_moment } from "../elsewhere/record_dev_log_moment";\nexport function a_function() {\n  return 1;\n}\n',
+      "main.ts": 'import { run_call_inside_its_frame } from "../elsewhere/run_call_inside_its_frame";\nexport function a_function() {\n  return 1;\n}\n',
       "workbench.toml": 'component_name = "X"\nwhether_instrumentation_runs = true\n',
     });
     const second = run_the_compile_step_in(really_instrumented);
     expect_that(
-      "A source that really imports record_dev_log_moment stops the build and names the file",
+      "A source that really imports run_call_inside_its_frame stops the build and names the file",
       second.status !== 0 && second.printed.includes("main.ts"),
       second.printed.slice(-300),
     );

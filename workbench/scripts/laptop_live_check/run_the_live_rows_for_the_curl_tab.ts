@@ -1,6 +1,6 @@
 /**
  * Live rows for the curl tab. It starts the three real programs on the private ports
- * (workbench program 18787, dev log service 18788, registrar 18789), sends the locked curl,
+ * (workbench program, dev log service and registrar on the live-check ports), sends the locked curl,
  * asks the workbench program for new temporary run keys the way the page does, prints what
  * it saw, and always stops what it started, by process id. Then it runs the launcher rows
  * (`npm run workbench-on-laptop`) on the same private ports.
@@ -18,11 +18,15 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { make_fresh_uniquely_named_folder_that_git_ignores_itself, make_one_folder_that_git_ignores_itself } from "./make_fresh_folder_that_git_ignores_itself";
+import { remove_or_keep_the_run_folders_when_the_run_ends } from "./remove_or_keep_the_run_folders_when_the_run_ends";
 import { send_the_locked_curl_to_the_registrar_copy } from "./send_the_locked_curl_to_the_registrar_copy";
 import { fetch_text_and_status, sleep_for_milliseconds, wait_for_something_to_appear, wait_three_seconds_then_look_once, type LiveRowResult } from "./small_helpers_for_live_rows";
 import {
   build_environment_for_private_wrangler_programs,
+  exit_code_for_a_run_that_may_have_left_a_process,
+  forget_the_process_group_started_by_this_script,
   PRIVATE_PORTS,
+  remember_the_process_group_started_by_this_script,
   start_one_wrangler_dev_program,
   wait_until_url_answers_with_status,
   type RunningWranglerProgram,
@@ -67,6 +71,7 @@ export function start_one_npm_script_program_in_its_own_process_group(options: {
     throw new Error(`Could not start ${options.name_in_words}: the process did not get a process id.`);
   }
   const process_id = child.pid;
+  remember_the_process_group_started_by_this_script(process_id);
   fs.appendFileSync(options.process_id_record_file_absolute, `${options.name_in_words}\tprocess group id ${process_id}\tport ${options.port}\n`);
   let whether_exited = false;
   let exit_code_it_ended_with: number | null = null;
@@ -87,22 +92,52 @@ export function start_one_npm_script_program_in_its_own_process_group(options: {
     whether_exited: () => whether_exited,
     exit_code: () => exit_code_it_ended_with,
     stop_whole_group_with_interrupt_first: async () => {
-      if (whether_exited) {
+      const whether_the_group_is_alive = (): boolean => {
+        try {
+          process.kill(-process_id, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (!whether_the_group_is_alive()) {
+        forget_the_process_group_started_by_this_script(process_id);
         return `${options.name_in_words} (process group ${process_id}) had already stopped.`;
       }
       try {
         process.kill(-process_id, "SIGINT");
       } catch {
-        return `${options.name_in_words} (process group ${process_id}) could not be signalled; it had probably stopped.`;
+        /* it ended between the check and the signal */
       }
       await wait_for_exit(15_000);
-      if (!whether_exited) {
-        process.kill(-process_id, "SIGTERM");
+      if (whether_the_group_is_alive()) {
+        try {
+          process.kill(-process_id, "SIGTERM");
+        } catch {
+          /* it ended between the check and the signal */
+        }
         await wait_for_exit(5_000);
-        return whether_exited
-          ? `${options.name_in_words} (process group ${process_id}) needed SIGTERM after SIGINT.`
-          : `${options.name_in_words} (process group ${process_id}) did not stop after SIGINT and SIGTERM.`;
+        if (whether_the_group_is_alive()) {
+          try {
+            process.kill(-process_id, "SIGKILL");
+          } catch {
+            /* it ended between the check and the signal */
+          }
+          // Give the kill a moment to be seen, then forget the group only once it is really gone:
+          // a group that survives stays tracked, so the proof at exit still finds and prints it.
+          for (let waited = 0; waited < 2_000 && whether_the_group_is_alive(); waited += 100) {
+            await sleep_for_milliseconds(100);
+          }
+          if (whether_the_group_is_alive()) {
+            return `${options.name_in_words} (process group ${process_id}) did not stop after SIGKILL either, so it stays tracked for the exit proof.`;
+          }
+          forget_the_process_group_started_by_this_script(process_id);
+          return `${options.name_in_words} (process group ${process_id}) did not stop after SIGINT and SIGTERM, so it was killed.`;
+        }
+        forget_the_process_group_started_by_this_script(process_id);
+        return `${options.name_in_words} (process group ${process_id}) needed SIGTERM after SIGINT.`;
       }
+      forget_the_process_group_started_by_this_script(process_id);
       return `${options.name_in_words} (process group ${process_id}) stopped after SIGINT.`;
     },
   };
@@ -111,7 +146,8 @@ export function start_one_npm_script_program_in_its_own_process_group(options: {
 export type CurlTabWorld = {
   check_folder_absolute: string;
   registry_folder_absolute: string;
-  persist_to_folder_absolute: string;
+  /** One storage folder per program, because the emulator's own databases are shared by folder. */
+  persist_folders_absolute: { dev_log_service: string; workbench_program: string; registrar: string };
   logs_folder_absolute: string;
   process_id_record_file_absolute: string;
   dev_log_service: RunningWranglerProgram;
@@ -120,14 +156,14 @@ export type CurlTabWorld = {
   base_urls: { workbench_program: string; dev_log_service: string; registrar: string };
 };
 
-function start_the_dev_log_service(world: Pick<CurlTabWorld, "registry_folder_absolute" | "persist_to_folder_absolute" | "logs_folder_absolute" | "process_id_record_file_absolute">, log_name: string): RunningWranglerProgram {
+function start_the_dev_log_service(world: Pick<CurlTabWorld, "registry_folder_absolute" | "persist_folders_absolute" | "logs_folder_absolute" | "process_id_record_file_absolute">, log_name: string): RunningWranglerProgram {
   return start_one_wrangler_dev_program({
     name_in_words: "dev log service",
     working_directory_absolute: REPOSITORY_ROOT_ABSOLUTE,
     wrangler_dev_arguments: ["--config", "workbench/dev_log_service/wrangler.toml"],
     port: PRIVATE_PORTS.dev_log_service.port,
     inspector_port: NO_INSPECTOR_PORT,
-    persist_to_folder_absolute: world.persist_to_folder_absolute,
+    persist_to_folder_absolute: world.persist_folders_absolute.dev_log_service,
     registry_folder_absolute: world.registry_folder_absolute,
     log_file_absolute: path.join(world.logs_folder_absolute, `${log_name}.log`),
     process_id_record_file_absolute: world.process_id_record_file_absolute,
@@ -138,13 +174,17 @@ function start_the_dev_log_service(world: Pick<CurlTabWorld, "registry_folder_ab
 export async function start_the_three_programs_for_the_curl_tab_rows(): Promise<CurlTabWorld> {
   const check_folder_absolute = make_fresh_uniquely_named_folder_that_git_ignores_itself(REPOSITORY_ROOT_ABSOLUTE, "laptop_live_check_curl_tab_run");
   const registry_folder_absolute = path.join(check_folder_absolute, "wrangler_registry");
-  const persist_to_folder_absolute = path.join(check_folder_absolute, "persisted_state");
+  const persist_folders_absolute = {
+    dev_log_service: path.join(check_folder_absolute, "persisted_state_dev_log_service"),
+    workbench_program: path.join(check_folder_absolute, "persisted_state_workbench_program"),
+    registrar: path.join(check_folder_absolute, "persisted_state_registrar"),
+  };
   const logs_folder_absolute = path.join(check_folder_absolute, "logs");
   const process_id_record_file_absolute = path.join(check_folder_absolute, "process_ids_started_by_this_check.txt");
-  for (const folder of [registry_folder_absolute, persist_to_folder_absolute, logs_folder_absolute]) {
+  for (const folder of [registry_folder_absolute, ...Object.values(persist_folders_absolute), logs_folder_absolute]) {
     make_one_folder_that_git_ignores_itself(folder);
   }
-  const base = { registry_folder_absolute, persist_to_folder_absolute, logs_folder_absolute, process_id_record_file_absolute };
+  const base = { registry_folder_absolute, persist_folders_absolute, logs_folder_absolute, process_id_record_file_absolute };
   const base_urls = {
     workbench_program: `http://localhost:${PRIVATE_PORTS.workbench_program.port}`,
     dev_log_service: `http://localhost:${PRIVATE_PORTS.dev_log_service.port}`,
@@ -159,12 +199,15 @@ export async function start_the_three_programs_for_the_curl_tab_rows(): Promise<
   try {
     const dev_log_service = start_the_dev_log_service(base, "dev_log_service_first_start");
     started.push({ stop: dev_log_service.stop_by_process_id_with_interrupt_first });
+    await dev_log_service.wait_until_ready_or_fail_loudly(60_000);
     const dev_log_up = await wait_until_url_answers_with_status(`${base_urls.dev_log_service}/health`, 200, 60_000);
     if (!dev_log_up.answered) {
       throw new Error(`The dev log service did not answer /health on port ${PRIVATE_PORTS.dev_log_service.port}: ${dev_log_up.last_status_or_error}. Log: ${dev_log_service.log_file_absolute}`);
     }
     const workbench_program = start_one_wrangler_dev_program({
-      ...base,
+      registry_folder_absolute,
+      process_id_record_file_absolute,
+      persist_to_folder_absolute: persist_folders_absolute.workbench_program,
       name_in_words: "workbench program",
       working_directory_absolute: WORKBENCH_FOLDER_ABSOLUTE,
       wrangler_dev_arguments: ["--config", "workbench_program/wrangler.toml"],
@@ -173,6 +216,7 @@ export async function start_the_three_programs_for_the_curl_tab_rows(): Promise<
       log_file_absolute: path.join(logs_folder_absolute, "workbench_program.log"),
     });
     started.push({ stop: workbench_program.stop_by_process_id_with_interrupt_first });
+    await workbench_program.wait_until_ready_or_fail_loudly(60_000);
     const workbench_up = await wait_until_url_answers_with_status(`${base_urls.workbench_program}/`, 200, 60_000);
     if (!workbench_up.answered) {
       throw new Error(`The workbench program did not answer GET / on port ${PRIVATE_PORTS.workbench_program.port}: ${workbench_up.last_status_or_error}. Log: ${workbench_program.log_file_absolute}`);
@@ -188,7 +232,7 @@ export async function start_the_three_programs_for_the_curl_tab_rows(): Promise<
         "--inspector-port",
         String(NO_INSPECTOR_PORT),
         "--persist-to",
-        persist_to_folder_absolute,
+        persist_folders_absolute.registrar,
         "--show-interactive-dev-session=false",
       ],
       port: PRIVATE_PORTS.registrar_copy.port,
@@ -256,6 +300,8 @@ export async function poll_the_workbench_program_with_no_tab_open(
     whether_home_rows_are_frozen: false,
     open_watch_tabs: [],
     ephemeral_watch_keys_closed_by_user_this_session: options.closed_keys ?? [],
+    // The page always sends the laptop's time zone; a poll without it is refused from piece 10.2.
+    laptop_time_zone_for_civil_day: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   if (options.last_generation !== undefined) {
     body.last_poll_generation_seen_for_scratch_discovery = options.last_generation;
@@ -304,57 +350,6 @@ async function wait_for_new_keys_to_appear(world: CurlTabWorld, options: { last_
   });
 }
 
-/** Delivers one new line for a temporary run key the way the registrar's recording door does, over the log service's own address. */
-async function send_one_more_delivery_for_a_temporary_run_straight_to_the_dev_log_service(
-  world: CurlTabWorld,
-  ephemeral_watch_key: string,
-): Promise<{ status: number | undefined; accepted_line_count: unknown; description: string }> {
-  const envelope = {
-    recording_context_snapshot: {
-      which_watched_recording_tier: "tier_2",
-      recording_key_for_tier_1: "",
-      ephemeral_watch_key_for_tier_2: ephemeral_watch_key,
-      thing_name_for_home_row: "late_delivery_check",
-      attempt_number_for_thing: 0,
-      how_this_run_was_started_when_known: "scratch_http_fetch",
-    },
-    lines: [
-      {
-        run: "",
-        call: "1",
-        called_by: "0",
-        position: "0",
-        part: "Late Delivery Check Part",
-        where: "1",
-        moment: "function_went_in",
-        logical_line_id: `late-delivery-line-${Date.now()}`,
-        fragment_index: 0,
-        fragment_count: 1,
-        payload: { name: "f" },
-      },
-    ],
-    batch_sequence_in_request: 0,
-    ephemeral_watch_key,
-  };
-  try {
-    const response = await fetch(`${world.base_urls.dev_log_service}/`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(envelope),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const text = await response.text();
-    let accepted_line_count: unknown;
-    try {
-      accepted_line_count = (JSON.parse(text) as { accepted_line_count?: unknown }).accepted_line_count;
-    } catch {
-      accepted_line_count = undefined;
-    }
-    return { status: response.status, accepted_line_count, description: `status ${response.status}, accepted_line_count ${JSON.stringify(accepted_line_count)}; body: ${text.slice(0, 160)}` };
-  } catch (error) {
-    return { status: undefined, accepted_line_count: undefined, description: `the delivery failed: ${error instanceof Error ? error.message : String(error)}` };
-  }
-}
 
 export type WhatTheFirstTwoPollsAndTheCurlLeft = {
   watermark_before_the_curl: PollAnswerFields;
@@ -377,24 +372,15 @@ async function run_row_one_curl_gives_the_saved_answer_and_the_next_poll_returns
   const key = first_answer?.new_keys?.[0];
   const next_answer = first_answer ? await poll_the_workbench_program_with_no_tab_open(world, { last_generation: first_answer.generation, last_start_id: first_answer.start_id }) : undefined;
   seen_lines.push(`Poll with the watermark the first answer gave: ${next_answer ? describe_the_scratch_part_of_a_poll_answer(next_answer) : "not sent, there was no first answer"}`);
-  /* A run that is still sending lines: one more delivery for the key that is already listed. It is stored, and it must not make the key new again. */
-  let late_delivery_was_accepted = false;
-  let after_late_delivery: PollAnswerFields | undefined;
-  if (key && first_answer) {
-    const late = await send_one_more_delivery_for_a_temporary_run_straight_to_the_dev_log_service(world, key);
-    seen_lines.push(`One more delivery for the same key, sent straight to the dev log service: ${late.description}`);
-    late_delivery_was_accepted = late.status === 200 && late.accepted_line_count === 1;
-    after_late_delivery = await poll_the_workbench_program_with_no_tab_open(world, { last_generation: first_answer.generation, last_start_id: first_answer.start_id });
-    seen_lines.push(`Poll with the watermark the first answer gave, after that delivery: ${describe_the_scratch_part_of_a_poll_answer(after_late_delivery)}`);
-  }
+  /* From piece 10.2 a delivery cannot be sent straight to the service's open address (it answers 404,
+     T14). The once-only behaviour is shown by the two polls with the old watermark and the poll
+     after the watermark moved on. */
   const passed =
     outcome === "situation_write_save_done" &&
     first_answer?.new_keys?.length === 1 &&
     second_answer.new_keys?.length === 1 &&
     second_answer.new_keys[0] === key &&
-    next_answer?.new_keys?.length === 0 &&
-    late_delivery_was_accepted &&
-    after_late_delivery?.new_keys?.length === 0;
+    next_answer?.new_keys?.length === 0;
   return {
     row: { row_in_words: "The locked curl is answered situation_write_save_done and the next poll with no open tab returns exactly one new temporary run key, once, and none after the watermark moves on", passed, seen_lines },
     left: key ? { watermark_before_the_curl: watermark_before, key_found_by_the_poll: key, watermark_after_the_curl: first_answer } : undefined,
@@ -431,22 +417,15 @@ async function run_row_a_closed_key_and_a_deleted_bucket_are_never_returned(worl
   seen_lines.push(`Deleting the bucket answered status ${deleted.status}: ${deleted.text.slice(0, 120)}`);
   const after_delete = await poll_the_workbench_program_with_no_tab_open(world, { last_generation: 0, last_start_id: start_id, closed_keys: [] });
   seen_lines.push(`Poll from generation 0 with an empty closed list after the delete: ${describe_the_scratch_part_of_a_poll_answer(after_delete)}`);
-  /* A delivery that arrives after the tab was closed: answered as accepted, nothing kept, and the key does not come back. */
-  const late = await send_one_more_delivery_for_a_temporary_run_straight_to_the_dev_log_service(world, key);
-  seen_lines.push(`A delivery for the deleted key, sent straight to the dev log service: ${late.description}`);
-  const after_late_delivery = await poll_the_workbench_program_with_no_tab_open(world, { last_generation: 0, last_start_id: start_id, closed_keys: [] });
-  seen_lines.push(`Poll from generation 0 with an empty closed list after that delivery: ${describe_the_scratch_part_of_a_poll_answer(after_late_delivery)}`);
+  /* From piece 10.2 a delivery cannot be sent straight to the service's open address (404, T14):
+     the deleted bucket's key staying gone is shown by polling from generation 0 again. */
   const passed =
     (control.new_keys ?? []).includes(key) &&
     with_closed.new_keys !== undefined &&
     !with_closed.new_keys.includes(key) &&
     deleted.status === 200 &&
     after_delete.new_keys !== undefined &&
-    !after_delete.new_keys.includes(key) &&
-    late.status === 200 &&
-    late.accepted_line_count === 0 &&
-    after_late_delivery.new_keys !== undefined &&
-    !after_late_delivery.new_keys.includes(key);
+    !after_delete.new_keys.includes(key);
   return { row_in_words: "A key in the closed list is not returned, and a key whose bucket was deleted is not returned from generation 0 either (the control shows the key is returned when it is neither closed nor deleted)", passed, seen_lines };
 }
 
@@ -497,7 +476,10 @@ async function poll_the_workbench_program_with_body(world: CurlTabWorld, body: R
   const answer = await fetch_text_and_status(`${world.base_urls.workbench_program}/workbench/poll_tick`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      laptop_time_zone_for_civil_day: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ...body,
+    }),
   });
   if (answer.status !== 200) {
     throw new Error(`The poll answered status ${answer.status}: ${answer.text.slice(0, 300)}`);
@@ -513,8 +495,8 @@ async function run_row_unknown_workbench_operation_answers_400(world: CurlTabWor
   });
   const text = await response.text();
   return {
-    row_in_words: "An unknown workbench operation to the log service answers 400 and does not fall through to batch receive",
-    passed: response.status === 400,
+    row_in_words: "An unknown workbench operation to the log service's open address answers 404 (from piece 10.2 the operations are behind the private door, which answers 400)",
+    passed: response.status === 404,
     seen_lines: [`Status ${response.status}; body starts: ${text.slice(0, 160)}`],
   };
 }
@@ -527,8 +509,8 @@ async function run_row_malformed_workbench_operation_answers_400(world: CurlTabW
   });
   const text = await response.text();
   return {
-    row_in_words: "A malformed workbench operation to the log service answers 400 and does not fall through to batch receive",
-    passed: response.status === 400,
+    row_in_words: "A malformed workbench operation to the log service's open address answers 404 (from piece 10.2 the operations are behind the private door, which answers 400)",
+    passed: response.status === 404,
     seen_lines: [`Status ${response.status}; body starts: ${text.slice(0, 160)}`],
   };
 }
@@ -590,7 +572,7 @@ async function run_row_looked_at_scratch_tab_draws_the_scratch_run(world: CurlTa
       which_watched_recording_tier: "tier_2",
       ephemeral_watch_key_for_tier_2: key,
       display_line_number_after_which_to_read: 0,
-      client_known_logical_line_fragment_pairs: [],
+      client_known_line_identities: [],
     },
   ];
   if (kept) {
@@ -598,7 +580,7 @@ async function run_row_looked_at_scratch_tab_draws_the_scratch_run(world: CurlTa
       which_watched_recording_tier: "tier_1",
       recording_key_for_tier_1: kept,
       display_line_number_after_which_to_read: 0,
-      client_known_logical_line_fragment_pairs: [],
+      client_known_line_identities: [],
     });
   }
   const drawn = await wait_for_something_to_appear(async () => {
@@ -642,7 +624,7 @@ async function run_row_restored_scratch_tab_says_its_lines_are_gone(world: CurlT
         which_watched_recording_tier: "tier_2",
         ephemeral_watch_key_for_tier_2: scratch_key,
         display_line_number_after_which_to_read: 0,
-        client_known_logical_line_fragment_pairs: [],
+        client_known_line_identities: [],
       },
     ],
   });
@@ -763,92 +745,108 @@ export async function run_the_launcher_rows(check_folder_absolute: string): Prom
   {
     const seen_lines: string[] = [];
     const blocker = await wait_for_a_server_on_a_port_that_answers_every_request(log_service_port);
-    const launcher = start_the_launcher_through_npm({ check_folder_absolute, log_name: "launcher_port_taken", workbench_port, log_service_port });
-    const exited = await wait_until_a_program_has_exited(launcher, 90_000);
-    const workbench_port_closed = await whether_nothing_answers_on_port(workbench_port);
-    const wrangler_processes = find_process_ids_whose_command_line_contains_all(["wrangler", path.join(check_folder_absolute, "launcher_persisted_state")]);
-    if (!exited) {
-      seen_lines.push(await launcher.stop_whole_group_with_interrupt_first());
+    let launcher: RunningNpmScriptProgram | undefined;
+    try {
+      launcher = start_the_launcher_through_npm({ check_folder_absolute, log_name: "launcher_port_taken", workbench_port, log_service_port });
+      const exited = await wait_until_a_program_has_exited(launcher, 90_000);
+      const workbench_port_closed = await whether_nothing_answers_on_port(workbench_port);
+      const wrangler_processes = find_process_ids_whose_command_line_contains_all(["wrangler", path.join(check_folder_absolute, "launcher_persisted_state")]);
+      if (!exited) {
+        seen_lines.push(await launcher.stop_whole_group_with_interrupt_first());
+      }
+      const log_text = fs.existsSync(launcher.log_file_absolute) ? fs.readFileSync(launcher.log_file_absolute, "utf8") : "";
+      const log_tail = log_text.split("\n").slice(-12).join("\n");
+      seen_lines.push(`Launcher exited by itself: ${exited}. Port ${workbench_port} answers nothing: ${workbench_port_closed}. wrangler processes of this launcher left: ${wrangler_processes.length}.`);
+      seen_lines.push(`Last lines the launcher printed:\n${log_tail}`);
+      seen_lines.push(`Exit code the command ended with: ${launcher.exit_code()}`);
+      results.push({
+        row_in_words: "The launcher finds the log service port taken, says in its own words which port, starts nothing, and exits with 1",
+        passed:
+          exited &&
+          launcher.exit_code() === 1 &&
+          workbench_port_closed &&
+          wrangler_processes.length === 0 &&
+          log_text.includes(`Port ${log_service_port} is already in use`),
+        seen_lines,
+      });
+    } finally {
+      // Whatever happened in the row, the launcher's group is stopped before the next row.
+      if (launcher) {
+        await launcher.stop_whole_group_with_interrupt_first();
+      }
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
     }
-    await new Promise<void>((resolve) => blocker.close(() => resolve()));
-    const log_text = fs.existsSync(launcher.log_file_absolute) ? fs.readFileSync(launcher.log_file_absolute, "utf8") : "";
-    const log_tail = log_text.split("\n").slice(-12).join("\n");
-    seen_lines.push(`Launcher exited by itself: ${exited}. Port ${workbench_port} answers nothing: ${workbench_port_closed}. wrangler processes of this launcher left: ${wrangler_processes.length}.`);
-    seen_lines.push(`Last lines the launcher printed:\n${log_tail}`);
-    seen_lines.push(`Exit code the command ended with: ${launcher.exit_code()}`);
-    results.push({
-      row_in_words: "The launcher finds the log service port taken, says in its own words which port, starts nothing, and exits with 1",
-      passed:
-        exited &&
-        launcher.exit_code() === 1 &&
-        workbench_port_closed &&
-        wrangler_processes.length === 0 &&
-        log_text.includes(`Port ${log_service_port} is already in use`),
-      seen_lines,
-    });
   }
 
   /* Row: both start, both addresses are printed, Ctrl+C stops both. */
   {
     const seen_lines: string[] = [];
     const launcher = start_the_launcher_through_npm({ check_folder_absolute, log_name: "launcher_normal", workbench_port, log_service_port });
-    const log_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${log_service_port}/health`, launcher, 90_000) };
-    const workbench_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${workbench_port}/`, launcher, 90_000) };
-    seen_lines.push(`Log service /health answered 200: ${log_up.answered}. Workbench program GET / answered 200: ${workbench_up.answered}.`);
-    await sleep_for_milliseconds(1_500);
-    const log_text_when_ready = fs.readFileSync(launcher.log_file_absolute, "utf8");
-    const both_addresses_printed = log_text_when_ready.includes(`http://localhost:${workbench_port}`) && log_text_when_ready.includes(`http://localhost:${log_service_port}`);
-    seen_lines.push(`Both addresses printed: ${both_addresses_printed}`);
-    let poll_summary = "not sent";
-    let reached_the_log_service_through_the_program = false;
     try {
-      const poll = await poll_the_workbench_program_with_no_tab_open({ base_urls: { workbench_program: `http://localhost:${workbench_port}` } }, {});
-      const reachability = poll.raw_answer.reachability as { whether_dev_log_service_binding_reachable?: boolean } | undefined;
-      reached_the_log_service_through_the_program = reachability?.whether_dev_log_service_binding_reachable === true && poll.new_keys !== undefined;
-      poll_summary = `${describe_the_scratch_part_of_a_poll_answer(poll)}; log service reachable from the program: ${reachability?.whether_dev_log_service_binding_reachable}`;
-    } catch (error) {
-      poll_summary = `poll failed: ${error instanceof Error ? error.message : String(error)}`;
+      const log_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${log_service_port}/health`, launcher, 90_000) };
+      const workbench_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${workbench_port}/`, launcher, 90_000) };
+      seen_lines.push(`Log service /health answered 200: ${log_up.answered}. Workbench program GET / answered 200: ${workbench_up.answered}.`);
+      await sleep_for_milliseconds(1_500);
+      const log_text_when_ready = fs.readFileSync(launcher.log_file_absolute, "utf8");
+      const both_addresses_printed = log_text_when_ready.includes(`http://localhost:${workbench_port}`) && log_text_when_ready.includes(`http://localhost:${log_service_port}`);
+      seen_lines.push(`Both addresses printed: ${both_addresses_printed}`);
+      let poll_summary = "not sent";
+      let reached_the_log_service_through_the_program = false;
+      try {
+        const poll = await poll_the_workbench_program_with_no_tab_open({ base_urls: { workbench_program: `http://localhost:${workbench_port}` } }, {});
+        const reachability = poll.raw_answer.reachability as { whether_dev_log_service_binding_reachable?: boolean } | undefined;
+        reached_the_log_service_through_the_program = reachability?.whether_dev_log_service_binding_reachable === true && poll.new_keys !== undefined;
+        poll_summary = `${describe_the_scratch_part_of_a_poll_answer(poll)}; log service reachable from the program: ${reachability?.whether_dev_log_service_binding_reachable}`;
+      } catch (error) {
+        poll_summary = `poll failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+      seen_lines.push(`A poll through the launcher's workbench program: ${poll_summary}`);
+      const stop_line = await launcher.stop_whole_group_with_interrupt_first();
+      seen_lines.push(stop_line);
+      const workbench_closed = await whether_nothing_answers_on_port(workbench_port);
+      const log_closed = await whether_nothing_answers_on_port(log_service_port);
+      seen_lines.push(`After Ctrl+C: port ${workbench_port} answers nothing: ${workbench_closed}; port ${log_service_port} answers nothing: ${log_closed}.`);
+      results.push({
+        row_in_words: "The launcher starts the log service and then the workbench program, prints both addresses, the program reaches the log service, and Ctrl+C stops both",
+        passed: log_up.answered && workbench_up.answered && both_addresses_printed && reached_the_log_service_through_the_program && workbench_closed && log_closed,
+        seen_lines,
+      });
+    } finally {
+      await launcher.stop_whole_group_with_interrupt_first();
     }
-    seen_lines.push(`A poll through the launcher's workbench program: ${poll_summary}`);
-    const stop_line = await launcher.stop_whole_group_with_interrupt_first();
-    seen_lines.push(stop_line);
-    const workbench_closed = await whether_nothing_answers_on_port(workbench_port);
-    const log_closed = await whether_nothing_answers_on_port(log_service_port);
-    seen_lines.push(`After Ctrl+C: port ${workbench_port} answers nothing: ${workbench_closed}; port ${log_service_port} answers nothing: ${log_closed}.`);
-    results.push({
-      row_in_words: "The launcher starts the log service and then the workbench program, prints both addresses, the program reaches the log service, and Ctrl+C stops both",
-      passed: log_up.answered && workbench_up.answered && both_addresses_printed && reached_the_log_service_through_the_program && workbench_closed && log_closed,
-      seen_lines,
-    });
   }
 
   /* Row: one program dies, the launcher stops the other and exits. */
   {
     const seen_lines: string[] = [];
     const launcher = start_the_launcher_through_npm({ check_folder_absolute, log_name: "launcher_one_program_dies", workbench_port, log_service_port });
-    const log_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${log_service_port}/health`, launcher, 90_000) };
-    const workbench_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${workbench_port}/`, launcher, 90_000) };
-    seen_lines.push(`Both answered before the kill: ${log_up.answered && workbench_up.answered}`);
-    const victims = find_process_ids_whose_command_line_contains_all(["wrangler", `--port ${workbench_port}`, path.join(check_folder_absolute, "launcher_persisted_state")]);
-    seen_lines.push(`Killing (SIGKILL) the workbench program's wrangler process(es) started by this launcher: ${victims.join(", ") || "none found"}`);
-    for (const victim of victims) {
-      process.kill(victim, "SIGKILL");
+    try {
+      const log_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${log_service_port}/health`, launcher, 90_000) };
+      const workbench_up = { answered: await wait_until_address_answers_or_launcher_ends(`http://localhost:${workbench_port}/`, launcher, 90_000) };
+      seen_lines.push(`Both answered before the kill: ${log_up.answered && workbench_up.answered}`);
+      const victims = find_process_ids_whose_command_line_contains_all(["wrangler", `--port ${workbench_port}`, path.join(check_folder_absolute, "launcher_persisted_state")]);
+      seen_lines.push(`Killing (SIGKILL) the workbench program's wrangler process(es) started by this launcher: ${victims.join(", ") || "none found"}`);
+      for (const victim of victims) {
+        process.kill(victim, "SIGKILL");
+      }
+      const exited = await wait_until_a_program_has_exited(launcher, 30_000);
+      if (!exited) {
+        seen_lines.push(await launcher.stop_whole_group_with_interrupt_first());
+      }
+      const log_closed = await whether_nothing_answers_on_port(log_service_port);
+      const workbench_closed = await whether_nothing_answers_on_port(workbench_port);
+      const log_text = fs.readFileSync(launcher.log_file_absolute, "utf8");
+      seen_lines.push(`Launcher exited by itself: ${exited}. Port ${log_service_port} answers nothing: ${log_closed}. Port ${workbench_port} answers nothing: ${workbench_closed}.`);
+      seen_lines.push(`Last lines the launcher printed:\n${log_text.split("\n").slice(-12).join("\n")}`);
+      seen_lines.push(`Exit code the command ended with: ${launcher.exit_code()}`);
+      results.push({
+        row_in_words: "When the workbench program dies, the launcher stops the log service, says in its own words that the workbench program stopped, and exits with 1",
+        passed: victims.length > 0 && exited && launcher.exit_code() === 1 && log_closed && workbench_closed && log_text.includes("The workbench program stopped"),
+        seen_lines,
+      });
+    } finally {
+      await launcher.stop_whole_group_with_interrupt_first();
     }
-    const exited = await wait_until_a_program_has_exited(launcher, 30_000);
-    if (!exited) {
-      seen_lines.push(await launcher.stop_whole_group_with_interrupt_first());
-    }
-    const log_closed = await whether_nothing_answers_on_port(log_service_port);
-    const workbench_closed = await whether_nothing_answers_on_port(workbench_port);
-    const log_text = fs.readFileSync(launcher.log_file_absolute, "utf8");
-    seen_lines.push(`Launcher exited by itself: ${exited}. Port ${log_service_port} answers nothing: ${log_closed}. Port ${workbench_port} answers nothing: ${workbench_closed}.`);
-    seen_lines.push(`Last lines the launcher printed:\n${log_text.split("\n").slice(-12).join("\n")}`);
-    seen_lines.push(`Exit code the command ended with: ${launcher.exit_code()}`);
-    results.push({
-      row_in_words: "When the workbench program dies, the launcher stops the log service, says in its own words that the workbench program stopped, and exits with 1",
-      passed: victims.length > 0 && exited && launcher.exit_code() === 1 && log_closed && workbench_closed && log_text.includes("The workbench program stopped"),
-      seen_lines,
-    });
   }
   return results;
 }
@@ -857,9 +855,9 @@ export async function run_the_launcher_rows(check_folder_absolute: string): Prom
  * Main: only when this file is the one that was started.
  * ------------------------------------------------------------------------------------------- */
 
-async function run_everything_and_print_it(): Promise<number> {
+async function run_everything_and_print_it(): Promise<{ code: number; run_folder_absolute: string }> {
   const world = await start_the_three_programs_for_the_curl_tab_rows();
-  console.log(`Run folder (left in place): ${world.check_folder_absolute}`);
+  console.log(`Run folder: ${world.check_folder_absolute}`);
   console.log(`Process ids started: workbench program ${world.workbench_program.process_id}, dev log service ${world.dev_log_service.process_id}, registrar process group ${world.registrar.process_id}`);
   let results: LiveRowResult[] = [];
   let error: unknown;
@@ -891,9 +889,16 @@ async function run_everything_and_print_it(): Promise<number> {
   }
   console.log(`\nProcess ids written to ${world.process_id_record_file_absolute}:`);
   console.log(fs.readFileSync(world.process_id_record_file_absolute, "utf8"));
-  return !error && results.length > 0 && results.every((row) => row.passed) ? 0 : 1;
+  return {
+    code: !error && results.length > 0 && results.every((row) => row.passed) ? 0 : 1,
+    run_folder_absolute: world.check_folder_absolute,
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(await run_everything_and_print_it());
+  const run = await run_everything_and_print_it();
+  // The exit proof may have found a surviving process group; then the run fails whatever the rows said.
+  const final_code = exit_code_for_a_run_that_may_have_left_a_process(run.code);
+  remove_or_keep_the_run_folders_when_the_run_ends({ run_folders_absolute: [run.run_folder_absolute], whether_the_run_ended_well: final_code === 0 });
+  process.exit(final_code);
 }

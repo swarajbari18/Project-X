@@ -16,14 +16,18 @@ export type BatchTheProbeSaw = {
 };
 
 export type LineAsStoredByTheDevLogService = {
+  program: string;
+  number: number;
   call: string;
   called_by: string;
   position: string;
   part: string;
-  where: string;
   moment: string;
+  place: number;
   display_line_number: number;
-  payload: Record<string, unknown>;
+  data: Record<string, unknown>;
+  /** The function name from the place table of the build, so a row reads names and not numbers. */
+  function_name: string;
 };
 
 export type LineReader = (scratch_key: string) => Promise<LineAsStoredByTheDevLogService[]>;
@@ -46,6 +50,17 @@ export const read_scratch_lines_through_the_tee_probe: LineReader = async (scrat
   } catch {
     throw new Error(`The tee probe's line read for scratch key ${scratch_key} did not answer JSON: ${answer.status} ${text.slice(0, 300)}`);
   }
-  const lines = (body as { lines?: LineAsStoredByTheDevLogService[]; new_dev_log_lines?: LineAsStoredByTheDevLogService[] });
-  return lines.lines ?? lines.new_dev_log_lines ?? [];
+  const readBody = body as {
+    lines?: Array<Omit<LineAsStoredByTheDevLogService, "function_name">>;
+    new_dev_log_lines?: Array<Omit<LineAsStoredByTheDevLogService, "function_name">>;
+    places?: Array<{ place_number: number; function_name: string }>;
+    part?: string;
+  };
+  const placesByNumber = new Map((readBody.places ?? []).map((place) => [place.place_number, place.function_name]));
+  const lines = readBody.lines ?? readBody.new_dev_log_lines ?? [];
+  return lines.map((line) => ({
+    ...line,
+    part: readBody.part ?? line.part ?? "",
+    function_name: placesByNumber.get(line.place) ?? "",
+  }));
 };

@@ -40,6 +40,7 @@ function a_consumer_with(toml_lines: string): string {
   const folder = make_a_fresh_folder_for_one_check("bad_ignore_entry");
   fs.mkdirSync(path.join(folder, "src"), { recursive: true });
   fs.writeFileSync(path.join(folder, "main.ts"), "export function main_work(): number {\n  return 1;\n}\n", "utf8");
+  fs.writeFileSync(path.join(folder, "wrangler.toml"), 'main = "main.ts"\n', "utf8");
   fs.writeFileSync(path.join(folder, "src", "kept.ts"), "export function kept_work(): number {\n  return 2;\n}\n", "utf8");
   fs.writeFileSync(path.join(folder, "src", "skipped.ts"), "export function skipped_work(): number {\n  return 3;\n}\n", "utf8");
   fs.writeFileSync(path.join(folder, "a..b.ts"), "export function dotted_work(): number {\n  return 4;\n}\n", "utf8");

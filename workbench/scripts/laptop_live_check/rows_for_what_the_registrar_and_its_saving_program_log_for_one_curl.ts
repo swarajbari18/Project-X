@@ -47,8 +47,8 @@ export function list_function_names_declared_in_registrar_folder(folder_name: st
 function names_of_functions_that_went_in(lines: LineAsStoredByTheDevLogService[]): Set<string> {
   const names = new Set<string>();
   for (const line of lines) {
-    if (line.moment === "function_went_in" && typeof line.payload?.name === "string") {
-      names.add(line.payload.name);
+    if ((line.moment === "function_went_in" || line.moment === "outside_call_went_in") && typeof line.function_name === "string" && line.function_name) {
+      names.add(line.function_name);
     }
   }
   return names;
@@ -118,7 +118,8 @@ export async function run_row_every_call_has_one_went_in_and_every_caller_is_a_c
     lines = await options.read_lines(options.scratch_key);
     return names_of_functions_that_went_in(lines).has("accept_situation_write") ? lines : undefined;
   });
-  const went_in_rows = lines.filter((line) => line.moment === "function_went_in");
+  // Every call opens with a went-in line: a watched function or an outside call.
+  const went_in_rows = lines.filter((line) => line.moment === "function_went_in" || line.moment === "outside_call_went_in");
   const went_in_count_by_call = new Map<string, number>();
   for (const line of went_in_rows) {
     went_in_count_by_call.set(line.call, (went_in_count_by_call.get(line.call) ?? 0) + 1);
@@ -130,7 +131,7 @@ export async function run_row_every_call_has_one_went_in_and_every_caller_is_a_c
   for (const line of went_in_rows) {
     caller_of.set(line.call, line.called_by);
   }
-  const call_of = (name: string) => went_in_rows.find((line) => line.payload?.name === name)?.call;
+  const call_of = (name: string) => went_in_rows.find((line) => line.function_name === name)?.call;
   const handle_call = call_of("handle_registrar_watched_request");
   const accept_call = call_of("accept_situation_write");
   const chain: string[] = [];
@@ -146,7 +147,7 @@ export async function run_row_every_call_has_one_went_in_and_every_caller_is_a_c
   seen_lines.push(`handle_registrar_watched_request is call ${handle_call}; accept_situation_write is call ${accept_call}; the chain from accept_situation_write upwards: ${chain.join(" <- ")}`);
   seen_lines.push(
     `Calls as stored (call <- called_by at position, name): ${went_in_rows
-      .map((line) => `${line.call} <- ${line.called_by} @${line.position} ${String(line.payload?.name ?? "")}`)
+      .map((line) => `${line.call} <- ${line.called_by} @${line.position} ${String(line.function_name ?? "")}`)
       .join(" | ")}`,
   );
   const passed =
@@ -154,17 +155,18 @@ export async function run_row_every_call_has_one_went_in_and_every_caller_is_a_c
   return { row_in_words, passed, seen_lines, how_it_was_read: READ_THROUGH_THE_PROBE };
 }
 
-type CallAsStored = { call: string; called_by: string; position: string; part: string; name: string };
+type CallAsStored = { call: string; called_by: string; position: string; part: string; name: string; place: number };
 
 function read_the_calls_as_stored(lines: LineAsStoredByTheDevLogService[]): CallAsStored[] {
   return lines
-    .filter((line) => line.moment === "function_went_in")
+    .filter((line) => line.moment === "function_went_in" || line.moment === "outside_call_went_in")
     .map((line) => ({
       call: line.call,
       called_by: line.called_by,
       position: line.position,
       part: line.part,
-      name: String(line.payload?.name ?? ""),
+      name: String(line.function_name ?? ""),
+      place: line.place,
     }));
 }
 
@@ -218,13 +220,29 @@ export async function run_row_the_calls_of_one_curl_hang_where_the_code_runs_the
   const by_id = new Map(calls.map((call) => [call.call, call]));
   const caller_name_of = (call: CallAsStored | undefined) => (call ? by_id.get(call.called_by)?.name : undefined);
   const accept = calls.find((call) => call.name === "accept_situation_write");
+  seen_lines.push(
+    `accept call id ${accept?.call}; its called_by ${accept?.called_by}; that call is ${JSON.stringify(by_id.get(accept?.called_by ?? "") ?? null)}; one line without a resolved name, raw: ${JSON.stringify(lines.find((line) => line.moment === "function_went_in" && !line.function_name) ?? null).slice(0, 600)}`,
+  );
   const direct_chain = [accept?.name, caller_name_of(accept)];
   const handle_accept_write = by_id.get(accept?.called_by ?? "");
   direct_chain.push(caller_name_of(handle_accept_write));
   const durable_object_fetch = by_id.get(handle_accept_write?.called_by ?? "");
   direct_chain.push(caller_name_of(durable_object_fetch));
   const expected_chain = ["accept_situation_write", "handle_accept_write", "fetch", "handle_registrar_watched_request"];
-  const chain_is_direct = JSON.stringify(direct_chain) === JSON.stringify(expected_chain);
+  // The chain is transitive: callbacks and outside calls are calls too, so there may be frames between.
+  let chain_is_direct = true;
+  let walking_from = accept;
+  for (const name of expected_chain) {
+    const seen: string[] = [];
+    while (walking_from !== undefined && walking_from.name !== name && !seen.includes(walking_from.call)) {
+      seen.push(walking_from.call);
+      walking_from = by_id.get(walking_from.called_by);
+    }
+    if (walking_from === undefined || walking_from.name !== name) {
+      chain_is_direct = false;
+      break;
+    }
+  }
   const parts = [...new Set(calls.map((call) => call.part))];
   seen_lines.push(`Direct callers, from accept_situation_write upward: ${direct_chain.map((name) => name ?? "(none)").join(" <- ")}`);
   seen_lines.push(`Parts seen on calls: ${parts.join(", ")}`);
@@ -245,6 +263,7 @@ async function read_every_recording_key_on_home_through_the_workbench_program():
       which_screen_is_visible: "home",
       whether_home_rows_are_frozen: false,
       open_watch_tabs: [],
+      laptop_time_zone_for_civil_day: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   });
   const body = (await answer.json()) as { home_screen_slice?: unknown };

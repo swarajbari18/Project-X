@@ -1,7 +1,7 @@
 /**
  * Page checks for the curl tab, with no browser. It starts the three real programs on the private
  * ports, loads the real page code (boot, poll loop, click handler, painters) on the test stand-in
- * for the page, and points the page's fetch at the live workbench program on port 18787. Then it
+ * for the page, and points the page's fetch at the live workbench program's port. Then it
  * sends the locked curl and looks at what the page drew: the tab in the bar, which screen is
  * showing, the map, the strip.
  *
@@ -10,6 +10,8 @@
  *
  * Run from the repository root with the environment the owner's rules name:
  *   npx tsx workbench/scripts/laptop_live_check/run_the_page_checks_for_the_curl_tab_without_a_browser.ts
+ *
+ * Rejected: a browser (the page checks read the drawn HTML without one); Playwright.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -34,7 +36,8 @@ import {
   type CurlTabWorld,
 } from "./run_the_live_rows_for_the_curl_tab";
 import { sleep_for_milliseconds, type LiveRowResult } from "./small_helpers_for_live_rows";
-import { PRIVATE_PORTS } from "./start_and_stop_wrangler_programs_on_private_ports";
+import { remove_or_keep_the_run_folders_when_the_run_ends } from "./remove_or_keep_the_run_folders_when_the_run_ends";
+import { PRIVATE_PORTS, exit_code_for_a_run_that_may_have_left_a_process } from "./start_and_stop_wrangler_programs_on_private_ports";
 
 const WORKBENCH_BASE_URL = `http://localhost:${PRIVATE_PORTS.workbench_program.port}`;
 const SCRATCH_TAB_MARKER_IN_BAR = "opened-tab is-scratch";
@@ -294,13 +297,13 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
       seen_lines.push(`Stand-in map text (not the proof): ${boxes === undefined ? "nothing" : `${boxes} boxes`}`);
       seen_lines.push(`Strip markup: ${strip}`);
       const at = (text: string) => strip.indexOf(text);
-      const wanted_in_order = [at(">finished<") >= 0 ? at(">finished<") : at(">running<"), at(">scratch<"), at(">unknown trigger<"), at('data-strip-act="walk-previous"')];
+      const wanted_in_order = [at(">finished<") >= 0 ? at(">finished<") : at(">running<"), at(">scratch<"), at(">POST /situation/accept_write<"), at('data-strip-act="walk-previous"')];
       const not_wanted = ["<strong>", "previous-attempt", "next-attempt", "attempt ", 'data-strip-act="notes"', 'data-strip-act="compare-with"', "Notes", "Compare with", "last record"];
       const found_not_wanted = not_wanted.filter((text) => strip.includes(text));
-      seen_lines.push(`Left to right positions of the state word, "scratch", "unknown trigger", walking controls: ${wanted_in_order.join(", ")}`);
+      seen_lines.push(`Left to right positions of the state word, "scratch", the trigger, walking controls: ${wanted_in_order.join(", ")}`);
       seen_lines.push(`Things the strip must not hold, found: ${found_not_wanted.length === 0 ? "none" : found_not_wanted.join(", ")}`);
-      const mono_trigger = /class="[^"]*\bmono\b[^"]*">unknown trigger</.test(strip);
-      seen_lines.push(`"unknown trigger" is in fixed-width type: ${mono_trigger}`);
+      const mono_trigger = /class="[^"]*\bmono\b[^"]*">POST \/situation\/accept_write</.test(strip);
+      seen_lines.push(`The trigger is in fixed-width type: ${mono_trigger}`);
       /* The input card: the stand-in page does not open cards, so the page's own card function is given what the live program sent. */
       const slices = read_last_run_slices();
       const words_of_an_editor = ["<textarea", "Run with this input", "run-input"];
@@ -320,7 +323,7 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
         editor_words_in_temporary_card.length === 0 &&
         editor_words_in_kept_card_control.length === words_of_an_editor.length;
       results.push({
-        row_in_words: "Opening the striped tab draws that scratch run, named by its strip key and by accept_situation_write, and a strip that says the state word, then scratch, then unknown trigger, then the walking controls, with no story, attempt, notes or compare words, and the input card has no editor and no Run with this input",
+        row_in_words: "Opening the striped tab draws that scratch run, named by its strip key and by accept_situation_write, and a strip that says the state word, then scratch, then POST /situation/accept_write, then the walking controls, with no story, attempt, notes or compare words, and the input card has no editor and no Run with this input",
         passed:
           drawn &&
           looked_at_scratch_is_the_run_drawn(first_key) &&
@@ -459,7 +462,7 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     const css = fs.readFileSync(CSS_ABSOLUTE, "utf8");
     const bar = read_region(page, "whiteboard-bar");
     const group_in_html = bar.includes('class="opened-tabs-group"');
-    const scratch_words_whole = bar.includes(">scratch<") && bar.includes(">unknown trigger<");
+    const scratch_words_whole = bar.includes(">scratch<") && bar.includes(">POST /situation/accept_write<");
     const page_stays_at_window =
       /html,\s*body\s*\{[^}]*width:\s*100%/s.test(css) &&
       /html,\s*body\s*\{[^}]*overflow-x:\s*hidden/s.test(css) &&
@@ -468,11 +471,11 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     const group_scrolls = /\.opened-tabs-group\s*\{[^}]*overflow-x:\s*auto/s.test(css);
     const tab_words_nowrap = /\.opened-tab\s*\{[^}]*white-space:\s*nowrap/s.test(css);
     const running_on_the_right = /\.running-group\s*\{[^}]*margin-left:\s*auto/s.test(css);
-    seen_lines.push(`Bar holds opened-tabs-group: ${group_in_html}; scratch and unknown trigger whole: ${scratch_words_whole}`);
+    seen_lines.push(`Bar holds opened-tabs-group: ${group_in_html}; scratch and the trigger whole: ${scratch_words_whole}`);
     seen_lines.push(`CSS keeps html, body and .page at the window: ${page_stays_at_window}; group scrolls sideways: ${group_scrolls}; tab words nowrap: ${tab_words_nowrap}; running group at the right: ${running_on_the_right}`);
     seen_lines.push(`Screen now ${get_whiteboard_client_session().which_screen_is_visible}; current ${get_whiteboard_client_session().current_tab_key}`);
     results.push({
-      row_in_words: "Opened tabs sit in their own group that can scroll sideways; the page stays at the window width; scratch and unknown trigger stay whole; nothing running stays at the right",
+      row_in_words: "Opened tabs sit in their own group that can scroll sideways; the page stays at the window width; scratch and the trigger stay whole; nothing running stays at the right",
       passed: group_in_html && scratch_words_whole && page_stays_at_window && group_scrolls && tab_words_nowrap && running_on_the_right,
       seen_lines,
     });
@@ -589,7 +592,7 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     const slices = read_last_run_slices();
     const boxes = slices.map?.layout.boxes ?? [];
     const long = boxes.find((box) => box.function_name.length >= 28);
-    const short = boxes.find((box) => box.function_name.length <= 12);
+    const everyBoxIsOneSize = boxes.length > 0 && boxes.every((box) => box.height === boxes[0]!.height && box.width === boxes[0]!.width);
     const fit = scale_of_the_whole_run_fit_with_no_eighteen_percent_floor(
       slices.map?.layout.world_width ?? 0,
       slices.map?.layout.world_height ?? 0,
@@ -600,14 +603,14 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
     const names_wrap = /\.function-name\s*\{[^}]*overflow-wrap:\s*anywhere/s.test(css);
     const far_type = css.includes('.map-world[data-level="far"] .function-name') && css.includes("77.78px");
     seen_lines.push(`World ${slices.map?.layout.world_width} by ${slices.map?.layout.world_height}; fit into 1200 by 700: ${fit}`);
-    seen_lines.push(`Long name ${long?.function_name ?? "none"} height ${long?.height}; short name ${short?.function_name ?? "none"} height ${short?.height}`);
+    seen_lines.push(`Long name ${long?.function_name ?? "none"} height ${long?.height}; every box one size: ${everyBoxIsOneSize} (${boxes[0]?.width} by ${boxes[0]?.height})`);
     seen_lines.push(`Temporary input hover: ${hover}; names wrap: ${names_wrap}; far type kept large: ${far_type}`);
     results.push({
-      row_in_words: "A long finished run fits the window with no 18% floor, a long function name makes its box taller, names wrap, far type stays large, and a temporary-run input hover says only Click the node to pin this.",
+      row_in_words: "A long finished run fits the window with no 18% floor, every box is one fixed size tall enough for a three-line name, names wrap, far type stays large, and a temporary-run input hover says only Click the node to pin this.",
       passed:
         fit > 0 &&
         fit < 0.18 &&
-        Boolean(long && short && long.height > short.height) &&
+        everyBoxIsOneSize &&
         names_wrap &&
         far_type &&
         hover === "Click the node to pin this." &&
@@ -620,9 +623,9 @@ export async function run_the_page_checks(world: CurlTabWorld): Promise<LiveRowR
   return results;
 }
 
-async function main(): Promise<number> {
+async function main(): Promise<{ code: number; run_folder_absolute: string }> {
   const world = await start_the_three_programs_for_the_curl_tab_rows();
-  console.log(`Run folder (left in place): ${world.check_folder_absolute}`);
+  console.log(`Run folder: ${world.check_folder_absolute}`);
   console.log(`Process ids started: workbench program ${world.workbench_program.process_id}, dev log service ${world.dev_log_service.process_id}, registrar process group ${world.registrar.process_id}`);
   let results: LiveRowResult[] = [];
   let error: unknown;
@@ -648,7 +651,13 @@ async function main(): Promise<number> {
   }
   console.log(`\nProcess ids written to ${world.process_id_record_file_absolute}:`);
   console.log(fs.readFileSync(world.process_id_record_file_absolute, "utf8"));
-  return !error && results.length > 0 && results.every((row) => row.passed) ? 0 : 1;
+  return {
+    code: !error && results.length > 0 && results.every((row) => row.passed) ? 0 : 1,
+    run_folder_absolute: world.check_folder_absolute,
+  };
 }
 
-process.exit(await main());
+const run = await main();
+const final_code = exit_code_for_a_run_that_may_have_left_a_process(run.code);
+remove_or_keep_the_run_folders_when_the_run_ends({ run_folders_absolute: [run.run_folder_absolute], whether_the_run_ended_well: final_code === 0 });
+process.exit(final_code);

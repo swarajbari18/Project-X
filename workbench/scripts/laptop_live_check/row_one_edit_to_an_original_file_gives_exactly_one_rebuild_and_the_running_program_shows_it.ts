@@ -15,6 +15,7 @@ import {
   wait_three_seconds_then_look_once,
   type LiveRowResult,
 } from "./small_helpers_for_live_rows";
+import { PRIVATE_PORTS } from "./start_and_stop_wrangler_programs_on_private_ports";
 
 const PATTERN_OF_THE_HEALTH_WORDS = /note:\s*"([^"]*)"/;
 
@@ -46,7 +47,7 @@ export async function run_row_one_edit_to_an_original_file_gives_exactly_one_reb
     return { row_in_words, passed: false, seen_lines };
   }
   const health = await wait_for_something_to_appear(async () => {
-    const answer = await fetch_text_and_status("http://localhost:18789/health").catch(() => undefined);
+    const answer = await fetch_text_and_status(`http://localhost:${PRIVATE_PORTS.registrar_copy.port}/health`).catch(() => undefined);
     return answer && answer.text.includes(new_words) ? answer : undefined;
   });
   seen_lines.push(`GET /health after the edit: ${health ? `${health.status} ${health.text}` : "never showed the new words within 10 seconds"}`);

@@ -24,8 +24,46 @@ import {
   print_the_call_tree,
   read_the_calls_that_went_in,
   run_inside_a_scratch_recording,
+  whether_a_call_hangs_under_exactly,
   whether_a_call_was_made_directly_by,
 } from "./support_for_offline_checks_that_run_instrumented_samples";
+import {
+  switch_the_call_tree_fault_for_one_gate_row,
+  type CallTreeFaultForOneGateRow,
+} from "../../dev_log_machinery/dev_log_runtime/maintain_call_tree_state_for_run";
+
+/** Runs the rows with one named product fault switched on; the caller checks that the row failed. */
+async function with_the_fault(
+  fault: CallTreeFaultForOneGateRow,
+  rows: () => Promise<void>,
+): Promise<void> {
+  switch_the_call_tree_fault_for_one_gate_row(fault);
+  try {
+    await rows();
+  } finally {
+    switch_the_call_tree_fault_for_one_gate_row("none");
+  }
+}
+
+/**
+ * The broken version of a row: under this named product fault the law check must fail. When it
+ * still holds, that is a failure of this check, because the check proves nothing.
+ */
+async function expect_that_the_fault_makes_the_row_fail(
+  description: string,
+  fault: CallTreeFaultForOneGateRow,
+  whether_the_law_holds: () => Promise<{ holds: boolean; detail: string }>,
+): Promise<void> {
+  let outcome = { holds: true, detail: "it was not run" };
+  await with_the_fault(fault, async () => {
+    outcome = await whether_the_law_holds();
+  });
+  expect_that(
+    `${description} [broken version: ${fault}]`,
+    !outcome.holds,
+    `the broken version passed, so the check proves nothing; ${outcome.detail}`,
+  );
+}
 
 const SITUATION_OBJECT_SHAPE = `
 export function accept_situation_write(raw_write: unknown): string {
@@ -144,19 +182,25 @@ async function main() {
       console.log(`  ${line}`);
     }
     expect_that(
-      "The direct caller of accept_situation_write is handle_accept_write",
-      whether_a_call_was_made_directly_by(calls, "accept_situation_write", "handle_accept_write"),
+      "The direct caller of accept_situation_write is callback of request.json().then, which hangs under request.json().then, under SampleSituationDurableObject.handle_accept_write, under SampleSituationDurableObject.fetch, under handle_registrar_watched_request",
+      whether_a_call_hangs_under_exactly(calls, "accept_situation_write", [
+        "callback of request.json().then",
+        "request.json().then",
+        "SampleSituationDurableObject.handle_accept_write",
+        "SampleSituationDurableObject.fetch",
+        "handle_registrar_watched_request",
+      ]),
       `callers: ${callers_of(calls, "accept_situation_write").join(", ")}`,
     );
     expect_that(
-      "The caller of handle_accept_write is the object's fetch",
-      whether_a_call_was_made_directly_by(calls, "handle_accept_write", "fetch"),
-      `callers: ${callers_of(calls, "handle_accept_write").join(", ")}`,
+      "The caller of SampleSituationDurableObject.handle_accept_write is SampleSituationDurableObject.fetch",
+      whether_a_call_was_made_directly_by(calls, "SampleSituationDurableObject.handle_accept_write", "SampleSituationDurableObject.fetch"),
+      `callers: ${callers_of(calls, "SampleSituationDurableObject.handle_accept_write").join(", ")}`,
     );
     expect_that(
-      "The caller of that fetch is handle_registrar_watched_request",
-      whether_a_call_was_made_directly_by(calls, "fetch", "handle_registrar_watched_request"),
-      `callers: ${callers_of(calls, "fetch").join(", ")}`,
+      "The caller of SampleSituationDurableObject.fetch is handle_registrar_watched_request",
+      whether_a_call_was_made_directly_by(calls, "SampleSituationDurableObject.fetch", "handle_registrar_watched_request"),
+      `callers: ${callers_of(calls, "SampleSituationDurableObject.fetch").join(", ")}`,
     );
     for (const later_call of [
       "list_pending_acting_hearers_for_version",
@@ -166,8 +210,14 @@ async function main() {
       "version_held_for_situation",
     ]) {
       expect_that(
-        `${later_call} hangs under handle_accept_write, the call that registered the callback, not under the door's calling call`,
-        whether_a_call_was_made_directly_by(calls, later_call, "handle_accept_write"),
+        `${later_call} hangs under exactly callback of request.json().then -> request.json().then -> SampleSituationDurableObject.handle_accept_write -> SampleSituationDurableObject.fetch -> handle_registrar_watched_request`,
+        whether_a_call_hangs_under_exactly(calls, later_call, [
+          "callback of request.json().then",
+          "request.json().then",
+          "SampleSituationDurableObject.handle_accept_write",
+          "SampleSituationDurableObject.fetch",
+          "handle_registrar_watched_request",
+        ]),
         `callers: ${callers_of(calls, later_call).join(", ")}`,
       );
     }
@@ -209,41 +259,43 @@ async function main() {
   }
 
   const callbacks = await load_sample_unwatched_and_watched("callbacks", CALLBACKS);
-  {
-    const run = await run_inside_a_scratch_recording(() => callbacks.watched.f_hands_a_callback_to_another_watched_function());
+  const callback_chains = [
+    {
+      entry: "f_hands_a_callback_to_another_watched_function",
+      expected: ["callback of g_runs_the_callback_it_was_given", "callback", "g_runs_the_callback_it_was_given", "f_hands_a_callback_to_another_watched_function"],
+    },
+    { entry: "f_registers_a_timer_callback", expected: ["callback of setTimeout", "setTimeout", "callback of Promise", "f_registers_a_timer_callback"] },
+    { entry: "f_registers_a_then_callback", expected: ["callback of Promise.resolve(5).then", "Promise.resolve(5).then", "f_registers_a_then_callback"] },
+    {
+      entry: "f_registers_a_listener_and_the_registry_runs_it",
+      expected: ["callback of listeners.push", "listener", "f_registers_a_listener_and_the_registry_runs_it"],
+    },
+  ];
+  for (const { entry, expected } of callback_chains) {
+    const run = await run_inside_a_scratch_recording(() => callbacks.watched[entry]());
     const calls = read_the_calls_that_went_in(run.rows);
     expect_that(
-      "A callback that f gave to g and g called directly: the call it makes hangs under g",
-      whether_a_call_was_made_directly_by(calls, "h_called_by_a_callback", "g_runs_the_callback_it_was_given"),
+      `${entry}: h_called_by_a_callback hangs under exactly ${expected.join(" -> ")}`,
+      whether_a_call_hangs_under_exactly(calls, "h_called_by_a_callback", expected),
       `tree: ${print_the_call_tree(calls).join(" / ")}`,
     );
   }
-  {
-    const run = await run_inside_a_scratch_recording(() => callbacks.watched.f_registers_a_timer_callback());
-    const calls = read_the_calls_that_went_in(run.rows);
-    expect_that(
-      "A callback given to setTimeout: the call it makes hangs under the call that registered it",
-      whether_a_call_was_made_directly_by(calls, "h_called_by_a_callback", "f_registers_a_timer_callback"),
-      `tree: ${print_the_call_tree(calls).join(" / ")}`,
-    );
-  }
-  {
-    const run = await run_inside_a_scratch_recording(() => callbacks.watched.f_registers_a_then_callback());
-    const calls = read_the_calls_that_went_in(run.rows);
-    expect_that(
-      "A callback given to .then: the call it makes hangs under the call that registered it",
-      whether_a_call_was_made_directly_by(calls, "h_called_by_a_callback", "f_registers_a_then_callback"),
-      `tree: ${print_the_call_tree(calls).join(" / ")}`,
-    );
-  }
-  {
-    const run = await run_inside_a_scratch_recording(() => callbacks.watched.f_registers_a_listener_and_the_registry_runs_it());
-    const calls = read_the_calls_that_went_in(run.rows);
-    expect_that(
-      "A listener run by plain code inside f (an event-style registry): the call it makes hangs under f",
-      whether_a_call_was_made_directly_by(calls, "h_called_by_a_callback", "f_registers_a_listener_and_the_registry_runs_it"),
-      `tree: ${print_the_call_tree(calls).join(" / ")}`,
-    );
+  // The broken versions: each named product fault must make the exact-chain check fail.
+  for (const { entry, expected } of callback_chains) {
+    for (const fault of [
+      "skip_to_the_nearest_named_frame",
+      "hang_a_callback_under_the_root",
+      "hang_a_callback_under_the_frame_that_made_the_outside_call",
+    ] as const) {
+      await expect_that_the_fault_makes_the_row_fail(`${entry}: ${expected.join(" -> ")}`, fault, async () => {
+        const run = await run_inside_a_scratch_recording(() => callbacks.watched[entry]());
+        const calls = read_the_calls_that_went_in(run.rows);
+        return {
+          holds: whether_a_call_hangs_under_exactly(calls, "h_called_by_a_callback", expected),
+          detail: `tree: ${print_the_call_tree(calls).join(" / ")}`,
+        };
+      });
+    }
   }
   {
     const run = await run_inside_a_scratch_recording(() => callbacks.watched.h_called_by_a_callback());
@@ -257,4 +309,6 @@ async function main() {
   finish_the_check_and_set_the_exit_code();
 }
 
+// The good version first, then the same rows with the named product fault switched on: each row
+// must fail then, so a row that passes proves its check.
 await main();

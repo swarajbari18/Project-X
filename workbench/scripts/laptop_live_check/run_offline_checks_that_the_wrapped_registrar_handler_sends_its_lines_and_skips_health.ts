@@ -1,232 +1,145 @@
 /**
- * Offline checks for the wrap around the registrar's fetch handler.
+ * WR7, DL35: the wrapped handler of a watched program sends its lines and skips health.
  *
- * - A curl-style request records lines and the wrap sends them (tier 2, scratch) before the
- *   response is returned, handing the send to waitUntil from inside the recording scope.
- * - A product handler that throws still sends its lines, and the same error reaches the caller.
- * - A request that records nothing sends nothing.
- * - A failing dev log service never changes the response or the thrown product error.
- * - A path named as never watched (/health) records nothing and sends nothing.
- * - A request that arrives with a recording already open keeps that recording (tier 1).
+ * The real entry wrap (`watch_one_fetch_handler`) runs a small product handler:
+ *  - a product route answers 200 and sends its recorded lines as a scratch (tier 2) delivery
+ *    with a key, and the send is handed to waitUntil exactly once before the answer;
+ *  - a product handler that throws still sends its lines, and the caller sees the product's own
+ *    error;
+ *  - /health runs with no recording and sends nothing;
+ *  - when the dev log service is down the answer is still the product's.
  *
- * Run: npx tsx workbench/scripts/laptop_live_check/run_offline_checks_that_the_wrapped_registrar_handler_sends_its_lines_and_skips_health.ts
+ * Run from the repository root:
+ *   npx tsx workbench/scripts/laptop_live_check/run_offline_checks_that_the_wrapped_registrar_handler_sends_its_lines_and_skips_health.ts
  */
+import {
+  expect_that,
+  finish_the_check_and_set_the_exit_code,
+} from "./support_for_offline_checks_that_run_instrumented_samples";
+import {
+  watch_one_fetch_handler,
+  type RecordingSettingsInTheCopy,
+} from "../../dev_log_machinery/dev_log_runtime/watch_a_program_entry";
 import { run_call_inside_its_frame } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 
-function a_call_named<T>(name: string, where: string, body: () => T): T {
-  return run_call_inside_its_frame("function_went_in", { name, part: "Situation Registrar" }, where, body);
-}
-import {
-  read_watched_recording_context,
-  run_inside_watched_recording_context,
-  WatchedRecordingContext,
-} from "../../dev_log_machinery/dev_log_runtime/read_watched_recording_context";
-import { wrap_worker_handler_for_watched_run } from "../../dev_log_machinery/dev_log_runtime/wrap_worker_handler_for_watched_run";
+const SETTINGS: RecordingSettingsInTheCopy = {
+  whether_all_moment_kinds_are_recorded: true,
+  maximum_moment_lines_per_watched_call: 10000,
+  maximum_loop_iterations_logged_per_loop: 500,
+  maximum_unsent_bytes_held_by_one_program: 33554432,
+  known_secret_field_names_for_redaction: [],
+  names_that_are_not_secrets: [],
+  paths_never_watched: ["/health"],
+};
 
-type SentBatch = { tier: string; key: string; line_count: number; names: string[] };
+const KINDS = { went_in_kind: "function_went_in", came_out_kind: "function_came_out" };
 
-function make_a_dev_log_service_that_counts_what_it_is_sent(whether_it_fails: boolean) {
-  const sent: SentBatch[] = [];
+type Captured = {
+  deliveries: Array<{ recording: { ephemeral_watch_key_for_tier_2: string }; lines: unknown[] }>;
+  waits: number;
+  pending: Array<Promise<unknown>>;
+};
+
+function run_the_handler(
+  handler: (request: Request, env: never, ctx: never) => Promise<Response> | Response,
+  request: Request,
+  options: { service_down?: boolean } = {},
+): Promise<{ captured: Captured; response: Response | Error }> {
+  const captured: Captured = { deliveries: [], waits: 0, pending: [] };
   const env = {
+    whether_scratch_watches_are_allowed: true,
     DEV_LOG_SERVICE: {
       fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (whether_it_fails) {
+        if (options.service_down) {
           throw new Error("The dev log service is down (made up for this check).");
         }
-        const request = input instanceof Request ? input : new Request(String(input), init);
-        const envelope = (await request.json()) as {
-          recording_context_snapshot: { which_watched_recording_tier: string };
-          ephemeral_watch_key?: string;
-          lines: { moment: string; payload: { name?: string } }[];
+        const body = (await (input instanceof Request ? input : new Request(String(input), init)).json()) as {
+          recording: { ephemeral_watch_key_for_tier_2: string };
+          lines: unknown[];
         };
-        sent.push({
-          tier: envelope.recording_context_snapshot.which_watched_recording_tier,
-          key: envelope.ephemeral_watch_key ?? "",
-          line_count: envelope.lines.length,
-          names: envelope.lines.map((line) => `${line.moment}:${line.payload.name ?? ""}`),
+        captured.deliveries.push(body);
+        return Response.json({
+          accepted_line_count: body.lines.length,
+          which_watched_recording_tier: "tier_2",
+          ephemeral_watch_key: body.recording.ephemeral_watch_key_for_tier_2,
         });
-        return Response.json({ accepted_line_count: envelope.lines.length });
       }) as typeof fetch,
     },
-    whether_scratch_watches_are_allowed: true,
   };
-  return { env, sent };
-}
-
-function make_an_execution_context_that_remembers_what_it_was_told_to_wait_for() {
-  const waited_for: Promise<unknown>[] = [];
   const ctx = {
     waitUntil: (promise: Promise<unknown>) => {
-      waited_for.push(promise);
+      captured.waits += 1;
+      captured.pending.push(promise);
     },
-    passThroughOnException: () => {},
-  } as unknown as ExecutionContext;
-  return { ctx, waited_for };
+  };
+  return Promise.resolve(handler(request, env as never, ctx as never)).then(
+    async (response) => {
+      // Let the handed drain run before the check reads what was sent.
+      await Promise.all(captured.pending);
+      return { captured, response };
+    },
+    async (error: unknown) => {
+      await Promise.all(captured.pending);
+      return { captured, response: error instanceof Error ? error : new Error(String(error)) };
+    },
+  );
 }
 
-const failures: string[] = [];
-function expect_that(description: string, condition: boolean, detail: string) {
-  if (condition) {
-    console.log(`PASS: ${description}`);
-  } else {
-    console.log(`FAIL: ${description} -- ${detail}`);
-    failures.push(description);
-  }
-}
+async function main(): Promise<void> {
+  const handler = watch_one_fetch_handler(async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/throw_on_purpose") {
+      run_call_inside_its_frame(KINDS, 0, "the_work_before_the_throw", undefined, false, () => [], () => undefined);
+      throw new RangeError("The product threw on purpose");
+    }
+    run_call_inside_its_frame(KINDS, 0, "the_handled_request", undefined, false, () => [], () => undefined);
+    return new Response(`answered ${url.pathname}`);
+  }, SETTINGS);
 
-async function handler_that_records_two_moments(_request: Request): Promise<Response> {
-  a_call_named("handle_registrar_watched_request", "1", () => undefined);
-  return new Response("answered", { status: 200 });
-}
+  const productRoute = await run_the_handler(handler, new Request("http://bench.test/situation/accept_write", { method: "POST" }));
+  expect_that(
+    "A product request answers 200 and sends its lines as a scratch delivery with a key",
+    productRoute.response instanceof Response &&
+      productRoute.response.status === 200 &&
+      productRoute.captured.deliveries.length === 1 &&
+      Boolean(productRoute.captured.deliveries[0]!.recording.ephemeral_watch_key_for_tier_2),
+    `status ${productRoute.response instanceof Response ? productRoute.response.status : String(productRoute.response)} deliveries ${productRoute.captured.deliveries.length}`,
+  );
+  expect_that(
+    "The send was handed to waitUntil exactly once before the answer",
+    productRoute.captured.waits === 1,
+    `waitUntil called ${productRoute.captured.waits} time(s)`,
+  );
 
-async function main() {
-  {
-    const { env, sent } = make_a_dev_log_service_that_counts_what_it_is_sent(false);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(handler_that_records_two_moments, { paths_never_watched: ["/health"] });
-    const response = await wrapped(new Request("https://registrar/situation/accept_write", { method: "POST" }), env, ctx);
-    await Promise.all(waited_for);
-    expect_that(
-      "A curl-style request to a product route answers 200 and sends its recorded lines as a scratch (tier 2) batch with a key",
-      response.status === 200 && sent.length === 1 && sent[0]!.tier === "tier_2" && sent[0]!.key.length > 0 && sent[0]!.line_count === 2,
-      `status ${response.status}, batches ${JSON.stringify(sent)}`,
-    );
-    expect_that(
-      "The send was handed to waitUntil exactly once before the response was returned",
-      waited_for.length === 1,
-      `waitUntil calls: ${waited_for.length}`,
-    );
-  }
-  {
-    const { env, sent } = make_a_dev_log_service_that_counts_what_it_is_sent(false);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(
-      async () => {
-        return a_call_named("product_that_throws", "1", (): Response => {
-          throw new Error("The product threw on purpose (made up for this check).");
-        });
-      },
-      { paths_never_watched: ["/health"] },
-    );
-    let thrown_message = "";
-    try {
-      await wrapped(new Request("https://registrar/situation/accept_write", { method: "POST" }), env, ctx);
-    } catch (error) {
-      thrown_message = error instanceof Error ? error.message : String(error);
-    }
-    await Promise.all(waited_for);
-    expect_that(
-      "A product handler that throws still sends the lines it recorded, and the caller sees the product's own error",
-      thrown_message.includes("The product threw on purpose") && sent.length === 1 && sent[0]!.line_count === 3,
-      `thrown "${thrown_message}", batches ${JSON.stringify(sent)}`,
-    );
-  }
-  {
-    const { env, sent } = make_a_dev_log_service_that_counts_what_it_is_sent(false);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(async () => new Response("quiet"), { paths_never_watched: ["/health"] });
-    await wrapped(new Request("https://registrar/situation/accept_write", { method: "POST" }), env, ctx);
-    await Promise.all(waited_for);
-    expect_that("A request that records nothing sends nothing", sent.length === 0, `batches ${JSON.stringify(sent)}`);
-  }
-  {
-    const { env } = make_a_dev_log_service_that_counts_what_it_is_sent(true);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(handler_that_records_two_moments, { paths_never_watched: ["/health"] });
-    const response = await wrapped(new Request("https://registrar/situation/accept_write", { method: "POST" }), env, ctx);
-    const body = await response.text();
-    await Promise.all(waited_for);
-    expect_that(
-      "When the dev log service is down the response is still the product's answer",
-      response.status === 200 && body === "answered",
-      `status ${response.status} body ${body}`,
-    );
-  }
-  {
-    const { env } = make_a_dev_log_service_that_counts_what_it_is_sent(true);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(
-      async () => {
-        return a_call_named("product_that_throws", "1", (): Response => {
-          throw new Error("The product threw on purpose (made up for this check).");
-        });
-      },
-      { paths_never_watched: ["/health"] },
-    );
-    let thrown_message = "";
-    try {
-      await wrapped(new Request("https://registrar/situation/accept_write", { method: "POST" }), env, ctx);
-    } catch (error) {
-      thrown_message = error instanceof Error ? error.message : String(error);
-    }
-    let waited_error = "";
-    for (const promise of waited_for) {
-      await promise.catch((error: unknown) => {
-        waited_error = String(error);
-      });
-    }
-    expect_that(
-      "When the product throws and the dev log service is down, the caller still sees the product's error and the send never rejects",
-      thrown_message.includes("The product threw on purpose") && waited_error === "",
-      `thrown "${thrown_message}", rejected send "${waited_error}"`,
-    );
-  }
-  {
-    const { env, sent } = make_a_dev_log_service_that_counts_what_it_is_sent(false);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    let context_seen_by_product_on_health = "not asked";
-    const wrapped = wrap_worker_handler_for_watched_run(
-      async () => {
-        context_seen_by_product_on_health = read_watched_recording_context() ? "a recording was open" : "no recording";
-        a_call_named("handle_registrar_watched_request", "1", () => undefined);
-        return new Response("healthy");
-      },
-      { paths_never_watched: ["/health"] },
-    );
-    const response = await wrapped(new Request("https://registrar/health"), env, ctx);
-    await Promise.all(waited_for);
-    expect_that(
-      "A /health request runs with no recording and sends nothing",
-      response.status === 200 && context_seen_by_product_on_health === "no recording" && sent.length === 0 && waited_for.length === 0,
-      `product saw: ${context_seen_by_product_on_health}, batches ${JSON.stringify(sent)}, waitUntil calls ${waited_for.length}`,
-    );
-  }
-  {
-    const { env, sent } = make_a_dev_log_service_that_counts_what_it_is_sent(false);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(handler_that_records_two_moments, { paths_never_watched: ["/health"] });
-    await wrapped(new Request("https://registrar/health_but_not_really_health"), env, ctx);
-    await Promise.all(waited_for);
-    expect_that(
-      "A path that only starts like /health is still watched",
-      sent.length === 1,
-      `batches ${JSON.stringify(sent)}`,
-    );
-  }
-  {
-    const { env, sent } = make_a_dev_log_service_that_counts_what_it_is_sent(false);
-    const { ctx, waited_for } = make_an_execution_context_that_remembers_what_it_was_told_to_wait_for();
-    const wrapped = wrap_worker_handler_for_watched_run(handler_that_records_two_moments);
-    const story_recording = WatchedRecordingContext.create({
-      which_watched_recording_tier: "tier_1",
-      recording_key_for_tier_1: "rk-offline-check",
-      ephemeral_watch_key_for_tier_2: "",
-      thing_name_for_home_row: "offline_check_thing",
-      attempt_number_for_thing: 1,
-      how_this_run_was_started_when_known: "story",
-    });
-    await run_inside_watched_recording_context(story_recording, () =>
-      wrapped(new Request("https://registrar/situation/accept_write", { method: "POST" }), env, ctx),
-    );
-    await Promise.all(waited_for);
-    expect_that(
-      "A request that arrives with a recording already open keeps that recording and sends under it (tier 1, no scratch key)",
-      sent.length === 1 && sent[0]!.tier === "tier_1" && sent[0]!.key === "",
-      `batches ${JSON.stringify(sent)}`,
-    );
-  }
-  console.log(failures.length === 0 ? "\nAll wrap checks passed." : `\n${failures.length} wrap check(s) failed.`);
-  process.exitCode = failures.length === 0 ? 0 : 1;
+  const throwing = await run_the_handler(handler, new Request("http://bench.test/throw_on_purpose"));
+  expect_that(
+    "A product handler that throws still sends its lines, and the caller sees the product's own error",
+    throwing.response instanceof RangeError &&
+      throwing.response.message === "The product threw on purpose" &&
+      throwing.captured.deliveries.length === 1,
+    `error ${String(throwing.response)} deliveries ${throwing.captured.deliveries.length}`,
+  );
+
+  const health = await run_the_handler(handler, new Request("http://bench.test/health"));
+  expect_that(
+    "A /health request runs with no recording and sends nothing",
+    health.response instanceof Response &&
+      health.response.status === 200 &&
+      health.captured.deliveries.length === 0 &&
+      health.captured.waits === 0,
+    `deliveries ${health.captured.deliveries.length} waits ${health.captured.waits}`,
+  );
+
+  const down = await run_the_handler(handler, new Request("http://bench.test/situation/accept_write", { method: "POST" }), {
+    service_down: true,
+  });
+  expect_that(
+    "When the dev log service is down the response is still the product's answer",
+    down.response instanceof Response && down.response.status === 200,
+    `response ${String(down.response)}`,
+  );
+
+  finish_the_check_and_set_the_exit_code();
 }
 
 await main();

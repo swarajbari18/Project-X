@@ -30,6 +30,7 @@ import {
   write_instrumented_source_tree,
 } from "../../dev_log_machinery/dev_log_transformer/write_instrumented_source_tree";
 import { make_fresh_uniquely_named_folder_that_git_ignores_itself } from "./make_fresh_folder_that_git_ignores_itself";
+import { remove_or_keep_the_run_folders_when_the_run_ends } from "./remove_or_keep_the_run_folders_when_the_run_ends";
 import { expect_that, finish_the_check_and_set_the_exit_code } from "./support_for_offline_checks_that_run_instrumented_samples";
 
 const { resolve_watched_source_paths_from_globs } = the_resolver_module;
@@ -104,8 +105,11 @@ function build_the_scratch_tree(consumer: string, in_reverse_creation_order: boo
   fs.symlinkSync(path.join(consumer, "a"), path.join(consumer, "linked_to_a_folder_inside"));
 }
 
+const worlds_made_by_this_check: string[] = [];
+
 function make_a_consumer(in_reverse_creation_order: boolean): string {
   const world = make_fresh_uniquely_named_folder_that_git_ignores_itself(os.tmpdir(), "one_directory_walk_check");
+  worlds_made_by_this_check.push(world);
   const consumer = path.join(world, "consumer");
   build_the_scratch_tree(consumer, in_reverse_creation_order);
   return consumer;
@@ -281,3 +285,7 @@ if (typeof the_walk === "function") {
 
 console.log(`(node ${process.version})`);
 finish_the_check_and_set_the_exit_code();
+remove_or_keep_the_run_folders_when_the_run_ends({
+  run_folders_absolute: worlds_made_by_this_check,
+  whether_the_run_ended_well: (process.exitCode ?? 0) === 0,
+});

@@ -17,11 +17,11 @@ import {
   start_the_registrar_copy,
   type PrivateWorld,
 } from "./start_the_private_programs_around_a_temporary_registrar_copy";
-import { wait_until_url_answers_with_status } from "./start_and_stop_wrangler_programs_on_private_ports";
+import { PRIVATE_PORTS, wait_until_url_answers_with_status } from "./start_and_stop_wrangler_programs_on_private_ports";
 import type { LiveRowResult } from "./small_helpers_for_live_rows";
 
 const NAME_OF_THE_LOGGED_FOLDER = ".workbench-instrumented";
-const TEXTS_THAT_MARK_A_RECORDED_CALL = ["run_call_inside_its_frame(", "run_generator_call_inside_its_frame(", "record_dev_log_moment("];
+const TEXTS_THAT_MARK_A_RECORDED_CALL = ["run_call_inside_its_frame(", "run_generator_call_inside_its_frame(", "run_an_outside_call_inside_its_frame("];
 const WRANGLERS_OWN_BUNDLE_FILE = /^\.wrangler\/tmp\/bundle-[^/]+\/[^/]+$/;
 
 function find_the_running_bundle_folder(copy_root_absolute: string): string | undefined {
@@ -45,7 +45,7 @@ export async function run_row_the_registrar_copy_starts_from_no_logged_tree_and_
   seen_lines.push(`Deleted the logged tree inside the temporary copy: ${logged_tree} (exists now: ${fs.existsSync(logged_tree)})`);
 
   world.registrar_copy = start_the_registrar_copy(world, "registrar_copy_for_the_bundle_row");
-  const up = await wait_until_url_answers_with_status("http://localhost:18789/health", 200, 90_000);
+  const up = await wait_until_url_answers_with_status(`http://localhost:${PRIVATE_PORTS.registrar_copy.port}/health`, 200, 90_000);
   seen_lines.push(`Registrar copy /health after start: ${up.last_status_or_error}`);
   if (!up.answered) {
     return { row_in_words: "The registrar copy starts from no logged tree and its bundle names only logged files", passed: false, seen_lines };

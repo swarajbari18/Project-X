@@ -7,6 +7,8 @@
  * It changes nothing in the dev log service and alters no batch.
  */
 
+import { WorkerEntrypoint } from "cloudflare:workers";
+
 type ProbeEnv = {
   DEV_LOG_SERVICE: { fetch: typeof fetch };
 };
@@ -43,10 +45,10 @@ async function read_one_batch_and_forward_it(request: Request, env: ProbeEnv): P
   try {
     const envelope = JSON.parse(body_text) as {
       lines?: unknown[];
-      recording_context_snapshot?: { which_watched_recording_tier?: string };
+      recording?: { which_watched_recording_tier?: string };
     };
     line_count_in_batch = envelope.lines?.length ?? 0;
-    tier = envelope.recording_context_snapshot?.which_watched_recording_tier ?? "";
+    tier = envelope.recording?.which_watched_recording_tier ?? "";
   } catch {
     // an unreadable batch is still forwarded and still answered as the service answered it
   }
@@ -75,6 +77,13 @@ async function read_one_batch_and_forward_it(request: Request, env: ProbeEnv): P
     answer_status: real_answer.status,
   });
   return new Response(answer_text, { status: real_answer.status, headers: real_answer.headers });
+}
+
+/** The named entrypoint the registrar's DEV_LOG_SERVICE binding reaches (DL35). */
+export class ReceiveDevLogLines extends WorkerEntrypoint<ProbeEnv> {
+  async fetch(request: Request): Promise<Response> {
+    return read_one_batch_and_forward_it(request, this.env);
+  }
 }
 
 export default {

@@ -1,22 +1,21 @@
 /**
  * Support for offline checks that need the real dev log service chain without wrangler: the real
- * service entry, the real validator, the real dedupe ledger (the real coordinator object over a
- * real SQLite database), the real run store object (over a real SQLite database with the real
- * table), and the real scratch bucket. Only the Cloudflare door is made up: a namespace hands out
- * one object per name, and an object's storage is a node:sqlite database.
+ * receive path, the real validator, the real run store object (over a real SQLite database with
+ * the real tables), and the real scratch bucket. Only the Cloudflare door is made up: a namespace
+ * hands out one object per name, and an object's storage is a node:sqlite database.
  *
  * What the helper records, so a check can observe the effect and not a label:
- *  - every delivery the service was sent (the byte length of the body as UTF-8, and the places of
- *    the lines in it), counted before the service reads it;
+ *  - every delivery the service was sent (the byte length of the body as UTF-8, and the lines in
+ *    it), counted before the service reads it;
  *  - the databases themselves, which a check reads back with its own SQL.
  * A check can make a delivery fail in the three ways a delivery really fails: refused before
  * the service saw it, stored and then the reply is lost, and the run store refusing an append.
  */
 import { DatabaseSync } from "node:sqlite";
 
-import { DevLogServiceCoordinator } from "../../dev_log_service/dev_log_service_coordinator";
-import dev_log_service_entry from "../../dev_log_service/serve_dev_log_service_worker";
+import { receive_dev_log_batch_from_watched_worker } from "../../dev_log_service/receive_dev_log_batch_from_watched_worker";
 import { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
+import type { DevLogBatchEnvelope } from "../../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 
 export function sql_over_a_node_sqlite_database(database: DatabaseSync) {
   return {
@@ -56,7 +55,7 @@ export type WhatHappensToADelivery = "reaches_the_service" | "refused_before_the
 
 export type DeliverySeen = {
   bytes_of_the_body: number;
-  lines: Array<{ where: string; logical_line_id: string; fragment_index: number; fragment_count: number }>;
+  lines: Array<{ program: string; number: number; moment: string; place: number }>;
   what_happened_to_it: WhatHappensToADelivery;
 };
 
@@ -84,18 +83,13 @@ export function make_the_real_dev_log_service_in_process(
   const refuse_append = options.refuse_the_run_store_append_with_number ?? (() => false);
   const run_store_databases = new Map<string, DatabaseSync>();
   const run_store_objects = new Map<string, Tier1RunStoreDurableObject>();
-  const coordinator_database = new DatabaseSync(":memory:");
-  const coordinator = new DevLogServiceCoordinator(a_durable_object_state_over(coordinator_database, "dev_log_coordinator_singleton") as never, {});
   let appends_asked_for = 0;
 
-  const namespace_of = (kind: "run_store" | "coordinator") => ({
+  const run_store_namespace = {
     idFromName: (name: string) => ({ name, toString: () => name }),
     get: (id: { name: string }) => ({
       fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const request = input instanceof Request ? input : new Request(String(input), init);
-        if (kind === "coordinator") {
-          return coordinator.fetch(request);
-        }
         if (request.method === "POST" && new URL(request.url).pathname.endsWith("/append")) {
           appends_asked_for += 1;
           if (refuse_append(appends_asked_for)) {
@@ -112,38 +106,43 @@ export function make_the_real_dev_log_service_in_process(
         return object.fetch(request);
       },
     }),
-  });
+  };
 
   const service_env = {
-    DEV_LOG_COORDINATOR: namespace_of("coordinator"),
-    RUN_STORE: namespace_of("run_store"),
+    RUN_STORE: run_store_namespace,
   };
   const deliveries_seen: DeliverySeen[] = [];
 
   const the_service_binding: { fetch: typeof fetch } = {
     fetch: (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const request = input instanceof Request ? input : new Request(String(input), init);
-      const is_a_delivery = request.method === "POST" && new URL(request.url).pathname === "/batch";
-      if (!is_a_delivery) {
-        return dev_log_service_entry.fetch(request, service_env as never);
-      }
       const text = await request.clone().text();
-      const parsed = JSON.parse(text) as { lines: DeliverySeen["lines"] };
+      let parsed: DevLogBatchEnvelope | undefined;
+      try {
+        const maybe = JSON.parse(text) as DevLogBatchEnvelope;
+        parsed = maybe.wire_version === 2 ? maybe : undefined;
+      } catch {
+        parsed = undefined;
+      }
+      const is_a_delivery = request.method === "POST" && parsed !== undefined;
+      if (!is_a_delivery) {
+        return new Response("not found", { status: 404 });
+      }
       const fate = what_happens(deliveries_seen.length + 1);
       deliveries_seen.push({
         bytes_of_the_body: Buffer.byteLength(text, "utf8"),
-        lines: parsed.lines.map((line) => ({
-          where: line.where,
-          logical_line_id: line.logical_line_id,
-          fragment_index: line.fragment_index,
-          fragment_count: line.fragment_count,
+        lines: parsed!.lines.map((line) => ({
+          program: line.program,
+          number: line.number,
+          moment: line.moment,
+          place: line.place,
         })),
         what_happened_to_it: fate,
       });
       if (fate === "refused_before_the_service_sees_it") {
         throw new Error("The delivery was lost on the way (made up for this check).");
       }
-      const answer = await dev_log_service_entry.fetch(request, service_env as never);
+      const answer = await receive_dev_log_batch_from_watched_worker(service_env as never, parsed!);
       if (fate === "stored_then_the_reply_is_lost") {
         throw new Error("The reply was lost on the way back (made up for this check).");
       }

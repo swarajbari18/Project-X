@@ -11,6 +11,7 @@ import {
   wait_three_seconds_then_look_once,
   type LiveRowResult,
 } from "./small_helpers_for_live_rows";
+import { PRIVATE_PORTS } from "./start_and_stop_wrangler_programs_on_private_ports";
 
 function sum_of_accepted_lines(batches: { accepted_line_count: number | null }[]): number {
   return batches.reduce((sum, batch) => sum + (batch.accepted_line_count ?? 0), 0);
@@ -34,7 +35,7 @@ export async function run_row_one_curl_sends_lines_and_a_health_request_sends_no
   );
 
   const batches_before_health = (await read_every_batch_the_probe_saw()).length;
-  const health = await fetch_text_and_status("http://localhost:18789/health");
+  const health = await fetch_text_and_status(`http://localhost:${PRIVATE_PORTS.registrar_copy.port}/health`);
   seen_lines.push(`GET /health answered ${health.status}`);
   const new_after_health = await wait_three_seconds_then_look_once(async () =>
     (await read_every_batch_the_probe_saw()).slice(batches_before_health),

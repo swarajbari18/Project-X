@@ -3,18 +3,19 @@
  *
  *  - function_came_out is recorded after the work has settled: for an async function that
  *    waits, for a plain function that returns a pending promise (and the work done in the
- *    callback of that promise comes first), and when the promise rejects (threw first, then
- *    came_out). Before the promise settles nothing has come out.
+ *    callback of that promise comes first), and when the promise rejects (one function_came_out
+ *    carrying left_by_error). Before the promise settles nothing has come out.
  *  - Only a native promise is watched: an object with a counting `then` and a Promise subclass
  *    come back as the same object, the machinery never calls their `then`, and the call
  *    finishes when the body returns. A native promise returned by a plain function is watched
  *    and the same promise object comes back.
- *  - A payload that carries no `part` makes no frame: the body runs as written, the calls it
- *    makes hang under the caller, and one machinery refused line is recorded.
+ *  - A call whose went-in data cannot be made makes no frame: the body runs as written, the
+ *    calls it makes hang under the caller, and no refused moment is recorded.
  *
  * Run: npx tsx workbench/scripts/laptop_live_check/run_offline_checks_that_a_call_finishes_when_its_work_has_settled_and_the_product_gets_back_the_same_promise.ts
  */
 import { flush_dev_log_batch_to_service } from "../../dev_log_machinery/dev_log_runtime/hold_dev_log_lines_until_send";
+import { run_call_inside_its_frame } from "../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame";
 import {
   a_promise_that_settles_when_told,
   arrival_places_of,
@@ -155,10 +156,13 @@ async function main() {
       run.whether_it_threw && run.error === sample.watched.THE_ERROR_THE_PRODUCT_REJECTS_WITH,
       `threw: ${run.whether_it_threw}; error: ${String(run.error)}`,
     );
+    const came_out_rows = places.came_out.map((index) => run.rows[index]!);
     expect_that(
-      `${how}: threw is recorded first, then came_out, once each`,
-      places.threw.length === 1 && places.came_out.length === 1 && places.threw[0]! < places.came_out[0]!,
-      `threw at ${places.threw}; came_out at ${places.came_out}`,
+      `${how}: the error answer is one function_came_out with left_by_error, and no threw line`,
+      places.threw.length === 0 &&
+        came_out_rows.length === 1 &&
+        String((came_out_rows[0]!.data as { left_by_error?: unknown }).left_by_error) === "Error: rejected on purpose by the sample",
+      `threw rows: ${places.threw.length}; came_out at ${places.came_out}; left_by_error: ${String((came_out_rows[0]?.data as { left_by_error?: unknown } | undefined)?.left_by_error)}`,
     );
   }
 
@@ -228,36 +232,46 @@ async function main() {
     );
   }
 
-  /* ---- a payload with no part makes no frame ---- */
+  /* ---- a call whose went-in data cannot be made makes no frame ---- */
   {
-    let run_call_inside_its_frame: undefined | ((moment_kind: string, payload: Record<string, unknown>, where: string, body: () => unknown) => unknown);
-    try {
-      const helper = await import("../../dev_log_machinery/dev_log_runtime/run_call_inside_its_frame" as string);
-      run_call_inside_its_frame = helper.run_call_inside_its_frame;
-    } catch (error) {
-      expect_that("run_call_inside_its_frame.ts exists and exports run_call_inside_its_frame", false, String(error instanceof Error ? error.message : error).split("\n")[0]!);
-    }
-    if (run_call_inside_its_frame) {
-      const run = await run_inside_a_scratch_recording(() =>
-        sample.watched.the_caller_that_makes_a_call_without_a_part((body: () => number) =>
-          run_call_inside_its_frame!("function_went_in", { name: "call_without_a_part" }, "3", body),
-        ),
-      );
-      const calls = read_the_calls_that_went_in(run.rows);
-      const refused_rows = run.rows.filter((row) => row.moment === "refused");
-      expect_that("A call whose payload has no part still runs its body as written (the answer is the same)", run.answer === 42, `answer: ${String(run.answer)}`);
-      expect_that(
-        "A call whose payload has no part is invisible: no call went in for it",
-        !calls.some((call) => call.name === "call_without_a_part"),
-        `calls: ${calls.map((call) => call.name).join(", ")}`,
-      );
-      expect_that(
-        "The calls its body makes hang under the caller",
-        callers_of(calls, "inner_of_the_call_without_a_part").join(",") === "the_caller_that_makes_a_call_without_a_part",
-        `callers: ${callers_of(calls, "inner_of_the_call_without_a_part").join(",")}`,
-      );
-      expect_that("Exactly one machinery refused line is recorded", refused_rows.length === 1, `refused lines: ${refused_rows.length}`);
-    }
+    const caller_place =
+      sample.places.find((place) => place.function_name === "the_caller_that_makes_a_call_without_a_part")?.place_number ?? 0;
+    const run = await run_inside_a_scratch_recording(() =>
+      run_call_inside_its_frame(
+        { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+        caller_place,
+        "the_caller_that_makes_a_call_without_a_part",
+        undefined,
+        false,
+        () => [],
+        () =>
+          run_call_inside_its_frame(
+            { went_in_kind: "function_went_in", came_out_kind: "function_came_out" },
+            0,
+            "call_whose_went_in_data_cannot_be_made",
+            undefined,
+            false,
+            () => {
+              throw new Error("the given data of this call cannot be made");
+            },
+            () => sample.watched.inner_of_the_call_without_a_part(),
+          ),
+      ),
+    );
+    const calls = read_the_calls_that_went_in(run.rows);
+    const refused_rows = run.rows.filter((row) => row.moment === "refused");
+    expect_that("A call whose went-in data cannot be made still runs its body as written (the answer is the same)", run.answer === 41, `answer: ${String(run.answer)}`);
+    expect_that(
+      "A call whose went-in data cannot be made is invisible: no call went in for it",
+      !calls.some((call) => call.name === "call_whose_went_in_data_cannot_be_made"),
+      `calls: ${calls.map((call) => call.name).join(", ")}`,
+    );
+    expect_that(
+      "The calls its body makes hang under the caller",
+      callers_of(calls, "inner_of_the_call_without_a_part").join(",") === "the_caller_that_makes_a_call_without_a_part",
+      `callers: ${callers_of(calls, "inner_of_the_call_without_a_part").join(",")}`,
+    );
+    expect_that("No refused moment is recorded: refused is a mark on an answer line, not a kind of its own", refused_rows.length === 0, `refused lines: ${refused_rows.length}`);
   }
   finish_the_check_and_set_the_exit_code();
 }

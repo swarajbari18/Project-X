@@ -1,11 +1,12 @@
 /**
- * Shared support for the offline checks that run small sample sources through the real
- * injector and the real runtime.
+ * Shared support for the offline checks that run small sample sources through the real mark
+ * step and the real runtime.
  *
  * A sample source is written twice into a new folder: once as written (the unwatched copy) and
- * once after the real injector has instrumented it (the watched copy). Both are imported, so a
- * check can run the same function both ways and compare. Folders are made under the machine's
- * temporary folder with a new unique name each time and are never deleted by a check.
+ * once after `mark_every_moment_in_one_source_file` has marked it (the watched copy). Both are
+ * imported, so a check can run the same function both ways and compare. Folders are made under
+ * the machine's temporary folder with a new unique name each time and are never deleted by a
+ * check.
  *
  * `run_inside_a_scratch_recording` opens the same scopes a watched Worker opens for a request
  * that nobody started with a starter (a batch buffer, a call tree and a scratch recording), runs
@@ -17,15 +18,16 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { inject_went_in_and_came_out_calls } from "../../dev_log_machinery/dev_log_transformer/inject_went_in_and_came_out_calls";
+import { mark_every_moment_in_one_source_file } from "../../dev_log_machinery/dev_log_transformer/mark_every_moment_in_one_source_file";
 import {
   flush_dev_log_batch_to_service,
   run_with_dev_log_batch_buffer,
 } from "../../dev_log_machinery/dev_log_runtime/hold_dev_log_lines_until_send";
 import { with_call_tree_for_recording_scope } from "../../dev_log_machinery/dev_log_runtime/maintain_call_tree_state_for_run";
-import { build_tier_2_watched_recording_context_for_scratch } from "../../dev_log_machinery/dev_log_runtime/record_dev_log_moment";
-import { run_inside_watched_recording_context } from "../../dev_log_machinery/dev_log_runtime/read_watched_recording_context";
-import type { DevLogLineRow } from "../../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
+import { remember_the_places_and_build_of_this_program } from "../../dev_log_machinery/dev_log_runtime/make_one_line";
+import { mint_time_ordered_unique_string } from "../../dev_log_machinery/dev_log_runtime/mint_time_ordered_unique_string";
+import { WatchedRecordingContext, run_inside_watched_recording_context } from "../../dev_log_machinery/dev_log_runtime/read_watched_recording_context";
+import type { DevLogLineRow, DevLogPlaceRow } from "../../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
 
 export const COMPONENT_NAME_FOR_SAMPLES = "Sample Part For Offline Checks";
 
@@ -67,9 +69,17 @@ export type LoadedSample<Module> = {
   watched: Module;
   instrumented_text: string;
   folder_absolute: string;
+  places: DevLogPlaceRow[];
 };
 
-/** Writes the sample as written and as instrumented, imports both, and hands back both modules. */
+/** The places of the last loaded sample, for the checks that read names from stored lines. */
+let places_of_the_last_loaded_sample: DevLogPlaceRow[] = [];
+
+export function places_of_the_sample(): DevLogPlaceRow[] {
+  return places_of_the_last_loaded_sample;
+}
+
+/** Writes the sample as written and as marked, imports both, and hands back both modules. */
 export async function load_sample_unwatched_and_watched<Module = Record<string, any>>(
   sample_name: string,
   source_text: string,
@@ -79,21 +89,28 @@ export async function load_sample_unwatched_and_watched<Module = Record<string, 
   const unwatched_path = path.join(folder, `${sample_name}_unwatched.ts`);
   const watched_path = path.join(folder, `${sample_name}_watched.ts`);
   fs.writeFileSync(unwatched_path, source_text, "utf8");
-  const instrumented_text = inject_went_in_and_came_out_calls(`${sample_name}_watched.ts`, source_text, {
+  const places: DevLogPlaceRow[] = [];
+  const marked = mark_every_moment_in_one_source_file(`${sample_name}_watched.ts`, source_text, {
     consumer_root_absolute: folder,
     component_name: "component_name" in options ? (options.component_name as string) : COMPONENT_NAME_FOR_SAMPLES,
-  } as never);
-  fs.writeFileSync(watched_path, instrumented_text, "utf8");
+    places,
+    // The sample is the whole watched program: the checker resolves its names against it, as
+    // the compile pipeline does for the real sources.
+    watched_source_texts: new Map([[`${sample_name}_watched.ts`, source_text]]),
+  });
+  places_of_the_last_loaded_sample = places;
+  remember_the_places_and_build_of_this_program(places, "offline_check_build", COMPONENT_NAME_FOR_SAMPLES);
+  fs.writeFileSync(watched_path, marked.marked_text, "utf8");
   const unwatched = (await import(pathToFileURL(unwatched_path).href)) as Module;
   const watched = (await import(pathToFileURL(watched_path).href)) as Module;
-  return { unwatched, watched, instrumented_text, folder_absolute: folder };
+  return { unwatched, watched, instrumented_text: marked.marked_text, folder_absolute: folder, places };
 }
 
 /* ---------- a made-up dev log service and a scratch recording ---------- */
 
 export type MadeUpDevLogService = {
   env: { DEV_LOG_SERVICE: { fetch: typeof fetch } };
-  lines_in_arrival_order: DevLogLineRow[];
+  lines_in_arrival_order: Array<DevLogLineRow & { part?: string }>;
   batches_received: number;
   attempts_made: number;
 };
@@ -117,9 +134,11 @@ export function make_a_dev_log_service_that_stores_what_it_is_sent(
             return new Response("refused (made up for this check)", { status: 500 });
           }
           const request = input instanceof Request ? input : new Request(String(input), init);
-          const envelope = (await request.json()) as { lines: DevLogLineRow[] };
+          const envelope = (await request.json()) as { lines: DevLogLineRow[]; part: string };
           service.batches_received += 1;
-          service.lines_in_arrival_order.push(...envelope.lines);
+          service.lines_in_arrival_order.push(
+            ...envelope.lines.map((line) => ({ ...line, part: envelope.part })),
+          );
           return Response.json({ accepted_line_count: envelope.lines.length });
         }) as typeof fetch,
       },
@@ -131,8 +150,16 @@ export function make_a_dev_log_service_that_stores_what_it_is_sent(
 export async function run_inside_a_scratch_recording<T>(
   work: () => Promise<T> | T,
   service: MadeUpDevLogService = make_a_dev_log_service_that_stores_what_it_is_sent(),
-): Promise<{ answer: T | undefined; error: unknown; whether_it_threw: boolean; rows: DevLogLineRow[] }> {
-  const context = build_tier_2_watched_recording_context_for_scratch("offline_check_scratch_recording");
+): Promise<{ answer: T | undefined; error: unknown; whether_it_threw: boolean; rows: Array<DevLogLineRow & { part?: string }> }> {
+  const context = WatchedRecordingContext.create({
+    which_watched_recording_tier: "tier_2",
+    recording_key_for_tier_1: "",
+    ephemeral_watch_key_for_tier_2: mint_time_ordered_unique_string(),
+    thing_name_for_home_row: "offline_check_scratch_recording",
+    attempt_number_for_thing: 0,
+    how_this_run_was_started_when_known: "scratch_http_fetch",
+    trigger_words_for_temporary_run: "POST /offline_check",
+  });
   let answer: T | undefined;
   let error: unknown;
   let whether_it_threw = false;
@@ -162,15 +189,24 @@ export type CallAsRecorded = {
   part: string;
 };
 
-export function read_the_calls_that_went_in(rows: DevLogLineRow[]): CallAsRecorded[] {
+function name_of_the_place(place_number: number): string {
+  // The function name, with its class in front when the place has one: "Class.method".
+  const place = places_of_the_last_loaded_sample.find((candidate) => candidate.place_number === place_number);
+  if (!place) {
+    return "";
+  }
+  return place.class_name ? `${place.class_name}.${place.function_name}` : place.function_name;
+}
+
+export function read_the_calls_that_went_in(rows: Array<DevLogLineRow & { part?: string }>): CallAsRecorded[] {
   return rows
-    .filter((row) => row.moment === "function_went_in")
+    .filter((row) => row.moment === "function_went_in" || row.moment === "outside_call_went_in")
     .map((row) => ({
       call: row.call,
       called_by: row.called_by,
       position: Number(row.position),
-      name: String(row.payload?.name ?? ""),
-      part: row.part,
+      name: name_of_the_place(row.place),
+      part: String(row.part ?? ""),
     }));
 }
 
@@ -186,6 +222,33 @@ export function callers_of(calls: CallAsRecorded[], name: string): string[] {
 export function whether_a_call_was_made_directly_by(calls: CallAsRecorded[], name: string, caller_name: string): boolean {
   const named = calls.filter((candidate) => candidate.name === name);
   return named.length > 0 && named.every((candidate) => name_of_the_call(calls, candidate.called_by) === caller_name);
+}
+
+/**
+ * Whether every call named `name` has exactly this chain above it, from the call that made it up
+ * to the root: `[caller, caller's caller, ...]`. The exact list, never just "below".
+ */
+export function whether_a_call_hangs_under_exactly(calls: CallAsRecorded[], name: string, chain_above: string[]): boolean {
+  const named = calls.filter((candidate) => candidate.name === name);
+  if (named.length === 0) {
+    return false;
+  }
+  return named.every((candidate) => {
+    const above: string[] = [];
+    let caller = candidate.called_by;
+    while (caller !== "0") {
+      const found = calls.find((other) => other.call === caller);
+      if (!found) {
+        above.push(`(no call ${caller})`);
+        break;
+      }
+      above.push(found.name);
+      caller = found.called_by;
+    }
+    // The chain must end at the root, and it must be exactly the expected chain above the call.
+    const reached_the_root = caller === "0";
+    return reached_the_root && above.join(" -> ") === chain_above.join(" -> ");
+  });
 }
 
 /** One line per call in tree order, indented by depth: `1 handle (caller 0, position 0, part X)`. */
@@ -216,9 +279,12 @@ export function print_the_call_tree(calls: CallAsRecorded[]): string[] {
 }
 
 /** Row indexes (arrival order) of the went_in and came_out rows of every call with that name. */
-export function arrival_places_of(rows: DevLogLineRow[], name: string): { went_in: number[]; came_out: number[]; threw: number[] } {
+export function arrival_places_of(
+  rows: Array<DevLogLineRow & { part?: string }>,
+  name: string,
+): { went_in: number[]; came_out: number[]; threw: number[] } {
   const calls_with_that_name = new Set(
-    rows.filter((row) => row.moment === "function_went_in" && row.payload?.name === name).map((row) => row.call),
+    rows.filter((row) => row.moment === "function_went_in" && name_of_the_place(row.place) === name).map((row) => row.call),
   );
   const places = { went_in: [] as number[], came_out: [] as number[], threw: [] as number[] };
   rows.forEach((row, index) => {
