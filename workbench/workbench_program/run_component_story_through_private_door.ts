@@ -1,6 +1,11 @@
 import { write_the_recording_door_value } from "../dev_log_machinery/dev_log_runtime/recording_door";
+import { send_the_held_lines_once_and_close_the_recording } from "../dev_log_machinery/dev_log_runtime/hold_dev_log_lines_until_send";
 import type { DevLogServiceBindingEnv } from "../dev_log_machinery/dev_log_runtime/push_dev_log_batch_to_dev_log_service";
 import { end_tier_1_watched_recording_with_outcome } from "../starters/end_tier_1_watched_recording_with_outcome";
+import {
+  call_run_store_binding_for_tier_1_read_after_n,
+  type RunStoreReadEnv,
+} from "./call_run_store_binding_for_tier_1_read_after_n";
 import {
   start_tier_1_thing_again_from_workbench,
   type StartTier1AgainEnv,
@@ -36,7 +41,8 @@ export type PrivateStoryDoorBinding = {
 };
 
 export type RunComponentStoryEnv = StartTier1AgainEnv &
-  DevLogServiceBindingEnv & {
+  DevLogServiceBindingEnv &
+  RunStoreReadEnv & {
     SITUATION_REGISTRAR_STORIES?: PrivateStoryDoorBinding;
   };
 
@@ -46,11 +52,107 @@ export type RunComponentStoryAnswer = {
   recording_key?: string;
   /**
    * `running` is the answer when the run is handed to the caller's waitUntil: the attempt is
-   * registered and the ending is not known yet.
+   * registered and the ending is not known yet. `stopped` is the answer when the run's ending
+   * was already stored (a stop from the terminal or the page) while this request waited.
    */
-  outcome: "finished" | "error" | "running";
+  outcome: "finished" | "error" | "running" | "stopped";
   error_message?: string;
 };
+
+/** The ending stored for the run, as the run store holds it (RS10: the first one stands). */
+type StoredEnding = { outcome: string; error_message?: string };
+
+/** What the waiting story request found: the door's own answer, or an ending already stored. */
+type WhatTheWaitFound =
+  | { kind: "door answered"; answer: RegistrarStoryAnswerForWorkbench }
+  | { kind: "stored ending"; ending: StoredEnding };
+
+/**
+ * How often the waiting story request looks for a stored ending. The law allows one second
+ * between a stop storing the ending and this request returning (:408), so the look is well
+ * inside it, and the read of one run store object is cheap.
+ */
+const MILLISECONDS_BETWEEN_ENDING_LOOKS = 250;
+
+/**
+ * The ending stored for one run, or undefined while it has none. A run store that cannot be
+ * read answers nothing (the wait goes on for the door's own answer).
+ */
+async function read_the_stored_ending(
+  env: RunStoreReadEnv,
+  recording_key: string,
+): Promise<StoredEnding | undefined> {
+  try {
+    const read = await call_run_store_binding_for_tier_1_read_after_n(
+      env.RUN_STORE,
+      recording_key,
+      { display_number_n: 0 },
+    );
+    const ending_line = read.lines.find(
+      (line) => line.moment === "run ended" || line.moment === "run_ended",
+    );
+    if (!ending_line) {
+      return undefined;
+    }
+    const data = (ending_line.data ?? {}) as Record<string, unknown>;
+    const outcome = typeof data.outcome === "string" ? data.outcome : "";
+    const error_message =
+      typeof data.error_message === "string" && data.error_message !== ""
+        ? data.error_message
+        : undefined;
+    return error_message === undefined ? { outcome } : { outcome, error_message };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * WR12 (:408, :413): the waiting story request notices within one second that an ending was
+ * stored for its run and returns; the product code it called keeps running, because nothing can
+ * switch it off (:419). Rejected: going on waiting for the registrar when the run is ended; a
+ * clock that ends the run (only a person does, DL18).
+ */
+async function wait_for_the_door_answer_or_a_stored_ending(
+  env: RunStoreReadEnv,
+  recording_key: string,
+  the_door_answer: Promise<RegistrarStoryAnswerForWorkbench>,
+): Promise<WhatTheWaitFound> {
+  const settled_door_answer = the_door_answer.then((answer) => ({
+    kind: "door answered" as const,
+    answer,
+  }));
+  for (;;) {
+    const ending = await read_the_stored_ending(env, recording_key);
+    if (ending) {
+      return { kind: "stored ending", ending };
+    }
+    const found = await Promise.race([
+      settled_door_answer,
+      new Promise<undefined>((resolve) =>
+        setTimeout(() => resolve(undefined), MILLISECONDS_BETWEEN_ENDING_LOOKS),
+      ),
+    ]);
+    if (found) {
+      return found;
+    }
+  }
+}
+
+/** The ending already stored, in the words this request answers with. */
+function the_answer_ending_of_a_stored_ending(ending: StoredEnding): {
+  outcome: "finished" | "error" | "stopped";
+  error_message?: string;
+} {
+  if (ending.outcome === "finished") {
+    return { outcome: "finished" };
+  }
+  if (ending.outcome === "stopped") {
+    return { outcome: "stopped" };
+  }
+  return ending.error_message === undefined
+    ? { outcome: "error" }
+    : { outcome: "error", error_message: ending.error_message };
+}
 
 const HOME_CATALOG_SINGLETON = "workbench_home_catalog_singleton";
 
@@ -72,6 +174,10 @@ async function ask_the_home_catalog(
  * known ids. A known one opens the recording (thing name = story id, started `from_a_terminal`),
  * stores the terminal's start id on the attempt row, calls the door with the recording door wire,
  * ends the recording with the door's outcome, applies it to the catalog row, and answers.
+ *
+ * While the door runs, the request watches the run store: when an ending is already stored (a
+ * stop from the terminal or the page), it stops recording and returns within one second, and the
+ * product code keeps running (:408, :419).
  */
 export async function run_component_story_through_private_door(
   env: RunComponentStoryEnv,
@@ -100,7 +206,7 @@ export async function run_component_story_through_private_door(
     };
   }
 
-  let ending: { outcome: "finished" | "error"; error_message?: string } = {
+  let ending: { outcome: "finished" | "error" | "stopped"; error_message?: string } = {
     outcome: "error",
     error_message: "The story did not answer.",
   };
@@ -128,15 +234,35 @@ export async function run_component_story_through_private_door(
         // The wire is written while the recording is open: it carries this recording and where
         // the registrar's first call hangs under the workbench's.
         const recording_door_wire = write_the_recording_door_value();
-        let door_answer: RegistrarStoryAnswerForWorkbench;
-        try {
-          door_answer = await door.run_story({ story_id, recording_door_wire });
-        } catch (error) {
-          door_answer = {
-            outcome: "error",
-            error_message: `${error instanceof Error ? error.message : String(error)} Start the registrar with npm run registrar-on-laptop.`,
-          };
+        const the_door_answer = (async (): Promise<RegistrarStoryAnswerForWorkbench> => {
+          try {
+            return await door.run_story({ story_id, recording_door_wire });
+          } catch (error) {
+            return {
+              outcome: "error",
+              error_message: `${error instanceof Error ? error.message : String(error)} Start the registrar with npm run registrar-on-laptop.`,
+            };
+          }
+        })();
+        const what_the_wait_found = await wait_for_the_door_answer_or_a_stored_ending(
+          env,
+          ceremony.recording_key,
+          the_door_answer,
+        );
+        if (what_the_wait_found.kind === "stored ending") {
+          // The run is already ended (a stop from the terminal or the page): the first ending
+          // stands, so this request does not write one. It sends what is held once - the store
+          // answers run_closed and counts the lines it does not keep - then stops recording
+          // (:419). The product code keeps running; nothing can switch it off.
+          ending = the_answer_ending_of_a_stored_ending(what_the_wait_found.ending);
+          try {
+            await send_the_held_lines_once_and_close_the_recording(env);
+          } catch {
+            // A failed send never changes the answer.
+          }
+          return;
         }
+        const door_answer = what_the_wait_found.answer;
         ending =
           door_answer.outcome === "finished"
             ? { outcome: "finished" }
