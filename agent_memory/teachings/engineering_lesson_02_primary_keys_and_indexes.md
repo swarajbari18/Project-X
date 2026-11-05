@@ -193,7 +193,7 @@ This is called a **partial index**. **Measured:**
 | Index on every row | 31 MB | 0.006 ms |
 | Partial index, open situations only | 1 MB | 0.004 ms |
 
-It is about thirty times smaller, and about as fast. This is what choosing an index from the product's actual question looks like. Whether to use it is a decision for the registry's plan, in `knowledge_base/plans/situation_registrar/plan_05_registry_and_people/`.
+It is about thirty times smaller, and about as fast. This is what choosing an index from the product's actual question looks like. Whether to use it is a decision for the registry's plan, in `knowledge_base/plans/situation_registrar/plan_04_registry_and_people/` (plan 5 when this lesson was taught).
 
 ---
 
