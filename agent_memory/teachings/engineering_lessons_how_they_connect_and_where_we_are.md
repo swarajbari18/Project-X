@@ -6,7 +6,7 @@ The status in part 4 is a snapshot of this date. The live records are the plan f
 
 ---
 
-## The eight lessons
+## The lessons
 
 | Lesson | What it taught | File |
 |---|---|---|
@@ -18,6 +18,9 @@ The status in part 4 is a snapshot of this date. The live records are the plan f
 | 6 | How a Cloudflare project is laid out, and what a binding is | `engineering_lesson_06_a_cloudflare_project.md` |
 | 7 | How a page gets live updates, and survives losing them | `engineering_lesson_07_live_updates.md` |
 | 8 | What a WebSocket actually is, byte by byte | `engineering_lesson_08_websockets_from_the_bytes_up.md` |
+| 9 | Worker `fetch`, `request` / `env` / `ctx`, and AsyncLocalStorage per request chain | `engineering_lesson_09_worker_fetch_and_async_local_storage.md` |
+| 10 | Story id, recording key, sortable mints, tier 2 ephemeral keys | `engineering_lesson_10_recording_keys_and_sortable_ids.md` |
+| 11 | How a picture is stored (dots versus drawing steps), and how a logo can move cheaply | `engineering_lesson_11_how_pictures_are_stored.md` |
 
 ---
 
@@ -81,7 +84,7 @@ The lessons look like separate topics. They keep teaching the same six ideas.
 
 | Plan | Leans on | Why |
 |---|---|---|
-| 1. The bench and the first whiteboard | 3, 4, 6 | Tests in the real runtime, reading the code, the project's layout. Lessons 7 and 8 only if you want a live run |
+| 1. The bench and the first whiteboard | 3, 4, 6, 9, 10 | Tests in the real runtime, reading the code, Worker `fetch` and ALS (9), recording keys and tier 2 routing (10). Lessons 7 and 8 only if you want a live run |
 | 2. Versions | 1, 2, 3, 4 | The version check, primary keys, test tables, shape checks |
 | 3. Notices | 1, 7 | One transaction; a repeat does nothing; a loss repairs itself |
 | 4. The book of waits | 1, 2 | The shared list is derived, and it needs the right index |
@@ -100,7 +103,7 @@ The lessons look like separate topics. They keep teaching the same six ideas.
 
 | Stage | State | The evidence |
 |---|---|---|
-| **1. Learn** | Taught, and mostly not yet shown | 8 lessons, 54 concepts. Swaraj has shown a rung on 4 of them, and part of one more |
+| **1. Learn** | Taught, and mostly not yet shown | 10 lessons, 60 concepts. Swaraj has shown a rung on 4 of them, and part of one more |
 | **2. Plan** | Not started | 8 plan skeletons exist. None is written. No rule or test is locked |
 | **3. Translate** | Not started | Tend has no code. The lessons' experiment code was deleted on 4 November |
 | **4. Review** | Not started | Nothing to review. The gate's checks do not exist yet |
