@@ -5,6 +5,7 @@
 - **What this file is.** The study record for the software-factory pillar: how Tend gets built with coding agents. Since 1 November 2026 it is also the record of how Swaraj learns software engineering while he builds Tend.
 - **Rewritten on 1 November 2026.** The first version (13 September 2026) was built for Swaraj as a reviewer who never reads code. This version is built for Swaraj as a learner who will read code, because he wants to grow, not only to ship. The conversation behind the change is recorded in "What changed on 1 November 2026".
 - **Changed on 4 November 2026.** Swaraj added the road to customers (local, simulation, beta, production), the simulation, and the whiteboard, and said a component is built completely, over as many plans as it takes. See "What changed on 4 November 2026" and "Where it runs, and how Swaraj sees it".
+- **Changed on 5 November 2026.** One whiteboard for local and simulation, a separate dashboard for beta and production, and everything stays in beta until launch. The detail is in `environments_simulation_and_whiteboard.md`.
 - **Nothing here is policy until Swaraj says so.** Each point carries one of these words:
   - **Decided** — Swaraj said it himself, or said yes to it, on the date given.
   - **Proposal** — the assistant's reading or recommendation. A call, not yet confirmed by Swaraj.
@@ -52,7 +53,7 @@
 - **The gate** — the checks machines run before code is accepted: tests, anti-cheat checks, and scans.
 - **The study** — Swaraj reading the translated code, to learn from it and to find what the gate cannot.
 - **Golden walkthrough** — a full scenario run against the deployed simulation, with test data, and every step recorded.
-- **The learning record** — Swaraj's own record of what he has been taught, where, and how it has been used since.
+- **The learning record** — Swaraj's own record of what he has been taught, where, and how it has been used since. It lives in `agent_memory/teachings/`, with the lessons.
 - **First pass and second pass** — the two conversations on 13 September 2026 that produced the first version of this file.
 
 **Engineering words that appear before they are taught.** These one-line meanings are only for recognising the words. Each idea is taught properly in Learn, when a component needs it.
@@ -797,9 +798,15 @@ Here is a made-up example of such a message: "A transaction makes several saves 
 
 **Open:** the constitution's wording is Swaraj's to change.
 
-### Where it lives (Proposal)
+### Where it lives (Decided, Swaraj, 11 November 2026)
 
-The folder `knowledge_base/product design and engineering learning/` was named for engineering as well. The engineering lessons and `engineering_learning_record.md` started there on 4 November 2026, with the first real lesson.
+Every lesson the teacher writes, and the learning record (`engineering_learning_record.md`), live in `agent_memory/teachings/`. That folder is inside `agent_memory/`, the agent's memory folder at the root of the repository. The lessons are the agent's memory of what it has taught Swaraj, so they sit with the rest of its memory. New lessons are written there, and the learning record is updated there.
+
+They never go in `knowledge_base/product design and engineering learning/`. That folder has a different purpose. It is where Swaraj studies how products are designed, in general and not only for Tend, and where he builds product engineering as a discipline parallel to software engineering. It is used to design every component of Tend: backend, front end, UI and UX. Its modules (module 1, module 2, and so on) and its `scratch.md` belong there. Teachings do not.
+
+Swaraj, 11 November 2026: "The teachings and memory does not go in there. It goes into the agent memory."
+
+The lessons and the learning record were first written into the product-design folder on 4 November 2026. That was the teacher's mistake. They were moved to `agent_memory/teachings/` on 11 November 2026.
 
 **Each plan also has its own record (Decided, Swaraj, 4 November 2026).** It sits beside the plan, in `knowledge_base/plans/<component>/plan_NN_<name>/record.md`. It says what was built, what the gate found, how the walkthrough went, where the code differed from the plan, and what Swaraj learned. Its sections are a **Proposal**.
 
@@ -817,10 +824,12 @@ The full version, with all his words, is in `environments_simulation_and_whitebo
 |---|---|---|---|
 | 1. Local | Cloudflare's tools on this machine | Scripted actors | The component's tests pass |
 | 2. Simulation | Real Cloudflare, with its own databases | Agents and scripts playing everyone. Each business starts empty, in a seeded world | The evidence shows it works: "first evaluate, to measure, to gain evidence" |
-| 3. Beta | Real Cloudflare | A few real people | What people experience is right |
+| 3. Beta | Real Cloudflare | A few real people | Swaraj judges the whole product ready to launch |
 | 4. Production | Real Cloudflare | Customers | — |
 
 The main branch carries the simulation. Beta and production branches come later.
+
+**Everything stays in beta until launch (Decided, 5 November 2026).** Each component goes local, then simulation, then beta, and stays there. Nothing enters production before launch. Beta acts as the production development branch until then.
 
 ### The simulation (Decided, 4 November 2026)
 
@@ -842,9 +851,11 @@ The main branch carries the simulation. Beta and production branches come later.
 
 Swaraj: "I want to see my components on a whiteboard. I want to see them light up. I want to click on it. I want to see the states, how they went through, what was the data coming in, what did it process, what was the data going out." He wants to walk a finished run "like how in VS Code, if you want to run a program and you just click on a red dot", pressing next through each state. He wants it in testing and in production, and never in a terminal.
 
+**Changed (Decided, 5 November 2026).** The whiteboard is one tool for local development and the simulation, and Cloudflare's tail collector carries its lines. Beta and production get a separate dashboard, because rules such as GDPR apply there. Since 9 November 2026 it is plan 2 of the workbench, not plan 9 of the Situation Registrar. The architecture's limit binds that dashboard: the builder sees only masked and renamed views, and needs the business owner's permission to see more.
+
 **How that fits the rules (Proposal).**
-- **One whiteboard, two data sources.** The simulation shows everything. Production shows only Level A, with names hidden, because the architecture says the builder sees only masked and renamed views there. To see more of a live business, the builder needs the business owner's permission.
-- **Walking comes first.** Walking a finished run is always possible, because events are saved in order. Stepping a live run needs a scheduler in the simulation that releases one event at a time, so it comes later.
+- **Walking a finished run.** It is always possible, because events are saved. Their order comes from each line saying which call started it, because lines do not arrive in the order they happened (measured, 5 November 2026).
+- **Stepping a live run.** It needs a scheduler in the simulation that releases one event at a time, and no plan holds it yet.
 - **Replays need the AI's answers saved,** so a replay does not ask the model again.
 
 ## Two kinds of logs
@@ -918,6 +929,8 @@ A hard rule: when `enabled` is false, the Level B logger does nothing at all. It
 - The golden narrative test is a hard named test.
 
 **Proposal** (4 November 2026): B2 in the simulation, because the whiteboard shows what comes in and goes out of each function.
+
+**Decided** (5 November 2026): B2 in development too, for the same reason. This changes the B1 default decided on 13 September. Its line shape is in `environments_simulation_and_whiteboard.md`.
 
 ## Security in the factory
 
@@ -1125,7 +1138,7 @@ Each item below carries the one piece this file needs.
   - Its part on watching the system runs the golden walkthroughs on every change.
 - **The security folder** gives the six questions, the 17 branches, the eight rules, T-A and T-B, the release gates, and the audit prompts. All of them are written out above.
 - **The product-design pillar** is the precedent for teaching.
-  - Its skill teaches one unit at a time. It has two modes, teach and plan, that never mix, and its lessons are kept in the learning folder.
+  - Its skill teaches one unit at a time. It has two modes, teach and plan, that never mix, and its modules are kept in `knowledge_base/product design and engineering learning/`. That folder holds only product-design and product-engineering study. The teacher's engineering lessons are not kept there; they live in `agent_memory/teachings/`.
   - It also applies whenever a plan touches a screen, or the text the AI reads. Its checklist runs as a first automatic check, before human review. It checks that:
     - the most important thing looks most important;
     - text stands out from its background;
@@ -1253,6 +1266,38 @@ Some sources could not be opened during the first pass. They were marked unverif
 15. Simulation uses real AI models, and a story is checked on what must always be true, not on exact words.
 16. We write our own run-time shape checks, and add a library only if we need one.
 
+**Decided (5 November 2026)**, Swaraj's words are in `environments_simulation_and_whiteboard.md`:
+1. One whiteboard, shared by local development and the simulation.
+2. Cloudflare's tail collector carries the whiteboard's lines.
+3. Full data is read from each component's SQLite after the run, not carried in the lines.
+4. Beta and production get a separate dashboard, built as part of this component (plan 9). This changes point 5 of the 4 November list for production.
+5. Everything stays in beta until launch. Nothing enters production before then.
+6. The whiteboard's requirements, what each log line says, and which code gets a line, all as written in that file.
+7. Level B is B2 in development, replacing the B1 default of 13 September.
+8. The screens are tried as HTML and CSS experiments before the plan is handed over.
+
+**Decided (9 November 2026)**, his words are in `environments_simulation_and_whiteboard.md`, under "The dev log":
+1. Level B is carried by our own function, `devLog`, which sends to a dev log service, never to the terminal.
+2. It does not use Cloudflare's tail collector. That tool's purpose is watching deployed code, so it replaces point 2 of the 5 November list for the whiteboard.
+3. Development logs every function in depth. Simulation records every function too, but its live view shows only the main components and agents, and opening a component shows every change inside it. Beta and production run none of it, and pay nothing for it.
+4. The assistant's refinements were accepted on 9 November:
+   - the service is a small Cloudflare program;
+   - Tend never waits for it;
+   - lines go in batches;
+   - "off" is fixed when building, and the build deletes the code.
+5. Swaraj considers the whiteboard's product design complete. Its screens are tried as experiments before the plan is handed over.
+6. **The workbench is its own component,** with its own folder, `knowledge_base/plans/workbench/`. Swaraj: "It's a completely different component that every other component, including the registrar, will use." It is built first, in one plan: the project, the test shops, the clock, the gate, the dev log and the whiteboard. The dashboard for beta and production moves there as its plan 2, built after the Situation Registrar. The Registrar's remaining plans moved up by one.
+7. **The repository is organised by product, not by technology.** One folder per component at the root, each holding its own code, its screens and its tests. Swaraj: "We'll not have a technical software driven repository structure. We'll have more of a product driven repository structure."
+8. **Plans are translated by a cheaper coding agent, Cursor,** after Swaraj proofreads them. The planning agent then helps him verify.
+
+**Decided (11 November 2026)**, in the planning conversation for the workbench's plan 1. Swaraj asked for these to be written here, so that no agent asks him about them again:
+1. **A plan that has screens is translated only after its visual specification is written into it.** No part of the plan goes to the coding agent before that, and nobody asks for a "minimal" screen in the meantime. Swaraj: "I'm not going to implement that plan until after I have the conversation with you with [Mobbin], and then I will have all the HTML and [CSS] thing there. We will not implement anything until that is done."
+2. **We build to the full requirements, and stories check the build.** A story, or a first run, is never a reason to build less. What is used to check and what gets built are two separate things. Swaraj: "we build the whiteboard and we test it against our real run. Okay, we do not engineer it for our runs".
+3. **One plan file holds a component's server side and its screens.** Swaraj: "Visual Specs is also a part of product design and engineering. It will be in the same file because each component will contain both the front-end and the back-end files completely."
+4. **A plan file stands alone.** The implementing agent must not need the conversation that produced it. Swaraj: "the plan file itself should be a complete representation of the conversation ... extremely detailed with all the references so that the implementation agent can rebuild all the context that it needs at that point and minus the jargon and the explanatory talk".
+5. **The workbench's code lives in `workbench/`, at the root of the repository.** Swaraj: "for the root folder name yes workbench is fine". An agent does not ask for what the record already decides.
+6. **There is one simulation, and a config file says how much of it runs.** The laptop is not a second, smaller product. Swaraj: "[there] is no laptop versus simulation, it is actually simulation [only running] some parts for [the] laptop BY DEFAULT, else simulation runs [on] the laptop too."
+
 **Working recommendations from the first pass.** These are used in this file but were never separately ruled by Swaraj, so they are **Proposals**:
 1. The plan's test table is the manifest's target. Fixed tooling checks that the test files match it exactly.
 2. Start with the three cheap checks (flip, test-ID audit, forbidden-call scan). Add mutation testing after the first module.
@@ -1273,7 +1318,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 12. **Fundamentals first, languages by comparison:** how "no particular language" and "learn the language" fit together.
 13. **A language constitution:** a plain-words list of good and bad practice in TypeScript, growing from his lessons.
 14. **What the simulation also needs:** separate resources, simulated outside systems, a controlled clock, deliberate failures, two kinds of actor.
-15. **The whiteboard's two feeds:** everything in the simulation, masked Level A in production. Walking a finished run comes before stepping a live one.
+15. **The whiteboard's two feeds:** replaced on 5 November 2026 by one whiteboard for local and simulation, and a separate dashboard for beta and production.
 16. **B2 logging in the simulation.**
 
 **Open:**
@@ -1307,7 +1352,7 @@ These are for anyone who wants the full source. Nothing above requires opening t
   - `environments_simulation_and_whiteboard.md`: the road to customers, the simulation and the whiteboard, in full;
   - `story_registry.md`: every story, with where it is written;
   - `knowledge_base/plans/situation_registrar/`: the first component's scope, Swaraj's rulings, and its plans;
-  - `knowledge_base/product design and engineering learning/engineering_lesson_01_how_tend_stores_data.md`: the first engineering lesson;
+  - `agent_memory/teachings/engineering_lesson_01_how_tend_stores_data.md`: the first engineering lesson. It was written in the product-design folder on 4 November and moved here on 11 November 2026, with every other lesson and the learning record;
   - `research_insights.md`: databases on Cloudflare, evaluation and simulation;
   - `programming_language_decisions.md`: the language decisions of 1 November;
   - `agent_memory/`: what the assistant remembers, where Swaraj can read and correct it.
@@ -1325,11 +1370,17 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
+- **2026-11-11 (tenth pass).** Recorded six points Swaraj decided in the planning conversation for the workbench's plan 1, in the decisions list: screens are translated only after the visual specification is in the plan; build to the full requirements and let stories check; one plan file for a component's server side and screens; a plan file stands alone; the workbench's code folder; one simulation set by a config file.
+- **2026-11-11 (ninth pass).** On Swaraj's correction, moved the engineering lessons, the note on how they connect, and the learning record from `knowledge_base/product design and engineering learning/` to `agent_memory/teachings/`. Rewrote "Where it lives" in Stage 5 as Decided. The product-design folder keeps its modules and `scratch.md`, and holds only product-design and product-engineering study.
+- **2026-11-09 (eighth pass).** Recorded the dev log: our own function and service for Level B, with depth set by stage and removed when building for beta and production. It replaces the tail collector for the whiteboard.
+- **2026-11-05 (seventh pass).**
+  - Recorded one whiteboard for local and simulation, the tail collector, a separate dashboard for beta and production (plan 9), and that everything stays in beta until launch.
+  - Replaced proposal 15, and recorded B2 logging in development as decided.
 - **2026-11-04 (sixth pass).**
   - Recorded lesson 8, on WebSockets.
   - Swaraj had all the lessons' experiment code deleted, because it would confuse an implementing agent. The lessons keep their measured output.
 - **2026-11-04 (fifth pass).**
-  - Recorded that the Learn stage has taught seven lessons for plan 1. How they connect, and the factory's status, are in `knowledge_base/product design and engineering learning/engineering_lessons_how_they_connect_and_where_we_are.md`.
+  - Recorded that the Learn stage has taught seven lessons for plan 1. How they connect, and the factory's status, are in `engineering_lessons_how_they_connect_and_where_we_are.md`. That file is now in `agent_memory/teachings/`; it was moved there on 11 November 2026.
   - Recorded the lean rule for shape checks in the decisions list.
 - **2026-11-04 (fourth pass).**
   - Added the road to customers, the simulation, the whiteboard, and the run store, from Swaraj's words.
