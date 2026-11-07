@@ -66,6 +66,15 @@ This is Swaraj's record of what he has been taught, where, and how it has been u
 | Frames: kind, length and masking | Lesson 8, section 5 | Not yet | — | — |
 | Why connections drop, and the two jobs of a ping | Lesson 8, section 6 | Not yet | — | — |
 | What one-way and two-way mean on the wire | Lesson 8, section 7 | Not yet | — | — |
+| Cloudflare `fetch(request, env, ctx)` as the Worker HTTP front door; routing inside one handler | Lesson 9, sections 1–3 | Not yet | Workbench plan 1 PR9, wrap spec | — |
+| One `AsyncLocalStorage` instance; per-request `run()`; not a global map by recording key | Lesson 9, sections 4–5 | Not yet | Workbench plan 1 DL17, read context spec | — |
+| Isolate placement not chosen by product code; concurrent requests may share one isolate | Lesson 9, section 3 | Not yet | — | — |
+| Story id versus recording key versus ephemeral watch key; one run-store object per recording key | Lesson 10, sections 1–2 | Not yet | Workbench plan 1 RS1, WR3 | — |
+| Time-ordered unique ids (ULID or UUID v7) for minted keys | Lesson 10, section 3 | Not yet | Workbench plan 1 WR3, DL34 | — |
+| Tier 2 buffers keyed by ephemeral watch key; no merge by arrival time | Lesson 10, section 4 | Not yet | Workbench plan 1 DL20, DL33, DL34 | — |
+| A picture stored as dots (raster) versus as drawing steps (vector, SVG); the byte arithmetic | Lesson 11, sections 1–4 | Not yet | — | — |
+| SVG written into the page, so CSS can move one named part; `<img>` cannot be reached | Lesson 11, section 5 | Not yet | — | — |
+| Layout, paint, composite: why `transform` and `opacity` animate cheaply | Lesson 11, section 6 | Not yet | — | — |
 
 ---
 
@@ -132,3 +141,5 @@ Recorded so they are not repeated.
 - **Overstated a rule.** It said a trustworthy test uses no AI, and also named a simulated story with real AI as a test. He caught it.
 - **A careless example.** Lesson 1's query used "not equal", which an index cannot jump to. Corrected in lesson 2.
 - **A jargon-heavy first explanation.** "One thread" and "transaction" were used before they were taught. Swaraj said so, and asked for a lesson from the ground up.
+- **Wrote the lessons in the wrong folder (4 November, corrected 11 November 2026).** The teacher put every lesson and this record in `knowledge_base/product design and engineering learning/`, and the factory file said that was their home. That folder is for product-design study and for building product engineering, which designs every component of Tend. Swaraj: "The teachings and memory does not go in there. It goes into the agent memory." They now live in `agent_memory/teachings/`.
+- **Tools before foundations (10 November 2026).** The teacher explained Vite, esbuild and modules while Swaraj could not yet read the language they serve. Swaraj: "I don't even understand how to read TypeScript. I don't even understand TypeScript itself." So the rung shown for every TypeScript concept above stays at "Not yet", whatever lesson 4 taught. He must be able to read TypeScript before he reviews plan 1's code.

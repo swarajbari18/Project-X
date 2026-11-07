@@ -14,4 +14,6 @@ Code written only to teach Swaraj does not stay in the repository. Run it, copy 
 - Never point a reader or an agent at a script that does not exist.
 - The old `experiments/` folder was deleted on 4 November 2026. Do not recreate it. Its files are still in older git commits.
 
+Since 10 November 2026 experiments are banned outright: see [[feedback-research-not-experiments]].
+
 Related: [[feedback-explain-method-and-mechanism]], [[feedback-working-files-location]].

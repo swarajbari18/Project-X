@@ -8,6 +8,7 @@ Swaraj asked for this on 4 November 2026: "Do not store it in your Claude memory
 
 - `MEMORY.md` is the index: one line per note.
 - Each other file is one note. It has a name, a one-line description, a type, and the fact, usually with why it matters and how to use it.
+- `teachings/` holds every lesson taught to Swaraj, the note on how the lessons connect, and the learning record (`engineering_learning_record.md`). They were moved here from `knowledge_base/product design and engineering learning/` on 11 November 2026, because that folder is for product-design study, not for the teacher's memory.
 
 The four types of note:
 - **feedback:** how Swaraj wants the work done, including corrections.
@@ -33,7 +34,6 @@ So never write a secret, a password or a key into a note here.
 
 The longer records are not in this folder:
 - `knowledge_base/plans/situation_registrar/`: the first component's scope, rulings and plans.
-- `knowledge_base/product design and engineering learning/`: the engineering lessons, and the learning record.
 - `environments_simulation_and_whiteboard.md`: how Tend is tested and watched.
 - `story_registry.md`: every story we test against.
 - `research_insights.md`: what the research says about databases, evaluation and simulation.
