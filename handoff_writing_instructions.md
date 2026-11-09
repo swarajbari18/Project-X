@@ -44,6 +44,14 @@ It is written as a short prompt that Swaraj would say, with the shape:
 
 This constitution is an add-on on top of `conversation with swaraj.md`, like a roof liner. `status_quo.md` covers how to establish where we are; this file covers what to write so the next chat does it.
 
+## Workbench plan 1 (different shape)
+
+Swaraj often wants a **long, chat-pasted handoff** for **module-by-module plan work** (no `workbench/` code yet). That prompt is the main artifact; it must carry **in-chat decisions** files do not state yet, and **drift traps** (stale memory, old handoff files).
+
+- **`status_quo.md` is not in this repository** — do not block the new chat on it for workbench planning. Establish state from **`plan.md`**, agreed agent memory notes named in the handoff, and the parent transcript if needed.
+- Verbose handoff rules and an audit checklist: `agent_memory/feedback_handoff_prompts.md`.
+- Out of date: `knowledge_base/plans/situation_registrar/handoff_prompt_start_plan_1.md` — do not use for workbench plan 1.
+
 ## Update this constitution
 
 - Only when the way handoffs are written changes. Not for each batch.
