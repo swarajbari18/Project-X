@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 546557b3-1f11-48e4-931e-7e7667d4f104
-  modified: 2026-11-04T16:44:38.471Z
+  modified: 2026-11-09T16:42:24.163Z
 ---
 
 Never use or install Playwright, on this laptop or for this project. Any browser automation must run in a sandbox, and only after asking Swaraj first.
@@ -25,7 +25,6 @@ Never use or install Playwright, on this laptop or for this project. Any browser
 - npm's cached listings for `playwright` and `@vitest/browser-playwright`
 
 **Still there on purpose, or needing Swaraj:**
-- `/usr/lib/chatgpt/resources/cua_node/lib/node_modules/` holds a real copy inside the ChatGPT app. It is root-owned, so it needs Swaraj's admin rights. A guard on this laptop stops agents using them.
 - The Assignment project's `package.json` and `playwright.config.js` still name it. They are his source files, so a reinstall there would bring it back.
 - These are not Playwright: cytoscape's test files inside Antigravity, an empty report folder in GENEAI_POC, a config file in the `hermes-agent` clone, an icon inside Cursor, and vitest's optional-dependency entry in lesson 6's lock file.
 - Claude's synced `artifact-emulator` skill mentions it, and is for cloud sessions only.
