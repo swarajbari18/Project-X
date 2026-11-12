@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 07 — an indented list with a side card</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_07_indented_list_with_side_card.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 07. Throwaway. Made-up data from try_06_to_09_one_made_up_run.js.
+      One call per row. Nesting is shown by indent, not by a column, so depth costs 22 pixels instead of a whole column.
+      Selecting a row opens its card where the output panel was.
+    -->
+    <div class="page">
+      <div id="top"></div>
+      <div class="main">
+        <div id="input-panel"></div>
+        <section class="middle">
+          <div class="list-scroll" id="list-scroll">
+            <div class="call-list" id="call-list" role="tree"></div>
+          </div>
+        </section>
+        <div id="output-panel"></div>
+      </div>
+    </div>
+
+    <script src="try_06_to_09_one_made_up_run.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const run = window.made_up_run;
+        run.render_top({
+          title: "Try 07 · An indented list with a side card.",
+          what_to_try:
+            "Scroll down with two fingers; there is nothing to scroll sideways. Click a row, or use the arrow keys: ↑ ↓ move, → opens a folded row or goes into it, ← folds it or goes to its caller (the same keys as a folder tree). The card opens where the output was; Esc closes it. ▾ folds a row's calls away.",
+          breaks: "columns by depth and arrows between boxes (§7.7–7.21); the card under the picture (§11.15); the output always showing (§6.9).",
+        });
+        run.render_side_panels();
+
+        const list = document.getElementById("call-list");
+        const output_body = document.getElementById("output-panel-body");
+        const output_heading = document.querySelector("#output-panel h2");
+        const output_resting_html = output_body.innerHTML;
+
+        const folded = new Set();
+        let stack_open = false;
+        let selected = null; /* { number, member } */
+
+        /* The rows that can be seen now: a call, then (unless folded) the calls it made. */
+        function visible_rows() {
+          const rows = [];
+          (function walk(call) {
+            rows.push({ call, member: null });
+            if (call.pile_count && stack_open) {
+              for (let n = call.number; n <= call.pile_last; n++) rows.push({ call, member: run.pile_member(call, n) });
+            }
+            if (!folded.has(call.number)) call.children.forEach(walk);
+          })(run.root);
+          return rows;
+        }
+
+        function row_key(row) {
+          return row.member ? `${row.call.number}.${row.member.number}` : String(row.call.number);
+        }
+
+        function render() {
+          const rows = visible_rows();
+          let html = "";
+          let previous_part = null;
+          rows.forEach((row) => {
+            const call = row.call;
+            if (!row.member && call.part !== previous_part) {
+              const part = run.parts[call.part];
+              const crossing = run.crossing_words(call);
+              html += `<div class="part-band ${part.is_tend ? "is-tend" : "is-workbench"}" style="--depth:${call.depth}">
+                <strong>${part.name}</strong> ${part.kind}${crossing ? ` <span class="band-crossing">· ${crossing}</span>` : ""}</div>`;
+              previous_part = call.part;
+            }
+            const depth = row.member ? call.depth + 1 : call.depth;
+            const key = row_key(row);
+            const is_selected = selected && selected.key === key;
+            const classes = ["row"];
+            if (is_selected) classes.push("is-selected");
+            if (!row.member && run.crossing_words(call)) classes.push("is-crossing");
+            if (call.error && !row.member) classes.push("is-error");
+            const has_inside = !row.member && (call.children.length > 0 || call.pile_count);
+            const is_closed = call.pile_count ? !stack_open : folded.has(call.number);
+            const toggle = has_inside ? `<button class="fold-toggle" type="button" data-toggle="${call.number}" title="${is_closed ? "open" : "fold"}">${is_closed ? "▸" : "▾"}</button>` : `<span class="fold-toggle is-empty"></span>`;
+
+            let number = run.number_label(call);
+            let summary;
+            let tags = "";
+            if (row.member) {
+              number = String(row.member.number);
+              summary = `went in ${run.one_line(row.member.went_in)}  →  came out ${run.one_line(row.member.came_out)}`;
+            } else if (call.pile_count) {
+              summary = `called ${call.pile_count} times in a row ${stack_open ? "· each one is listed below" : "· ▸ opens to show each one"}`;
+              tags += `<span class="tag is-light">stacked</span>`;
+            } else {
+              summary = `went in ${run.one_line(call.went_in)}  →  ${call.error ? "error " + call.error : "came out " + run.one_line(call.came_out)}`;
+              if (call.changed) tags += `<span class="tag is-light">changed ${run.escape_html(call.changed.field)}</span>`;
+              if (call.refused) tags += `<span class="tag">refused ${call.refused.rule}</span>`;
+              if (call.error) tags += `<span class="tag is-error-tag">error</span>`;
+              if (folded.has(call.number)) tags += `<span class="tag is-light">${count_inside(call)} calls folded inside</span>`;
+            }
+            html += `<div class="${classes.join(" ")}" style="--depth:${depth}" data-key="${key}" role="treeitem" aria-selected="${is_selected ? "true" : "false"}">
+              ${toggle}
+              <div class="row-text">
+                <p class="row-line"><span class="call-number">${number}</span><span class="class-name">${run.escape_html(call.class_name)}</span><span class="function-name">${run.escape_html(call.function_name)}</span>${tags}</p>
+                <p class="row-summary">${run.escape_html(summary)}</p>
+              </div>
+            </div>`;
+          });
+          list.innerHTML = html;
+          render_card();
+        }
+
+        function count_inside(call) {
+          let count = 0;
+          (function walk(at) {
+            at.children.forEach((child) => {
+              count += child.pile_count || 1;
+              walk(child);
+            });
+          })(call);
+          return count;
+        }
+
+        /* The card sits where the output panel was. Closing it brings the output back. */
+        function render_card() {
+          const panel = document.getElementById("output-panel");
+          if (!selected) {
+            output_heading.textContent = "Output at end";
+            output_body.innerHTML = output_resting_html;
+            panel.classList.remove("is-card");
+            return;
+          }
+          panel.classList.remove("is-slim");
+          panel.classList.add("is-card");
+          const call = run.by_number.get(selected.number);
+          output_heading.textContent = "The card of the selected call";
+          if (selected.member) {
+            const member = run.pile_member(call, selected.member);
+            output_body.innerHTML = `<p class="card-top"><button class="small-button" id="close-card" type="button">× close (Esc)</button></p>
+              <p class="card-name">${run.escape_html(run.full_name(call))}</p>
+              <p class="card-where">${call.file} · lines ${call.lines[0]} to ${call.lines[1]} · call ${member.number}, called by call ${call.made_by} · one of the stacked calls</p>
+              <div class="card-blocks"><div class="card-block"><p class="mini-heading">went in</p><pre>${run.escape_html(run.pretty(member.went_in))}</pre></div>
+              <div class="card-block"><p class="mini-heading">came out</p><pre>${run.escape_html(run.pretty(member.came_out))}</pre></div></div>`;
+          } else {
+            output_body.innerHTML = `<p class="card-top"><button class="small-button" id="close-card" type="button">× close (Esc)</button></p>
+              ${run.card_head_html(call)}${run.card_body_html(call)}`;
+          }
+          output_body.scrollTop = 0;
+          document.getElementById("close-card").addEventListener("click", () => select(null));
+        }
+
+        function select(key) {
+          if (key === null) {
+            selected = null;
+          } else {
+            const [number, member] = key.split(".").map(Number);
+            selected = { key, number, member: member || null };
+          }
+          render();
+          if (selected) {
+            const element = list.querySelector(`[data-key="${selected.key}"]`);
+            if (element) element.scrollIntoView({ block: "nearest" });
+          }
+        }
+
+        list.addEventListener("click", (event) => {
+          const toggle = event.target.closest("[data-toggle]");
+          if (toggle) {
+            const call = run.by_number.get(Number(toggle.dataset.toggle));
+            if (call.pile_count) stack_open = !stack_open;
+            else if (folded.has(call.number)) folded.delete(call.number);
+            else folded.add(call.number);
+            render();
+            return;
+          }
+          const row = event.target.closest(".row");
+          if (row) select(row.dataset.key);
+        });
+
+        /* The same keys as a folder tree in a file browser. */
+        document.addEventListener("keydown", (event) => {
+          const rows = visible_rows();
+          const keys = rows.map(row_key);
+          const index = selected ? keys.indexOf(selected.key) : -1;
+          if (event.key === "Escape") {
+            select(null);
+          } else if (event.key === "ArrowDown") {
+            event.preventDefault();
+            select(keys[Math.min(keys.length - 1, index + 1)]);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            select(keys[Math.max(0, index - 1)]);
+          } else if (event.key === "ArrowRight" && selected && !selected.member) {
+            event.preventDefault();
+            const call = run.by_number.get(selected.number);
+            if (call.pile_count && !stack_open) {
+              stack_open = true;
+              render();
+            } else if (folded.has(call.number)) {
+              folded.delete(call.number);
+              render();
+            } else if (index + 1 < keys.length && (call.children.length || call.pile_count)) {
+              select(keys[index + 1]);
+            }
+          } else if (event.key === "ArrowLeft" && selected) {
+            event.preventDefault();
+            const call = run.by_number.get(selected.number);
+            if (selected.member) {
+              select(String(call.number));
+            } else if (call.pile_count && stack_open) {
+              stack_open = false;
+              render();
+            } else if (call.children.length && !folded.has(call.number)) {
+              folded.add(call.number);
+              render();
+            } else if (call.made_by) {
+              select(String(call.made_by));
+            }
+          }
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>

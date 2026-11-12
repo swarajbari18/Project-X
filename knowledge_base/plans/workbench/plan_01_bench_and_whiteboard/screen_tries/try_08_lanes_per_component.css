@@ -1,0 +1,113 @@
+/* Scrappy try 08 — lanes per part of the code. Throwaway. Greys only. */
+
+.lanes-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f4f4f4;
+}
+
+/* The lane names stay at the top while the run scrolls under them. */
+.lane-headers {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+}
+
+.lane-header {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #555;
+  border-bottom: 2px solid #111;
+}
+
+.lane-header strong {
+  display: block;
+  font-size: 13px;
+  color: #111;
+}
+
+.lane-header.is-workbench {
+  background: #ebebeb;
+  border-right: 1px dashed #999;
+}
+
+.lane-header.is-tend {
+  background: #d8d8d8;
+  border-right: 1px solid #888;
+}
+
+.lanes-canvas {
+  position: relative;
+}
+
+.lane-background {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.lane-background.is-workbench {
+  background: #efefef;
+  border-right: 1px dashed #aaa;
+}
+
+.lane-background.is-tend {
+  background: #e3e3e3;
+  border-right: 1px solid #999;
+}
+
+.lane-box {
+  position: absolute;
+  z-index: 2;
+  transition: top 0.25s ease;
+}
+
+.lane-box.is-open {
+  z-index: 3;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.lane-box.is-open .card-where {
+  margin-top: 0;
+}
+
+.tag.is-light {
+  color: #111;
+  background: #e4e4e4;
+  border: 1px solid #999;
+}
+
+.lane-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.life-line {
+  stroke: #999;
+  stroke-width: 2px;
+}
+
+.lane-arrow {
+  fill: none;
+  stroke: #666;
+  stroke-width: 1.5px;
+}
+
+.lane-arrow.is-crossing {
+  stroke: #111;
+  stroke-width: 3.5px;
+}
+
+.crossing-text {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 11px;
+  fill: #111;
+}

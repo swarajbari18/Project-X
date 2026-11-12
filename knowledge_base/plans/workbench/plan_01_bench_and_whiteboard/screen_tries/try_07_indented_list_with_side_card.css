@@ -1,0 +1,151 @@
+/* Scrappy try 07 — an indented list with a side card. Throwaway. Greys only. */
+
+.list-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  background: #f4f4f4;
+}
+
+.call-list {
+  padding: 10px 14px 40px;
+}
+
+/* The band that names a part of the code, where the run enters it. */
+.part-band {
+  margin: 10px 0 2px calc(var(--depth) * 22px);
+  padding: 4px 10px;
+  font-size: 11px;
+  color: #555;
+  border-radius: 6px 6px 0 0;
+}
+
+.part-band strong {
+  margin-right: 5px;
+  font-size: 12.5px;
+  color: #111;
+}
+
+.part-band.is-workbench {
+  background: #ebebeb;
+  border: 1px dashed #999;
+  border-bottom: none;
+}
+
+.part-band.is-tend {
+  background: #dcdcdc;
+  border: 1px solid #888;
+  border-bottom: none;
+}
+
+.band-crossing {
+  font-weight: 650;
+  color: #111;
+}
+
+/* One row is one call. Its indent says how deep it is; thin lines show the levels above it. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 10px 6px calc(10px + var(--depth) * 22px);
+  background: #fff;
+  border-bottom: 1px solid #e2e2e2;
+  cursor: pointer;
+}
+
+.row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 10px;
+  width: calc(var(--depth) * 22px);
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, #cfcfcf 9px 10px, transparent 10px 22px);
+}
+
+.row:hover {
+  background: #f0f0f0;
+}
+
+.row.is-selected {
+  background: #e2e2e2;
+  box-shadow: inset 4px 0 0 #111;
+}
+
+.row.is-crossing {
+  border-top: 3px solid #111;
+}
+
+.row.is-error .function-name {
+  text-decoration: underline wavy #555;
+}
+
+.fold-toggle {
+  flex: 0 0 18px;
+  height: 18px;
+  margin-top: 1px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.fold-toggle.is-empty {
+  visibility: hidden;
+}
+
+.row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.row-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+}
+
+.row-line .function-name {
+  margin: 0;
+}
+
+.row-line .tag {
+  margin-left: 0;
+}
+
+.tag.is-light {
+  color: #111;
+  background: #e4e4e4;
+  border: 1px solid #999;
+}
+
+.row-summary {
+  margin-top: 1px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #444;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The output panel, when it holds the card, grows wider. */
+#output-panel.is-card {
+  width: max(420px, 34vw);
+  box-shadow: inset 4px 0 0 #111;
+}
+
+.card-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}

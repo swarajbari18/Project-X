@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 08 — lanes per part of the code</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_08_lanes_per_component.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 08. Throwaway. Made-up data from try_06_to_09_one_made_up_run.js.
+      One vertical lane per part of the code. Calls go down the page in the order they went in.
+      A call sits in the lane of its part; a crossing is an arrow from one lane to another.
+      Clicking a box opens it in place to show all its data and its code.
+    -->
+    <div class="page">
+      <div id="top"></div>
+      <div class="main">
+        <div id="input-panel"></div>
+        <section class="middle">
+          <div class="lanes-scroll" id="lanes-scroll">
+            <div class="lane-headers" id="lane-headers"></div>
+            <div class="lanes-canvas" id="lanes-canvas"></div>
+          </div>
+        </section>
+        <div id="output-panel"></div>
+      </div>
+    </div>
+
+    <script src="try_06_to_09_one_made_up_run.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const run = window.made_up_run;
+        run.render_top({
+          title: "Try 08 · Lanes per part of the code.",
+          what_to_try:
+            "Scroll down with two fingers; time runs down the page. Each lane is one part of the code; a thick arrow between lanes is a crossing. The thin line under a box runs for as long as that call was alive. Click a box to open it in place, with its whole data and code; click again or press Esc to close.",
+          breaks: "left-to-right meaning who called whom (§7.20); areas drawn behind boxes (§7.14); nothing below moving when a box opens (§1.5).",
+        });
+        run.render_side_panels();
+
+        const scroller = document.getElementById("lanes-scroll");
+        const headers = document.getElementById("lane-headers");
+        const canvas = document.getElementById("lanes-canvas");
+
+        const INDENT = 18;
+        const GAP = 14;
+        const TOP_PAD = 14;
+        const RAIL_X = 9;
+        const ARROW_Y = 22;
+
+        /* Lanes in the order the run first enters each part. */
+        const lane_keys = [];
+        run.in_tree_order.forEach((call) => {
+          if (!lane_keys.includes(call.part)) lane_keys.push(call.part);
+        });
+
+        /* How deep a call sits inside its own lane: one step per caller in the same part. */
+        run.in_tree_order.forEach((call) => {
+          const parent = run.parent_of(call);
+          call.lane_depth = parent && parent.part === call.part ? parent.lane_depth + 1 : 0;
+        });
+
+        const open = new Set();
+        const boxes = new Map();
+        run.in_tree_order.forEach((call) => {
+          const box = document.createElement("article");
+          box.className = "call-box lane-box";
+          if (run.crossing_words(call)) box.classList.add("is-crossing");
+          if (call.pile_count) box.classList.add("is-stacked");
+          box.dataset.number = String(call.number);
+          canvas.appendChild(box);
+          boxes.set(call.number, box);
+        });
+        const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        lines.classList.add("lane-lines");
+        canvas.appendChild(lines);
+
+        function fill_box(call) {
+          const box = boxes.get(call.number);
+          if (open.has(call.number) && !call.pile_count) {
+            box.classList.add("is-open");
+            box.innerHTML = `${run.box_head_html(call, `<span class="tag is-light">open · click to close</span>`)}
+              <p class="card-where">${call.file} · lines ${call.lines[0]} to ${call.lines[1]} · ${run.who_made_it(call)}</p>${run.card_body_html(call)}`;
+          } else {
+            box.classList.remove("is-open");
+            box.innerHTML = run.box_head_html(call) + run.moments_html(call);
+          }
+        }
+
+        function layout() {
+          const lane_width = Math.max(300, Math.floor((scroller.clientWidth - 2) / lane_keys.length));
+          const total_width = lane_width * lane_keys.length;
+          canvas.style.width = total_width + "px";
+          headers.style.width = total_width + "px";
+          headers.innerHTML = lane_keys
+            .map((key) => {
+              const part = run.parts[key];
+              return `<div class="lane-header ${part.is_tend ? "is-tend" : "is-workbench"}" style="width:${lane_width}px"><strong>${part.name}</strong>${part.kind}</div>`;
+            })
+            .join("");
+
+          /* First pass: widths, so each box knows how tall its words make it. */
+          run.in_tree_order.forEach((call) => {
+            fill_box(call);
+            const box = boxes.get(call.number);
+            const lane_left = lane_keys.indexOf(call.part) * lane_width;
+            const left = lane_left + 14 + call.lane_depth * INDENT;
+            const width = (open.has(call.number) ? Math.max(lane_width - 28, 520) : lane_width - 28 - call.lane_depth * INDENT);
+            box.style.left = left + "px";
+            box.style.width = width + "px";
+          });
+
+          /* Second pass: each call one below the last, in the order they went in. */
+          let y = TOP_PAD;
+          const top_of = new Map();
+          run.in_tree_order.forEach((call) => {
+            const box = boxes.get(call.number);
+            top_of.set(call.number, y);
+            box.style.top = y + "px";
+            y += box.offsetHeight + GAP;
+          });
+          const total_height = y + 30;
+          canvas.style.height = total_height + "px";
+
+          /* The lane backgrounds. */
+          canvas.querySelectorAll(".lane-background").forEach((element) => element.remove());
+          lane_keys.forEach((key, index) => {
+            const background = document.createElement("div");
+            background.className = `lane-background ${run.parts[key].is_tend ? "is-tend" : "is-workbench"}`;
+            background.style.left = index * lane_width + "px";
+            background.style.width = lane_width + "px";
+            canvas.insertBefore(background, canvas.firstChild);
+          });
+
+          /* The life line under each caller, and an arrow from it to each call it made. */
+          let svg = `<defs>
+            <marker id="lane-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666" /></marker>
+            <marker id="lane-head-big" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#111" /></marker>
+          </defs>`;
+          run.in_tree_order.forEach((call) => {
+            if (!call.children.length) return;
+            const box = boxes.get(call.number);
+            const x = parseFloat(box.style.left) + RAIL_X;
+            const start = top_of.get(call.number) + box.offsetHeight;
+            let last = call;
+            while (last.children.length) last = last.children[last.children.length - 1];
+            const end = top_of.get(last.number) + ARROW_Y + 8;
+            svg += `<line class="life-line" x1="${x}" y1="${start}" x2="${x}" y2="${end}" />`;
+            call.children.forEach((child) => {
+              const child_box = boxes.get(child.number);
+              const y_arrow = top_of.get(child.number) + ARROW_Y;
+              const x_end = parseFloat(child_box.style.left) - 2;
+              const crossing = run.crossing_words(child);
+              svg += `<path class="lane-arrow${crossing ? " is-crossing" : ""}" d="M ${x} ${y_arrow} L ${x_end} ${y_arrow}" marker-end="url(#${crossing ? "lane-head-big" : "lane-head"})" />`;
+              if (crossing && x_end - x > 160) {
+                svg += `<text class="crossing-text" x="${x + 12}" y="${y_arrow - 6}">${crossing}</text>`;
+              }
+            });
+          });
+          lines.setAttribute("width", String(total_width));
+          lines.setAttribute("height", String(total_height));
+          lines.innerHTML = svg;
+        }
+
+        canvas.addEventListener("click", (event) => {
+          const box = event.target.closest(".lane-box");
+          if (!box) return;
+          const number = Number(box.dataset.number);
+          if (run.by_number.get(number).pile_count) return;
+          if (open.has(number)) open.delete(number);
+          else open.add(number);
+          layout();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && open.size) {
+            open.clear();
+            layout();
+          }
+        });
+        window.addEventListener("resize", layout);
+        layout();
+      })();
+    </script>
+  </body>
+</html>

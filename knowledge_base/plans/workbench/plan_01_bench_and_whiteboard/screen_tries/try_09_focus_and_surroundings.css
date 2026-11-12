@@ -1,0 +1,107 @@
+/* Scrappy try 09 — focus and surroundings. Throwaway. Greys only. */
+
+.focus-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f4f4f4;
+}
+
+.focus-canvas {
+  position: relative;
+}
+
+.area-layer .area {
+  position: absolute;
+  transition: top 0.25s ease, height 0.25s ease;
+}
+
+.focus-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.focus-arrow {
+  fill: none;
+  stroke: #777;
+  stroke-width: 1.5px;
+}
+
+.focus-arrow.is-crossing {
+  stroke: #111;
+  stroke-width: 3.5px;
+}
+
+.focus-arrow.is-lit {
+  stroke: #000;
+  stroke-width: 4px;
+}
+
+.focus-arrow.is-not-yet {
+  opacity: 0.3;
+}
+
+.focus-box {
+  position: absolute;
+  z-index: 2;
+  padding: 5px 8px;
+  transition: top 0.25s ease, opacity 0.2s ease;
+}
+
+.function-name.one-line {
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-box.is-open {
+  padding: 6px 8px 8px;
+}
+
+/* The call of this step: the strong border and soft ring, standing still. */
+.focus-box.is-this-step {
+  border: 3px solid #000;
+  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.18);
+}
+
+/* A call that went in and is waiting for a call it made. */
+.focus-box.is-waiting {
+  border: 2px dashed #555;
+}
+
+/* A call that has not gone in yet, at this step: faint, not gone, so nothing moves. */
+.focus-box.is-not-yet {
+  opacity: 0.32;
+}
+
+.step-counter {
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.walk {
+  padding: 3px 8px;
+  background: #e4e4e4;
+  border: 1.5px solid #111;
+  border-radius: 6px;
+}
+
+.step-says {
+  font-weight: 650;
+}
+
+.not-yet-says {
+  padding: 8px 9px;
+  font-size: 12px;
+  border: 2px dashed #777;
+  border-radius: 4px;
+}

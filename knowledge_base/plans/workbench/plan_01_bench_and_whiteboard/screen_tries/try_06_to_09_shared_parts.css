@@ -1,0 +1,561 @@
+/* Scrappy tries 06 to 09 — the parts all four share: the bar, the strip, the note, the side panels, a box, a card.
+   Throwaway. Greys only: every state is a word plus a border or a pattern, never a hue. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #111;
+  background: #f1f1f1;
+  /* A sideways swipe that reaches the page's edge must not mean "go back one page". */
+  overscroll-behavior: none;
+}
+
+p,
+dl,
+dd,
+pre {
+  margin: 0;
+}
+
+pre,
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ---------- the bar on top ---------- */
+
+.tab-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 7px 14px 0;
+  font-size: 12px;
+  background: #cfcfcf;
+  border-bottom: 1px solid #999;
+}
+
+.home-tab,
+.opened-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 6px 12px 7px;
+  background: #dedede;
+  border: 1px solid #999;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+}
+
+.home-tab {
+  font-weight: 650;
+}
+
+.opened-tab.is-current {
+  background: #fafafa;
+  border-color: #555;
+  box-shadow: inset 0 3px 0 #111;
+}
+
+.tab-thing {
+  font-weight: 650;
+}
+
+.tab-facts,
+.tab-close {
+  color: #666;
+}
+
+.running-group {
+  margin-left: auto;
+  padding-bottom: 7px;
+  color: #777;
+}
+
+/* ---------- the strip under it ---------- */
+
+.run-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 14px;
+  font-size: 12px;
+  background: #fafafa;
+  border-bottom: 1px solid #bbb;
+}
+
+.state-word {
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #111;
+  border-radius: 3px;
+}
+
+.state-word.is-finished {
+  color: #111;
+  background: #cfcfcf;
+}
+
+.attempt-steps,
+.strip-right,
+.walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strip-right {
+  margin-left: auto;
+}
+
+.small-button {
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid #555;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.small-button.is-off {
+  color: #aaa;
+  border-color: #bbb;
+  background: #eee;
+  cursor: default;
+}
+
+/* ---------- the note that says what to try (only in tries, never in the product) ---------- */
+
+.try-note {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #222;
+  background: #e6e6e6;
+  border-bottom: 1px dashed #888;
+}
+
+.try-note .breaks {
+  margin-left: 10px;
+  color: #555;
+  font-style: italic;
+}
+
+/* ---------- input, picture, output ---------- */
+
+.main {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.middle {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid #bbb;
+  border-right: 1px solid #bbb;
+}
+
+.side-panel {
+  position: relative;
+  width: max(210px, 15vw);
+  min-height: 0;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-inside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.side-panel h2 {
+  margin: 0;
+  padding: 9px 12px 9px 34px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #444;
+  background: #e8e8e8;
+  border-bottom: 1px solid #ccc;
+}
+
+#output-panel h2 {
+  padding-left: 12px;
+  padding-right: 34px;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+}
+
+.bookend-note {
+  margin-bottom: 5px;
+  font-size: 11px;
+  color: #666;
+}
+
+.bookend-data {
+  padding: 8px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 4px;
+}
+
+.panel-toggle {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  background: #fff;
+  border: 1px solid #777;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#output-panel .panel-toggle {
+  left: auto;
+  right: 5px;
+}
+
+.slim-label {
+  display: none;
+}
+
+/* A shrunk panel: a slim edge with its name written sideways. Click the button to open it again. */
+.side-panel.is-slim {
+  width: 32px;
+}
+
+.side-panel.is-slim .panel-inside {
+  display: none;
+}
+
+.side-panel.is-slim .slim-label {
+  display: block;
+  margin: 38px auto 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #555;
+  writing-mode: vertical-rl;
+}
+
+.side-panel.is-slim .panel-toggle {
+  left: 4px;
+  right: auto;
+  transform: rotate(180deg);
+}
+
+/* ---------- one box (used by every try, sized by each try) ---------- */
+
+.call-box {
+  padding: 6px 8px 7px;
+  background: #fff;
+  border: 1.5px solid #222;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.call-box:hover {
+  border-color: #000;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.12);
+}
+
+.call-box.is-crossing {
+  border-width: 2.5px;
+}
+
+.call-box.is-selected {
+  outline: 2.5px solid #000;
+  outline-offset: 3px;
+}
+
+.call-box.is-stacked {
+  box-shadow: 5px 5px 0 -1.5px #fff, 5px 5px 0 0 #222, 10px 10px 0 -1.5px #fff, 10px 10px 0 0 #222;
+  overflow: visible;
+}
+
+.call-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.call-number {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: #111;
+  border-radius: 3px;
+}
+
+.class-name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-name {
+  margin: 1px 0 4px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #111;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.tag + .tag {
+  margin-left: 4px;
+}
+
+.tag.is-error-tag {
+  background: #fff;
+  color: #111;
+  border: 1.5px solid #111;
+}
+
+.moments {
+  padding-top: 3px;
+  border-top: 1px solid #ddd;
+}
+
+.moment {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.moment dt {
+  flex: 0 0 56px;
+  font-size: 10.5px;
+  color: #666;
+}
+
+.moment dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.moment dd.cut {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.moment dd pre {
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.moment.is-error dt,
+.moment.is-refused dt {
+  font-weight: 700;
+  color: #111;
+}
+
+.moment.is-error dd {
+  font-weight: 700;
+  text-decoration: underline wavy #555;
+}
+
+.state-text {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-style: italic;
+  color: #444;
+}
+
+.pile-says {
+  padding-top: 3px;
+  font-size: 12px;
+  border-top: 1px solid #ddd;
+}
+
+/* ---------- areas: one part of the code ---------- */
+
+.area {
+  border-radius: 8px;
+}
+
+.area.is-workbench {
+  background: #ebebeb;
+  border: 1px dashed #999;
+}
+
+.area.is-tend {
+  background: #dcdcdc;
+  border: 1px solid #888;
+}
+
+.area-label {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #555;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.area-label strong {
+  margin-right: 5px;
+  font-size: 12.5px;
+  color: #111;
+}
+
+/* ---------- a card: all of one call ---------- */
+
+.card-name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.card-where {
+  margin: 2px 0 8px;
+  font-size: 11px;
+  color: #555;
+}
+
+.mini-heading {
+  margin: 8px 0 3px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #444;
+}
+
+.card-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-block {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.card-block .mini-heading {
+  margin-top: 0;
+}
+
+.card-block pre {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f6f6f6;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.card-block.is-error pre {
+  font-weight: 700;
+  border: 2px solid #111;
+}
+
+.card-code {
+  padding: 6px 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  background: #fbfbfb;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.code-line {
+  display: block;
+  padding-right: 10px;
+  white-space: pre;
+}
+
+.code-line i {
+  display: inline-block;
+  width: 2.6em;
+  margin-right: 0.9em;
+  font-style: normal;
+  text-align: right;
+  color: #999;
+}
+
+.code-line.is-marked {
+  font-weight: 700;
+  background: #e2e2e2;
+}

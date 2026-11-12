@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 06 — a map you pan and pinch</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_06_map_you_pan_and_pinch.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 06. Throwaway. Made-up data from try_06_to_09_one_made_up_run.js.
+      The run page of a finished run, drawn as today's tree columns, on a map you slide and zoom.
+      Two fingers slide the map. A pinch zooms the map only. Zoomed out, a box keeps only its number and name.
+    -->
+    <div class="page">
+      <div id="top"></div>
+      <div class="main">
+        <div id="input-panel"></div>
+        <section class="middle">
+          <div class="map-viewport" id="viewport">
+            <div class="map-world" id="world"></div>
+            <div class="map-tools">
+              <button class="small-button" id="fit" type="button">whole run</button>
+              <button class="small-button" id="zoom-out" type="button">−</button>
+              <span class="zoom-readout" id="zoom-readout">90%</span>
+              <button class="small-button" id="zoom-in" type="button">+</button>
+            </div>
+            <svg class="minimap" id="minimap" aria-label="The whole run, small. Click to jump."></svg>
+            <aside class="floating-card" id="card" hidden></aside>
+          </div>
+        </section>
+        <div id="output-panel"></div>
+      </div>
+    </div>
+
+    <script src="try_06_to_09_one_made_up_run.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const run = window.made_up_run;
+        run.render_top({
+          title: "Try 06 · A map you pan and pinch.",
+          what_to_try:
+            "Slide two fingers in any direction. Pinch to zoom the map only. Zoom out below about 60% and boxes keep just their number and name. Click a box for its card; Esc closes it. The small square at the bottom right is the whole run: click or drag in it to jump. Keys: + and − zoom, 0 shows the whole run. The ‹ and › buttons shrink the side panels.",
+          breaks: "every box always showing its data (§7.5); scrolling as the way to move (§6.14).",
+        });
+        run.render_side_panels();
+
+        const COLUMN_WIDTH = 300;
+        const COLUMN_GAP = 76;
+        const ROW_STEP = 150;
+        const BOX_HEIGHT = 112;
+        const MARGIN = 48;
+        const AREA_PAD = 12;
+        const AREA_LABEL = 26;
+
+        const viewport = document.getElementById("viewport");
+        const world = document.getElementById("world");
+        const minimap = document.getElementById("minimap");
+        const card = document.getElementById("card");
+        const readout = document.getElementById("zoom-readout");
+
+        /* ---- where each box goes ---- */
+        const rows = run.assign_tree_rows(() => false);
+        let deepest = 0;
+        run.calls.forEach((call) => (deepest = Math.max(deepest, call.depth)));
+        const place = new Map();
+        run.calls.forEach((call) =>
+          place.set(call.number, {
+            x: MARGIN + call.depth * (COLUMN_WIDTH + COLUMN_GAP),
+            y: MARGIN + AREA_LABEL + call.row * ROW_STEP,
+          })
+        );
+        const world_width = MARGIN * 2 + (deepest + 1) * COLUMN_WIDTH + deepest * COLUMN_GAP;
+        const world_height = MARGIN * 2 + AREA_LABEL + rows * ROW_STEP;
+        world.style.width = world_width + "px";
+        world.style.height = world_height + "px";
+
+        /* ---- areas behind the boxes ---- */
+        const area_rects = run.area_groups().map((group) => {
+          let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+          group.calls.forEach((call) => {
+            const p = place.get(call.number);
+            left = Math.min(left, p.x);
+            top = Math.min(top, p.y);
+            right = Math.max(right, p.x + COLUMN_WIDTH);
+            bottom = Math.max(bottom, p.y + BOX_HEIGHT);
+          });
+          return { group, left: left - AREA_PAD, top: top - AREA_PAD - AREA_LABEL, width: right - left + AREA_PAD * 2, height: bottom - top + AREA_PAD * 2 + AREA_LABEL };
+        });
+        let html = "";
+        area_rects.forEach((rect) => {
+          const part = run.parts[rect.group.part];
+          html += `<div class="area ${part.is_tend ? "is-tend" : "is-workbench"}" style="left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px">
+            <p class="area-label"><strong>${part.name}</strong>${part.kind}</p></div>`;
+        });
+
+        /* ---- the arrows ---- */
+        let paths = "";
+        let labels = "";
+        run.calls.forEach((call) => {
+          const parent = run.parent_of(call);
+          if (!parent) return;
+          const from = place.get(parent.number);
+          const to = place.get(call.number);
+          const x1 = from.x + COLUMN_WIDTH, y1 = from.y + BOX_HEIGHT / 2;
+          const x2 = to.x - 9, y2 = to.y + 30;
+          const bend = (x2 - x1) / 2;
+          const crossing = run.crossing_words(call);
+          paths += `<path class="arrow${crossing ? " is-crossing" : ""}" d="M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}" marker-end="url(#${crossing ? "head-big" : "head"})" />`;
+          if (crossing) labels += `<p class="crossing-label" style="left:${x1 + 6}px;top:${y2 - 22}px;width:${x2 - x1 - 12}px">${crossing}</p>`;
+        });
+        html += `<svg class="arrows" width="${world_width}" height="${world_height}">
+          <defs>
+            <marker id="head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#777" /></marker>
+            <marker id="head-big" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#111" /></marker>
+          </defs>${paths}</svg>${labels}`;
+
+        /* ---- the boxes ---- */
+        run.calls.forEach((call) => {
+          const p = place.get(call.number);
+          const classes = ["call-box", "map-box"];
+          if (run.crossing_words(call)) classes.push("is-crossing");
+          if (call.pile_count) classes.push("is-stacked");
+          html += `<article class="${classes.join(" ")}" data-number="${call.number}" style="left:${p.x}px;top:${p.y}px;width:${COLUMN_WIDTH}px;height:${BOX_HEIGHT}px">
+            ${run.box_head_html(call)}${run.moments_html(call)}</article>`;
+        });
+        world.innerHTML = html;
+
+        /* ---- moving and zooming: the map is moved by a transform, never by scrolling ---- */
+        let scale = 0.9;
+        let shift_x = 0;
+        let shift_y = 0;
+
+        function clamp(value, low, high) {
+          return Math.max(low, Math.min(high, value));
+        }
+
+        function apply() {
+          const view_width = viewport.clientWidth;
+          const view_height = viewport.clientHeight;
+          shift_x = clamp(shift_x, 140 - world_width * scale, view_width - 140);
+          shift_y = clamp(shift_y, 140 - world_height * scale, view_height - 140);
+          world.style.transform = `translate(${shift_x}px, ${shift_y}px) scale(${scale})`;
+          world.classList.toggle("is-far", scale < 0.6);
+          world.style.setProperty("--inverse-scale", String(Math.min(1 / scale, 2.6)));
+          readout.textContent = Math.round(scale * 100) + "%";
+          draw_minimap();
+        }
+
+        function zoom_to(new_scale, at_x, at_y) {
+          new_scale = clamp(new_scale, 0.15, 1.6);
+          /* Keep the point under the pointer still while the map grows or shrinks around it. */
+          shift_x = at_x - (at_x - shift_x) * (new_scale / scale);
+          shift_y = at_y - (at_y - shift_y) * (new_scale / scale);
+          scale = new_scale;
+          apply();
+        }
+
+        function show_whole_run() {
+          const view_width = viewport.clientWidth;
+          const view_height = viewport.clientHeight;
+          scale = clamp(Math.min(view_width / world_width, view_height / world_height) * 0.96, 0.15, 1.6);
+          shift_x = (view_width - world_width * scale) / 2;
+          shift_y = (view_height - world_height * scale) / 2;
+          apply();
+        }
+
+        /* Trackpad: two fingers arrive as "wheel" messages. A pinch arrives as a wheel message with ctrlKey set (Chrome, Firefox, Edge).
+           The listener says passive: false, so preventDefault is allowed to stop the browser zooming the whole page. */
+        viewport.addEventListener(
+          "wheel",
+          (event) => {
+            const over_scrollable = event.target.closest(".floating-card");
+            if (over_scrollable && !event.ctrlKey) return; /* let the card scroll by itself */
+            event.preventDefault();
+            const unit = event.deltaMode === 1 ? 16 : 1;
+            const rect = viewport.getBoundingClientRect();
+            if (event.ctrlKey) {
+              zoom_to(scale * Math.exp(-event.deltaY * unit * 0.01), event.clientX - rect.left, event.clientY - rect.top);
+            } else {
+              let dx = event.deltaX * unit;
+              let dy = event.deltaY * unit;
+              if (event.shiftKey && dx === 0) {
+                dx = dy;
+                dy = 0;
+              }
+              shift_x -= dx;
+              shift_y -= dy;
+              apply();
+            }
+          },
+          { passive: false }
+        );
+
+        /* Safari sends a pinch as its own gesture messages instead. */
+        let scale_at_gesture_start = scale;
+        viewport.addEventListener("gesturestart", (event) => {
+          event.preventDefault();
+          scale_at_gesture_start = scale;
+        });
+        viewport.addEventListener("gesturechange", (event) => {
+          event.preventDefault();
+          const rect = viewport.getBoundingClientRect();
+          zoom_to(scale_at_gesture_start * event.scale, event.clientX - rect.left, event.clientY - rect.top);
+        });
+
+        document.getElementById("fit").addEventListener("click", show_whole_run);
+        document.getElementById("zoom-in").addEventListener("click", () => zoom_to(scale * 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2));
+        document.getElementById("zoom-out").addEventListener("click", () => zoom_to(scale / 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2));
+
+        /* ---- the whole run, small, in the corner ---- */
+        const MINIMAP_WIDTH = 210;
+        const minimap_scale = Math.min(MINIMAP_WIDTH / world_width, 150 / world_height);
+        minimap.setAttribute("width", String(Math.round(world_width * minimap_scale)));
+        minimap.setAttribute("height", String(Math.round(world_height * minimap_scale)));
+        let minimap_static = "";
+        area_rects.forEach((rect) => {
+          minimap_static += `<rect x="${rect.left * minimap_scale}" y="${rect.top * minimap_scale}" width="${rect.width * minimap_scale}" height="${rect.height * minimap_scale}" fill="${run.parts[rect.group.part].is_tend ? "#d4d4d4" : "#e8e8e8"}" />`;
+        });
+        run.calls.forEach((call) => {
+          const p = place.get(call.number);
+          minimap_static += `<rect x="${p.x * minimap_scale}" y="${p.y * minimap_scale}" width="${COLUMN_WIDTH * minimap_scale}" height="${BOX_HEIGHT * minimap_scale}" fill="#fff" stroke="#333" stroke-width="0.6" />`;
+        });
+
+        function draw_minimap() {
+          const x = (-shift_x / scale) * minimap_scale;
+          const y = (-shift_y / scale) * minimap_scale;
+          const w = (viewport.clientWidth / scale) * minimap_scale;
+          const h = (viewport.clientHeight / scale) * minimap_scale;
+          minimap.innerHTML = minimap_static + `<rect class="minimap-view" x="${x}" y="${y}" width="${w}" height="${h}" />`;
+        }
+
+        function jump_from_minimap(event) {
+          const rect = minimap.getBoundingClientRect();
+          const world_x = (event.clientX - rect.left) / minimap_scale;
+          const world_y = (event.clientY - rect.top) / minimap_scale;
+          shift_x = viewport.clientWidth / 2 - world_x * scale;
+          shift_y = viewport.clientHeight / 2 - world_y * scale;
+          apply();
+        }
+        let dragging_minimap = false;
+        minimap.addEventListener("pointerdown", (event) => {
+          dragging_minimap = true;
+          minimap.setPointerCapture(event.pointerId);
+          jump_from_minimap(event);
+        });
+        minimap.addEventListener("pointermove", (event) => dragging_minimap && jump_from_minimap(event));
+        minimap.addEventListener("pointerup", () => (dragging_minimap = false));
+
+        /* ---- selecting a box opens its card over the right side of the map ---- */
+        let selected = null;
+        function select(number) {
+          if (selected) world.querySelector(`[data-number="${selected}"]`).classList.remove("is-selected");
+          selected = number;
+          if (number === null) {
+            card.hidden = true;
+            return;
+          }
+          const call = run.by_number.get(number);
+          world.querySelector(`[data-number="${number}"]`).classList.add("is-selected");
+          card.innerHTML = `<p class="card-top"><span class="pinned-tag">selected</span><button class="small-button" id="close-card" type="button">× close (Esc)</button></p>
+            ${run.card_head_html(call)}${run.card_body_html(call)}`;
+          card.hidden = false;
+          card.scrollTop = 0;
+          document.getElementById("close-card").addEventListener("click", () => select(null));
+        }
+        world.addEventListener("click", (event) => {
+          const box = event.target.closest(".map-box");
+          if (box) select(Number(box.dataset.number));
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") select(null);
+          else if (event.key === "+" || event.key === "=") zoom_to(scale * 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
+          else if (event.key === "-") zoom_to(scale / 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
+          else if (event.key === "0") show_whole_run();
+        });
+
+        window.addEventListener("resize", apply);
+        apply();
+      })();
+    </script>
+  </body>
+</html>
