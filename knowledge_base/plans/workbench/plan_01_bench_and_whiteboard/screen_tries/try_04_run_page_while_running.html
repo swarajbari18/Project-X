@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 04 — run page while the run is live</title>
+    <link rel="stylesheet" href="try_04_run_page_while_running.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 04. Throwaway. Made-up data written straight into the page.
+      The run page while a run is live. The same made-up run as try 02 (story NEW-13, 8 calls),
+      played slowly: the real run would take 0.4 seconds, and here it takes 17.
+      Nothing is on the screen until its call has gone in. Nothing that is drawn ever moves.
+      Reload the page to watch it again. The cards with data and code from try 02 are left out here.
+    -->
+    <div class="page">
+      <!-- The bar on top of every page: home, the tabs you opened, and what is running now -->
+      <header class="tab-bar">
+        <a class="home-tab" href="try_03_home_things_that_ran.html">⌂ Home</a>
+        <span class="opened-tab is-current">
+          <span class="tab-thing">story NEW-13</span>
+          <span class="tab-facts">attempt 6</span>
+          <span class="tab-close">×</span>
+        </span>
+        <span class="running-group">
+          <span class="swap">
+            <span class="shown-until running-count" style="--at: 16.4s">1 running</span>
+            <span class="shown-from nothing-running" style="--at: 16.4s">nothing running</span>
+          </span>
+          <span class="running-tab shown-until" style="--at: 16.4s">
+            <span class="state-word">running</span>
+            <span class="tab-thing">story NEW-13</span>
+            <span class="tab-facts">attempt 6 · from a terminal</span>
+          </span>
+        </span>
+      </header>
+
+      <div class="run-strip" aria-label="Run context">
+        <span class="swap">
+          <span class="shown-until state-word" style="--at: 16.4s">running</span>
+          <span class="shown-from state-word state-finished" style="--at: 16.4s">finished</span>
+        </span>
+        <span><strong>Story</strong> NEW-13 — Bloom's code path is handed Bob's situation ID</span>
+        <span><strong>Attempt</strong> 6</span>
+        <span class="strip-note">made-up run, slowed from 0.4 s to 17 s · reload the page to watch again</span>
+      </div>
+
+      <div class="main">
+        <!-- LEFT: what the first call was given. It fills the moment call 1 goes in. -->
+        <aside class="panel panel-bookend">
+          <h2>Input at start</h2>
+          <div class="panel-body">
+            <p class="bookend-note">What call 1 was given</p>
+            <pre class="shown-from" style="--at: 0.5s">{
+  "story_id": "NEW-13",
+  "business_the_caller_acts_for": "bloom",
+  "situation_id_handed_to_the_call": "B-1"
+}</pre>
+          </div>
+        </aside>
+
+        <!-- MIDDLE: the picture, building itself as calls go in and come out -->
+        <section class="panel map-panel">
+          <h2>
+            Function calls in this run
+            <span class="heading-hint">
+              A call appears when it goes in. A strong border means it is working now. A dashed border means it is waiting for a call it made.
+            </span>
+          </h2>
+
+          <div class="call-graph">
+            <!-- The areas. Each appears with the first call made inside that part, and grows as more arrive. -->
+            <div class="part-region part-is-workbench" id="region-story-runner" style="--in: 0.5s">
+              <p class="part-label"><strong>story runner</strong> workbench machinery, not Tend</p>
+            </div>
+            <div class="part-region part-is-workbench" id="region-test-businesses" style="--in: 2.6s">
+              <p class="part-label"><strong>test businesses</strong> workbench machinery, not Tend</p>
+            </div>
+            <div class="part-region part-is-tend" id="region-situation-registrar" style="--in: 8s">
+              <p class="part-label"><strong>situation registrar</strong> a component of Tend</p>
+            </div>
+
+            <!-- The lines. Each appears when the call at its end goes in, and stays lit until that call comes out. -->
+            <svg class="call-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path class="call-line" style="--in: 2.6s; --life: 1.4s" d="M 30.5 12.5 L 35 12.5" />
+              <path class="call-line" style="--in: 5.4s; --life: 1.1s" d="M 30.5 12.5 C 33 12.5, 32.5 28.5, 35 28.5" />
+              <path class="call-line call-crosses-parts" style="--in: 8s; --life: 7.6s" d="M 30.5 12.5 C 34 12.5, 31.5 47, 35 47" />
+              <path class="call-line" style="--in: 9.5s; --life: 0.8s" d="M 64 47 L 68.5 47" />
+              <path class="call-line" style="--in: 11s; --life: 0.8s" d="M 64 47 C 66.5 47, 66 61, 68.5 61" />
+              <path class="call-line" style="--in: 12.5s; --life: 1s" d="M 64 47 C 66.5 47, 66 75, 68.5 75" />
+              <path class="call-line" style="--in: 14.2s; --life: 0.8s" d="M 64 47 C 66.5 47, 66 89, 68.5 89" />
+            </svg>
+            <p class="crossing-label shown-from" style="--at: 8s">this call crosses from the workbench into Tend ↗</p>
+
+            <!-- CALL 1: goes in at 0.5 s, comes out at 16.4 s. It waits while each call it made is working. -->
+            <article class="function-call" id="call-1" style="--in: 0.5s; --life: 15.9s">
+              <span class="ring mark-working"></span>
+              <span class="ring mark-waiting"></span>
+              <p class="call-title"><span class="call-number">1</span><span class="class-name">StoryRunner</span></p>
+              <p class="function-name">run_one_story_on_the_bench</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"story_id":"NEW-13","business_the_caller_acts_for":"bloom","situation_id_handed_to_the_call":"B-1"}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="state-text mark-waiting">waiting for a call it made…</span>
+                    <span class="shown-from" style="--at: 16.4s">{"situation":null,"reason":"not_found"}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 2: 2.6 s to 4.0 s -->
+            <article class="function-call is-called" id="call-2" style="--in: 2.6s; --life: 1.4s">
+              <span class="ring mark-working"></span>
+              <p class="call-title"><span class="call-number">2</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">load_bloom_and_bob</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{}</dd></div>
+                <div><dt>changed</dt><dd><span class="shown-from" style="--at: 3.3s">businesses_loaded: [] → ["bloom","bob"]</span></dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="shown-from" style="--at: 4s">{"loaded":["bloom","bob"]}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 3: 5.4 s to 6.5 s -->
+            <article class="function-call is-called" id="call-3" style="--in: 5.4s; --life: 1.1s">
+              <span class="ring mark-working"></span>
+              <p class="call-title"><span class="call-number">3</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">create_context_for_one_business</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"business":"bloom"}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="shown-from" style="--at: 6.5s">{"acts_for_business":"bloom"}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 4: 8.0 s to 15.6 s. It waits while calls 5, 6, 7 and 8 are working. -->
+            <article class="function-call is-called is-crossing" id="call-4" style="--in: 8s; --life: 7.6s">
+              <span class="ring mark-working"></span>
+              <span class="ring mark-waiting"></span>
+              <p class="call-title"><span class="call-number">4</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">read_one_situation</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"},"situation_id":"B-1"}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="state-text mark-waiting">waiting for a call it made…</span>
+                    <span class="shown-from" style="--at: 15.6s">{"situation":null,"reason":"not_found"}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 5: 9.5 s to 10.3 s -->
+            <article class="function-call is-called" id="call-5" style="--in: 9.5s; --life: 0.8s">
+              <span class="ring mark-working"></span>
+              <p class="call-title"><span class="call-number">5</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">check_the_shape_of_the_situation_id</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="shown-from" style="--at: 10.3s">{"shape_is_valid":true}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 6: 11.0 s to 11.8 s -->
+            <article class="function-call is-called" id="call-6" style="--in: 11s; --life: 0.8s">
+              <span class="ring mark-working"></span>
+              <p class="call-title"><span class="call-number">6</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">open_the_storage_of_the_calling_business</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"}}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="shown-from" style="--at: 11.8s">{"storage_of_business":"bloom"}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 7: 12.5 s to 13.5 s -->
+            <article class="function-call is-called" id="call-7" style="--in: 12.5s; --life: 1s">
+              <span class="ring mark-working"></span>
+              <p class="call-title"><span class="call-number">7</span><span class="class-name">StorageOfOneBusiness</span></p>
+              <p class="function-name">find_the_situation_row_by_id</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="shown-from" style="--at: 13.5s">null</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+
+            <!-- CALL 8: 14.2 s to 15.0 s -->
+            <article class="function-call is-called" id="call-8" style="--in: 14.2s; --life: 0.8s">
+              <span class="ring mark-working"></span>
+              <p class="call-title"><span class="call-number">8</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">build_an_answer_that_hints_nothing</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{}</dd></div>
+                <div>
+                  <dt>came out</dt>
+                  <dd class="swap">
+                    <span class="state-text mark-working">working now…</span>
+                    <span class="shown-from" style="--at: 15s">{"situation":null,"reason":"not_found"}</span>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          </div>
+        </section>
+
+        <!-- RIGHT: what the first call gave back. It says so plainly until call 1 comes out. -->
+        <aside class="panel panel-bookend">
+          <h2>Output at end</h2>
+          <div class="panel-body">
+            <p class="bookend-note">What call 1 gave back</p>
+            <div class="swap">
+              <p class="not-yet shown-until" style="--at: 16.4s">Nothing yet. Call 1 has not come out.</p>
+              <pre class="shown-from" style="--at: 16.4s">{
+  "situation": null,
+  "reason": "not_found"
+}</pre>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </body>
+</html>

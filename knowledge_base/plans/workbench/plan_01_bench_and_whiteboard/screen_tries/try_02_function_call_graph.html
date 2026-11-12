@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 02 — finished run, function call graph</title>
+    <link rel="stylesheet" href="try_02_function_call_graph.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 02. Throwaway. Made-up data written straight into the page.
+      Only the middle changed from try 01: it now draws every function call of the run
+      as a graph, and resting the pointer on a call shows its data and its code.
+      The function names are invented: the Situation Registrar is not built yet.
+    -->
+    <div class="page">
+      <header class="run-strip" aria-label="Run context">
+        <span><strong>Run</strong> run_2026-11-12_story-new-13</span>
+        <span><strong>Story</strong> NEW-13 — Bloom's code path is handed Bob's situation ID</span>
+        <span>Finished · 8 calls · 17 lines · made-up data</span>
+      </header>
+
+      <div class="main">
+        <!-- LEFT BOOKEND: what the first call was given -->
+        <aside class="panel panel-bookend" aria-labelledby="input-heading">
+          <h2 id="input-heading">Input at start</h2>
+          <div class="panel-body">
+            <p class="bookend-note">What call 1 was given</p>
+            <pre>{
+  "story_id": "NEW-13",
+  "business_the_caller_acts_for": "bloom",
+  "situation_id_handed_to_the_call": "B-1"
+}</pre>
+          </div>
+        </aside>
+
+        <!-- MIDDLE: the graph of function calls -->
+        <section class="panel map-panel" aria-labelledby="path-heading">
+          <h2 id="path-heading">
+            Function calls in this run
+            <span class="heading-hint">
+              An arrow means “called”. The answer comes back along the same arrow. Rest the pointer on a call to see its data and its code.
+            </span>
+          </h2>
+
+          <div class="call-graph">
+            <!-- The parts: big quiet areas that hold the calls made inside them -->
+            <div class="part-region part-is-workbench" id="region-story-runner">
+              <p class="part-name">story runner</p>
+              <p class="part-kind">the workbench's own machinery, not Tend</p>
+            </div>
+            <div class="part-region part-is-workbench" id="region-test-businesses">
+              <p class="part-name">test businesses</p>
+              <p class="part-kind">the workbench's own machinery, not Tend</p>
+            </div>
+            <div class="part-region part-is-tend" id="region-situation-registrar">
+              <p class="part-name">situation registrar</p>
+              <p class="part-kind">a component of Tend</p>
+            </div>
+
+            <!-- The lines between calls. Coordinates are percentages of the graph area. -->
+            <svg class="call-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path class="call-line" d="M 22.5 50 C 25.2 50, 24.3 17, 27 17" />
+              <path class="call-line" d="M 22.5 50 C 25.2 50, 24.3 35, 27 35" />
+              <path class="call-line call-crosses-parts" d="M 22.5 50 L 52.5 50" />
+              <path class="call-line" d="M 73.5 50 C 75.9 50, 75.1 16, 77.5 16" />
+              <path class="call-line" d="M 73.5 50 C 75.9 50, 75.1 39, 77.5 39" />
+              <path class="call-line" d="M 73.5 50 C 75.9 50, 75.1 62, 77.5 62" />
+              <path class="call-line" d="M 73.5 50 C 75.9 50, 75.1 85, 77.5 85" />
+            </svg>
+            <p class="crossing-label">this call crosses from the workbench into Tend</p>
+
+            <!-- CALL 1 -->
+            <article class="function-call card-opens-right card-centred" id="call-1">
+              <p class="call-title">
+                <span class="call-number">1</span>
+                <span class="class-name">StoryRunner</span>
+              </p>
+              <p class="function-name">run_<wbr />one_<wbr />story_<wbr />on_<wbr />the_<wbr />bench</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"story_id":"NEW-13","business_the_caller_acts_for":"bloom","situation_id_handed_to_the_call":"B-1"}</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">StoryRunner.run_one_story_on_the_bench</p>
+                  <p class="card-file">workbench/story_runner/StoryRunner.ts · lines 21 to 32 · call 1, started the run</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{
+  "story_id": "NEW-13",
+  "business_the_caller_acts_for": "bloom",
+  "situation_id_handed_to_the_call": "B-1"
+}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "situation": null,
+  "reason": "not_found"
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="21">async run_one_story_on_the_bench(</span>
+<span class="code-line" data-line="22">  story: StoryToRun,</span>
+<span class="code-line" data-line="23">): Promise&lt;AnswerToReadOneSituation&gt; {</span>
+<span class="code-line" data-line="24" data-mark="calls 2">  await this.test_businesses.load_bloom_and_bob();</span>
+<span class="code-line" data-line="25" data-mark="calls 3">  const context = this.test_businesses.create_context_for_one_business(</span>
+<span class="code-line" data-line="26">    story.business_the_caller_acts_for,</span>
+<span class="code-line" data-line="27">  );</span>
+<span class="code-line" data-line="28" data-mark="calls 4, and came out">  return await this.situation_registrar.read_one_situation(</span>
+<span class="code-line" data-line="29">    context,</span>
+<span class="code-line" data-line="30">    story.situation_id_handed_to_the_call,</span>
+<span class="code-line" data-line="31">  );</span>
+<span class="code-line" data-line="32">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 2 -->
+            <article class="function-call is-called card-opens-right card-hangs-down" id="call-2">
+              <p class="call-title">
+                <span class="call-number">2</span>
+                <span class="class-name">TestBusinesses</span>
+              </p>
+              <p class="function-name">load_<wbr />bloom_<wbr />and_<wbr />bob</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{}</dd></div>
+                <div><dt>changed</dt><dd>businesses_loaded: [] → ["bloom","bob"]</dd></div>
+                <div><dt>came out</dt><dd>{"loaded":["bloom","bob"]}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">TestBusinesses.load_bloom_and_bob</p>
+                  <p class="card-file">workbench/test_businesses/TestBusinesses.ts · lines 9 to 12 · call 2, called by call 1</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>changed</h3>
+                    <pre>businesses_loaded
+  from  []
+  to    ["bloom","bob"]</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "loaded": ["bloom","bob"]
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="9">async load_bloom_and_bob(): Promise&lt;WhichBusinessesAreLoaded&gt; {</span>
+<span class="code-line" data-line="10" data-mark="changed businesses_loaded">  this.businesses_loaded = ["bloom", "bob"];</span>
+<span class="code-line" data-line="11" data-mark="came out">  return { loaded: this.businesses_loaded };</span>
+<span class="code-line" data-line="12">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 3 -->
+            <article class="function-call is-called card-opens-right card-hangs-down" id="call-3">
+              <p class="call-title">
+                <span class="call-number">3</span>
+                <span class="class-name">TestBusinesses</span>
+              </p>
+              <p class="function-name">create_<wbr />context_<wbr />for_<wbr />one_<wbr />business</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"business":"bloom"}</dd></div>
+                <div><dt>came out</dt><dd>{"acts_for_business":"bloom"}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">TestBusinesses.create_context_for_one_business</p>
+                  <p class="card-file">workbench/test_businesses/TestBusinesses.ts · lines 18 to 22 · call 3, called by call 1</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{
+  "business": "bloom"
+}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "acts_for_business": "bloom"
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="18">create_context_for_one_business(</span>
+<span class="code-line" data-line="19">  business: NameOfTestBusiness,</span>
+<span class="code-line" data-line="20">): ContextOfOneBusiness {</span>
+<span class="code-line" data-line="21" data-mark="came out">  return { acts_for_business: business };</span>
+<span class="code-line" data-line="22">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 4 -->
+            <article class="function-call is-called is-crossing card-opens-left card-centred" id="call-4">
+              <p class="call-title">
+                <span class="call-number">4</span>
+                <span class="class-name">SituationRegistrar</span>
+              </p>
+              <p class="function-name">read_<wbr />one_<wbr />situation</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"},"situation_id":"B-1"}</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">SituationRegistrar.read_one_situation</p>
+                  <p class="card-file">situation_registrar/SituationRegistrar.ts · lines 12 to 23 · call 4, called by call 1</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{
+  "context": {
+    "acts_for_business": "bloom"
+  },
+  "situation_id": "B-1"
+}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "situation": null,
+  "reason": "not_found"
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="12">async read_one_situation(</span>
+<span class="code-line" data-line="13">  context: ContextOfOneBusiness,</span>
+<span class="code-line" data-line="14">  situation_id: string,</span>
+<span class="code-line" data-line="15">): Promise&lt;AnswerToReadOneSituation&gt; {</span>
+<span class="code-line" data-line="16" data-mark="calls 5">  const shape = this.check_the_shape_of_the_situation_id(situation_id);</span>
+<span class="code-line" data-line="17" data-mark="calls 6">  const storage = this.open_the_storage_of_the_calling_business(context);</span>
+<span class="code-line" data-line="18" data-mark="calls 7">  const row = await storage.find_the_situation_row_by_id(situation_id);</span>
+<span class="code-line" data-line="19">  if (!shape.shape_is_valid || row === null) {</span>
+<span class="code-line" data-line="20" data-mark="calls 8, and came out">    return this.build_an_answer_that_hints_nothing();</span>
+<span class="code-line" data-line="21">  }</span>
+<span class="code-line" data-line="22">  return this.build_an_answer_with_the_situation(row);</span>
+<span class="code-line" data-line="23">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 5 -->
+            <article class="function-call is-called card-opens-left card-hangs-down" id="call-5">
+              <p class="call-title">
+                <span class="call-number">5</span>
+                <span class="class-name">SituationRegistrar</span>
+              </p>
+              <p class="function-name">check_<wbr />the_<wbr />shape_<wbr />of_<wbr />the_<wbr />situation_<wbr />id</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div>
+                <div><dt>came out</dt><dd>{"shape_is_valid":true}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">SituationRegistrar.check_the_shape_of_the_situation_id</p>
+                  <p class="card-file">situation_registrar/SituationRegistrar.ts · lines 31 to 35 · call 5, called by call 4</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{
+  "situation_id": "B-1"
+}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "shape_is_valid": true
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="31">check_the_shape_of_the_situation_id(</span>
+<span class="code-line" data-line="32">  situation_id: string,</span>
+<span class="code-line" data-line="33">): ShapeOfSituationId {</span>
+<span class="code-line" data-line="34" data-mark="came out">  return { shape_is_valid: situation_id.length &gt; 0 };</span>
+<span class="code-line" data-line="35">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 6 -->
+            <article class="function-call is-called card-opens-left card-hangs-down" id="call-6">
+              <p class="call-title">
+                <span class="call-number">6</span>
+                <span class="class-name">SituationRegistrar</span>
+              </p>
+              <p class="function-name">open_<wbr />the_<wbr />storage_<wbr />of_<wbr />the_<wbr />calling_<wbr />business</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"}}</dd></div>
+                <div><dt>came out</dt><dd>{"storage_of_business":"bloom"}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">SituationRegistrar.open_the_storage_of_the_calling_business</p>
+                  <p class="card-file">situation_registrar/SituationRegistrar.ts · lines 52 to 56 · call 6, called by call 4</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{
+  "context": {
+    "acts_for_business": "bloom"
+  }
+}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "storage_of_business": "bloom"
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="52">open_the_storage_of_the_calling_business(</span>
+<span class="code-line" data-line="53">  context: ContextOfOneBusiness,</span>
+<span class="code-line" data-line="54">): StorageOfOneBusiness {</span>
+<span class="code-line" data-line="55" data-mark="came out">  return this.storage_by_business.get(context.acts_for_business);</span>
+<span class="code-line" data-line="56">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 7 -->
+            <article class="function-call is-called card-opens-left card-rises-up" id="call-7">
+              <p class="call-title">
+                <span class="call-number">7</span>
+                <span class="class-name">StorageOfOneBusiness</span>
+              </p>
+              <p class="function-name">find_<wbr />the_<wbr />situation_<wbr />row_<wbr />by_<wbr />id</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div>
+                <div><dt>came out</dt><dd>null</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">StorageOfOneBusiness.find_the_situation_row_by_id</p>
+                  <p class="card-file">situation_registrar/StorageOfOneBusiness.ts · lines 40 to 48 · call 7, called by call 4</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{
+  "situation_id": "B-1"
+}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>null</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="40">async find_the_situation_row_by_id(</span>
+<span class="code-line" data-line="41">  situation_id: string,</span>
+<span class="code-line" data-line="42">): Promise&lt;SituationRow | null&gt; {</span>
+<span class="code-line" data-line="43">  const rows = this.sql.exec(</span>
+<span class="code-line" data-line="44">    "SELECT * FROM situations WHERE situation_id = ?",</span>
+<span class="code-line" data-line="45">    situation_id,</span>
+<span class="code-line" data-line="46">  ).toArray();</span>
+<span class="code-line" data-line="47" data-mark="came out">  return rows.length === 1 ? rows[0] : null;</span>
+<span class="code-line" data-line="48">}</span></pre>
+              </section>
+            </article>
+
+            <!-- CALL 8 -->
+            <article class="function-call is-called card-opens-left card-rises-up" id="call-8">
+              <p class="call-title">
+                <span class="call-number">8</span>
+                <span class="class-name">SituationRegistrar</span>
+              </p>
+              <p class="function-name">build_<wbr />an_<wbr />answer_<wbr />that_<wbr />hints_<wbr />nothing</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{}</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+              <section class="hover-card">
+                <header class="card-header">
+                  <p class="card-where">SituationRegistrar.build_an_answer_that_hints_nothing</p>
+                  <p class="card-file">situation_registrar/SituationRegistrar.ts · lines 61 to 63 · call 8, called by call 4</p>
+                </header>
+                <div class="card-data">
+                  <div class="data-box">
+                    <h3>went in</h3>
+                    <pre>{}</pre>
+                  </div>
+                  <div class="data-box">
+                    <h3>came out</h3>
+                    <pre>{
+  "situation": null,
+  "reason": "not_found"
+}</pre>
+                  </div>
+                </div>
+                <h3 class="code-heading">the code of this function</h3>
+                <pre class="code"><span class="code-line" data-line="61">build_an_answer_that_hints_nothing(): AnswerToReadOneSituation {</span>
+<span class="code-line" data-line="62" data-mark="came out">  return { situation: null, reason: "not_found" };</span>
+<span class="code-line" data-line="63">}</span></pre>
+              </section>
+            </article>
+          </div>
+        </section>
+
+        <!-- RIGHT BOOKEND: what the first call gave back -->
+        <aside class="panel panel-bookend" aria-labelledby="output-heading">
+          <h2 id="output-heading">Output at end</h2>
+          <div class="panel-body">
+            <p class="bookend-note">What call 1 gave back</p>
+            <pre>{
+  "situation": null,
+  "reason": "not_found"
+}</pre>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </body>
+</html>

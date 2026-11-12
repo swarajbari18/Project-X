@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 05 — six looks on one page</title>
+    <link rel="stylesheet" href="try_05_six_looks.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 05. Throwaway. Made-up data written straight into the page. Greys only. Nothing here clicks.
+      Four scenes, one under the other, showing six looks:
+        Scene A  the calendar, and rows that point to earlier and later days
+        Scene B  the selection border, for choosing attempts to compare
+        Scene C  the compare view
+        Scene D  walking a finished run, the pinned card, a folded box and a stacked box
+    -->
+
+    <!-- The tiny path pictures, each drawn once and reused -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="mini-new13-eight-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="28" height="18" rx="2" fill="#ececec" stroke="#aaa" stroke-dasharray="2 2" />
+          <rect x="33" y="2" width="28" height="26" rx="2" fill="#ececec" stroke="#aaa" stroke-dasharray="2 2" />
+          <rect x="33" y="31" width="96" height="27" rx="2" fill="#dedede" stroke="#999" />
+          <path d="M25 11 L37 9 M25 11 L37 20 M57 39 L104 37 M57 39 L104 43 M57 39 L104 49 M57 39 L104 54" stroke="#777" fill="none" />
+          <path d="M25 11 C31 11 30 39 37 39" stroke="#111" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#111" stroke-width="1.2">
+            <rect x="5" y="7" width="20" height="8" rx="1" />
+            <rect x="37" y="6" width="20" height="6" rx="1" />
+            <rect x="37" y="17" width="20" height="6" rx="1" />
+            <rect x="37" y="36" width="20" height="6" rx="1" />
+            <rect x="104" y="34.5" width="20" height="4.5" rx="1" />
+            <rect x="104" y="40.5" width="20" height="4.5" rx="1" />
+            <rect x="104" y="46.5" width="20" height="4.5" rx="1" />
+            <rect x="104" y="52.5" width="20" height="4.5" rx="1" />
+          </g>
+        </symbol>
+        <symbol id="mini-new13-five-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="28" height="18" rx="2" fill="#ececec" stroke="#aaa" stroke-dasharray="2 2" />
+          <rect x="33" y="2" width="28" height="26" rx="2" fill="#ececec" stroke="#aaa" stroke-dasharray="2 2" />
+          <rect x="33" y="31" width="96" height="27" rx="2" fill="#dedede" stroke="#999" />
+          <path d="M25 11 L37 9 M25 11 L37 20 M57 39 L104 37" stroke="#777" fill="none" />
+          <path d="M25 11 C31 11 30 39 37 39" stroke="#111" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#111" stroke-width="1.2">
+            <rect x="5" y="7" width="20" height="8" rx="1" />
+            <rect x="37" y="6" width="20" height="6" rx="1" />
+            <rect x="37" y="17" width="20" height="6" rx="1" />
+            <rect x="37" y="36" width="20" height="6" rx="1" />
+            <rect x="104" y="34.5" width="20" height="4.5" rx="1" />
+          </g>
+        </symbol>
+        <symbol id="mini-mk16-ten-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="24" height="18" rx="2" fill="#ececec" stroke="#aaa" stroke-dasharray="2 2" />
+          <rect x="29" y="2" width="58" height="56" rx="2" fill="#dedede" stroke="#999" />
+          <rect x="91" y="2" width="38" height="56" rx="2" fill="#dedede" stroke="#999" />
+          <path d="M53 12 L62 9 M53 12 L62 20 M53 40 L62 37 M53 40 L62 49" stroke="#777" fill="none" />
+          <path d="M22 11 L33 12 M22 11 C28 11 27 40 33 40 M82 20 L97 15 M82 49 L97 43" stroke="#111" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#111" stroke-width="1.2">
+            <rect x="4" y="7" width="18" height="8" rx="1" />
+            <rect x="33" y="9" width="20" height="6" rx="1" />
+            <rect x="33" y="37" width="20" height="6" rx="1" />
+            <rect x="62" y="6" width="20" height="6" rx="1" />
+            <rect x="62" y="17" width="20" height="6" rx="1" />
+            <rect x="62" y="34" width="20" height="6" rx="1" />
+            <rect x="62" y="46" width="20" height="6" rx="1" />
+            <rect x="97" y="12" width="26" height="6" rx="1" />
+            <rect x="97" y="40" width="26" height="6" rx="1" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <p class="page-note">
+      Try 05. Six looks in four scenes. Made-up data, greys only, and nothing here clicks. Scroll down through the scenes.
+    </p>
+
+    <!-- =================================================================== -->
+    <!-- SCENE A — the calendar, and rows that point to earlier and later days -->
+    <!-- =================================================================== -->
+    <h2 class="scene-title">
+      <span class="scene-letter">A</span> The calendar
+      <span class="scene-says">You are on the home screen, looking at a past day. The calendar is open.</span>
+    </h2>
+    <section class="scene">
+      <header class="tab-bar">
+        <span class="home-tab is-current">⌂ Home</span>
+        <span class="opened-tab"><span class="tab-thing">story NEW-13</span><span class="tab-facts">attempt 12</span><span class="tab-close">×</span></span>
+        <span class="running-group"><span class="nothing-running">nothing running</span></span>
+      </header>
+
+      <div class="day-line">
+        <span class="quiet-choices"><strong>what ran this day</strong> · all stories · other tests · files</span>
+        <span class="not-today">This is not today.</span>
+        <span class="back-to-today">Back to today</span>
+        <span class="day-step">‹</span>
+        <span class="day-shown">Tuesday 10 November 2026</span>
+        <span class="day-step">›</span>
+        <span class="calendar-button is-open">calendar ▾</span>
+      </div>
+
+      <!-- The calendar, open -->
+      <div class="calendar">
+        <p class="calendar-month"><span class="day-step">‹</span> November 2026 <span class="day-step is-off">›</span></p>
+        <div class="calendar-grid">
+          <span class="weekday">Mon</span><span class="weekday">Tue</span><span class="weekday">Wed</span><span class="weekday">Thu</span><span class="weekday">Fri</span><span class="weekday">Sat</span><span class="weekday">Sun</span>
+
+          <span class="day is-other-month">26</span><span class="day is-other-month">27</span><span class="day is-other-month">28</span><span class="day is-other-month">29</span><span class="day is-other-month">30</span>
+          <span class="day is-other-month has-runs">31<small>6 runs</small></span>
+          <span class="day is-empty">1</span>
+
+          <span class="day is-empty">2</span>
+          <span class="day has-runs">3<small>14 runs</small></span>
+          <span class="day has-runs">4<small>22 runs</small></span>
+          <span class="day has-runs">5<small>9 runs</small></span>
+          <span class="day is-empty">6</span><span class="day is-empty">7</span><span class="day is-empty">8</span>
+
+          <span class="day has-runs">9<small>31 runs</small></span>
+          <span class="day has-runs is-shown">10<small>17 runs</small></span>
+          <span class="day has-runs">11<small>26 runs</small></span>
+          <span class="day has-runs is-today">12<small>20 runs · today</small></span>
+          <span class="day is-empty">13</span><span class="day is-empty">14</span><span class="day is-empty">15</span>
+
+          <span class="day is-empty">16</span><span class="day is-empty">17</span><span class="day is-empty">18</span><span class="day is-empty">19</span><span class="day is-empty">20</span><span class="day is-empty">21</span><span class="day is-empty">22</span>
+          <span class="day is-empty">23</span><span class="day is-empty">24</span><span class="day is-empty">25</span><span class="day is-empty">26</span><span class="day is-empty">27</span><span class="day is-empty">28</span><span class="day is-empty">29</span>
+          <span class="day is-empty">30</span>
+        </div>
+        <p class="calendar-key">A day in a box had runs. A faint day had none and cannot be picked.</p>
+      </div>
+
+      <div class="things">
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">story</p>
+            <p class="thing-id">NEW-13</p>
+            <p class="thing-words">Bloom's code path is handed Bob's situation ID</p>
+            <p class="thing-count">3 attempts this day · 12 in all</p>
+            <span class="run-again">Run again</span>
+          </div>
+          <ol class="attempts">
+            <li class="pointer-tile"><p class="pointer-kind">◂ later attempt</p><p class="pointer-what">attempt 10</p><p class="pointer-when">Thursday 12 November</p></li>
+            <li class="attempt"><svg class="mini-path"><use href="#mini-new13-eight-calls" /></svg><p class="attempt-number">attempt 9</p><p class="attempt-facts">16:02 · 8 calls · 0.4 s</p></li>
+            <li class="attempt"><svg class="mini-path"><use href="#mini-new13-eight-calls" /></svg><p class="attempt-number">attempt 8</p><p class="attempt-facts">15:40 · 8 calls · 0.4 s</p></li>
+            <li class="attempt"><svg class="mini-path"><use href="#mini-new13-five-calls" /></svg><p class="attempt-number">attempt 7</p><p class="attempt-facts">15:31 · 5 calls · 0.2 s</p></li>
+            <li class="pointer-tile"><p class="pointer-kind">earlier attempt ▸</p><p class="pointer-what">attempt 6</p><p class="pointer-when">Saturday 31 October</p></li>
+          </ol>
+        </section>
+
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">story</p>
+            <p class="thing-id">MK-16</p>
+            <p class="thing-words">Two messages from one person, a second apart</p>
+            <p class="thing-count">2 attempts this day · 4 in all</p>
+            <span class="run-again">Run again</span>
+          </div>
+          <ol class="attempts">
+            <li class="pointer-tile"><p class="pointer-kind">◂ later attempt</p><p class="pointer-what">attempt 3</p><p class="pointer-when">Thursday 12 November</p></li>
+            <li class="attempt"><svg class="mini-path"><use href="#mini-mk16-ten-calls" /></svg><p class="attempt-number">attempt 2</p><p class="attempt-facts">11:20 · 10 calls · 1.1 s</p></li>
+            <li class="attempt"><svg class="mini-path"><use href="#mini-mk16-ten-calls" /></svg><p class="attempt-number">attempt 1</p><p class="attempt-facts">11:05 · 10 calls · 0.9 s</p></li>
+            <li class="pointer-tile is-an-end"><p class="pointer-kind">nothing earlier</p><p class="pointer-when">attempt 1 was the first</p></li>
+          </ol>
+        </section>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCENE B — the selection border -->
+    <!-- =================================================================== -->
+    <h2 class="scene-title">
+      <span class="scene-letter">B</span> The selection border
+      <span class="scene-says">You right-clicked an attempt and chose Compare. You have selected three attempts.</span>
+      <span class="right-click-menu">A right-click on an attempt shows only this: <span class="menu-item">Compare with others…</span></span>
+    </h2>
+    <section class="scene is-selecting">
+      <p class="selecting-flag">Choosing attempts to compare</p>
+      <header class="tab-bar">
+        <span class="home-tab is-current">⌂ Home</span>
+        <span class="opened-tab"><span class="tab-thing">story NEW-13</span><span class="tab-facts">attempt 12</span><span class="tab-close">×</span></span>
+        <span class="running-group"><span class="nothing-running">nothing running</span></span>
+      </header>
+
+      <div class="day-line">
+        <span class="quiet-choices"><strong>what ran today</strong> · all stories · other tests · files</span>
+        <span class="day-step">‹</span>
+        <span class="day-shown">Thursday 12 November 2026 · today</span>
+        <span class="day-step is-off">›</span>
+        <span class="calendar-button">calendar ▾</span>
+      </div>
+
+      <div class="things">
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">story</p>
+            <p class="thing-id">NEW-13</p>
+            <p class="thing-words">Bloom's code path is handed Bob's situation ID</p>
+            <p class="thing-count">3 attempts today · 12 in all</p>
+            <span class="run-again is-resting">Run again</span>
+          </div>
+          <ol class="attempts">
+            <li class="attempt is-selected"><span class="pick">1</span><svg class="mini-path"><use href="#mini-new13-eight-calls" /></svg><p class="attempt-number">attempt 12</p><p class="attempt-facts">14:27 · 8 calls · 0.4 s</p></li>
+            <li class="attempt is-selected"><span class="pick">2</span><svg class="mini-path"><use href="#mini-new13-five-calls" /></svg><p class="attempt-number">attempt 11</p><p class="attempt-facts">14:12 · 5 calls · 0.2 s</p></li>
+            <li class="attempt"><span class="pick is-empty"></span><svg class="mini-path"><use href="#mini-new13-eight-calls" /></svg><p class="attempt-number">attempt 10</p><p class="attempt-facts">13:58 · 8 calls · 0.5 s</p></li>
+            <li class="pointer-tile"><p class="pointer-kind">earlier attempt ▸</p><p class="pointer-what">attempt 9</p><p class="pointer-when">Tuesday 10 November</p></li>
+          </ol>
+        </section>
+
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">story</p>
+            <p class="thing-id">MK-16</p>
+            <p class="thing-words">Two messages from one person, a second apart</p>
+            <p class="thing-count">2 attempts today · 4 in all</p>
+            <span class="run-again is-resting">Run again</span>
+          </div>
+          <ol class="attempts">
+            <li class="attempt is-selected"><span class="pick">3</span><svg class="mini-path"><use href="#mini-mk16-ten-calls" /></svg><p class="attempt-number">attempt 4</p><p class="attempt-facts">13:40 · 10 calls · 1.1 s</p></li>
+            <li class="attempt"><span class="pick is-empty"></span><svg class="mini-path"><use href="#mini-mk16-ten-calls" /></svg><p class="attempt-number">attempt 3</p><p class="attempt-facts">13:31 · 10 calls · 0.9 s</p></li>
+            <li class="pointer-tile"><p class="pointer-kind">earlier attempt ▸</p><p class="pointer-what">attempt 2</p><p class="pointer-when">Tuesday 10 November</p></li>
+          </ol>
+        </section>
+      </div>
+
+      <div class="selection-bar">
+        <span class="selected-count">3 attempts selected</span>
+        <span class="bar-button is-main">Compare</span>
+        <span class="bar-button">Cancel</span>
+        <span class="bar-hint">Click an attempt to select it. Esc also cancels.</span>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCENE C — the compare view -->
+    <!-- =================================================================== -->
+    <h2 class="scene-title">
+      <span class="scene-letter">C</span> The compare view
+      <span class="scene-says">You pressed Compare. The three attempts open in one tab, each in full. Inputs share a row, pictures share a row, outputs share a row.</span>
+    </h2>
+    <section class="scene">
+      <header class="tab-bar">
+        <span class="home-tab">⌂ Home</span>
+        <span class="opened-tab"><span class="tab-thing">story NEW-13</span><span class="tab-facts">attempt 12</span><span class="tab-close">×</span></span>
+        <span class="opened-tab is-current"><span class="tab-thing">compare</span><span class="tab-facts">3 attempts</span><span class="tab-close">×</span></span>
+        <span class="running-group"><span class="nothing-running">nothing running</span></span>
+      </header>
+
+      <div class="compare-key">
+        <span>Each attempt is compared with the first one you selected.</span>
+        <span class="key-item"><span class="key-swatch swatch-differs"></span> the data differs</span>
+        <span class="key-item"><span class="key-swatch swatch-only-here"></span> called only in this attempt</span>
+        <span class="key-item"><span class="key-swatch swatch-ghost"></span> not called in this attempt</span>
+      </div>
+
+      <div class="compare-columns">
+        <!-- ATTEMPT 12, the first one selected -->
+        <div class="compare-column">
+          <p class="column-head"><span class="pick">1</span><strong>story NEW-13 · attempt 12</strong> today 14:27 · 8 calls <span class="is-the-base">the others are compared with this one</span></p>
+          <p class="mini-heading">Input at start</p>
+          <div class="data-block">
+            <span class="data-line">{</span>
+            <span class="data-line">  "story_id": "NEW-13",</span>
+            <span class="data-line">  "business_the_caller_acts_for": "bloom",</span>
+            <span class="data-line differs">  "situation_id_handed_to_the_call": "B-1"</span>
+            <span class="data-line">}</span>
+          </div>
+
+          <p class="mini-heading">Function calls</p>
+          <div class="picture">
+            <div class="area area-story-runner is-workbench"><p class="area-label"><strong>story runner</strong></p></div>
+            <div class="area area-test-businesses is-workbench"><p class="area-label"><strong>test businesses</strong></p></div>
+            <div class="area area-registrar is-tend"><p class="area-label"><strong>situation registrar</strong> a component of Tend</p></div>
+            <svg class="lines" viewBox="0 0 100 660" preserveAspectRatio="none" aria-hidden="true">
+              <path class="line" d="M 30.5 58 L 35 58" />
+              <path class="line" d="M 30.5 58 C 33 58, 32.5 158, 35 158" />
+              <path class="line is-crossing" d="M 30.5 58 C 34 58, 31.5 292, 35 292" />
+              <path class="line" d="M 64 292 L 68.5 292" />
+              <path class="line" d="M 64 292 C 66.5 292, 66 392, 68.5 392" />
+              <path class="line" d="M 64 292 C 66.5 292, 66 492, 68.5 492" />
+              <path class="line" d="M 64 292 C 66.5 292, 66 592, 68.5 592" />
+            </svg>
+
+            <article class="call col-a row-1">
+              <p class="call-title"><span class="call-number">1</span><span class="class-name">StoryRunner</span></p>
+              <p class="function-name">run_one_story_on_the_bench</p>
+              <dl class="moments">
+                <div class="differs"><dt>went in</dt><dd>… "situation_id_handed_to_the_call":"B-1"</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+            </article>
+            <article class="call is-called col-b row-1">
+              <p class="call-title"><span class="call-number">2</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">load_bloom_and_bob</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{}</dd></div><div><dt>came out</dt><dd>{"loaded":["bloom","bob"]}</dd></div></dl>
+            </article>
+            <article class="call is-called col-b row-2">
+              <p class="call-title"><span class="call-number">3</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">create_context_for_one_business</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"business":"bloom"}</dd></div><div><dt>came out</dt><dd>{"acts_for_business":"bloom"}</dd></div></dl>
+            </article>
+            <article class="call is-called is-crossing col-b row-3">
+              <p class="call-title"><span class="call-number">4</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">read_one_situation</p>
+              <dl class="moments">
+                <div class="differs"><dt>went in</dt><dd>… "situation_id":"B-1"</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+            </article>
+            <article class="call is-called col-c row-3">
+              <p class="call-title"><span class="call-number">5</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">check_the_shape_of_the_situation_id</p>
+              <dl class="moments">
+                <div class="differs"><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div>
+                <div class="differs"><dt>came out</dt><dd>{"shape_is_valid":true}</dd></div>
+              </dl>
+            </article>
+            <article class="call is-called is-only-here col-c row-4">
+              <p class="call-title"><span class="call-number">6</span><span class="class-name">SituationRegistrar</span><span class="only-here-tag">only in this attempt</span></p>
+              <p class="function-name">open_the_storage_of_the_calling_business</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"}}</dd></div><div><dt>came out</dt><dd>{"storage_of_business":"bloom"}</dd></div></dl>
+            </article>
+            <article class="call is-called is-only-here col-c row-5">
+              <p class="call-title"><span class="call-number">7</span><span class="class-name">StorageOfOneBusiness</span><span class="only-here-tag">only in this attempt</span></p>
+              <p class="function-name">find_the_situation_row_by_id</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div><div><dt>came out</dt><dd>null</dd></div></dl>
+            </article>
+            <article class="call is-called is-only-here col-c row-6">
+              <p class="call-title"><span class="call-number">8</span><span class="class-name">SituationRegistrar</span><span class="only-here-tag">only in this attempt</span></p>
+              <p class="function-name">build_an_answer_that_hints_nothing</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{}</dd></div><div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div></dl>
+            </article>
+          </div>
+
+          <p class="mini-heading">Output at end</p>
+          <div class="data-block">
+            <span class="data-line">{ "situation": null, "reason": "not_found" }</span>
+          </div>
+        </div>
+
+        <!-- ATTEMPT 11 -->
+        <div class="compare-column">
+          <p class="column-head"><span class="pick">2</span><strong>story NEW-13 · attempt 11</strong> today 14:12 · 5 calls</p>
+          <p class="mini-heading">Input at start</p>
+          <div class="data-block">
+            <span class="data-line">{</span>
+            <span class="data-line">  "story_id": "NEW-13",</span>
+            <span class="data-line">  "business_the_caller_acts_for": "bloom",</span>
+            <span class="data-line differs">  "situation_id_handed_to_the_call": ""</span>
+            <span class="data-line">}</span>
+          </div>
+
+          <p class="mini-heading">Function calls</p>
+          <div class="picture">
+            <div class="area area-story-runner is-workbench"><p class="area-label"><strong>story runner</strong></p></div>
+            <div class="area area-test-businesses is-workbench"><p class="area-label"><strong>test businesses</strong></p></div>
+            <div class="area area-registrar is-tend"><p class="area-label"><strong>situation registrar</strong> a component of Tend</p></div>
+            <svg class="lines" viewBox="0 0 100 660" preserveAspectRatio="none" aria-hidden="true">
+              <path class="line" d="M 30.5 58 L 35 58" />
+              <path class="line" d="M 30.5 58 C 33 58, 32.5 158, 35 158" />
+              <path class="line is-crossing" d="M 30.5 58 C 34 58, 31.5 292, 35 292" />
+              <path class="line" d="M 64 292 L 68.5 292" />
+            </svg>
+
+            <article class="call col-a row-1">
+              <p class="call-title"><span class="call-number">1</span><span class="class-name">StoryRunner</span></p>
+              <p class="function-name">run_one_story_on_the_bench</p>
+              <dl class="moments">
+                <div class="differs"><dt>went in</dt><dd>… "situation_id_handed_to_the_call":""</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+            </article>
+            <article class="call is-called col-b row-1">
+              <p class="call-title"><span class="call-number">2</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">load_bloom_and_bob</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{}</dd></div><div><dt>came out</dt><dd>{"loaded":["bloom","bob"]}</dd></div></dl>
+            </article>
+            <article class="call is-called col-b row-2">
+              <p class="call-title"><span class="call-number">3</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">create_context_for_one_business</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"business":"bloom"}</dd></div><div><dt>came out</dt><dd>{"acts_for_business":"bloom"}</dd></div></dl>
+            </article>
+            <article class="call is-called is-crossing col-b row-3">
+              <p class="call-title"><span class="call-number">4</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">read_one_situation</p>
+              <dl class="moments">
+                <div class="differs"><dt>went in</dt><dd>… "situation_id":""</dd></div>
+                <div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div>
+              </dl>
+            </article>
+            <article class="call is-called col-c row-3">
+              <p class="call-title"><span class="call-number">5</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">check_the_shape_of_the_situation_id</p>
+              <dl class="moments">
+                <div class="differs"><dt>went in</dt><dd>{"situation_id":""}</dd></div>
+                <div class="differs"><dt>came out</dt><dd>{"shape_is_valid":false}</dd></div>
+              </dl>
+            </article>
+            <div class="ghost col-c row-4"><p>open_the_storage_of_the_calling_business</p><p class="ghost-says">not called in this attempt</p></div>
+            <div class="ghost col-c row-5"><p>find_the_situation_row_by_id</p><p class="ghost-says">not called in this attempt</p></div>
+            <div class="ghost col-c row-6"><p>build_an_answer_that_hints_nothing</p><p class="ghost-says">not called in this attempt</p></div>
+          </div>
+
+          <p class="mini-heading">Output at end</p>
+          <div class="data-block">
+            <span class="data-line">{ "situation": null, "reason": "not_found" }</span>
+          </div>
+        </div>
+
+        <!-- The third attempt, off the edge of the screen -->
+        <div class="compare-column is-cut-off">
+          <p class="column-head"><span class="pick">3</span><strong>story MK-16 · attempt 4</strong></p>
+          <p class="cut-off-says">Scroll sideways to see it →</p>
+          <p class="cut-off-says">A different story, so nothing in it is marked.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCENE D — walking, the pinned card, a folded box, a stacked box -->
+    <!-- =================================================================== -->
+    <h2 class="scene-title">
+      <span class="scene-letter">D</span> Walking a finished run · the pinned card · a folded box · a stacked box
+      <span class="scene-says">A longer made-up run, 23 calls. You pressed "previous" a few times, and you clicked call 17 to pin its card.</span>
+    </h2>
+    <section class="scene">
+      <header class="tab-bar">
+        <span class="home-tab">⌂ Home</span>
+        <span class="opened-tab is-current"><span class="tab-thing">story NEW-13</span><span class="tab-facts">attempt 13</span><span class="tab-close">×</span></span>
+        <span class="running-group"><span class="nothing-running">nothing running</span></span>
+      </header>
+
+      <div class="run-strip">
+        <span class="state-word is-finished">finished</span>
+        <span><strong>Story</strong> NEW-13</span>
+        <span class="attempt-steps"><span class="small-button">◂</span> attempt 13 <span class="small-button is-off">▸</span></span>
+        <span class="walk">
+          <span class="small-button">◂ previous</span>
+          <span class="step-counter">step 42 of 47</span>
+          <span class="small-button">next ▸</span>
+          <span class="small-button">to the end ▸▸</span>
+        </span>
+        <span class="step-says">Step 42: call 22 went in.</span>
+        <span class="strip-right"><span class="small-button">Notes</span><span class="small-button">Compare with…</span></span>
+      </div>
+
+      <div class="run-main">
+        <aside class="bookend">
+          <p class="bookend-head">Input at start <span class="small-button">Edit</span></p>
+          <div class="data-block">
+            <span class="data-line">{</span>
+            <span class="data-line">  "story_id": "NEW-13",</span>
+            <span class="data-line">  "business_the_caller_acts_for": "bloom",</span>
+            <span class="data-line">  "situation_id_handed_to_the_call": "B-1"</span>
+            <span class="data-line">}</span>
+          </div>
+        </aside>
+
+        <div class="middle">
+          <div class="picture">
+            <div class="area area-story-runner is-workbench"><p class="area-label"><strong>story runner</strong> workbench machinery, not Tend</p></div>
+            <div class="area area-test-businesses is-wide is-workbench"><p class="area-label"><strong>test businesses</strong> workbench machinery, not Tend</p></div>
+            <div class="area area-registrar is-tend"><p class="area-label"><strong>situation registrar</strong> a component of Tend</p></div>
+            <svg class="lines" viewBox="0 0 100 660" preserveAspectRatio="none" aria-hidden="true">
+              <path class="line" d="M 30.5 58 L 35 58" />
+              <path class="line" d="M 64 58 L 68.5 58" />
+              <path class="line" d="M 30.5 58 C 33 58, 32.5 158, 35 158" />
+              <path class="line is-crossing" d="M 30.5 58 C 34 58, 31.5 292, 35 292" />
+              <path class="line" d="M 64 292 L 68.5 292" />
+              <path class="line" d="M 64 292 C 66.5 292, 66 392, 68.5 392" />
+              <path class="line is-lit" d="M 64 292 C 66.5 292, 66 492, 68.5 492" />
+              <path class="line is-not-yet" d="M 64 292 C 66.5 292, 66 592, 68.5 592" />
+            </svg>
+
+            <article class="call is-waiting col-a row-1">
+              <p class="call-title"><span class="call-number">1</span><span class="class-name">StoryRunner</span><span class="fold-mark">▾ fold</span></p>
+              <p class="function-name">run_one_story_on_the_bench</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"story_id":"NEW-13","business_the_caller_acts_for":"bloom","situation_id_handed_to_the_call":"B-1"}</dd></div>
+                <div><dt>came out</dt><dd class="state-text">waiting for a call it made, at this step</dd></div>
+              </dl>
+            </article>
+
+            <article class="call is-called col-b row-1">
+              <p class="call-title"><span class="call-number">2</span><span class="class-name">TestBusinesses</span><span class="fold-mark">▾ fold</span></p>
+              <p class="function-name">load_bloom_and_bob</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{}</dd></div><div><dt>came out</dt><dd>{"loaded":["bloom","bob"]}</dd></div></dl>
+            </article>
+
+            <!-- A STACKED BOX: one caller called the same function 12 times in a row -->
+            <article class="call is-called is-stacked col-c row-1">
+              <p class="call-title"><span class="call-number">3 to 14</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">create_one_made_up_customer</p>
+              <p class="stack-says"><strong>called 12 times in a row</strong> <span class="fold-mark">▸ open to see each one</span></p>
+            </article>
+
+            <article class="call is-called col-b row-2">
+              <p class="call-title"><span class="call-number">15</span><span class="class-name">TestBusinesses</span></p>
+              <p class="function-name">create_context_for_one_business</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"business":"bloom"}</dd></div><div><dt>came out</dt><dd>{"acts_for_business":"bloom"}</dd></div></dl>
+            </article>
+
+            <article class="call is-called is-crossing is-waiting col-b row-3">
+              <p class="call-title"><span class="call-number">16</span><span class="class-name">SituationRegistrar</span><span class="fold-mark">▾ fold</span></p>
+              <p class="function-name">read_one_situation</p>
+              <dl class="moments">
+                <div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"},"situation_id":"B-1"}</dd></div>
+                <div><dt>came out</dt><dd class="state-text">waiting for a call it made, at this step</dd></div>
+              </dl>
+            </article>
+
+            <article class="call is-called is-pinned col-c row-3">
+              <p class="call-title"><span class="call-number">17</span><span class="class-name">SituationRegistrar</span><span class="pinned-tag">card pinned below</span></p>
+              <p class="function-name">check_the_shape_of_the_situation_id</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div><div><dt>came out</dt><dd>{"shape_is_valid":true}</dd></div></dl>
+            </article>
+
+            <!-- A FOLDED BOX: the three calls it made are tucked inside it -->
+            <article class="call is-called is-folded col-c row-4">
+              <p class="call-title"><span class="call-number">18</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">open_the_storage_of_the_calling_business</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"context":{"acts_for_business":"bloom"}}</dd></div><div><dt>came out</dt><dd>{"storage_of_business":"bloom"}</dd></div></dl>
+              <p class="folded-says"><span class="fold-mark">▸ unfold</span> 3 calls inside, calls 19 to 21</p>
+            </article>
+
+            <article class="call is-called is-working col-c row-5">
+              <p class="call-title"><span class="call-number">22</span><span class="class-name">StorageOfOneBusiness</span><span class="step-tag">this step</span></p>
+              <p class="function-name">find_the_situation_row_by_id</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{"situation_id":"B-1"}</dd></div><div><dt>came out</dt><dd class="state-text">has not come out yet, at this step</dd></div></dl>
+            </article>
+
+            <article class="call is-called is-not-yet col-c row-6">
+              <p class="call-title"><span class="call-number">23</span><span class="class-name">SituationRegistrar</span></p>
+              <p class="function-name">build_an_answer_that_hints_nothing</p>
+              <dl class="moments"><div><dt>went in</dt><dd>{}</dd></div><div><dt>came out</dt><dd>{"situation":null,"reason":"not_found"}</dd></div></dl>
+            </article>
+          </div>
+
+          <!-- THE PINNED CARD: it sits under the picture, so it covers nothing -->
+          <div class="pinned-card">
+            <p class="card-head">
+              <span class="pinned-tag">pinned</span>
+              <strong>call 17 · SituationRegistrar.check_the_shape_of_the_situation_id</strong>
+              <span class="card-file">situation_registrar/SituationRegistrar.ts · lines 31 to 35 · the code as it was when attempt 13 ran</span>
+              <span class="card-close">× close (Esc)</span>
+            </p>
+            <div class="card-columns">
+              <div>
+                <p class="mini-heading">went in</p>
+                <div class="data-block"><span class="data-line">{</span><span class="data-line">  "situation_id": "B-1"</span><span class="data-line">}</span></div>
+              </div>
+              <div>
+                <p class="mini-heading">the code of this function</p>
+                <div class="data-block is-code">
+                  <span class="data-line"><i>31</i>check_the_shape_of_the_situation_id(</span>
+                  <span class="data-line"><i>32</i>  situation_id: string,</span>
+                  <span class="data-line"><i>33</i>): ShapeOfSituationId {</span>
+                  <span class="data-line is-marked"><i>34</i>  return { shape_is_valid: situation_id.length &gt; 0 };   ◂ came out</span>
+                  <span class="data-line"><i>35</i>}</span>
+                </div>
+              </div>
+              <div>
+                <p class="mini-heading">came out</p>
+                <div class="data-block"><span class="data-line">{</span><span class="data-line">  "shape_is_valid": true</span><span class="data-line">}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="bookend is-not-yet">
+          <p class="bookend-head">Output at end</p>
+          <p class="not-yet-says">Not yet, at this step. Call 1 comes out at step 47.</p>
+        </aside>
+      </div>
+    </section>
+  </body>
+</html>

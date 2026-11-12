@@ -1,0 +1,433 @@
+/* Scrappy try 02 — function call graph. Throwaway; deleted when the visual section is agreed.
+   One change from try 01: the middle is now a graph of function calls,
+   and resting the pointer on a call shows its data and its code.
+   No JavaScript anywhere. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #1a1a1a;
+  background: #f0f1f3;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ---------- The quiet strip on top (unchanged from try 01) ---------- */
+
+.run-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+  padding: 0.5rem 1rem;
+  font-size: 12px;
+  color: #5c6370;
+  background: #e4e6ea;
+  border-bottom: 1px solid #d0d3d8;
+}
+
+.run-strip strong {
+  font-weight: 600;
+  color: #2d3238;
+}
+
+/* ---------- Three areas side by side: input, graph, output ---------- */
+
+.main {
+  flex: 1 1 auto;
+  display: grid;
+  /* The two data panels are narrower than in try 01, so the graph gets the screen. */
+  grid-template-columns: minmax(210px, 15vw) 1fr minmax(210px, 15vw);
+  min-height: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #fafbfc;
+  border-right: 1px solid #d8dce2;
+}
+
+.panel:last-child {
+  border-right: none;
+  border-left: 1px solid #d8dce2;
+}
+
+.panel h2 {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4a5159;
+  background: #eef0f3;
+  border-bottom: 1px solid #d8dce2;
+}
+
+.heading-hint {
+  margin-left: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #7a818c;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 0.75rem 0.85rem;
+}
+
+.bookend-note {
+  margin: 0 0 0.4rem;
+  font-size: 11px;
+  color: #7a818c;
+}
+
+.panel-bookend pre {
+  margin: 0;
+  padding: 0.65rem 0.7rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fff;
+  border: 2px solid #2d3238;
+  border-radius: 4px;
+}
+
+/* ---------- The graph area ---------- */
+
+.map-panel {
+  position: relative;
+  z-index: 2; /* so a card may hang over the side panels */
+  background: #f5f6f8;
+}
+
+.call-graph {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The parts: big quiet areas. The word names the part; the tint only supports it. */
+.part-region {
+  position: absolute;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+}
+
+.part-is-workbench {
+  background: #eeeeec;
+  border: 1px dashed #bfc1bd;
+}
+
+.part-is-tend {
+  background: #e9f0f7;
+  border: 1px solid #c3d2e2;
+}
+
+.part-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: #2d3238;
+}
+
+.part-kind {
+  margin: 0;
+  font-size: 11px;
+  color: #7a818c;
+}
+
+#region-story-runner       { left: 0.5%;  top: 1.5%; width: 23%;   height: 97%; }
+#region-test-businesses    { left: 26%;   top: 1.5%; width: 23.5%; height: 45%; }
+#region-situation-registrar { left: 51.5%; top: 1.5%; width: 48%;   height: 97%; }
+
+/* The lines between calls */
+.call-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.call-line {
+  fill: none;
+  stroke: #6f93b8;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke; /* the line stays thin however the area is stretched */
+}
+
+.call-crosses-parts {
+  stroke: #1a5c9e;
+  stroke-width: 3px;
+}
+
+.crossing-label {
+  position: absolute;
+  left: 27%;
+  top: 51.5%;
+  width: 21%;
+  margin: 0;
+  font-size: 11px;
+  color: #1a5c9e;
+  z-index: 1;
+}
+
+/* ---------- One function call ---------- */
+
+.function-call {
+  position: absolute;
+  width: 21%;
+  transform: translateY(-50%); /* "top" then means the middle of the box, where its line arrives */
+  z-index: 2;
+  padding: 0.45rem 0.55rem 0.5rem;
+  background: #fff;
+  border: 1.5px solid #1a5c9e;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(25, 55, 90, 0.14);
+  cursor: default;
+}
+
+.function-call:hover {
+  z-index: 20;
+  border-color: #0d3b6b;
+  box-shadow: 0 0 0 3px rgba(26, 92, 158, 0.22);
+}
+
+/* Where each call sits. Left is the column; top is the height its line arrives at. */
+#call-1 { left: 1.5%;  top: 50%; }
+#call-2 { left: 27%;   top: 17%; }
+#call-3 { left: 27%;   top: 35%; }
+#call-4 { left: 52.5%; top: 50%; }
+#call-5 { left: 77.5%; top: 16%; }
+#call-6 { left: 77.5%; top: 39%; }
+#call-7 { left: 77.5%; top: 62%; }
+#call-8 { left: 77.5%; top: 85%; }
+
+/* The arrowhead, where a line arrives at the call it started */
+.function-call.is-called::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 6px solid transparent;
+  border-left-color: #6f93b8;
+  border-right-width: 0;
+}
+
+.function-call.is-crossing {
+  border-width: 2.5px;
+}
+
+.function-call.is-crossing::before {
+  left: -10px;
+  border-width: 8px;
+  border-right-width: 0;
+  border-left-color: #1a5c9e;
+}
+
+.call-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.call-number {
+  flex: 0 0 auto;
+  min-width: 1.35rem;
+  padding: 0 0.3rem;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: #1a5c9e;
+  border-radius: 3px;
+}
+
+.class-name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #5a6270;
+}
+
+.function-name {
+  margin: 0.1rem 0 0.35rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #12283f;
+}
+
+.moments {
+  margin: 0;
+  padding-top: 0.3rem;
+  border-top: 1px solid #e3e7ec;
+}
+
+.moments > div {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+
+.moments dt {
+  flex: 0 0 3.9rem;
+  font-size: 10.5px;
+  color: #7a818c;
+}
+
+.moments dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- The card that shows while the pointer rests on a call ---------- */
+
+.hover-card {
+  position: absolute;
+  width: min(680px, 46vw);
+  max-height: 78vh;
+  overflow: auto;
+  padding: 0.7rem 0.8rem 0.8rem;
+  background: #fff;
+  border: 1.5px solid #0d3b6b;
+  border-radius: 8px;
+  box-shadow: 0 10px 34px rgba(15, 35, 60, 0.3);
+  cursor: auto;
+
+  /* Hidden until the pointer rests on the call. It waits a quarter of a second
+     before closing, so the pointer can travel from the box into the card. */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s linear 0.25s, visibility 0s linear 0.37s;
+}
+
+.function-call:hover > .hover-card {
+  visibility: visible;
+  opacity: 1;
+  /* It waits a third of a second before opening, so a pointer passing over opens nothing. */
+  transition: opacity 0.12s linear 0.3s, visibility 0s linear 0.3s;
+}
+
+/* Which side the card opens on. It overlaps the box by a few pixels, so there is no gap to fall into. */
+.card-opens-right > .hover-card { left: calc(100% - 4px); }
+.card-opens-left  > .hover-card { right: calc(100% - 4px); }
+
+/* How the card sits against its box, so it stays on the screen. */
+.card-hangs-down > .hover-card { top: -2px; }
+.card-rises-up   > .hover-card { bottom: -2px; }
+.card-centred    > .hover-card { top: 50%; transform: translateY(-50%); }
+
+.card-header {
+  margin-bottom: 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e3e7ec;
+}
+
+.card-where {
+  margin: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #12283f;
+  overflow-wrap: anywhere;
+}
+
+.card-file {
+  margin: 0.15rem 0 0;
+  font-size: 11px;
+  color: #7a818c;
+}
+
+.card-data {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.data-box {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.hover-card h3 {
+  margin: 0 0 0.25rem;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4a5159;
+}
+
+.hover-card pre {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  background: #f7f8fa;
+  border: 1px solid #d5dae0;
+  border-radius: 4px;
+  overflow: auto;
+}
+
+.code-heading {
+  margin-top: 0.7rem !important;
+}
+
+/* The code: each line carries its own number; a marked line says what it did in this run. */
+.hover-card pre.code {
+  padding-left: 0;
+  background: #fbfbfc;
+}
+
+.code-line::before {
+  content: attr(data-line);
+  display: inline-block;
+  width: 2.6em;
+  margin-right: 0.9em;
+  text-align: right;
+  color: #a2a8b1;
+}
+
+.code-line[data-mark] {
+  background: #e4eef9;
+}
+
+.code-line[data-mark]::after {
+  content: "   ◂ " attr(data-mark);
+  font-weight: 700;
+  color: #1a5c9e;
+}

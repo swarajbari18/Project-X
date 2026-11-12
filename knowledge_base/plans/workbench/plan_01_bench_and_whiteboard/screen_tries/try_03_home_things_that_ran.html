@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 03 — home screen, things that ran</title>
+    <link rel="stylesheet" href="try_03_home_things_that_ran.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 03. Throwaway. Made-up data written straight into the page.
+      The home screen. One row is one thing that ran. Its attempts sit side by side, newest first.
+      Each attempt shows a tiny picture of the path that run took.
+      Only one attempt is wired: story NEW-13, attempt 5, opens try 02 (the run page).
+    -->
+
+    <!-- The path shapes, each drawn once and reused by every attempt that took that path. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <!-- Story NEW-13, the full path: 8 calls -->
+        <symbol id="path-new13-eight-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="28" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="33" y="2" width="28" height="27" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="66" y="2" width="63" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <path d="M25 30 L37 10.5 M25 30 L37 20.5 M90 30 L104 9.5 M90 30 L104 22.5 M90 30 L104 35.5 M90 30 L104 48.5" stroke="#6f93b8" fill="none" />
+          <path d="M25 30 L70 30" stroke="#1a5c9e" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="5" y="26" width="20" height="8" rx="1" />
+            <rect x="37" y="7" width="20" height="7" rx="1" />
+            <rect x="37" y="17" width="20" height="7" rx="1" />
+            <rect x="70" y="26" width="20" height="8" rx="1" />
+            <rect x="104" y="6" width="20" height="7" rx="1" />
+            <rect x="104" y="19" width="20" height="7" rx="1" />
+            <rect x="104" y="32" width="20" height="7" rx="1" />
+            <rect x="104" y="45" width="20" height="7" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- Story NEW-13, a shorter path: 5 calls -->
+        <symbol id="path-new13-five-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="28" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="33" y="2" width="28" height="27" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="66" y="2" width="63" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <path d="M25 30 L37 10.5 M25 30 L37 20.5 M90 30 L104 30" stroke="#6f93b8" fill="none" />
+          <path d="M25 30 L70 30" stroke="#1a5c9e" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="5" y="26" width="20" height="8" rx="1" />
+            <rect x="37" y="7" width="20" height="7" rx="1" />
+            <rect x="37" y="17" width="20" height="7" rx="1" />
+            <rect x="70" y="26" width="20" height="8" rx="1" />
+            <rect x="104" y="26.5" width="20" height="7" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- Story NEW-13, still running: 4 calls so far -->
+        <symbol id="path-new13-four-calls-so-far" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="28" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="33" y="2" width="28" height="27" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="66" y="2" width="63" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <path d="M25 30 L37 10.5 M25 30 L37 20.5" stroke="#6f93b8" fill="none" />
+          <path d="M25 30 L70 30" stroke="#1a5c9e" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="5" y="26" width="20" height="8" rx="1" />
+            <rect x="37" y="7" width="20" height="7" rx="1" />
+            <rect x="37" y="17" width="20" height="7" rx="1" />
+            <rect x="70" y="26" width="20" height="8" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- Story MK-16, the full path: 10 calls -->
+        <symbol id="path-mk16-ten-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="24" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="29" y="2" width="58" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <rect x="91" y="2" width="38" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <path d="M53 15.5 L62 9.5 M53 15.5 L62 21.5 M53 43.5 L62 37.5 M53 43.5 L62 49.5" stroke="#6f93b8" fill="none" />
+          <path d="M22 30 L33 15.5 M22 30 L33 43.5 M82 21.5 L97 15.5 M82 49.5 L97 43.5" stroke="#1a5c9e" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="4" y="26" width="18" height="8" rx="1" />
+            <rect x="33" y="12" width="20" height="7" rx="1" />
+            <rect x="33" y="40" width="20" height="7" rx="1" />
+            <rect x="62" y="6" width="20" height="7" rx="1" />
+            <rect x="62" y="18" width="20" height="7" rx="1" />
+            <rect x="62" y="34" width="20" height="7" rx="1" />
+            <rect x="62" y="46" width="20" height="7" rx="1" />
+            <rect x="97" y="12" width="26" height="7" rx="1" />
+            <rect x="97" y="40" width="26" height="7" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- Story MK-16, a different path: 9 calls, the second message never reached the registrar -->
+        <symbol id="path-mk16-nine-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="24" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="29" y="2" width="58" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <rect x="91" y="2" width="38" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <path d="M53 15.5 L62 9.5 M53 15.5 L62 21.5 M53 43.5 L62 37.5 M53 43.5 L62 49.5" stroke="#6f93b8" fill="none" />
+          <path d="M22 30 L33 15.5 M22 30 L33 43.5 M82 21.5 L97 15.5" stroke="#1a5c9e" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="4" y="26" width="18" height="8" rx="1" />
+            <rect x="33" y="12" width="20" height="7" rx="1" />
+            <rect x="33" y="40" width="20" height="7" rx="1" />
+            <rect x="62" y="6" width="20" height="7" rx="1" />
+            <rect x="62" y="18" width="20" height="7" rx="1" />
+            <rect x="62" y="34" width="20" height="7" rx="1" />
+            <rect x="62" y="46" width="20" height="7" rx="1" />
+            <rect x="97" y="12" width="26" height="7" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- Story MK-16, still running: 5 calls so far -->
+        <symbol id="path-mk16-five-calls-so-far" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="24" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <rect x="29" y="2" width="58" height="56" rx="2" fill="#e9f0f7" stroke="#c3d2e2" />
+          <path d="M53 15.5 L62 9.5 M53 15.5 L62 21.5" stroke="#6f93b8" fill="none" />
+          <path d="M22 30 L33 15.5 M22 30 L33 43.5" stroke="#1a5c9e" stroke-width="2" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="4" y="26" width="18" height="8" rx="1" />
+            <rect x="33" y="12" width="20" height="7" rx="1" />
+            <rect x="33" y="40" width="20" height="7" rx="1" />
+            <rect x="62" y="6" width="20" height="7" rx="1" />
+            <rect x="62" y="18" width="20" height="7" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- The small test of the clocks: 3 calls -->
+        <symbol id="path-clock-test-three-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="128" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <path d="M46 30 L80 17.5 M46 30 L80 42.5" stroke="#6f93b8" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="16" y="26" width="30" height="8" rx="1" />
+            <rect x="80" y="14" width="30" height="7" rx="1" />
+            <rect x="80" y="39" width="30" height="7" rx="1" />
+          </g>
+        </symbol>
+
+        <!-- The file run by hand: 3 calls in a chain -->
+        <symbol id="path-file-three-calls" viewBox="0 0 130 60">
+          <rect x="1" y="2" width="128" height="56" rx="2" fill="#eeeeec" stroke="#bfc1bd" stroke-dasharray="2 2" />
+          <path d="M34 30 L52 30 M76 30 L94 30" stroke="#6f93b8" fill="none" />
+          <g fill="#fff" stroke="#1a5c9e" stroke-width="1.2">
+            <rect x="10" y="26" width="24" height="8" rx="1" />
+            <rect x="52" y="26" width="24" height="8" rx="1" />
+            <rect x="94" y="26" width="24" height="8" rx="1" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="page">
+      <!-- On every page: the runs that are running right now, one tab each -->
+      <header class="top-strip">
+        <span class="workbench-name">Workbench</span>
+        <span class="running-count">2 running</span>
+        <nav class="running-tabs" aria-label="Runs that are running now">
+          <span class="running-tab">
+            <span class="state-word">running</span>
+            <span class="tab-thing">story NEW-13</span>
+            <span class="tab-facts">attempt 6 · 0:04 · from a terminal</span>
+          </span>
+          <span class="running-tab">
+            <span class="state-word">running</span>
+            <span class="tab-thing">story MK-16</span>
+            <span class="tab-facts">attempt 3 · 0:31 · by a coding agent</span>
+          </span>
+        </nav>
+      </header>
+
+      <div class="filter-line">
+        <span>Showing <strong>what ran today</strong></span>
+        <span class="quiet-choice">all stories</span>
+        <span class="quiet-choice">other tests</span>
+        <span class="quiet-choice">files</span>
+        <span class="reading-hint">In each row: newest attempt first, older to the right →</span>
+      </div>
+
+      <main class="things">
+        <!-- ROW 1 -->
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">story</p>
+            <p class="thing-id">NEW-13</p>
+            <p class="thing-words">Bloom's code path is handed Bob's situation ID</p>
+            <p class="thing-count">6 attempts today</p>
+            <button class="run-again" type="button">Run again</button>
+          </div>
+          <ol class="attempts">
+            <li class="attempt is-running">
+              <svg class="mini-path"><use href="#path-new13-four-calls-so-far" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 6</span><span class="state-word">running</span></p>
+              <p class="attempt-facts">14:31 · 4 calls so far</p>
+              <p class="attempt-start">from a terminal</p>
+            </li>
+            <li class="attempt">
+              <a class="attempt-link" href="try_02_function_call_graph.html">
+                <svg class="mini-path"><use href="#path-new13-eight-calls" /></svg>
+                <p class="attempt-head"><span class="attempt-number">attempt 5</span></p>
+                <p class="attempt-facts">14:27 · 8 calls · 0.4 s</p>
+                <p class="attempt-start">from a terminal</p>
+              </a>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-new13-eight-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 4</span></p>
+              <p class="attempt-facts">14:20 · 8 calls · 0.4 s</p>
+              <p class="attempt-start">from a terminal</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-new13-five-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 3</span></p>
+              <p class="attempt-facts">14:12 · 5 calls · 0.2 s</p>
+              <p class="attempt-start">from a terminal</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-new13-eight-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 2</span></p>
+              <p class="attempt-facts">14:05 · 8 calls · 0.4 s</p>
+              <p class="attempt-start">from VS Code</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-new13-eight-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 1</span></p>
+              <p class="attempt-facts">13:58 · 8 calls · 0.5 s</p>
+              <p class="attempt-start">from VS Code</p>
+            </li>
+          </ol>
+        </section>
+
+        <!-- ROW 2 -->
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">story</p>
+            <p class="thing-id">MK-16</p>
+            <p class="thing-words">Two messages from one person, a second apart</p>
+            <p class="thing-count">3 attempts today</p>
+            <button class="run-again" type="button">Run again</button>
+          </div>
+          <ol class="attempts">
+            <li class="attempt is-running">
+              <svg class="mini-path"><use href="#path-mk16-five-calls-so-far" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 3</span><span class="state-word">running</span></p>
+              <p class="attempt-facts">14:30 · 5 calls so far</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-mk16-ten-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 2</span></p>
+              <p class="attempt-facts">13:40 · 10 calls · 1.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-mk16-nine-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 1</span></p>
+              <p class="attempt-facts">13:31 · 9 calls · 0.9 s</p>
+              <p class="attempt-start">from the workbench</p>
+            </li>
+          </ol>
+        </section>
+
+        <!-- ROW 3 -->
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">test</p>
+            <p class="thing-id">CL3-a</p>
+            <p class="thing-words">Moving one clock leaves the other clock alone</p>
+            <p class="thing-count">9 attempts today</p>
+            <button class="run-again" type="button">Run again</button>
+          </div>
+          <ol class="attempts">
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-clock-test-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 9</span></p>
+              <p class="attempt-facts">14:18 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-clock-test-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 8</span></p>
+              <p class="attempt-facts">14:17 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-clock-test-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 7</span></p>
+              <p class="attempt-facts">14:16 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-clock-test-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 6</span></p>
+              <p class="attempt-facts">14:15 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-clock-test-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 5</span></p>
+              <p class="attempt-facts">14:13 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-clock-test-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 4</span></p>
+              <p class="attempt-facts">14:12 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+            <li class="attempt older-attempts">
+              <p class="older-count">3 older</p>
+              <p class="older-range">14:10 to 14:11</p>
+              <p class="attempt-start">by a coding agent</p>
+            </li>
+          </ol>
+        </section>
+
+        <!-- ROW 4 -->
+        <section class="thing">
+          <div class="thing-name">
+            <p class="thing-kind">file</p>
+            <p class="thing-id">main.ts</p>
+            <p class="thing-words">workbench/practice/main.ts</p>
+            <p class="thing-count">2 attempts today</p>
+            <button class="run-again" type="button">Run again</button>
+          </div>
+          <ol class="attempts">
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-file-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 2</span></p>
+              <p class="attempt-facts">11:40 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">from VS Code</p>
+            </li>
+            <li class="attempt">
+              <svg class="mini-path"><use href="#path-file-three-calls" /></svg>
+              <p class="attempt-head"><span class="attempt-number">attempt 1</span></p>
+              <p class="attempt-facts">11:32 · 3 calls · 0.1 s</p>
+              <p class="attempt-start">from a terminal</p>
+            </li>
+          </ol>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

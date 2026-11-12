@@ -1,0 +1,260 @@
+/* Scrappy try 03 — the home screen. Throwaway; deleted when the visual section is agreed.
+   One row is one thing that ran. Its attempts sit side by side, newest first.
+   Each attempt carries a tiny picture of the path its run took.
+   No JavaScript anywhere. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #1a1a1a;
+  background: #f0f1f3;
+}
+
+p {
+  margin: 0;
+}
+
+/* ---------- The strip on top of every page: what is running right now ---------- */
+
+.top-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem 0;
+  background: #e4e6ea;
+  border-bottom: 1px solid #c9cdd3;
+}
+
+.workbench-name {
+  align-self: center;
+  padding-bottom: 0.5rem;
+  font-size: 13px;
+  font-weight: 650;
+  color: #2d3238;
+}
+
+.running-count {
+  align-self: center;
+  margin-left: 1rem;
+  padding-bottom: 0.5rem;
+  font-size: 12px;
+  font-weight: 650;
+  color: #1a5c9e;
+}
+
+.running-tabs {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.running-tab {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem 0.5rem;
+  font-size: 12px;
+  background: #fafbfc;
+  border: 1px solid #c9cdd3;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+}
+
+.tab-thing {
+  font-weight: 650;
+  color: #12283f;
+}
+
+.tab-facts {
+  color: #6b7280;
+}
+
+/* The word carries the state. The colour only supports it. */
+.state-word {
+  padding: 0 0.4rem;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #1a5c9e;
+  border-radius: 3px;
+}
+
+/* ---------- The quiet line that says what the rows below are ---------- */
+
+.filter-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+  padding: 0.7rem 1.25rem 0.3rem;
+  font-size: 12px;
+  color: #4a5159;
+}
+
+.quiet-choice {
+  color: #8a909a;
+  text-decoration: underline;
+  text-decoration-color: #c5c9d0;
+  cursor: pointer;
+}
+
+.reading-hint {
+  margin-left: auto;
+  color: #8a909a;
+}
+
+/* ---------- The rows: one thing that ran, and all its attempts ---------- */
+
+.things {
+  padding: 0.5rem 1.25rem 2rem;
+}
+
+/* More room between two things than between two attempts of one thing,
+   so the eye reads each row as one group. */
+.thing {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 1.25rem;
+  padding: 1rem 1rem 1.1rem;
+  margin-top: 1rem;
+  background: #fafbfc;
+  border: 1px solid #d8dce2;
+  border-radius: 8px;
+}
+
+.thing-kind {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7a818c;
+}
+
+.thing-id {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #12283f;
+}
+
+.thing-words {
+  margin-top: 0.15rem;
+  font-size: 13px;
+  color: #2d3238;
+  overflow-wrap: anywhere;
+}
+
+.thing-count {
+  margin-top: 0.5rem;
+  font-size: 11.5px;
+  color: #7a818c;
+}
+
+.run-again {
+  margin-top: 0.6rem;
+  padding: 0.3rem 0.8rem;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a5c9e;
+  background: #fff;
+  border: 1.5px solid #1a5c9e;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.attempts {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden; /* attempts that do not fit are cut off at the right edge */
+}
+
+/* One attempt. Every attempt is the same size, so two of them can be compared at a glance. */
+.attempt {
+  flex: 0 0 172px;
+  padding: 0.45rem 0.5rem 0.5rem;
+  background: #fff;
+  border: 1px solid #c8cdd4;
+  border-radius: 6px;
+}
+
+.attempt:hover {
+  border-color: #1a5c9e;
+  box-shadow: 0 0 0 3px rgba(26, 92, 158, 0.16);
+}
+
+.attempt.is-running {
+  border: 2px solid #1a5c9e;
+}
+
+.attempt-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mini-path {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+
+.attempt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.attempt-number {
+  font-size: 12px;
+  font-weight: 650;
+  color: #12283f;
+}
+
+.attempt-facts {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #2d3238;
+}
+
+.attempt-start {
+  font-size: 11px;
+  color: #7a818c;
+}
+
+/* The tile that stands for attempts too old to show one by one */
+.older-attempts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #f3f4f6;
+  border-style: dashed;
+}
+
+.older-count {
+  font-size: 15px;
+  font-weight: 650;
+  color: #4a5159;
+}
+
+.older-range {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #4a5159;
+}
