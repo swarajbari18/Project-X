@@ -1,0 +1,55 @@
+/* Scrappy try 15 — a live run on the map. Throwaway. Greys only. Adds the live look to the map of try 10 and 11a. */
+
+/* Nothing is drawn beforehand: during a live run, a call that has not gone in yet is not on the map at all. */
+.map-world.is-live .map-box.is-not-yet,
+.map-world.is-live .arrow.is-not-yet,
+.map-world.is-live .area.is-not-yet {
+  opacity: 0;
+}
+
+/* A box fades in over about a third of a second; an area and an arrow over about half a second. */
+.map-world .map-box {
+  transition: opacity 0.33s ease, box-shadow 0.15s;
+}
+
+.map-world .area,
+.map-world .arrow {
+  transition: opacity 0.5s ease;
+}
+
+/* Working now: a solid, dark, thick ring that breathes. */
+.map-world.is-live .map-box.is-this-step {
+  border: 3px solid #000;
+  animation: breathes 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes breathes {
+  from {
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgba(0, 0, 0, 0.26);
+  }
+}
+
+/* Walking is for a finished run; while live, its controls step aside. */
+.walk.is-hidden-while-live {
+  visibility: hidden;
+}
+
+.running-tab-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 7px;
+  background: #fafafa;
+  border: 1px dashed #555;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+}
+
+.running-count {
+  padding-bottom: 7px;
+  font-weight: 650;
+  color: #111;
+}

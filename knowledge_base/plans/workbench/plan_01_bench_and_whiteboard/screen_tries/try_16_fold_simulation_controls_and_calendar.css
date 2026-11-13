@@ -1,0 +1,486 @@
+/* Scrappy try 16 — folding, simulation controls, the calendar. Throwaway. Greys only. */
+
+body.scenes-page {
+  height: auto;
+  padding: 0 0 60px;
+  background: #d9d9d9;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.page-note {
+  padding: 14px 20px 0;
+  font-size: 13px;
+}
+
+.scene-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 30px 20px 8px;
+  font-size: 17px;
+}
+
+.scene-letter {
+  padding: 0 9px;
+  color: #fff;
+  background: #111;
+  border-radius: 4px;
+}
+
+.scene-says {
+  font-size: 13px;
+  font-weight: 400;
+  color: #333;
+}
+
+.scene-foot {
+  margin: 8px 20px 0;
+  font-size: 12px;
+  color: #333;
+}
+
+.two-up {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 20px;
+}
+
+.option {
+  min-width: 0;
+  padding: 10px;
+  background: #f1f1f1;
+  border: 1px solid #777;
+}
+
+.option-title {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+
+/* ---------- 1 · folding ---------- */
+
+.fold-map {
+  position: relative;
+  overflow: hidden;
+  background: #f6f6f6;
+  border: 1px solid #bbb;
+  transition: height 0.3s ease;
+}
+
+.mini-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.mini-lines path {
+  fill: none;
+  stroke: #777;
+  stroke-width: 1.5;
+  transition: opacity 0.25s;
+}
+
+.mini-lines path.is-hidden {
+  opacity: 0;
+}
+
+.mini-box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  background: #fff;
+  border: 1.5px solid #222;
+  border-radius: 5px;
+  transition: top 0.3s ease, opacity 0.25s;
+}
+
+.mini-box.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mini-box.is-folded {
+  border-width: 2.5px;
+}
+
+.mini-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fold-button {
+  flex: 0 0 auto;
+  padding: 0;
+  font-size: 10.5px;
+  font-weight: 650;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.fold-count {
+  position: absolute;
+  right: -26px;
+  top: 7px;
+  width: 25px;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  background: #cfcfcf;
+  border: 1.5px solid #222;
+  border-left: none;
+  border-radius: 0 5px 5px 0;
+}
+
+.fold-note {
+  position: absolute;
+  font-size: 11.5px;
+  font-style: italic;
+  color: #333;
+}
+
+/* ---------- 2 · simulation controls ---------- */
+
+.sim-frame {
+  background: #f1f1f1;
+  border: 1px solid #999;
+}
+
+.running-group {
+  display: inline-flex;
+  padding-bottom: 7px;
+}
+
+.running-count {
+  font-weight: 650;
+}
+
+.is-sim-tab {
+  border-style: solid;
+}
+
+.sim-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: #fff;
+  border-bottom: 2px solid #111;
+}
+
+.sim-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #555;
+}
+
+.sim-start {
+  padding: 4px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #111;
+  border: 2px solid #111;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.sim-start.is-running {
+  color: #111;
+  background: #fff;
+}
+
+.sim-start.is-big {
+  width: 100%;
+  padding: 10px;
+  font-size: 15px;
+}
+
+.seg {
+  padding: 2px 9px;
+  font-size: 12px;
+  background: #fff;
+  border: 1px solid #888;
+  cursor: pointer;
+}
+
+.seg + .seg {
+  border-left: none;
+}
+
+.seg.is-on {
+  font-weight: 700;
+  color: #fff;
+  background: #444;
+  border-color: #444;
+}
+
+.sim-lock {
+  margin-left: auto;
+}
+
+.sim-body {
+  padding: 10px 12px 12px;
+  font-size: 12.5px;
+}
+
+.sim-row {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: #fff;
+  border: 1px solid #bbb;
+  border-radius: 5px;
+}
+
+.state-word.is-outlined {
+  color: #111;
+  background: #fff;
+  border: 1.5px solid #111;
+}
+
+.agent-box {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #fff;
+  border: 1.5px solid #222;
+  border-radius: 6px;
+}
+
+.step-in-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.step-in-input {
+  flex: 1 1 auto;
+  padding: 3px 6px;
+  font-size: 12px;
+  border: 2px solid #111;
+  border-radius: 4px;
+}
+
+.sim-screen {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.sim-panel {
+  padding: 12px;
+  font-size: 12.5px;
+  background: #fff;
+  border-right: 2px solid #111;
+}
+
+.sim-heading {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #444;
+}
+
+.sim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+/* ---------- 3 · day controls and calendar ---------- */
+
+.day-frame {
+  position: relative;
+  min-height: 70px;
+  background: #f1f1f1;
+}
+
+.day-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.row-choices {
+  margin-right: auto;
+  color: #777;
+}
+
+.row-choices strong {
+  color: #111;
+}
+
+.day-shown {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.day-step,
+.calendar-button {
+  padding: 2px 9px;
+  font: inherit;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid #555;
+  border-radius: 4px;
+}
+
+.calendar-button {
+  cursor: pointer;
+}
+
+.day-step.is-off {
+  color: #aaa;
+  border-color: #bbb;
+  background: #eee;
+}
+
+.calendar-button.is-open {
+  color: #fff;
+  background: #111;
+}
+
+.calendar-slot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12px 12px;
+}
+
+.calendar {
+  width: 440px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1.5px solid #111;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.calendar-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.weekday {
+  font-size: 10.5px;
+  font-weight: 650;
+  text-align: center;
+  color: #666;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+.day small {
+  font-size: 8.5px;
+  line-height: 1.15;
+  text-align: center;
+  color: #444;
+}
+
+.day.has-runs {
+  font-weight: 700;
+  background: #ececec;
+  border-color: #666;
+  cursor: pointer;
+}
+
+.day.has-errors {
+  border: 2.5px solid #111;
+}
+
+.day.is-empty,
+.day.is-other-month {
+  color: #bbb;
+}
+
+.day.is-shown {
+  color: #fff;
+  background: #111;
+  border-color: #111;
+}
+
+.day.is-shown small {
+  color: #ddd;
+}
+
+.day.is-today {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111;
+}
+
+.calendar-key {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #555;
+}
+
+/* The fold flag: inside the box, top-right corner. "+6" when folded; "×" or "−" when open. */
+.mini-box {
+  padding-right: 40px;
+}
+
+.fold-flag {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  color: #111;
+  background: #e4e4e4;
+  border: 1.5px solid #222;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.fold-flag:hover {
+  color: #fff;
+  background: #111;
+}
+
+.fold-flag.is-folded {
+  color: #fff;
+  background: #111;
+}

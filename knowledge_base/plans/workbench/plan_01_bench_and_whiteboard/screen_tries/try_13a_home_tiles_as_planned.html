@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 13a — home, tiles as the plan says</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_13_home_shared.css" />
+    <style>
+      /* 13a only: one row per thing; every attempt a tile of the same size with its tiny picture. */
+      .thing-row {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 16px;
+        margin-top: 14px;
+        padding: 12px;
+        background: #fafafa;
+        border: 1px solid #bbb;
+        border-radius: 8px;
+      }
+      .thing-left .thing-name { font-size: 19px; line-height: 1.2; }
+      .thing-left .thing-words { margin-top: 2px; font-size: 12.5px; }
+      .thing-left .thing-count { margin-top: 6px; }
+      .thing-left .run-again { margin-top: 7px; }
+      .tiles { display: flex; gap: 9px; overflow: hidden; }
+      .attempt-tile { flex: 0 0 172px; padding: 6px 7px 7px; background: #fff; border: 1px solid #999; border-radius: 6px; }
+      .tile-head { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 650; }
+      .tile-head .note-mark { margin-left: auto; }
+      .tile-facts { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; }
+      .tile-how { font-size: 11px; color: #666; }
+      .pointer-tile { flex: 0 0 140px; }
+      .pointer-tile.is-older { background: #e6e6e6; }
+    </style>
+  </head>
+  <body>
+    <!-- Scrappy try 13a. Throwaway. Made-up data from try_13_home_shared.js. The home screen as the plan describes it, with the agreed fixes. -->
+    <div class="page">
+      <div id="top"></div>
+      <div class="rows-scroll" id="rows"></div>
+    </div>
+    <script src="try_13_home_shared.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const home = window.home_made_up;
+        home.render_top({
+          title: "Try 13a · Tiles, as the plan says.",
+          what_to_try: "Scroll and count how many things you can see at once. Find the one test that failed. Then press:",
+          breaks: "Nothing; this is the plan's home, with tiny pictures drawn like the map, a heavier border on failures, and a quieter Run again.",
+        });
+        const MOST_TILES = 5;
+
+        function draw() {
+          document.getElementById("rows").innerHTML = home
+            .newest_first()
+            .map((thing) => {
+              const shown = thing.attempts.slice(0, MOST_TILES);
+              const older = thing.attempts.slice(MOST_TILES);
+              let tiles = shown
+                .map((a) => `<div class="attempt-tile is-${a.outcome}">${home.tiny_picture_svg(a.path, a.outcome)}
+                    <p class="tile-head">attempt ${a.number} ${home.outcome_word(a)}${a.has_note ? `<span class="note-mark">✎ note</span>` : ""}</p>
+                    <p class="tile-facts">${home.facts(a)}</p><p class="tile-how">${a.how}</p></div>`)
+                .join("");
+              if (older.length) {
+                tiles += `<div class="pointer-tile is-older"><strong>${older.length} older</strong><span class="mono">${older[older.length - 1].time} to ${older[0].time}</span></div>`;
+              }
+              tiles += thing.first_today
+                ? `<div class="pointer-tile is-an-end"><strong>nothing earlier</strong>attempt 1 was the first</div>`
+                : `<div class="pointer-tile"><strong>earlier attempt ▸</strong>attempt ${thing.earlier.number}<span>${thing.earlier.day}</span></div>`;
+              return `<section class="thing-row">
+                  <div class="thing-left"><p class="thing-kind">${thing.kind}</p><p class="thing-name">${home.esc(thing.name)}</p>
+                    <p class="thing-words">${home.esc(thing.words)}</p><p class="thing-count">${home.count_line(thing)}</p>
+                    <button class="run-again" type="button">Run again</button></div>
+                  <div class="tiles">${tiles}</div></section>`;
+            })
+            .join("");
+        }
+        home.wire_arrivals(draw);
+        draw();
+      })();
+    </script>
+  </body>
+</html>

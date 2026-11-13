@@ -1,0 +1,251 @@
+/* Scrappy try 14 — compare, three ways. Throwaway. Greys only. Uses the map look of try 10 and the round nodes of try 11a. */
+
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.mode-buttons {
+  display: inline-flex;
+  gap: 6px;
+  margin: 0 8px;
+}
+
+.small-button.is-chosen {
+  color: #fff;
+  background: #111;
+  border-color: #111;
+}
+
+/* ---------- the key to the three marks ---------- */
+
+.compare-key {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 7px 14px;
+  font-size: 12px;
+  background: #fafafa;
+  border-bottom: 1px solid #bbb;
+}
+
+.key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key-swatch {
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.swatch-differs {
+  background: #e2e2e2;
+  border-left: 5px solid #111;
+}
+
+.swatch-only-here {
+  border: 2.5px solid #111;
+  background: repeating-linear-gradient(135deg, #fff 0 5px, #cfcfcf 5px 7px);
+}
+
+.swatch-ghost {
+  border: 1.5px dotted #777;
+}
+
+.flip-says {
+  margin-left: auto;
+}
+
+.flip-now {
+  padding: 2px 10px;
+  font-weight: 650;
+  color: #fff;
+  background: #111;
+  border-radius: 12px;
+}
+
+/* ---------- the panes ---------- */
+
+.compare-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.compare-body.is-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.compare-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 2px solid #111;
+}
+
+.compare-pane:last-of-type {
+  border-right: none;
+}
+
+.pane-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  background: #fff;
+  border-bottom: 2px solid #111;
+}
+
+.pane-head .tag {
+  margin-left: 0;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: #111;
+  border-radius: 50%;
+}
+
+.compare-pane .map-viewport {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  cursor: default;
+}
+
+/* ---------- the three marks on the map ---------- */
+
+/* The data differs: a heavy bar at the left of the line, a grey band, bold type, and the whole value. */
+.moment.differs {
+  margin-left: -8px;
+  padding-left: 3px;
+  background: #e2e2e2;
+  border-left: 5px solid #111;
+}
+
+.moment.differs dd {
+  font-weight: 700;
+}
+
+.cut-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cut-line b {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 4px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #555;
+}
+
+/* Called only in this attempt: a heavy border and thin slanted stripes. */
+.map-box.is-only-here {
+  border: 3px solid #111;
+  background: repeating-linear-gradient(135deg, #fff 0 7px, #dcdcdc 7px 9px);
+}
+
+.tag.is-light {
+  color: #111;
+  background: #e4e4e4;
+  border: 1px solid #999;
+}
+
+/* Not called in this attempt: an empty dotted outline in its place, with no arrow to it. */
+.ghost-box {
+  position: absolute;
+  padding: 10px 10px;
+  font-size: 12px;
+  color: #777;
+  border: 1.5px dotted #777;
+  border-radius: 6px;
+}
+
+.ghost-box .mono {
+  overflow-wrap: anywhere;
+}
+
+.ghost-says {
+  margin-top: 3px;
+  font-style: italic;
+}
+
+.map-world[data-level="far"] .ghost-says {
+  display: none;
+}
+
+.map-world[data-level="far"] .ghost-box .mono {
+  font-size: min(calc(12px * var(--inverse-scale)), 26px);
+}
+
+.io-node.io-differs .io-node-peek {
+  font-weight: 700;
+  border: 2px solid #111;
+  border-left-width: 5px;
+}
+
+/* ---------- the card: both attempts side by side ---------- */
+
+.compare-card {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 9;
+  width: min(640px, 55%);
+  padding: 10px 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 8px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3);
+}
+
+.compare-card[hidden] {
+  display: none;
+}
+
+.card-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.card-two pre {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f6f6f6;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.card-two .line-differs,
+.card-two pre.line-differs {
+  font-weight: 700;
+  background: #dcdcdc;
+  box-shadow: -4px 0 0 #111;
+}

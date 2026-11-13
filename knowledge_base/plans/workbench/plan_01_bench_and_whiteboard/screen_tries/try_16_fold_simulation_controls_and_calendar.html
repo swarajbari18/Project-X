@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 16 — folding, simulation controls, the calendar</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_16_fold_simulation_controls_and_calendar.css" />
+  </head>
+  <body class="scenes-page">
+    <!--
+      Scrappy try 16. Throwaway. Made-up data. Three small decisions, each shown two ways side by side:
+      1 folding a box on the map; 2 the four simulation controls (full simulation profile only); 3 the day controls and the calendar.
+    -->
+    <p class="page-note"><strong>Try 16.</strong> Three small decisions, each shown two ways side by side. Pick one of each.</p>
+
+    <!-- ================= 1 · folding ================= -->
+    <h2 class="scene-title"><span class="scene-letter">1</span> Folding a box on the map <span class="scene-says">Chosen: close the gap. Click the flag in the top-right corner of any box that made calls (1, 16, 18, 29).</span></h2>
+    <div class="two-up">
+      <section class="option">
+        <p class="option-title"><strong>As you described:</strong> “+6” opens the calls inside; when open the flag is “×”, which folds them again.</p>
+        <div class="fold-map" id="fold-keep"></div>
+      </section>
+      <section class="option">
+        <p class="option-title"><strong>The same, with “−” in place of “×”:</strong> the sign folder trees pair with “+”.</p>
+        <div class="fold-map" id="fold-close"></div>
+      </section>
+    </div>
+
+    <!-- ================= 2 · simulation controls ================= -->
+    <h2 class="scene-title"><span class="scene-letter">2</span> The four simulation controls <span class="scene-says">Shown only with the full simulation profile. Hidden on the quiet laptop profile (WB19).</span></h2>
+    <div class="two-up">
+      <section class="option">
+        <p class="option-title"><strong>2a · a strip under the bar.</strong> The controls sit on every screen while the full profile is on.</p>
+        <div class="sim-frame">
+          <header class="tab-bar"><span class="home-tab is-current">⌂ Home</span><span class="running-group"><span class="running-count">1,204 running</span></span></header>
+          <div class="sim-strip">
+            <span class="sim-label">SIMULATION</span>
+            <button class="sim-start" type="button" data-sim-start>▶ Start</button>
+            <span class="sim-scale">agents <button class="seg" type="button">10</button><button class="seg is-on" type="button">1,000</button><button class="seg" type="button">50,000</button></span>
+            <span class="sim-view">view by <button class="seg is-on" type="button">business</button><button class="seg" type="button">situation</button></span>
+            <span class="sim-lock">🔒 <strong>address locked</strong> · only builders can open it</span>
+          </div>
+          <div class="sim-body" data-sim-body>
+            <p class="sim-row"><strong>Bloom</strong> · 412 agents · 38 situations open · <span class="state-word is-outlined">1 needs a builder</span></p>
+            <p class="sim-row"><strong>Bob</strong> · 588 agents · 51 situations open</p>
+            <div class="agent-box"><p class="call-title"><span class="call-number">7</span><span class="class-name">agent playing Bloom's owner</span></p>
+              <p class="function-name">type_the_answer_to_onboarding_question</p>
+              <p class="step-in-line"><button class="small-button" type="button" data-step-in>✋ step in as a builder</button> <span class="tab-facts">you type this answer instead of the agent</span></p></div>
+          </div>
+        </div>
+      </section>
+      <section class="option">
+        <p class="option-title"><strong>2b · a Simulation screen of its own.</strong> A pinned tab beside Home; every other screen stays as on the laptop.</p>
+        <div class="sim-frame">
+          <header class="tab-bar"><span class="home-tab">⌂ Home</span><span class="home-tab is-current is-sim-tab">◎ Simulation</span><span class="running-group"><span class="running-count">1,204 running</span></span></header>
+          <div class="sim-screen">
+            <div class="sim-panel">
+              <p class="sim-heading">The simulation</p>
+              <button class="sim-start is-big" type="button" data-sim-start>▶ Start</button>
+              <p class="sim-field">How many agents <span><button class="seg" type="button">10</button><button class="seg is-on" type="button">1,000</button><button class="seg" type="button">50,000</button></span></p>
+              <p class="sim-field">Show runs grouped by <span><button class="seg is-on" type="button">business</button><button class="seg" type="button">situation</button></span></p>
+              <p class="sim-field">🔒 <strong>Address locked.</strong> Only builders can open this simulation.</p>
+            </div>
+            <div class="sim-body" data-sim-body>
+              <p class="sim-row"><strong>Bloom</strong> · 412 agents · 38 situations open · <span class="state-word is-outlined">1 needs a builder</span></p>
+              <p class="sim-row"><strong>Bob</strong> · 588 agents · 51 situations open</p>
+              <div class="agent-box"><p class="call-title"><span class="call-number">7</span><span class="class-name">agent playing Bloom's owner</span></p>
+                <p class="function-name">type_the_answer_to_onboarding_question</p>
+                <p class="step-in-line"><button class="small-button" type="button" data-step-in>✋ step in as a builder</button> <span class="tab-facts">you type this answer instead of the agent</span></p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <p class="scene-foot">What each control does, as I read the plan's words (open item 18 is still yours to rule on): <strong>Start</strong> begins a simulation with the chosen number of agents; <strong>step in as a builder</strong> replaces one agent's next human input with your own typing; <strong>address locked</strong> says the simulation's web address is open only to builders; <strong>view by business or situation</strong> groups thousands of runs so home stays readable.</p>
+
+    <!-- ================= 3 · day controls and calendar ================= -->
+    <h2 class="scene-title"><span class="scene-letter">3</span> The day controls and the calendar <span class="scene-says">Click “calendar ▾” in each.</span></h2>
+    <div class="two-up">
+      <section class="option">
+        <p class="option-title"><strong>3a · as the plan says.</strong> Days with runs are boxed and show how many runs.</p>
+        <div class="day-frame" data-calendar-frame="plain"></div>
+      </section>
+      <section class="option">
+        <p class="option-title"><strong>3b · the same, plus errors.</strong> A day where something ended in error also says so, with a heavier box.</p>
+        <div class="day-frame" data-calendar-frame="errors"></div>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ======== 1 · folding: close the gap; the flag in the corner opens and folds ======== */
+        const fold_calls = [
+          [1, "run_one_story_on_the_bench", 0], [2, "load_bloom_and_bob", 1], [15, "create_context_for_one_business", 1],
+          [16, "read_one_situation", 1], [17, "check_the_shape_of_the_situation_id", 16], [18, "open_the_storage_of_the_calling_business", 16],
+          [19, "connect_to_the_business_database", 18], [23, "find_the_situation_row_by_id", 16], [26, "check_the_caller_may_see_this_situation", 16],
+          [28, "build_an_answer_that_hints_nothing", 16], [29, "check_the_answer_against_the_story", 1], [30, "compare_expected_and_actual_fields", 29],
+          [35, "clean_up_made_up_customers", 1],
+        ].map(([number, name, made_by]) => ({ number, name, made_by, children: [] }));
+        const fold_by_number = new Map(fold_calls.map((c) => [c.number, c]));
+        fold_calls.forEach((c) => c.made_by && fold_by_number.get(c.made_by).children.push(c));
+        const fold_root = fold_by_number.get(1);
+        const count_inside = (c) => c.children.reduce((n, k) => n + 1 + count_inside(k), 0);
+        const BOX_W = 230, BOX_H = 38, COL = 262, ROW = 50, PAD = 14;
+
+        function draw_fold(element, open_mark) {
+          const folded = new Set();
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.classList.add("mini-lines");
+          element.appendChild(svg);
+          const boxes = new Map();
+          fold_calls.forEach((c) => {
+            const box = document.createElement("div");
+            box.className = "mini-box";
+            element.appendChild(box);
+            boxes.set(c.number, box);
+          });
+          function render() {
+            /* Same placing rule as the map; folded calls take no rows, so the boxes below close the gap. */
+            const place = new Map();
+            let rows = 0;
+            (function put(c, depth, row) {
+              place.set(c.number, { depth, row });
+              let next = row + 1;
+              if (!folded.has(c.number)) c.children.forEach((k, i) => (next = Math.max(next, put(k, depth + 1, i === 0 ? row : next))));
+              rows = Math.max(rows, next);
+              return next;
+            })(fold_root, 0, 0);
+            let lines = "";
+            fold_calls.forEach((c) => {
+              const box = boxes.get(c.number);
+              const p = place.get(c.number);
+              box.classList.toggle("is-hidden", !p);
+              if (!p) return;
+              box.style.left = PAD + p.depth * COL + "px";
+              box.style.top = PAD + p.row * ROW + "px";
+              box.style.width = BOX_W + "px";
+              box.style.height = BOX_H + "px";
+              const is_folded = folded.has(c.number);
+              const flag = c.children.length
+                ? `<button class="fold-flag${is_folded ? " is-folded" : ""}" type="button" data-number="${c.number}" title="${is_folded ? "Open the calls it made" : "Fold away the calls it made"}">${is_folded ? "+" + count_inside(c) : open_mark}</button>`
+                : "";
+              box.innerHTML = `<span class="call-number">${c.number}</span><span class="mini-name">${c.name}</span>${flag}`;
+              box.classList.toggle("is-folded", is_folded);
+              const parent = c.made_by && place.get(c.made_by);
+              if (parent) {
+                const x1 = PAD + parent.depth * COL + BOX_W, y1 = PAD + parent.row * ROW + BOX_H / 2;
+                const x2 = PAD + p.depth * COL - 6, y2 = PAD + p.row * ROW + BOX_H / 2;
+                lines += `<path d="M ${x1} ${y1} C ${x1 + 14} ${y1}, ${x2 - 14} ${y2}, ${x2} ${y2}" />`;
+              }
+            });
+            const height = PAD * 2 + rows * ROW;
+            element.style.height = height + "px";
+            svg.setAttribute("width", "100%");
+            svg.setAttribute("height", String(height));
+            svg.innerHTML = lines;
+          }
+          element.addEventListener("click", (event) => {
+            const flag = event.target.closest(".fold-flag");
+            if (!flag) return;
+            const number = Number(flag.dataset.number);
+            if (folded.has(number)) folded.delete(number);
+            else folded.add(number);
+            render();
+          });
+          render();
+        }
+        draw_fold(document.getElementById("fold-keep"), "×");
+        draw_fold(document.getElementById("fold-close"), "−");
+
+        /* ======== 2 · simulation controls ======== */
+        document.querySelectorAll("[data-sim-start]").forEach((button) =>
+          button.addEventListener("click", () => {
+            const running = button.textContent.includes("Start");
+            button.textContent = running ? "■ Stop" : "▶ Start";
+            button.classList.toggle("is-running", running);
+          })
+        );
+        document.querySelectorAll("[data-step-in]").forEach((button) =>
+          button.addEventListener("click", () => {
+            const line = button.closest(".step-in-line");
+            line.innerHTML = `<span class="state-word">you are stepping in</span> <input class="step-in-input" value="We sell flowers in Pune, open 9 to 7." />
+              <button class="small-button" type="button">send as Bloom's owner</button>`;
+          })
+        );
+        document.querySelectorAll(".seg").forEach((button) =>
+          button.addEventListener("click", () => {
+            button.parentElement.querySelectorAll(".seg").forEach((other) => other.classList.remove("is-on"));
+            button.classList.add("is-on");
+          })
+        );
+
+        /* ======== 3 · day controls and calendar ======== */
+        const days = {
+          3: [14, 0], 4: [22, 1], 5: [9, 0], 9: [31, 2], 10: [17, 0], 11: [26, 0], 12: [20, 0],
+          16: [12, 0], 17: [8, 1], 18: [19, 0], 23: [11, 0], 24: [28, 3], 25: [7, 0], 26: [15, 0], 27: [21, 1], 30: [36, 1],
+        };
+        function calendar_html(with_errors) {
+          let cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span class="weekday">${d}</span>`).join("");
+          cells += `<span class="day is-other-month has-runs">26<small>6 runs</small></span>`.repeat(0);
+          for (let blank = 26; blank <= 31; blank++) cells += `<span class="day is-other-month">${blank}</span>`;
+          for (let d = 1; d <= 30; d++) {
+            const info = days[d];
+            const classes = ["day"];
+            let small = "";
+            if (info) {
+              classes.push("has-runs");
+              small = `${info[0]} runs`;
+              if (with_errors && info[1]) {
+                classes.push("has-errors");
+                small += ` · ${info[1]} error${info[1] > 1 ? "s" : ""}`;
+              }
+            } else classes.push("is-empty");
+            if (d === 30) {
+              classes.push("is-today", "is-shown");
+              small += " · today";
+            }
+            cells += `<span class="${classes.join(" ")}">${d}<small>${small}</small></span>`;
+          }
+          return `<div class="calendar"><p class="calendar-month"><span class="day-step">‹</span> November 2026 <span class="day-step is-off">›</span></p>
+            <div class="calendar-grid">${cells}</div>
+            <p class="calendar-key">A day in a box had runs. ${with_errors ? "A heavier box had an error. " : ""}A faint day had none and cannot be picked.</p></div>`;
+        }
+        document.querySelectorAll("[data-calendar-frame]").forEach((frame) => {
+          const with_errors = frame.dataset.calendarFrame === "errors";
+          frame.innerHTML = `<div class="day-line"><span class="row-choices"><strong>what ran today</strong> · all stories · other tests · files</span>
+              <span class="day-step">‹</span><span class="day-shown">Monday 30 November 2026 · today</span><span class="day-step is-off">›</span>
+              <button class="calendar-button" type="button" data-calendar>calendar ▾</button></div><div class="calendar-slot"></div>`;
+          const slot = frame.querySelector(".calendar-slot");
+          const button = frame.querySelector("[data-calendar]");
+          button.addEventListener("click", () => {
+            const open = !slot.innerHTML;
+            slot.innerHTML = open ? calendar_html(with_errors) : "";
+            button.classList.toggle("is-open", open);
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

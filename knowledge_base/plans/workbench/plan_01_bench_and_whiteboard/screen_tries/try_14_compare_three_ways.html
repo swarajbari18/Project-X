@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 14 — compare, three ways</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_10_map_round_2.css" />
+    <link rel="stylesheet" href="try_11_input_and_output.css" />
+    <link rel="stylesheet" href="try_14_compare_three_ways.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 14. Throwaway. Two made-up attempts of story NEW-13: attempt 14 (from try_06_to_09_one_made_up_run.js)
+      and attempt 12 (made here from it: an empty situation ID, so the registrar stops after the shape check).
+      Calls are matched by who made them and which function they are, never by call number, because the numbers differ.
+      Three ways to compare: two maps side by side; one map holding both; one map you flip.
+    -->
+    <div class="page">
+      <header class="tab-bar">
+        <span class="home-tab">⌂ Home</span>
+        <span class="opened-tab"><span class="tab-thing">NEW-13</span><span class="tab-facts">attempt 14</span><span class="tab-close">×</span></span>
+        <span class="opened-tab is-current"><span class="tab-thing">compare</span><span class="tab-facts">2 attempts</span><span class="tab-close">×</span></span>
+        <span class="running-group"><span class="nothing-running">nothing running</span></span>
+      </header>
+      <div class="try-note">
+        <strong>Try 14 · Compare, three ways.</strong>
+        <span class="mode-buttons">
+          <button class="small-button" type="button" data-mode="split">1 · two maps side by side</button>
+          <button class="small-button" type="button" data-mode="overlay">2 · one map holding both</button>
+          <button class="small-button" type="button" data-mode="flip">3 · one map you flip</button>
+        </span>
+        <span class="breaks" id="mode-says"></span>
+      </div>
+      <div class="compare-key">
+        <span>Attempt 12 is compared with attempt 14, the first one you picked.</span>
+        <span class="key-item"><span class="key-swatch swatch-differs"></span> the data differs</span>
+        <span class="key-item"><span class="key-swatch swatch-only-here"></span> called only in this attempt</span>
+        <span class="key-item"><span class="key-swatch swatch-ghost"></span> not called in this attempt</span>
+        <span class="flip-says" id="flip-says"></span>
+      </div>
+      <div class="compare-body" id="compare-body"></div>
+    </div>
+
+    <script src="try_06_to_09_one_made_up_run.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const run = window.made_up_run;
+        const esc = run.escape_html;
+        const one = run.one_line;
+
+        /* ======== the two attempts, as plain trees ======== */
+        function from_run(call) {
+          return {
+            class_name: call.class_name, function_name: call.function_name, part: call.part, pile_count: call.pile_count,
+            went_in: call.went_in, came_out: call.came_out, changed: call.changed, refused: call.refused, error: call.error,
+            children: call.children.map(from_run),
+          };
+        }
+        const first = from_run(run.root); /* attempt 14 */
+        const second = JSON.parse(JSON.stringify(first)); /* becomes attempt 12 */
+        function find(tree, name) {
+          let found = null;
+          (function walk(node) {
+            if (!found && node.function_name === name) found = node;
+            node.children.forEach(walk);
+          })(tree);
+          return found;
+        }
+        second.went_in.situation_id_handed_to_the_call = "";
+        second.came_out = { story_passed: true, reason: "the answer hinted nothing" };
+        const read = find(second, "read_one_situation");
+        read.went_in.situation_id = "";
+        read.came_out = { situation: null, reason: "not_found" };
+        read.children = read.children.filter((c) => c.function_name === "check_the_shape_of_the_situation_id" || c.function_name === "build_an_answer_that_hints_nothing");
+        read.children[0].went_in = { situation_id: "" };
+        read.children[0].came_out = { shape_is_valid: false };
+        read.children[1].came_out = { situation: null, reason: "not_found" };
+        const check = find(second, "check_the_answer_against_the_story");
+        check.went_in.actual = { situation: null, reason: "not_found" };
+        check.came_out = { matches: true, differing_fields: [] };
+        find(second, "compare_expected_and_actual_fields").came_out = { differing_fields: [] };
+        check.children[0].children[2].came_out = { same: true };
+        const verdict = find(second, "write_the_story_verdict");
+        verdict.went_in.passed = true;
+        verdict.changed = { field: "verdict_of_new_13", from: "not yet run", to: "passed" };
+
+        /* Number each attempt's calls in the order they went in. */
+        function number_calls(tree) {
+          let next = 1;
+          (function walk(node) {
+            node.number = next;
+            node.label = node.pile_count ? `${next} to ${next + node.pile_count - 1}` : String(next);
+            next += node.pile_count || 1;
+            node.children.forEach(walk);
+          })(tree);
+        }
+        number_calls(first);
+        number_calls(second);
+        const names = { a: "attempt 14", b: "attempt 12" };
+
+        /* ======== match the two trees: same caller, same function, in order ======== */
+        function merge(a, b) {
+          const node = { a, b, children: [] };
+          const a_children = a ? a.children : [];
+          const b_children = b ? b.children : [];
+          const used = new Set();
+          a_children.forEach((x) => {
+            const index = b_children.findIndex((y, k) => !used.has(k) && y.function_name === x.function_name);
+            if (index >= 0) {
+              used.add(index);
+              node.children.push(merge(x, b_children[index]));
+            } else node.children.push(merge(x, null));
+          });
+          b_children.forEach((y, k) => {
+            if (!used.has(k)) node.children.push(merge(null, y));
+          });
+          return node;
+        }
+        const merged = merge(first, second);
+        const in_order = [];
+        (function walk(node, depth, parent) {
+          node.depth = depth;
+          node.parent = parent;
+          node.any = node.a || node.b;
+          in_order.push(node);
+          node.children.forEach((child) => walk(child, depth + 1, node));
+        })(merged, 0, null);
+
+        /* One shared layout for both attempts, so a call sits in the same place on both sides. */
+        let rows_used = 0;
+        (function place(node, row) {
+          node.row = row;
+          let next = row + 1;
+          node.children.forEach((child, index) => (next = Math.max(next, place(child, index === 0 ? row : next))));
+          rows_used = Math.max(rows_used, next);
+          return next;
+        })(merged, 0);
+
+        const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+        function difference(node) {
+          if (!node.a || !node.b) return null;
+          return {
+            went_in: !same(node.a.went_in, node.b.went_in),
+            changed: !same(node.a.changed, node.b.changed),
+            came_out: !same(node.a.came_out, node.b.came_out) || !same(node.a.error, node.b.error),
+          };
+        }
+        const differs = (node) => {
+          const d = difference(node);
+          return d && (d.went_in || d.changed || d.came_out);
+        };
+        const crossing = (node) => node.parent && node.parent.any.part !== node.any.part;
+
+        /* ======== drawing one map ======== */
+        const COLUMN_WIDTH = 300, COLUMN_GAP = 84, MARGIN = 56, AREA_PAD = 14, AREA_LABEL = 28, NODE_SPACE = 200;
+        let BOX_HEIGHT = 112, ROW_STEP = 150;
+        let deepest = 0;
+        in_order.forEach((node) => (deepest = Math.max(deepest, node.depth)));
+        const x_of = (node) => MARGIN + NODE_SPACE + node.depth * (COLUMN_WIDTH + COLUMN_GAP);
+        const y_of = (node) => MARGIN + AREA_LABEL + node.row * ROW_STEP;
+        const world_width = MARGIN * 2 + NODE_SPACE + (deepest + 1) * COLUMN_WIDTH + deepest * COLUMN_GAP;
+        const world_height = () => MARGIN * 2 + AREA_LABEL + rows_used * ROW_STEP + 120;
+
+        function moment_line(label, text, is_different) {
+          return `<div class="moment${is_different ? " differs" : ""}"><dt>${label}</dt><dd class="cut">${esc(text)}</dd></div>`;
+        }
+        function ending_text(call) {
+          return call.error ? call.error : one(call.came_out);
+        }
+
+        /* which = "a" or "b": one attempt, with marks against the other. which = "both": one map holding both. */
+        function box_html(node, which) {
+          const x = x_of(node), y = y_of(node);
+          const style = `left:${x}px;top:${y}px;width:${COLUMN_WIDTH}px;height:${BOX_HEIGHT}px`;
+          const diff = difference(node);
+          if (which !== "both") {
+            const call = node[which];
+            const other = node[which === "a" ? "b" : "a"];
+            if (!call) {
+              return `<div class="ghost-box" style="${style}"><p class="mono">${esc(other.function_name)}</p><p class="ghost-says">not called in this attempt</p></div>`;
+            }
+            const only = !other;
+            const tag = only ? `<span class="tag">only in this attempt</span>` : "";
+            let moments = `<dl class="moments">`;
+            if (call.pile_count) moments += `<p class="pile-says"><strong>called ${call.pile_count} times in a row</strong></p>`;
+            else {
+              moments += moment_line("went in", one(call.went_in), diff && diff.went_in);
+              if (call.changed) moments += moment_line("changed", run.changed_words(call.changed), diff && diff.changed);
+              moments += moment_line(call.error ? "error" : "came out", ending_text(call), diff && diff.came_out);
+            }
+            moments += `</dl>`;
+            return `<article class="call-box map-box${only ? " is-only-here" : ""}${crossing(node) ? " is-crossing" : ""}${call.pile_count ? " is-stacked" : ""}" data-index="${in_order.indexOf(node)}" style="${style}">
+              <div class="box-face"><p class="call-title"><span class="call-number">${call.label}</span><span class="class-name">${esc(call.class_name)}</span>${tag}</p>
+              <p class="function-name">${esc(call.function_name)}</p>${moments}</div></article>`;
+          }
+          /* both together */
+          const call = node.any;
+          const only = !node.a ? "b" : !node.b ? "a" : null;
+          const tag = only ? `<span class="tag">only in ${names[only]}</span>` : diff && differs(node) ? `<span class="tag is-light">differs</span>` : "";
+          const label = node.a && node.b ? `${node.a.label} · ${node.b.label}` : node[only].label;
+          let moments = `<dl class="moments">`;
+          if (call.pile_count) moments += `<p class="pile-says"><strong>called ${call.pile_count} times in a row, in both</strong></p>`;
+          else if (only) {
+            moments += moment_line("went in", one(call.went_in));
+            moments += moment_line(call.error ? "error" : "came out", ending_text(call));
+          } else {
+            const pair = (label_text, value_a, value_b, is_different) =>
+              is_different
+                ? `<div class="moment differs"><dt>${label_text}</dt><dd><span class="cut-line"><b>14</b> ${esc(value_a)}</span><span class="cut-line"><b>12</b> ${esc(value_b)}</span></dd></div>`
+                : moment_line(label_text, value_a);
+            moments += pair("went in", one(node.a.went_in), one(node.b.went_in), diff.went_in);
+            if (node.a.changed || node.b.changed)
+              moments += pair("changed", node.a.changed ? run.changed_words(node.a.changed) : "—", node.b.changed ? run.changed_words(node.b.changed) : "—", diff.changed);
+            moments += pair("came out", ending_text(node.a), ending_text(node.b), diff.came_out);
+          }
+          moments += `</dl>`;
+          return `<article class="call-box map-box${only ? " is-only-here" : ""}${crossing(node) ? " is-crossing" : ""}${call.pile_count ? " is-stacked" : ""}" data-index="${in_order.indexOf(node)}" style="${style}">
+            <div class="box-face"><p class="call-title"><span class="call-number">${label}</span><span class="class-name">${esc(call.class_name)}</span>${tag}</p>
+            <p class="function-name">${esc(call.function_name)}</p>${moments}</div></article>`;
+        }
+
+        function world_html(which) {
+          let html = "";
+          /* areas: runs of calls, in order, that stay in one part */
+          const groups = [];
+          in_order.forEach((node) => {
+            if (which !== "both" && !node[which]) return;
+            const last = groups[groups.length - 1];
+            if (last && last.part === node.any.part) last.nodes.push(node);
+            else groups.push({ part: node.any.part, nodes: [node] });
+          });
+          groups.forEach((group) => {
+            let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+            group.nodes.forEach((node) => {
+              left = Math.min(left, x_of(node));
+              top = Math.min(top, y_of(node));
+              right = Math.max(right, x_of(node) + COLUMN_WIDTH);
+              bottom = Math.max(bottom, y_of(node) + BOX_HEIGHT);
+            });
+            const part = run.parts[group.part];
+            html += `<div class="area ${part.is_tend ? "is-tend" : "is-workbench"}" style="left:${left - AREA_PAD}px;top:${top - AREA_PAD - AREA_LABEL}px;width:${right - left + AREA_PAD * 2}px;height:${bottom - top + AREA_PAD * 2 + AREA_LABEL}px">
+              <p class="area-label"><strong>${part.name}</strong><span class="area-kind">${part.kind}</span></p></div>`;
+          });
+          /* arrows: none leads to a call this attempt did not make */
+          let paths = "";
+          in_order.forEach((node) => {
+            if (!node.parent) return;
+            if (which !== "both" && (!node[which] || !node.parent[which])) return;
+            const x1 = x_of(node.parent) + COLUMN_WIDTH, y1 = y_of(node.parent) + BOX_HEIGHT / 2;
+            const x2 = x_of(node) - 10, y2 = y_of(node) + 32;
+            const bend = (x2 - x1) / 2;
+            paths += `<path class="arrow${crossing(node) ? " is-crossing" : ""}" d="M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}" marker-end="url(#${crossing(node) ? "cmp-head-big" : "cmp-head"})" />`;
+          });
+          /* input and output nodes, as agreed for the run page */
+          const top_y = y_of(merged) + 32;
+          const out_y = y_of(merged) + BOX_HEIGHT + 96;
+          const root_x = x_of(merged);
+          const input_peek = which === "both" ? (same(first.went_in, second.went_in) ? one(first.went_in) : "differs · click to see both") : one((which === "a" ? first : second).went_in);
+          const output_peek = which === "both" ? (same(first.came_out, second.came_out) ? one(first.came_out) : "differs · click to see both") : one((which === "a" ? first : second).came_out);
+          const io_differs = (value_a, value_b) => (same(value_a, value_b) ? "" : " io-differs");
+          paths += `<path class="arrow is-io" d="M ${MARGIN + 134} ${top_y} L ${root_x - 10} ${top_y}" marker-end="url(#cmp-head-big)" />
+            <path class="arrow is-io" d="M ${root_x} ${y_of(merged) + BOX_HEIGHT - 16} C ${root_x - 70} ${y_of(merged) + BOX_HEIGHT - 16}, ${MARGIN + 190} ${out_y}, ${MARGIN + 136} ${out_y}" marker-end="url(#cmp-head-big)" />`;
+          html += `<svg class="arrows" width="${world_width}" height="${world_height()}"><defs>
+              <marker id="cmp-head" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#777" /></marker>
+              <marker id="cmp-head-big" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16 z" fill="#111" /></marker>
+            </defs>${paths}</svg>
+            <div class="io-node is-input${io_differs(first.went_in, second.went_in)}" data-io="input" style="left:${MARGIN}px;top:${top_y - 32}px"><span class="io-node-dot">input</span><span class="io-node-peek">${esc(input_peek)}</span></div>
+            <div class="io-node is-output${io_differs(first.came_out, second.came_out)}" data-io="output" style="left:${MARGIN}px;top:${out_y - 32}px"><span class="io-node-dot">output</span><span class="io-node-peek">${esc(output_peek)}</span></div>`;
+          in_order.forEach((node) => (html += box_html(node, which)));
+          return html;
+        }
+
+        /* ======== maps that move together ======== */
+        const body = document.getElementById("compare-body");
+        let panes = [];
+        const view = { s: 0.5, x: 0, y: 0 };
+        let mode = "split";
+        let flip_side = "a";
+
+        function apply() {
+          panes.forEach((pane) => {
+            pane.world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+            pane.world.dataset.level = view.s < 0.45 ? "far" : view.s < 0.8 ? "middle" : "near";
+            pane.world.style.setProperty("--inverse-scale", String(1 / view.s));
+          });
+        }
+        function fit() {
+          const first_pane = panes[0].viewport;
+          view.s = Math.max(0.18, Math.min(first_pane.clientWidth / world_width, first_pane.clientHeight / world_height()) * 0.95);
+          view.x = (first_pane.clientWidth - world_width * view.s) / 2;
+          view.y = 10;
+          apply();
+        }
+        function wire_pane(pane) {
+          pane.viewport.addEventListener(
+            "wheel",
+            (event) => {
+              if (event.target.closest(".compare-card")) return;
+              event.preventDefault();
+              const rect = pane.viewport.getBoundingClientRect();
+              if (event.ctrlKey) {
+                const px = event.clientX - rect.left, py = event.clientY - rect.top;
+                const s = Math.max(0.18, Math.min(1.6, view.s * Math.exp(-event.deltaY * 0.01)));
+                view.x = px - (px - view.x) * (s / view.s);
+                view.y = py - (py - view.y) * (s / view.s);
+                view.s = s;
+              } else {
+                view.x -= event.deltaX;
+                view.y -= event.deltaY;
+              }
+              apply();
+            },
+            { passive: false }
+          );
+          pane.viewport.addEventListener("click", (event) => {
+            const box = event.target.closest(".map-box");
+            const io = event.target.closest(".io-node");
+            if (box) show_card(in_order[Number(box.dataset.index)]);
+            else if (io) show_io_card(io.dataset.io);
+          });
+        }
+
+        function build() {
+          BOX_HEIGHT = mode === "overlay" ? 150 : 112;
+          ROW_STEP = mode === "overlay" ? 186 : 150;
+          const sides = mode === "split" ? ["a", "b"] : mode === "overlay" ? ["both"] : [flip_side];
+          body.className = `compare-body is-${mode}`;
+          body.innerHTML =
+            sides
+              .map((side) => `<div class="compare-pane"><p class="pane-head">${side === "both" ? "attempt 14 and attempt 12, together" : `<span class="pick">${side === "a" ? 1 : 2}</span> <strong>NEW-13 · ${names[side]}</strong> ${side === "a" ? `<span class="tag">the other is compared with this one</span>` : ""}`}</p>
+                <div class="map-viewport"><div class="map-world" style="width:${world_width}px;height:${world_height()}px">${world_html(side)}</div></div></div>`)
+              .join("") + `<aside class="compare-card" id="compare-card" hidden></aside>`;
+          panes = Array.from(body.querySelectorAll(".compare-pane")).map((element) => ({ viewport: element.querySelector(".map-viewport"), world: element.querySelector(".map-world") }));
+          panes.forEach(wire_pane);
+          apply();
+          document.getElementById("flip-says").innerHTML =
+            mode === "flip" ? `<span class="flip-now">showing <strong>${names[flip_side]}</strong> · press Space to flip</span>` : "";
+          document.getElementById("mode-says").textContent = {
+            split: "Two maps share one layout: a call sits in the same spot on both sides. Slide or pinch either one and both move. Click a box to see both attempts' data side by side.",
+            overlay: "One map holds both attempts. A box both made shows both values where they differ (14 above, 12 below). A striped box was made by one attempt only.",
+            flip: "One map. Press Space to flip between the attempts in place; what changed is what jumps. Calls this attempt never made stay as dotted outlines.",
+          }[mode];
+          document.querySelectorAll("[data-mode]").forEach((button) => button.classList.toggle("is-chosen", button.dataset.mode === mode));
+        }
+
+        /* The card: both attempts side by side, key by key, with the differing lines in bold. */
+        function compare_lines(value_a, value_b) {
+          const keys = new Set([...Object.keys(value_a || {}), ...Object.keys(value_b || {})]);
+          const column = (value, other) =>
+            value === undefined || value === null
+              ? `<p class="state-text">not in this attempt</p>`
+              : typeof value !== "object" || Array.isArray(value)
+                ? `<pre class="${same(value, other) ? "" : "line-differs"}">${esc(one(value))}</pre>`
+                : `<pre>{\n${Array.from(keys)
+                    .map((key) => `<span class="${same(value[key], (other || {})[key]) ? "" : "line-differs"}">  ${esc(JSON.stringify(key))}: ${esc(one(value[key]))}</span>`)
+                    .join("\n")}\n}</pre>`;
+          return `<div class="card-two"><div><p class="mini-heading">attempt 14</p>${column(value_a, value_b)}</div><div><p class="mini-heading">attempt 12</p>${column(value_b, value_a)}</div></div>`;
+        }
+        function open_card(html) {
+          const card = document.getElementById("compare-card");
+          card.innerHTML = `<p class="card-top"><span class="pinned-tag">both attempts</span><button class="small-button" type="button" id="close-compare-card">× close (Esc)</button></p>${html}`;
+          card.hidden = false;
+          document.getElementById("close-compare-card").addEventListener("click", () => (card.hidden = true));
+        }
+        function show_card(node) {
+          const call = node.any;
+          let html = `<p class="card-name">${esc(call.class_name)}.${esc(call.function_name)}</p>
+            <p class="card-where">${node.a ? `call ${node.a.label} in attempt 14` : "not called in attempt 14"} · ${node.b ? `call ${node.b.label} in attempt 12` : "not called in attempt 12"}</p>`;
+          html += `<p class="mini-heading">went in</p>${compare_lines(node.a && node.a.went_in, node.b && node.b.went_in)}`;
+          if ((node.a && node.a.changed) || (node.b && node.b.changed)) html += `<p class="mini-heading">changed</p>${compare_lines(node.a && node.a.changed, node.b && node.b.changed)}`;
+          html += `<p class="mini-heading">came out</p>${compare_lines(node.a && (node.a.error || node.a.came_out), node.b && (node.b.error || node.b.came_out))}`;
+          open_card(html);
+        }
+        function show_io_card(which) {
+          const key = which === "input" ? "went_in" : "came_out";
+          open_card(`<p class="card-name">${which === "input" ? "Input at start" : "Output at end"}</p>${compare_lines(first[key], second[key])}`);
+        }
+
+        document.querySelectorAll("[data-mode]").forEach((button) =>
+          button.addEventListener("click", () => {
+            mode = button.dataset.mode;
+            build();
+            fit();
+          })
+        );
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            const card = document.getElementById("compare-card");
+            if (card) card.hidden = true;
+          } else if (event.key === " " && mode === "flip") {
+            event.preventDefault();
+            if (event.repeat) return;
+            flip_side = flip_side === "a" ? "b" : "a";
+            build();
+          }
+        });
+        window.addEventListener("resize", apply);
+        build();
+        fit();
+      })();
+    </script>
+  </body>
+</html>
