@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 12 — the bar, three ways</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_12_the_bar_three_ways.css" />
+  </head>
+  <body class="bar-page">
+    <!--
+      Scrappy try 12. Throwaway. Made-up runs. Three versions of the bar on top of every page, one under the other.
+      The buttons start made-up runs, and every bar sees the same runs at the same moment, so you can compare them.
+      A: the plan as written, with a limit when many runs go at once.
+      B: one row; the runs that are running live in a list behind one button, like a browser's downloads button.
+      C: two thin lines; your tabs on top, running and just-ended runs as small chips underneath.
+    -->
+    <header class="scenario">
+      <p class="scenario-title"><strong>Try 12 · The bar, three ways.</strong> Start some runs, then use each bar: open a run, switch tabs, close tabs. Each bar keeps its own tabs.</p>
+      <div class="scenario-buttons">
+        <button class="small-button" type="button" data-start="story-real">Run story NEW-13 at real speed (0.4 s)</button>
+        <button class="small-button" type="button" data-start="story-slow">Run story MK-16, slowed to 8 s</button>
+        <button class="small-button" type="button" data-start="gate">Run the gate: 17 tests in about 2 s</button>
+        <button class="small-button" type="button" data-start="scratch">Send a curl request (a scratch watch)</button>
+      </div>
+    </header>
+
+    <section class="bar-version">
+      <h2 class="version-title"><span class="version-letter">A</span> The plan as written: running tabs on the right, at most three, then “+ more”</h2>
+      <div class="bar-host" id="bar-a"></div>
+      <div class="page-under" id="page-a"></div>
+    </section>
+
+    <section class="bar-version">
+      <h2 class="version-title"><span class="version-letter">B</span> One row: what is running sits in one list behind one button, like a browser's downloads button</h2>
+      <div class="bar-host" id="bar-b"></div>
+      <div class="page-under" id="page-b"></div>
+    </section>
+
+    <section class="bar-version">
+      <h2 class="version-title"><span class="version-letter">C</span> Two thin lines: your tabs on top; what is running and what just ended underneath</h2>
+      <div class="bar-host" id="bar-c"></div>
+      <div class="page-under" id="page-c"></div>
+    </section>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ======== the made-up runs, shared by all three bars ======== */
+        const RECENT_MS = 120000; /* "ended in the last 2 minutes" */
+        const runs = [];
+        const next_attempt = { "NEW-13": 15, "MK-16": 5 };
+        let next_id = 1;
+        let scratch_count = 0;
+        const now = () => Date.now();
+
+        function add_run(fields) {
+          const run = Object.assign({ id: "r" + next_id++, started_at: now(), ended_at: null, outcome: null }, fields);
+          runs.push(run);
+          return run;
+        }
+        function end_run_after(run, ms, outcome) {
+          setTimeout(() => {
+            run.ended_at = now();
+            run.outcome = outcome || "finished";
+            draw_all();
+          }, ms);
+        }
+        function new_attempt(thing) {
+          next_attempt[thing] = (next_attempt[thing] || 1) + 1;
+          return next_attempt[thing] - 1;
+        }
+
+        /* Runs that already exist when the page opens: one finished attempt you have open. */
+        const opened_at_start = add_run({ kind: "tier_1", thing: "NEW-13", thing_kind: "story", attempt: 14, how: "from a terminal", started_at: now() - 600000 });
+        opened_at_start.ended_at = now() - 599600;
+        opened_at_start.outcome = "finished";
+
+        const gate_tests = ["RS4-a", "CL3-a", "CL3-b", "CL2-a", "CL6-a", "CL6-b", "TS4-a", "DL1-a", "DL4-a", "DL8-a", "DL11-a", "RS3-a", "RS6-a", "WB10-a", "WB13-a", "CFG2-a", "SD4-a"];
+        const scratch_requests = ["GET /orders/12", "POST /situations", "GET /health", "GET /orders/12?verbose=1"];
+
+        function start(what) {
+          if (what === "story-real") {
+            const run = add_run({ kind: "tier_1", thing: "NEW-13", thing_kind: "story", attempt: new_attempt("NEW-13"), how: "from the workbench" });
+            end_run_after(run, 400);
+          } else if (what === "story-slow") {
+            const run = add_run({ kind: "tier_1", thing: "MK-16", thing_kind: "story", attempt: new_attempt("MK-16"), how: "from a terminal" });
+            end_run_after(run, 8000);
+          } else if (what === "gate") {
+            gate_tests.forEach((test, index) => {
+              setTimeout(() => {
+                const run = add_run({ kind: "tier_1", thing: test, thing_kind: "test", attempt: new_attempt(test), how: "by a coding agent" });
+                end_run_after(run, 250 + ((index * 137) % 700), test === "WB13-a" ? "error" : "finished");
+                draw_all();
+              }, index * 110);
+            });
+          } else if (what === "scratch") {
+            const run = add_run({ kind: "scratch", trigger: scratch_requests[scratch_count++ % scratch_requests.length] });
+            /* A scratch watch opens as a tab by itself (screen rule §2.9) and runs until its tab is closed. */
+            views.forEach((view) => open_tab(view, run.id, false));
+          }
+          draw_all();
+        }
+
+        const is_running = (run) => (run.kind === "scratch" ? !run.closed : run.ended_at === null);
+        const ended_recently = (run) => run.kind === "tier_1" && run.ended_at !== null && now() - run.ended_at < RECENT_MS && run !== opened_at_start;
+        const by_id = (id) => runs.find((run) => run.id === id);
+
+        function clock(ms) {
+          const seconds = Math.floor(ms / 1000);
+          return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        }
+        function ago(ms) {
+          const seconds = Math.floor(ms / 1000);
+          return seconds < 60 ? `${seconds} s ago` : `${Math.floor(seconds / 60)} min ago`;
+        }
+        function esc(text) {
+          return String(text).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+        }
+
+        /* ======== each bar keeps its own opened tabs ======== */
+        const views = ["a", "b", "c"].map((name) => ({
+          name,
+          opened: [opened_at_start.id, "compare"],
+          current: opened_at_start.id,
+          menu_open: false,
+          bar: document.getElementById("bar-" + name),
+          page: document.getElementById("page-" + name),
+        }));
+
+        function open_tab(view, id, make_current) {
+          if (!view.opened.includes(id)) view.opened.push(id);
+          if (make_current !== false) view.current = id;
+        }
+        function close_tab(view, id) {
+          const index = view.opened.indexOf(id);
+          if (index === -1) return;
+          view.opened.splice(index, 1);
+          const run = by_id(id);
+          /* Closing a scratch tab ends that scratch watch and deletes its lines (WR11), in every bar. */
+          if (run && run.kind === "scratch") {
+            run.closed = true;
+            views.forEach((other) => {
+              const at = other.opened.indexOf(id);
+              if (at !== -1) other.opened.splice(at, 1);
+              if (other.current === id) other.current = "home";
+            });
+          }
+          if (view.current === id) view.current = view.opened[Math.max(0, index - 1)] || "home";
+        }
+
+        /* ---- pieces every bar uses ---- */
+        function home_tab(view) {
+          return `<button class="home-tab${view.current === "home" ? " is-current" : ""}" type="button" data-go="home">⌂ Home</button>`;
+        }
+        function opened_tab(view, id, options) {
+          const current = view.current === id ? " is-current" : "";
+          const close = `<span class="tab-close" role="button" title="Close this tab" data-close="${id}">×</span>`;
+          if (id === "compare") {
+            return `<span class="opened-tab${current}" data-go="compare"><span class="tab-thing">compare</span><span class="tab-facts">3 attempts</span>${close}</span>`;
+          }
+          const run = by_id(id);
+          const running_mark = options && options.mark_running && is_running(run) ? `<span class="state-word">running</span>` : "";
+          const live = options && options.mark_running && is_running(run) ? " is-live" : "";
+          if (run.kind === "scratch") {
+            return `<span class="opened-tab is-scratch${current}${live}" data-go="${id}">${running_mark}<span class="scratch-word">scratch</span><span class="mono">${esc(run.trigger)}</span>${close}</span>`;
+          }
+          const ended_word = run.outcome && run.outcome !== "finished" ? `<span class="state-word is-outlined">${run.outcome}</span>` : "";
+          return `<span class="opened-tab${current}${live}" data-go="${id}">${running_mark}<span class="tab-thing mono">${esc(run.thing)}</span><span class="tab-facts">attempt ${run.attempt}</span>${ended_word}${close}</span>`;
+        }
+        function run_facts(run) {
+          if (run.kind === "scratch") return `<span class="scratch-word">scratch</span> <span class="mono">${esc(run.trigger)}</span> <span class="tab-facts">· open until you close its tab</span>`;
+          return `<span class="mono tab-thing">${esc(run.thing)}</span> <span class="tab-facts">attempt ${run.attempt} · ${clock(now() - run.started_at)} · ${run.how}</span>`;
+        }
+
+        /* ======== A: the plan as written, with a limit ======== */
+        function draw_a(view) {
+          /* Only kept runs count as running. A scratch watch is a tab with a double border, never a running tab. */
+          const running = runs.filter((run) => run.kind === "tier_1" && is_running(run));
+          let right = running.length ? `<span class="running-count">${running.length} running</span>` : `<span class="nothing-running">nothing running</span>`;
+          running.slice(0, 3).forEach((run) => {
+            right += `<span class="running-tab${run.kind === "scratch" ? " is-scratch" : ""}" data-open="${run.id}"><span class="state-word">running</span>${run_facts(run)}</span>`;
+          });
+          if (running.length > 3) {
+            right += `<span class="more-wrap"><button class="small-button" type="button" data-menu>+${running.length - 3} more ▾</button>${view.menu_open ? list_html(running.slice(3), []) : ""}</span>`;
+          }
+          return `<header class="tab-bar">${home_tab(view)}${view.opened.map((id) => opened_tab(view, id)).join("")}
+            <span class="running-group">${right}</span></header>`;
+        }
+
+        /* ======== B: one row, running in one list behind one button ======== */
+        function draw_b(view) {
+          const running = runs.filter(is_running);
+          const recent = runs.filter(ended_recently).sort((x, y) => y.ended_at - x.ended_at);
+          const words = running.length ? `${running.length} running` : "nothing running";
+          const recent_words = recent.length ? ` · ${recent.length} ended just now` : "";
+          const button = `<button class="runs-button${running.length ? " has-running" : ""}${view.menu_open ? " is-open" : ""}" type="button" data-menu>
+              ${words}<span class="runs-button-recent">${recent_words}</span> ▾</button>`;
+          return `<header class="tab-bar">${home_tab(view)}${view.opened.map((id) => opened_tab(view, id, { mark_running: true })).join("")}
+            <span class="running-group">${button}${view.menu_open ? list_html(running, recent) : ""}</span></header>`;
+        }
+
+        /* The list behind the button: running now, then ended in the last two minutes. Each row opens that run as a tab. */
+        function list_html(running, recent) {
+          let html = `<div class="runs-list" role="menu">`;
+          html += `<p class="list-heading">Running now</p>`;
+          html += running.length
+            ? running.map((run) => `<button class="list-row" type="button" data-open="${run.id}"><span class="state-word">running</span>${run_facts(run)}</button>`).join("")
+            : `<p class="list-empty">Nothing is running.</p>`;
+          if (recent) {
+            html += `<p class="list-heading">Ended in the last 2 minutes</p>`;
+            html += recent.length
+              ? recent
+                  .slice(0, 12)
+                  .map((run) => `<button class="list-row${run.outcome === "error" ? " is-error" : ""}" type="button" data-open="${run.id}">
+                      <span class="state-word is-outlined">${run.outcome}</span><span class="mono tab-thing">${esc(run.thing)}</span>
+                      <span class="tab-facts">attempt ${run.attempt} · took ${((run.ended_at - run.started_at) / 1000).toFixed(1)} s · ${ago(now() - run.ended_at)}</span></button>`)
+                  .join("") + (recent.length > 12 ? `<p class="list-empty">and ${recent.length - 12} more; the home screen lists them all.</p>` : "")
+              : `<p class="list-empty">Nothing ended in the last 2 minutes.</p>`;
+          }
+          return html + `</div>`;
+        }
+
+        /* ======== C: two thin lines ======== */
+        function draw_c(view) {
+          const running = runs.filter(is_running);
+          const recent = runs.filter(ended_recently).sort((x, y) => y.ended_at - x.ended_at);
+          const chip = (run) => `<button class="chip${run.kind === "scratch" ? " is-scratch" : ""}" type="button" data-open="${run.id}">${
+            run.kind === "scratch" ? `<span class="scratch-word">scratch</span> <span class="mono">${esc(run.trigger)}</span>` : `<span class="mono">${esc(run.thing)}</span> <span class="tab-facts">${run.attempt} · ${clock(now() - run.started_at)}</span>`
+          }</button>`;
+          const ended_chip = (run) => `<button class="chip is-ended${run.outcome === "error" ? " is-error" : ""}" type="button" data-open="${run.id}"><span class="mono">${esc(run.thing)}</span> <span class="tab-facts">${run.attempt}</span> <span class="chip-outcome">${run.outcome}</span></button>`;
+          const running_part = running.length
+            ? `<span class="line-label">${running.length} running</span>${running.slice(0, 6).map(chip).join("")}${running.length > 6 ? `<span class="tab-facts">+${running.length - 6} more</span>` : ""}`
+            : `<span class="line-label is-quiet">nothing running</span>`;
+          const recent_part = recent.length
+            ? `<span class="line-label">just ended</span>${recent.slice(0, 4).map(ended_chip).join("")}${recent.length > 4 ? `<span class="tab-facts">+${recent.length - 4} more</span>` : ""}`
+            : "";
+          return `<header class="tab-bar">${home_tab(view)}${view.opened.map((id) => opened_tab(view, id, { mark_running: true })).join("")}</header>
+            <div class="second-line"><span class="second-left">${running_part}</span><span class="second-right">${recent_part}</span></div>`;
+        }
+
+        /* ======== the page under each bar: says which tab you are on ======== */
+        function page_html(view) {
+          if (view.current === "home") return `<p><strong>The home screen.</strong> Rows of things that ran today.</p>`;
+          if (view.current === "compare") return `<p><strong>The compare tab.</strong> Three attempts side by side.</p>`;
+          const run = by_id(view.current);
+          if (run.kind === "scratch") return `<p><strong>A scratch watch:</strong> <span class="mono">${esc(run.trigger)}</span>. It runs until you close its tab; closing deletes its lines.</p>`;
+          const state = is_running(run) ? "running" : run.outcome;
+          return `<p><strong>The run page of ${esc(run.thing)}, attempt ${run.attempt}.</strong> State: ${state}.</p>`;
+        }
+
+        const drawers = { a: draw_a, b: draw_b, c: draw_c };
+        function draw_all() {
+          views.forEach((view) => {
+            view.bar.innerHTML = drawers[view.name](view);
+            view.page.innerHTML = page_html(view);
+          });
+        }
+
+        /* ======== clicks ======== */
+        views.forEach((view) => {
+          view.bar.addEventListener("click", (event) => {
+            const close = event.target.closest("[data-close]");
+            if (close) {
+              close_tab(view, close.dataset.close);
+            } else if (event.target.closest("[data-menu]")) {
+              view.menu_open = !view.menu_open;
+            } else if (event.target.closest("[data-open]")) {
+              open_tab(view, event.target.closest("[data-open]").dataset.open);
+              view.menu_open = false;
+            } else if (event.target.closest("[data-go]")) {
+              view.current = event.target.closest("[data-go]").dataset.go;
+            } else return;
+            draw_all();
+          });
+        });
+        document.querySelectorAll("[data-start]").forEach((button) => button.addEventListener("click", () => start(button.dataset.start)));
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            views.forEach((view) => (view.menu_open = false));
+            draw_all();
+          }
+        });
+        document.addEventListener("click", (event) => {
+          if (event.target.closest(".running-group, [data-menu]")) return;
+          if (views.some((view) => view.menu_open)) {
+            views.forEach((view) => (view.menu_open = false));
+            draw_all();
+          }
+        });
+
+        /* The clocks on running tabs tick once a second. */
+        setInterval(draw_all, 1000);
+        draw_all();
+      })();
+    </script>
+  </body>
+</html>

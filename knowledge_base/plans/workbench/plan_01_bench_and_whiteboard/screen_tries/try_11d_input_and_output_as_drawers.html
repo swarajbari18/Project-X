@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whiteboard try 11d — input and output as drawers that slide over the map</title>
+    <link rel="stylesheet" href="try_06_to_09_shared_parts.css" />
+    <link rel="stylesheet" href="try_10_map_round_2.css" />
+    <link rel="stylesheet" href="try_11_input_and_output.css" />
+  </head>
+  <body>
+    <!--
+      Scrappy try 11d. Throwaway. A copy of try 10 with the two side panels replaced by two drawers: a dark tab on the left edge for input, on the right edge for output; clicking slides the data in over the map.
+    -->
+    <div class="page">
+      <div id="top"></div>
+      <div class="main is-without-side-panels">
+        <section class="middle">
+          <div class="map-viewport" id="viewport">
+            <div class="map-world" id="world"></div>
+            <div class="map-tools">
+              <button class="small-button" id="fit" type="button" title="Key 0">whole run</button>
+              <button class="small-button" id="zoom-out" type="button" title="Key −">−</button>
+              <span class="zoom-readout" id="zoom-readout"></span>
+              <button class="small-button" id="zoom-in" type="button" title="Key +">+</button>
+              <span class="zoom-level" id="zoom-level"></span>
+            </div>
+            <button class="follow-button" id="follow" type="button" hidden>follow the steps (F)</button>
+            <button class="io-tab is-input" id="input-tab" type="button">input at start</button>
+            <button class="io-tab is-output" id="output-tab" type="button">output at end</button>
+            <aside class="io-drawer is-input" id="input-drawer"></aside>
+            <aside class="io-drawer is-output" id="output-drawer"></aside>
+            <svg class="minimap" id="minimap" aria-label="The whole run, small. Click or drag to jump."></svg>
+            <aside class="hover-card" id="hover-card" hidden></aside>
+            <aside class="pinned-card" id="pinned-card" hidden></aside>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script src="try_06_to_09_one_made_up_run.js"></script>
+    <script src="try_11_input_and_output_shared.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const run = window.made_up_run;
+        run.render_top({
+          title: "try 11d · input and output as drawers that slide over the map.",
+          what_to_try:
+            "The map has the whole width. A dark tab on the left edge opens the input; one on the right edge opens the output. Each slides in over the map and slides away again; Esc closes both. In the input drawer press Edit, then Run with this input.",
+          breaks: "input and output as side panels (§6.7–6.13); seeing the real input and output without a click (§6.15).",
+          strip_extra: `<span class="walk"><button class="small-button" id="previous" type="button">◂ previous</button>
+            <span class="step-counter" id="counter"></span><button class="small-button" id="next" type="button">next ▸</button>
+            <button class="small-button" id="to-end" type="button">to the end ▸▸</button></span><span class="step-says" id="step-says"></span>`,
+        });
+
+        const COLUMN_WIDTH = 300;
+        const COLUMN_GAP = 84;
+        const ROW_STEP = 150;
+        const BOX_HEIGHT = 112;
+        const MARGIN = 56;
+        const AREA_PAD = 14;
+        const AREA_LABEL = 28;
+        const PINNED_WIDTH = 470;
+
+        const viewport = document.getElementById("viewport");
+        const world = document.getElementById("world");
+        const minimap = document.getElementById("minimap");
+        const hover_card = document.getElementById("hover-card");
+        const pinned_card = document.getElementById("pinned-card");
+        const follow_button = document.getElementById("follow");
+
+        /* ---- where each box goes (same rule as today: column = who called whom, row = order) ---- */
+        const rows = run.assign_tree_rows(() => false);
+        let deepest = 0;
+        run.calls.forEach((call) => (deepest = Math.max(deepest, call.depth)));
+        const place = new Map();
+        run.calls.forEach((call) =>
+          place.set(call.number, { x: MARGIN + call.depth * (COLUMN_WIDTH + COLUMN_GAP), y: MARGIN + AREA_LABEL + call.row * ROW_STEP })
+        );
+        const world_width = MARGIN * 2 + (deepest + 1) * COLUMN_WIDTH + deepest * COLUMN_GAP;
+        const world_height = MARGIN * 2 + AREA_LABEL + rows * ROW_STEP;
+        world.style.width = world_width + "px";
+        world.style.height = world_height + "px";
+
+        /* ---- areas ---- */
+        const area_rects = run.area_groups().map((group) => {
+          let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+          group.calls.forEach((call) => {
+            const p = place.get(call.number);
+            left = Math.min(left, p.x);
+            top = Math.min(top, p.y);
+            right = Math.max(right, p.x + COLUMN_WIDTH);
+            bottom = Math.max(bottom, p.y + BOX_HEIGHT);
+          });
+          return { group, left: left - AREA_PAD, top: top - AREA_PAD - AREA_LABEL, width: right - left + AREA_PAD * 2, height: bottom - top + AREA_PAD * 2 + AREA_LABEL };
+        });
+        let html = "";
+        area_rects.forEach((rect) => {
+          const part = run.parts[rect.group.part];
+          html += `<div class="area ${part.is_tend ? "is-tend" : "is-workbench"}" style="left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px">
+            <p class="area-label"><strong>${part.name}</strong><span class="area-kind">${part.kind}</span></p></div>`;
+        });
+
+        /* ---- arrows: their thickness stays the same on screen at every zoom ---- */
+        let paths = "";
+        let labels = "";
+        run.calls.forEach((call) => {
+          const parent = run.parent_of(call);
+          if (!parent) return;
+          const from = place.get(parent.number);
+          const to = place.get(call.number);
+          const x1 = from.x + COLUMN_WIDTH, y1 = from.y + BOX_HEIGHT / 2;
+          const x2 = to.x - 10, y2 = to.y + 32;
+          const bend = (x2 - x1) / 2;
+          const crossing = run.crossing_words(call);
+          paths += `<path class="arrow${crossing ? " is-crossing" : ""}" data-to="${call.number}" d="M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}" marker-end="url(#${crossing ? "head-big" : "head"})" />`;
+          if (crossing) labels += `<p class="crossing-label" style="left:${x2 - 250}px;top:${y2 - 26}px">${crossing}</p>`;
+        });
+        html += `<svg class="arrows" width="${world_width}" height="${world_height}">
+          <defs>
+            <marker id="head" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#777" /></marker>
+            <marker id="head-big" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16 z" fill="#111" /></marker>
+          </defs>${paths}</svg>${labels}`;
+
+        /* ---- boxes: fixed size in the map, so nothing moves while zooming ---- */
+        run.calls.forEach((call) => {
+          const p = place.get(call.number);
+          const classes = ["call-box", "map-box"];
+          if (run.crossing_words(call)) classes.push("is-crossing");
+          if (call.pile_count) classes.push("is-stacked");
+          html += `<article class="${classes.join(" ")}" data-number="${call.number}" style="left:${p.x}px;top:${p.y}px;width:${COLUMN_WIDTH}px;height:${BOX_HEIGHT}px">
+            <div class="box-face" data-face="${call.number}"></div></article>`;
+        });
+        world.innerHTML = html;
+        const box_of = (number) => world.querySelector(`.map-box[data-number="${number}"]`);
+
+        /* ======== walking: which step we are on, and what each box says at that step ======== */
+        let step_index = run.steps.length - 1;
+
+        function state_of(call) {
+          if (call.went_in_step > step_index) return "not-yet";
+          if (call.last_step <= step_index) return "done";
+          return "alive";
+        }
+
+        function paint_step() {
+          const step = run.steps[step_index];
+          const focus = step.call;
+          run.calls.forEach((call) => {
+            const box = box_of(call.number);
+            const state = state_of(call);
+            box.classList.toggle("is-not-yet", state === "not-yet");
+            box.classList.toggle("is-waiting", state === "alive" && call !== focus);
+            box.classList.toggle("is-this-step", call === focus && step_index !== run.steps.length - 1);
+            let ending = null;
+            if (state === "alive") ending = call === focus ? "has not come out yet, at this step" : "waiting for a call it made, at this step";
+            const hide_changed = call.changed_step === undefined || call.changed_step > step_index;
+            const tag = call === focus && step_index !== run.steps.length - 1 ? `<span class="tag">this step</span>` : "";
+            box.querySelector(".box-face").innerHTML = run.box_head_html(call, tag) + run.moments_html(call, { ending_override: ending, hide_changed });
+          });
+          world.querySelectorAll(".arrow").forEach((path) => {
+            const call = run.by_number.get(Number(path.dataset.to));
+            path.classList.toggle("is-not-yet", state_of(call) === "not-yet");
+            path.classList.toggle("is-lit", call === focus && step_index !== run.steps.length - 1);
+          });
+          document.getElementById("counter").textContent = `step ${step_index + 1} of ${run.steps.length}`;
+          document.getElementById("step-says").textContent = `Step ${step_index + 1}: call ${step.call_number} ${step.kind}.`;
+          document.getElementById("previous").classList.toggle("is-off", step_index === 0);
+          document.getElementById("next").classList.toggle("is-off", step_index === run.steps.length - 1);
+          document.getElementById("to-end").classList.toggle("is-off", step_index === run.steps.length - 1);
+          paint_input_and_output();
+        }
+
+        /* ======== moving and zooming ======== */
+        let scale = 1;
+        let shift_x = 0;
+        let shift_y = 0;
+        let following = true;
+        let animation = null;
+
+        const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+        const pinned_open = () => !pinned_card.hidden;
+        const usable_width = () => viewport.clientWidth - (pinned_open() ? PINNED_WIDTH + 20 : 0);
+
+        function level_of(s) {
+          return s < 0.45 ? "far" : s < 0.8 ? "middle" : "near";
+        }
+
+        function apply() {
+          const view_width = viewport.clientWidth;
+          const view_height = viewport.clientHeight;
+          shift_x = clamp(shift_x, 160 - world_width * scale, view_width - 160);
+          shift_y = clamp(shift_y, 160 - world_height * scale, view_height - 160);
+          world.style.transform = `translate(${shift_x}px, ${shift_y}px) scale(${scale})`;
+          const level = level_of(scale);
+          world.dataset.level = level;
+          world.style.setProperty("--inverse-scale", String(1 / scale));
+          document.getElementById("zoom-readout").textContent = Math.round(scale * 100) + "%";
+          document.getElementById("zoom-level").textContent = { far: "names only", middle: "names and tags", near: "names and data" }[level];
+          draw_minimap();
+        }
+
+        function stop_animation() {
+          if (animation) cancelAnimationFrame(animation);
+          animation = null;
+        }
+
+        /* Moves the program makes itself glide for a quarter of a second; moves your hands make are instant. */
+        function glide_to(target_scale, target_x, target_y) {
+          stop_animation();
+          const start = performance.now();
+          const from = { scale, shift_x, shift_y };
+          const tick = (now) => {
+            const t = Math.min(1, (now - start) / 250);
+            const ease = 1 - Math.pow(1 - t, 3);
+            scale = from.scale + (target_scale - from.scale) * ease;
+            shift_x = from.shift_x + (target_x - from.shift_x) * ease;
+            shift_y = from.shift_y + (target_y - from.shift_y) * ease;
+            apply();
+            animation = t < 1 ? requestAnimationFrame(tick) : null;
+          };
+          animation = requestAnimationFrame(tick);
+        }
+
+        function zoom_to(new_scale, at_x, at_y) {
+          stop_animation();
+          new_scale = clamp(new_scale, 0.18, 1.6);
+          shift_x = at_x - (at_x - shift_x) * (new_scale / scale);
+          shift_y = at_y - (at_y - shift_y) * (new_scale / scale);
+          scale = new_scale;
+          apply();
+        }
+
+        function whole_run_view() {
+          const s = clamp(Math.min(usable_width() / world_width, viewport.clientHeight / world_height) * 0.95, 0.18, 1.6);
+          return { s, x: (usable_width() - world_width * s) / 2, y: (viewport.clientHeight - world_height * s) / 2 };
+        }
+
+        function show_whole_run(instantly) {
+          const view = whole_run_view();
+          if (instantly) {
+            scale = view.s;
+            shift_x = view.x;
+            shift_y = view.y;
+            apply();
+          } else glide_to(view.s, view.x, view.y);
+        }
+
+        /* Bring one box into the part of the map the pinned card does not cover, at the given zoom. */
+        function bring_into_view(number, target_scale) {
+          const p = place.get(number);
+          const s = target_scale || scale;
+          const left = p.x * s + shift_x;
+          const right = (p.x + COLUMN_WIDTH) * s + shift_x;
+          const top = p.y * s + shift_y;
+          const bottom = (p.y + BOX_HEIGHT) * s + shift_y;
+          const margin = 60;
+          const needs_move = target_scale || left < margin || right > usable_width() - margin || top < margin || bottom > viewport.clientHeight - margin;
+          if (!needs_move) return;
+          const center_x = usable_width() / 2 - (p.x + COLUMN_WIDTH / 2) * s;
+          const center_y = viewport.clientHeight / 2 - (p.y + BOX_HEIGHT / 2) * s;
+          glide_to(s, center_x, center_y);
+        }
+
+        function hands_moved_the_map() {
+          stop_animation();
+          if (following) {
+            following = false;
+            follow_button.hidden = false;
+          }
+        }
+
+        /* Trackpad: two fingers arrive as "wheel" messages; a pinch arrives as a wheel message with ctrlKey set. */
+        viewport.addEventListener(
+          "wheel",
+          (event) => {
+            if (event.target.closest(".pinned-card, .hover-card, .io-corner-cards, .io-drawer") && !event.ctrlKey) return;
+            event.preventDefault();
+            hide_hover_now();
+            const unit = event.deltaMode === 1 ? 16 : 1;
+            const rect = viewport.getBoundingClientRect();
+            if (event.ctrlKey) {
+              zoom_to(scale * Math.exp(-event.deltaY * unit * 0.01), event.clientX - rect.left, event.clientY - rect.top);
+            } else {
+              let dx = event.deltaX * unit;
+              let dy = event.deltaY * unit;
+              if (event.shiftKey && dx === 0) {
+                dx = dy;
+                dy = 0;
+              }
+              hands_moved_the_map();
+              shift_x -= dx;
+              shift_y -= dy;
+              apply();
+            }
+          },
+          { passive: false }
+        );
+        let scale_at_gesture_start = 1;
+        viewport.addEventListener("gesturestart", (event) => {
+          event.preventDefault();
+          scale_at_gesture_start = scale;
+        });
+        viewport.addEventListener("gesturechange", (event) => {
+          event.preventDefault();
+          const rect = viewport.getBoundingClientRect();
+          zoom_to(scale_at_gesture_start * event.scale, event.clientX - rect.left, event.clientY - rect.top);
+        });
+
+        /* Mouse: drag the empty background to slide the map. */
+        let drag = null;
+        viewport.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0 || event.target.closest(".map-box, .map-tools, .minimap, .pinned-card, .hover-card, .follow-button, .io-node, .io-corner-cards, .io-drawer, .io-tab")) return;
+          drag = { x: event.clientX, y: event.clientY, shift_x, shift_y };
+          viewport.setPointerCapture(event.pointerId);
+          viewport.classList.add("is-dragging");
+        });
+        viewport.addEventListener("pointermove", (event) => {
+          if (!drag) return;
+          hands_moved_the_map();
+          shift_x = drag.shift_x + (event.clientX - drag.x);
+          shift_y = drag.shift_y + (event.clientY - drag.y);
+          apply();
+        });
+        viewport.addEventListener("pointerup", () => {
+          drag = null;
+          viewport.classList.remove("is-dragging");
+        });
+
+        document.getElementById("fit").addEventListener("click", () => show_whole_run(false));
+        document.getElementById("zoom-in").addEventListener("click", () => glide_zoom(1.3));
+        document.getElementById("zoom-out").addEventListener("click", () => glide_zoom(1 / 1.3));
+        function glide_zoom(factor) {
+          const s = clamp(scale * factor, 0.18, 1.6);
+          const cx = usable_width() / 2;
+          const cy = viewport.clientHeight / 2;
+          glide_to(s, cx - (cx - shift_x) * (s / scale), cy - (cy - shift_y) * (s / scale));
+        }
+
+        /* ---- the whole run, small, in the corner ---- */
+        const minimap_scale = Math.min(210 / world_width, 150 / world_height);
+        minimap.setAttribute("width", String(Math.round(world_width * minimap_scale)));
+        minimap.setAttribute("height", String(Math.round(world_height * minimap_scale)));
+        let minimap_static = "";
+        area_rects.forEach((rect) => {
+          minimap_static += `<rect x="${rect.left * minimap_scale}" y="${rect.top * minimap_scale}" width="${rect.width * minimap_scale}" height="${rect.height * minimap_scale}" rx="2" fill="${run.parts[rect.group.part].is_tend ? "#d2d2d2" : "#e6e6e6"}" />`;
+        });
+        function draw_minimap() {
+          let boxes = "";
+          const focus = run.steps[step_index].call;
+          run.calls.forEach((call) => {
+            const p = place.get(call.number);
+            const is_focus = call === focus && step_index !== run.steps.length - 1;
+            boxes += `<rect x="${p.x * minimap_scale}" y="${p.y * minimap_scale}" width="${COLUMN_WIDTH * minimap_scale}" height="${BOX_HEIGHT * minimap_scale}" fill="${is_focus ? "#111" : "#fff"}" stroke="#333" stroke-width="0.6" />`;
+          });
+          const x = (-shift_x / scale) * minimap_scale;
+          const y = (-shift_y / scale) * minimap_scale;
+          const w = (viewport.clientWidth / scale) * minimap_scale;
+          const h = (viewport.clientHeight / scale) * minimap_scale;
+          minimap.innerHTML = minimap_static + boxes + `<rect class="minimap-view" x="${x}" y="${y}" width="${w}" height="${h}" />`;
+        }
+        let dragging_minimap = false;
+        function jump_from_minimap(event) {
+          const rect = minimap.getBoundingClientRect();
+          hands_moved_the_map();
+          shift_x = viewport.clientWidth / 2 - ((event.clientX - rect.left) / minimap_scale) * scale;
+          shift_y = viewport.clientHeight / 2 - ((event.clientY - rect.top) / minimap_scale) * scale;
+          apply();
+        }
+        minimap.addEventListener("pointerdown", (event) => {
+          dragging_minimap = true;
+          minimap.setPointerCapture(event.pointerId);
+          jump_from_minimap(event);
+        });
+        minimap.addEventListener("pointermove", (event) => dragging_minimap && jump_from_minimap(event));
+        minimap.addEventListener("pointerup", () => (dragging_minimap = false));
+
+        /* ======== the cards ======== */
+
+        /* Resting the pointer on a box for a third of a second opens its card beside it. Passing over opens nothing. */
+        let hover_timer = null;
+        let hover_close_timer = null;
+        let hover_number = null;
+        function hide_hover_now() {
+          clearTimeout(hover_timer);
+          clearTimeout(hover_close_timer);
+          hover_card.hidden = true;
+          hover_number = null;
+        }
+        function open_hover(number) {
+          const call = run.by_number.get(number);
+          const box = box_of(number).getBoundingClientRect();
+          const view = viewport.getBoundingClientRect();
+          hover_card.innerHTML = run.card_head_html(call) + run.card_body_html(call) + `<p class="card-hint">Click the box to pin this card.</p>`;
+          hover_card.hidden = false;
+          const card_width = hover_card.offsetWidth;
+          const card_height = hover_card.offsetHeight;
+          const box_center_x = box.left + box.width / 2 - view.left;
+          let left = box_center_x < usable_width() / 2 ? box.right - view.left - 4 : box.left - view.left - card_width + 4;
+          left = clamp(left, 8, viewport.clientWidth - card_width - 8);
+          let top = box.top - view.top + box.height / 2 - card_height / 2;
+          top = clamp(top, 8, viewport.clientHeight - card_height - 8);
+          hover_card.style.left = left + "px";
+          hover_card.style.top = top + "px";
+          hover_number = number;
+        }
+        world.addEventListener("pointerover", (event) => {
+          const box = event.target.closest(".map-box");
+          if (!box || drag) return;
+          clearTimeout(hover_close_timer);
+          const number = Number(box.dataset.number);
+          if (number === hover_number || pinned_number === number) return;
+          clearTimeout(hover_timer);
+          hover_timer = setTimeout(() => open_hover(number), 330);
+        });
+        world.addEventListener("pointerout", (event) => {
+          if (!event.target.closest(".map-box")) return;
+          clearTimeout(hover_timer);
+          hover_close_timer = setTimeout(hide_hover_now, 330);
+        });
+        hover_card.addEventListener("pointerenter", () => clearTimeout(hover_close_timer));
+        hover_card.addEventListener("pointerleave", () => (hover_close_timer = setTimeout(hide_hover_now, 330)));
+
+        /* Clicking a box pins its card on the right, and the map slides the box clear of it. */
+        let pinned_number = null;
+        function pin(number) {
+          if (pinned_number) box_of(pinned_number).classList.remove("is-selected");
+          pinned_number = number;
+          if (number === null) {
+            pinned_card.hidden = true;
+            return;
+          }
+          hide_hover_now();
+          const call = run.by_number.get(number);
+          box_of(number).classList.add("is-selected");
+          pinned_card.innerHTML = `<p class="card-top"><span class="pinned-tag">pinned</span>
+              <button class="small-button" id="go-to-step" type="button">go to this step</button>
+              <button class="small-button" id="close-card" type="button">× close (Esc)</button></p>
+            ${run.card_head_html(call)}${run.card_body_html(call)}`;
+          pinned_card.hidden = false;
+          pinned_card.scrollTop = 0;
+          document.getElementById("close-card").addEventListener("click", () => pin(null));
+          document.getElementById("go-to-step").addEventListener("click", () => go_to_step(call.went_in_step));
+          bring_into_view(number);
+        }
+        world.addEventListener("click", (event) => {
+          const box = event.target.closest(".map-box");
+          if (box) pin(Number(box.dataset.number));
+        });
+        world.addEventListener("dblclick", (event) => {
+          const box = event.target.closest(".map-box");
+          if (box) bring_into_view(Number(box.dataset.number), 1);
+        });
+
+        /* ======== stepping ======== */
+        function go_to_step(index) {
+          step_index = clamp(index, 0, run.steps.length - 1);
+          paint_step();
+          draw_minimap();
+          if (following && step_index !== run.steps.length - 1) bring_into_view(run.steps[step_index].call.number, scale < 0.8 ? 0.9 : scale);
+        }
+        follow_button.addEventListener("click", () => {
+          following = true;
+          follow_button.hidden = true;
+          go_to_step(step_index);
+        });
+        document.getElementById("previous").addEventListener("click", () => go_to_step(step_index - 1));
+        document.getElementById("next").addEventListener("click", () => go_to_step(step_index + 1));
+        document.getElementById("to-end").addEventListener("click", () => {
+          go_to_step(run.steps.length - 1);
+          show_whole_run(false);
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            hide_hover_now();
+            pin(null);
+          } else if (event.key === "ArrowRight") {
+            event.preventDefault();
+            go_to_step(step_index + 1);
+          } else if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            go_to_step(step_index - 1);
+          } else if (event.key === "+" || event.key === "=") glide_zoom(1.3);
+          else if (event.key === "-") glide_zoom(1 / 1.3);
+          else if (event.key === "0") show_whole_run(false);
+          else if (event.key === "f" || event.key === "F") follow_button.click();
+        });
+
+        window.addEventListener("resize", apply);
+
+        /* ======== 11d: drawers that slide over the map ======== */
+        const io = window.input_and_output;
+        const drawers = { input: document.getElementById("input-drawer"), output: document.getElementById("output-drawer") };
+        const close_button = `<p class="card-top"><button class="small-button" type="button" data-close-drawer>× close (Esc)</button></p>`;
+        drawers.input.innerHTML = close_button + io.input_block_html();
+
+        function paint_input_and_output() {
+          drawers.output.innerHTML = close_button + io.output_block_html(step_index);
+        }
+        function set_drawer(which, open) {
+          drawers[which].classList.toggle("is-open", open);
+          if (open && which === "output") pin(null);
+        }
+        document.getElementById("input-tab").addEventListener("click", () => set_drawer("input", !drawers.input.classList.contains("is-open")));
+        document.getElementById("output-tab").addEventListener("click", () => set_drawer("output", !drawers.output.classList.contains("is-open")));
+        Object.keys(drawers).forEach((which) =>
+          drawers[which].addEventListener("click", (event) => {
+            if (event.target.closest("[data-close-drawer]")) set_drawer(which, false);
+          })
+        );
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            set_drawer("input", false);
+            set_drawer("output", false);
+          }
+        });
+        io.wire_edit(drawers.input);
+
+        paint_step();
+        show_whole_run(true);
+      })();
+    </script>
+  </body>
+</html>

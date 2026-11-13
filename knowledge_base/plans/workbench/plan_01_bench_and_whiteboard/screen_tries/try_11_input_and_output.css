@@ -1,0 +1,374 @@
+/* Scrappy tries 11a to 11d — four ways to show input and output without two side columns. Throwaway. Greys only. */
+
+.main.is-without-side-panels {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main.is-without-side-panels .middle {
+  border-left: none;
+  border-right: none;
+}
+
+/* ---------- the input and output content, wherever it sits ---------- */
+
+.io-block + .io-block {
+  margin-top: 10px;
+}
+
+.io-heading {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #333;
+}
+
+.io-sub {
+  margin-left: 4px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #666;
+}
+
+/* The two ends of the run keep the heaviest border on the screen. */
+.io-data {
+  padding: 7px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 4px;
+}
+
+.io-data.is-compact {
+  max-height: 6.4em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+.io-edit {
+  display: block;
+  width: 100%;
+  min-height: 9em;
+  padding: 7px 9px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 2px solid #111;
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.io-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.small-button.is-main {
+  color: #fff;
+  background: #111;
+  border-color: #111;
+}
+
+/* 11a: the input is a text box from the start. The hint, the text cursor and the dashed outline say it can be typed in. */
+.edit-hint {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: #444;
+}
+
+.io-edit.is-live {
+  background: #fff;
+  cursor: text;
+}
+
+.io-edit.is-live:hover {
+  outline: 1.5px dashed #777;
+  outline-offset: 2px;
+}
+
+.io-edit.is-live:focus {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.18);
+}
+
+.small-button:disabled,
+.small-button.is-main:disabled {
+  color: #999;
+  background: #eee;
+  border-color: #bbb;
+  cursor: default;
+}
+
+.io-shortcut {
+  align-self: center;
+  margin-left: auto;
+  font-size: 11px;
+  color: #777;
+}
+
+.io-message {
+  margin-top: 6px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  background: #eee;
+  border-left: 3px solid #777;
+}
+
+.io-message.is-wrong {
+  font-weight: 700;
+  border-left: 5px solid #111;
+}
+
+.text-button {
+  margin-top: 4px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* ---------- 11a: round nodes on the map ---------- */
+
+.io-node {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 200px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.io-node-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #111;
+  border: 3px solid #111;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.io-node.is-output .io-node-dot {
+  color: #111;
+  background: #fff;
+}
+
+.io-node:hover .io-node-dot {
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.io-node-peek {
+  max-width: 200px;
+  padding: 2px 6px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #fff;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+}
+
+.io-node.is-not-yet {
+  opacity: 0.3;
+}
+
+.map-world[data-level="far"] .io-node-peek {
+  display: none;
+}
+
+.map-world[data-level="far"] .io-node-dot {
+  transform: scale(min(var(--inverse-scale), 2.4));
+}
+
+.arrow.is-io {
+  stroke: #111;
+  stroke-width: 2.5px;
+}
+
+/* ---------- 11b: one line each, above the map ---------- */
+
+.middle.has-io-strip .map-viewport {
+  top: 44px;
+}
+
+.io-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 7;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: #fafafa;
+  border-bottom: 2px solid #111;
+}
+
+.io-strip.is-open {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+}
+
+.io-strip-half {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+}
+
+.io-strip-half + .io-strip-half {
+  border-left: 1px solid #bbb;
+}
+
+.io-strip-label {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #333;
+}
+
+.io-strip-peek {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 7px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 3px;
+}
+
+.io-strip-peek.is-not-yet {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-style: italic;
+  color: #666;
+  border-style: dashed;
+  border-color: #888;
+}
+
+.io-strip-open {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  max-height: 50vh;
+  padding: 10px 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid #ccc;
+}
+
+.io-strip-open .io-block + .io-block {
+  margin-top: 0;
+}
+
+/* ---------- 11c: small cards floating in the map's corner ---------- */
+
+.io-corner-cards {
+  position: absolute;
+  left: 10px;
+  top: 58px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 290px;
+  max-height: calc(100% - 250px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  cursor: auto;
+}
+
+.io-corner-card {
+  padding: 8px 10px 9px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #888;
+  border-radius: 8px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* ---------- 11d: drawers that slide over the map ---------- */
+
+.io-tab {
+  position: absolute;
+  top: 50%;
+  z-index: 7;
+  padding: 14px 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #111;
+  border: none;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.io-tab.is-input {
+  left: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.io-tab.is-output {
+  right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.io-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 8;
+  width: 380px;
+  padding: 10px 14px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  box-shadow: 0 0 34px rgba(0, 0, 0, 0.3);
+  transition: transform 0.25s ease;
+  cursor: auto;
+}
+
+.io-drawer.is-input {
+  left: 0;
+  border-right: 2px solid #111;
+  transform: translateX(-105%);
+}
+
+.io-drawer.is-output {
+  right: 0;
+  border-left: 2px solid #111;
+  transform: translateX(105%);
+}
+
+.io-drawer.is-open {
+  transform: none;
+}

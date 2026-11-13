@@ -1,0 +1,318 @@
+/* Scrappy try 10 — the map, round 2. Throwaway. Greys only. */
+
+.map-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #f2f2f2;
+  /* A faint dot grid says "this is a surface you can slide", and shows the slide as it happens. */
+  background-image: radial-gradient(#d0d0d0 1px, transparent 1px);
+  background-size: 22px 22px;
+  overscroll-behavior: contain;
+  touch-action: none;
+  cursor: grab;
+}
+
+.map-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.map-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.map-world .area,
+.map-world .call-box,
+.map-world .arrows,
+.map-world .crossing-label {
+  position: absolute;
+}
+
+.map-world .area {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.area-label strong {
+  font-size: 13px;
+}
+
+.area-kind {
+  color: #666;
+}
+
+.map-world .arrows {
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The arrows keep their thickness on screen at every zoom. */
+.arrow {
+  fill: none;
+  stroke: #777;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  transition: opacity 0.2s;
+}
+
+.arrow.is-crossing {
+  stroke: #111;
+  stroke-width: 3.5px;
+}
+
+.arrow.is-lit {
+  stroke: #000;
+  stroke-width: 4px;
+}
+
+.arrow.is-not-yet {
+  opacity: 0.25;
+}
+
+.crossing-label {
+  width: 240px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: right;
+  color: #111;
+}
+
+/* ---------- boxes ---------- */
+
+.map-box {
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: opacity 0.2s, box-shadow 0.15s;
+}
+
+.map-box:hover {
+  z-index: 3;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.15), 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.map-box.is-stacked {
+  box-shadow: 5px 5px 0 -1.5px #fff, 5px 5px 0 0 #222, 10px 10px 0 -1.5px #fff, 10px 10px 0 0 #222;
+}
+
+.map-box.is-this-step {
+  z-index: 2;
+  border: 3px solid #000;
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.18);
+}
+
+.map-box.is-waiting {
+  border: 2px dashed #555;
+}
+
+.map-box.is-not-yet {
+  opacity: 0.3;
+}
+
+.box-face {
+  height: 100%;
+}
+
+/* Three zoom levels. The box never changes size; only what it shows inside changes. */
+.map-world[data-level="middle"] .moments,
+.map-world[data-level="middle"] .pile-says,
+.map-world[data-level="far"] .moments,
+.map-world[data-level="far"] .pile-says,
+.map-world[data-level="far"] .class-name,
+.map-world[data-level="far"] .tag,
+.map-world[data-level="far"] .crossing-label {
+  display: none;
+}
+
+.map-world[data-level="middle"] .function-name {
+  font-size: 16px;
+  margin-top: 6px;
+}
+
+.map-world[data-level="middle"] .class-name {
+  font-size: 13px;
+}
+
+.map-world[data-level="far"] .function-name {
+  font-size: min(calc(12px * var(--inverse-scale)), 26px);
+  line-height: 1.15;
+}
+
+.map-world[data-level="far"] .call-number {
+  font-size: min(calc(10px * var(--inverse-scale)), 22px);
+}
+
+/* Zoomed out, the names of the parts grow so you can still tell which part is which. */
+.map-world[data-level="far"] .area-label strong {
+  font-size: calc(12px * var(--inverse-scale));
+}
+
+.map-world[data-level="far"] .area-kind {
+  display: none;
+}
+
+.map-world[data-level="far"] .area-label {
+  overflow: visible;
+  transform: translateY(-100%);
+}
+
+/* ---------- tools, follow button, small map ---------- */
+
+.map-tools {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: rgba(250, 250, 250, 0.96);
+  border: 1px solid #999;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  cursor: default;
+}
+
+.zoom-readout {
+  min-width: 3.2em;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.zoom-level {
+  margin-left: 4px;
+  font-size: 11px;
+  color: #555;
+}
+
+.follow-button {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #fff;
+  background: #111;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.follow-button[hidden] {
+  display: none;
+}
+
+.minimap {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  background: #fafafa;
+  border: 1.5px solid #555;
+  border-radius: 4px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  cursor: crosshair;
+}
+
+.minimap-view {
+  fill: rgba(0, 0, 0, 0.08);
+  stroke: #000;
+  stroke-width: 1.5;
+}
+
+/* ---------- the two cards ---------- */
+
+.hover-card,
+.pinned-card {
+  position: absolute;
+  z-index: 6;
+  padding: 10px 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border: 1.5px solid #111;
+  border-radius: 8px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3);
+  cursor: auto;
+}
+
+.hover-card {
+  width: min(560px, 60%);
+  max-height: 75%;
+}
+
+.pinned-card {
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: 470px;
+  border-width: 2px;
+}
+
+.hover-card[hidden],
+.pinned-card[hidden] {
+  display: none;
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.card-top .small-button:last-child {
+  margin-left: auto;
+}
+
+.pinned-tag {
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: #111;
+  border-radius: 2px;
+}
+
+.card-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  font-style: italic;
+  color: #666;
+}
+
+/* ---------- the strip's walking controls ---------- */
+
+.walk {
+  padding: 3px 8px;
+  background: #e4e4e4;
+  border: 1.5px solid #111;
+  border-radius: 6px;
+}
+
+.step-counter {
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.step-says {
+  font-weight: 650;
+}
+
+.not-yet-says {
+  padding: 8px 9px;
+  font-size: 12px;
+  border: 2px dashed #777;
+  border-radius: 4px;
+}

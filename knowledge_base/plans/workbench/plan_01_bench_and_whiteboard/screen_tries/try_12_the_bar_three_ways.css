@@ -1,0 +1,343 @@
+/* Scrappy try 12 — the bar, three ways. Throwaway. Greys only. Uses the bar look from try_06_to_09_shared_parts.css. */
+
+body.bar-page {
+  height: auto;
+  min-height: 100%;
+  padding-bottom: 60px;
+  background: #d9d9d9;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* ---------- the buttons that start made-up runs ---------- */
+
+.scenario {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 10px 20px 12px;
+  background: #f4f4f4;
+  border-bottom: 2px solid #111;
+}
+
+.scenario-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.scenario-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- each version ---------- */
+
+.bar-version {
+  margin: 26px 20px 0;
+}
+
+.version-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.version-letter {
+  padding: 0 9px;
+  color: #fff;
+  background: #111;
+  border-radius: 4px;
+}
+
+.bar-host {
+  position: relative;
+  z-index: 5;
+  border: 1px solid #777;
+  border-bottom: none;
+}
+
+.page-under {
+  min-height: 120px;
+  padding: 14px 16px;
+  font-size: 13px;
+  background: #f1f1f1;
+  border: 1px solid #777;
+  border-top: none;
+}
+
+/* ---------- tabs: bigger close targets, words for every state ---------- */
+
+.tab-bar {
+  flex-wrap: nowrap;
+  min-height: 38px;
+}
+
+.home-tab {
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.home-tab.is-current {
+  background: #fafafa;
+  border-color: #555;
+  box-shadow: inset 0 3px 0 #111;
+}
+
+.opened-tab {
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.opened-tab .tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: -2px -6px -2px 2px;
+  font-size: 14px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.opened-tab .tab-close:hover {
+  color: #111;
+  background: #ccc;
+}
+
+/* A scratch watch: lighter grey, the word "scratch", its request in fixed-width type, never an attempt number. */
+/* A scratch tab is striped: a pattern nothing else on the screens uses. It stays striped when it is the active tab. */
+.opened-tab.is-scratch {
+  background: repeating-linear-gradient(135deg, #e2e2e2 0 6px, #c4c4c4 6px 9px);
+  border-color: #777;
+}
+
+.opened-tab.is-scratch.is-current {
+  background: repeating-linear-gradient(135deg, #fafafa 0 6px, #d6d6d6 6px 9px);
+  border-color: #555;
+}
+
+.opened-tab.is-scratch .scratch-word,
+.opened-tab.is-scratch .mono {
+  padding: 0 3px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 2px;
+}
+
+.scratch-word {
+  font-weight: 650;
+  color: #555;
+}
+
+/* A tab whose run is still going: a dashed top edge and the word running inside it. */
+.opened-tab.is-live {
+  border-style: dashed;
+}
+
+.state-word.is-outlined {
+  color: #111;
+  background: #fff;
+  border: 1.5px solid #111;
+}
+
+/* ---------- A: running tabs on the right ---------- */
+
+.running-group {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  position: relative;
+  padding-bottom: 0;
+}
+
+.running-count {
+  padding-bottom: 7px;
+  font-weight: 650;
+  color: #111;
+}
+
+.nothing-running {
+  padding-bottom: 7px;
+  color: #777;
+}
+
+.running-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 7px;
+  white-space: nowrap;
+  background: #fafafa;
+  border: 1px dashed #555;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+}
+
+.running-tab.is-scratch {
+  background: #ececec;
+  border-color: #999;
+}
+
+.more-wrap {
+  position: relative;
+  padding-bottom: 5px;
+}
+
+/* ---------- B: one button, one list ---------- */
+
+.runs-button {
+  margin-bottom: 5px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #777;
+  background: #e6e6e6;
+  border: 1px solid #999;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.runs-button.has-running {
+  color: #fff;
+  background: #111;
+  border-color: #111;
+}
+
+.runs-button.is-open {
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.2);
+}
+
+.runs-button-recent {
+  font-weight: 400;
+}
+
+.runs-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  width: 520px;
+  max-height: 420px;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 12px;
+  text-align: left;
+  background: #fff;
+  border: 1.5px solid #111;
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+}
+
+.list-heading {
+  margin: 6px 4px 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #444;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.list-row:hover {
+  background: #ececec;
+}
+
+.list-row.is-error .state-word {
+  border-width: 2.5px;
+}
+
+.list-empty {
+  margin: 2px 8px 6px;
+  font-size: 12px;
+  color: #777;
+}
+
+/* ---------- C: the second line ---------- */
+
+.second-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 30px;
+  padding: 3px 14px;
+  font-size: 12px;
+  background: #e8e8e8;
+  border-bottom: 1px solid #999;
+}
+
+.second-left,
+.second-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.second-right {
+  margin-left: auto;
+}
+
+.line-label {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.line-label.is-quiet {
+  font-weight: 400;
+  color: #777;
+}
+
+.chip {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  background: #fff;
+  border: 1px dashed #555;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.chip.is-scratch {
+  background: #f2f2f2;
+  border-color: #999;
+}
+
+.chip.is-ended {
+  border-style: solid;
+  border-color: #999;
+}
+
+.chip.is-error {
+  border: 2px solid #111;
+  font-weight: 650;
+}
+
+.chip-outcome {
+  font-weight: 650;
+}
