@@ -219,16 +219,17 @@ The full reasoning, numbers and sources are in `research_insights.md`, at the ro
 
 The factory's rule: a plan describes one module, which is a piece of code small enough to plan in one conversation. Swaraj is taught before each plan, and reads the code after each one. **Bloom and Bob** are the two made-up shops in every test. Eight is an estimate (**Proposal**). It may grow when a plan turns out to be too big.
 
+**Changed on 9 November 2026 (Decided, Swaraj).** The bench and the whiteboard, and the dashboard for beta and production, moved to the workbench, a separate component every component uses (`knowledge_base/plans/workbench/`). The plans below moved up by one. How these plans are cut is not yet ruled; the assistant's verdict is in this folder's README.
+
 | # | Plan | What it builds | Confirmed by |
 |---|---|---|---|
-| 1 | The bench and the first whiteboard | The project, Cloudflare's local tools, tests inside the real runtime, Bloom and Bob, one clock, the run store, the whiteboard's first screen | It shows one scripted event, and you can step through it |
-| 2 | Versions | Save, read, the version check, states, outcomes, the writer table, shape checks, things saved together | SR-01 to SR-05, Priya's race |
-| 3 | Notices | Saved with the version; the routing table; delivery; trying again; duplicates do nothing | SR-06, the lost notice |
-| 4 | The book of waits | Waits with their saves; the shared list; lookups; the rebuild check | The timer race, a restart |
-| 5 | The registry and people | The list of situations; person to situations; typed fields; the lookups memory and knowledge needs | "hi" writes nothing; two messages a second apart |
-| 6 | Corrections and links | Links, split, merge, reroute, reopen, one event across many situations | The flood, a wrong link, a merge with two waits |
-| 7 | Erasure and ageing | A confirmed erasure through every version; the erasure's record; hot, warm and cold; a business's export | Priya's erasure |
-| 8 | The full replay | Every story, scripted; the campaign under load; every failure injected; in the simulation environment | Every non-None row of the story registry |
+| 1 | Versions | Save, read, the version check, states, outcomes, the writer table, shape checks, things saved together | SR-01 to SR-05, Priya's race |
+| 2 | Notices | Saved with the version; the routing table; delivery; trying again; duplicates do nothing | SR-06, the lost notice |
+| 3 | The book of waits | Waits with their saves; the shared list; lookups; the rebuild check | The timer race, a restart |
+| 4 | The registry and people | The list of situations; person to situations; typed fields; the lookups memory and knowledge needs | "hi" writes nothing; two messages a second apart |
+| 5 | Corrections and links | Links, split, merge, reroute, reopen, one event across many situations | The flood, a wrong link, a merge with two waits |
+| 6 | Erasure and ageing | A confirmed erasure through every version; the erasure's record; hot, warm and cold; a business's export | Priya's erasure |
+| 7 | The full replay | Every story, scripted; the campaign under load; every failure injected; in the simulation environment | Every non-None row of the story registry |
 
 **Each plan also adds its own piece of the simulation and the whiteboard,** as `environments_simulation_and_whiteboard.md` describes.
 

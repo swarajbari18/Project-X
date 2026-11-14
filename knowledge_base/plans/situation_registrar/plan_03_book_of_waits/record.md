@@ -1,4 +1,4 @@
-# Record: plan 8, The full replay
+# Record: plan 3, The book of waits
 
 **Status:** the plan has not been run. This is filled in after the plan is translated and reviewed. The factory's Stage 5 asks for it. Its sections are a **Proposal**.
 

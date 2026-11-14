@@ -1,36 +1,33 @@
-# Plan 5: The registry and people
+# Plan 6: Erasure and ageing
 
 **Component:** the Situation Registrar.
 **Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.
 
 ## What this plan is for
 
-Keep the business's list of situations, the person records and their channel addresses, the links from people to situations, and the typed fields and numbers. Serve the exact lookups memory and knowledge and the conversation manager need.
+Carry out a confirmed erasure through every version, and keep a record that it happened. Move old content from hot to warm to cold. Export one business's data.
 
 ## What Swaraj learns first
 
 Each of these gets taught before this plan is written. The list is a **Proposal**.
 
-- Tables that point to each other: foreign keys, and one-to-many and many-to-many
-- Designing a table around its queries
-- Tenant isolation: one database per business, and how code reaches the right one
-- D1's read replicas, and read-your-own-writes
+- Deleting from a history you promised never to change
+- Tiered storage
+- Long-running jobs that can resume
 
 ## Questions to settle in the planning conversation
 
-- `getByName` never fails on a wrong name: it gives a new, empty object (lesson 6, measured). So who may choose a situation's name, and how does a wrong one get refused? The caller must never choose it.
-- What belongs in the registry, and what stays in the object?
-- How does a second message see a situation the first just created?
-- Is a person record this component's own truth?
+- How is personal data held, so an erasure can reach it without rewriting everything?
+- How much must a business be able to export, and how fast?
 
 ## How we will know it works
 
-'hi' writes nothing; two messages a second apart; a customer with 10,000 situations; a wrong shop's ID returns nothing.
+Priya's erasure, erasure while a wait is open, a reopen after six months, and the storage warning.
 The story IDs are in `story_registry.md`, at the root of the repository.
 
 ## What it adds to the simulation and the whiteboard
 
-The registry as a table, and what a lookup returned.
+An erasure's progress across a person's situations.
 
 ## What this plan will not do
 

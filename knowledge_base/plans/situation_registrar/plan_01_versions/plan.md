@@ -1,32 +1,38 @@
-# Plan 4: The book of waits
+# Plan 1: Versions
 
 **Component:** the Situation Registrar.
 **Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.
 
 ## What this plan is for
 
-Save each wait with its version. Copy it to the business's shared list. Serve the lookups each part needs. Prove a list rebuilt from the situations matches the live one.
+Save and read a situation's versions in its own Durable Object: the save built on the version it read, the refusal when a newer one exists, states, outcomes, the table of who may write what, shape checks, and changes saved together.
 
 ## What Swaraj learns first
 
 Each of these gets taught before this plan is written. The list is a **Proposal**.
 
-- Copies that lag behind the truth, and when that is safe
-- Finding one wait among thousands without reading them all
+- Durable Object storage and its transactions
+- Optimistic concurrency: a save accepted only if nothing changed since the read
+- Append-only history
+- Shape checks at a boundary, and why TypeScript's types disappear at run time
 
 ## Questions to settle in the planning conversation
 
-- Which reads must go to the truth, and which may use the copy?
-- How is a new wait that matches a running one joined?
+- What does one version physically contain, given each must be readable on its own?
+- What happens to a save built on a version that does not exist yet?
+- How does a retried save learn that its first try worked?
+- After a deploy, the front door may call an object still running older code, by default for up to 5 minutes (lesson 6, a fact from Cloudflare). How do saves stay compatible across that window?
+- Does a refusal throw an error, or come back as a value such as `{ saved: false, reason }`? Lesson 6 showed the runtime logging thrown refusals as uncaught exceptions.
+- Our own shape checks are the default (Decided). A hand-written check can drift from its type without any warning, so each shape needs forbidden-case tests. At what point would a library like Zod earn its place?
 
 ## How we will know it works
 
-The timer race, a restart, a platform rule change, and the rebuild check.
+SR-01 to SR-05, Priya's race, the unknown refund, and the deploy with old code.
 The story IDs are in `story_registry.md`, at the root of the repository.
 
 ## What it adds to the simulation and the whiteboard
 
-What each situation waits on, and the business's whole list.
+A situation's versions in order, who wrote each and why, its state, and each refused save with its reason.
 
 ## What this plan will not do
 

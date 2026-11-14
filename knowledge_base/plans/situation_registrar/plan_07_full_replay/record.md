@@ -1,4 +1,4 @@
-# Record: plan 5, The registry and people
+# Record: plan 7, The full replay
 
 **Status:** the plan has not been run. This is filled in after the plan is translated and reviewed. The factory's Stage 5 asks for it. Its sections are a **Proposal**.
 

@@ -1,41 +1,36 @@
-# Plan 1: The bench and the first whiteboard
+# Plan 4: The registry and people
 
 **Component:** the Situation Registrar.
-**Status:** not written. The lessons for it have been taught (lessons 3, 4, 6, 7 and 8, on 4 November 2026). Swaraj and the planning agent write this together next. Nothing below is decided unless it says so.
+**Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.
 
 ## What this plan is for
 
-Set up everything every later plan stands on: the project, Cloudflare's local tools, tests that run inside Cloudflare's real runtime, the two test shops Bloom and Bob, one clock the tests control, the run store, and the whiteboard's first screen.
+Keep the business's list of situations, the person records and their channel addresses, the links from people to situations, and the typed fields and numbers. Serve the exact lookups memory and knowledge and the conversation manager need.
 
 ## What Swaraj learns first
 
 Each of these gets taught before this plan is written. The list is a **Proposal**.
 
-- What a test is, and how one runs inside Cloudflare's runtime
-- Reading TypeScript, taught as differences from Python
-- How a local Cloudflare project is laid out
-- How a browser page gets live updates
+- Tables that point to each other: foreign keys, and one-to-many and many-to-many
+- Designing a table around its queries
+- Tenant isolation: one database per business, and how code reaches the right one
+- D1's read replicas, and read-your-own-writes
 
 ## Questions to settle in the planning conversation
 
-- Does the first whiteboard need a live connection at all? Its five things need none, because walking a finished run comes first and only reads saved rows (lesson 7). The assistant leans towards no.
-- Can a Durable Object's alarm be fired early in a deployed environment?
-- Which test runner and framework choices, if any, does this plan need? (Frameworks are chosen when implementation starts.)
-- Does the run store write a SQLite file, or JSON, on your machine? (Locally, a Durable Object is already a real SQLite file, in `.wrangler/state/`.)
-- One Worker for all the parts, or one per part? The assistant leans towards one, and splitting when there is a reason. Everything inside one Worker holds the same bindings (lesson 6, measured), so a part that must hold fewer needs its own Worker.
-- A Worker with no bindings can still call the public internet (lesson 6, measured). Do Outbound Workers, in Workers for Platforms, belong in Tend's design?
-- How does one Worker per business, through Workers for Platforms, behave locally? Untested.
-- Where does the code live? Perhaps `tend/components/situation_registrar/`, with tests beside the code.
-- Which exact tool versions do we lock? Lesson 6 used `wrangler`, `vitest` and `@cloudflare/vitest-plugin`.
+- `getByName` never fails on a wrong name: it gives a new, empty object (lesson 6, measured). So who may choose a situation's name, and how does a wrong one get refused? The caller must never choose it.
+- What belongs in the registry, and what stays in the object?
+- How does a second message see a situation the first just created?
+- Is a person record this component's own truth?
 
 ## How we will know it works
 
-It shows one scripted event on a block, and you can step through it with next and previous.
+'hi' writes nothing; two messages a second apart; a customer with 10,000 situations; a wrong shop's ID returns nothing.
 The story IDs are in `story_registry.md`, at the root of the repository.
 
 ## What it adds to the simulation and the whiteboard
 
-The first block, a list of runs, a timeline with next and previous, and what came in and went out. Scripted actors start here.
+The registry as a table, and what a lookup returned.
 
 ## What this plan will not do
 

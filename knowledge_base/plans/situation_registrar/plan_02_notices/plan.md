@@ -1,4 +1,4 @@
-# Plan 3: Notices
+# Plan 2: Notices
 
 **Component:** the Situation Registrar.
 **Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.

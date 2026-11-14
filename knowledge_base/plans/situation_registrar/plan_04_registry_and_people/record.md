@@ -1,4 +1,4 @@
-# Record: plan 7, Erasure and ageing
+# Record: plan 4, The registry and people
 
 **Status:** the plan has not been run. This is filled in after the plan is translated and reviewed. The factory's Stage 5 asks for it. Its sections are a **Proposal**.
 

@@ -1,33 +1,32 @@
-# Plan 7: Erasure and ageing
+# Plan 5: Corrections and links
 
 **Component:** the Situation Registrar.
 **Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.
 
 ## What this plan is for
 
-Carry out a confirmed erasure through every version, and keep a record that it happened. Move old content from hot to warm to cold. Export one business's data.
+Write links between situations, on memory and knowledge's signal. Carry out splits, merges and reroutes the situation worker proposes. Reopen a wrongly closed situation. Save one event across many situations.
 
 ## What Swaraj learns first
 
 Each of these gets taught before this plan is written. The list is a **Proposal**.
 
-- Deleting from a history you promised never to change
-- Tiered storage
-- Long-running jobs that can resume
+- Work across two objects with no shared transaction: careful repeatable steps
+- Following links with SQL, and why no graph database is needed
 
 ## Questions to settle in the planning conversation
 
-- How is personal data held, so an erasure can reach it without rewriting everything?
-- How much must a business be able to export, and how fast?
+- What happens if a merge stops halfway?
+- Who checks that a link never carries a change?
 
 ## How we will know it works
 
-Priya's erasure, erasure while a wait is open, a reopen after six months, and the storage warning.
+The flood across 48 parcels, a wrong link removed, a merge where both sides have open waits, and a split.
 The story IDs are in `story_registry.md`, at the root of the repository.
 
 ## What it adds to the simulation and the whiteboard
 
-An erasure's progress across a person's situations.
+Situations and the links between them, and each step of a merge.
 
 ## What this plan will not do
 

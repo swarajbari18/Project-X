@@ -1,32 +1,33 @@
-# Plan 6: Corrections and links
+# Plan 7: The full replay
 
 **Component:** the Situation Registrar.
 **Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.
 
 ## What this plan is for
 
-Write links between situations, on memory and knowledge's signal. Carry out splits, merges and reroutes the situation worker proposes. Reopen a wrongly closed situation. Save one event across many situations.
+Run every story with scripted actors, in the deployed simulation. Run the campaign under load. Inject every failure. Measure what the earlier plans guessed.
 
 ## What Swaraj learns first
 
 Each of these gets taught before this plan is written. The list is a **Proposal**.
 
-- Work across two objects with no shared transaction: careful repeatable steps
-- Following links with SQL, and why no graph database is needed
+- Reading load test results
+- Fault injection
+- What simulation can and cannot prove
 
 ## Questions to settle in the planning conversation
 
-- What happens if a merge stops halfway?
-- Who checks that a link never carries a change?
+- What results would make us change the design?
+- Which guessed numbers must be replaced with measured ones?
 
 ## How we will know it works
 
-The flood across 48 parcels, a wrong link removed, a merge where both sides have open waits, and a split.
+Every story in the registry that is not marked None.
 The story IDs are in `story_registry.md`, at the root of the repository.
 
 ## What it adds to the simulation and the whiteboard
 
-Situations and the links between them, and each step of a merge.
+Whole runs, step by step, across many situations at once.
 
 ## What this plan will not do
 
