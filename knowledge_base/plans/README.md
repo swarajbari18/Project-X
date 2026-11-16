@@ -11,5 +11,6 @@ Swaraj decided on 4 November 2026 that plans live here, inside the knowledge bas
 
 **Where each file's rules come from.** `knowledge_base/software_factory_with_coding_agents.md`, Stage 2 for plans and Stage 5 for records.
 
-**Components so far.**
-- `situation_registrar/`: the first component. The design's older files call it the situation record.
+**Components so far, in the order they are built.**
+- `workbench/`: what every component stands on and is watched with. It is a developer tool, not part of Tend. Swaraj made it its own component on 9 November 2026.
+- `situation_registrar/`: the first component of Tend itself. The design's older files call it the situation record.

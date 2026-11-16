@@ -462,6 +462,20 @@ The evidence base lives in `research/`: `security_and_compliance_research_record
 
 These documents should remain technology-neutral. Technology choices belong to Level 3, which is not yet represented as a dedicated folder here.
 
+### Content
+
+`content/` holds the work on the product's identity and on how it is presented to customers, kept in one folder by Swaraj's ruling of 28 November 2026: the research behind it, the record of the conversation, and the rules for writing content.
+
+- `product_identity_conversation_and_discoveries.md`: the record of the 24–28 November conversation — the order of work (product and value, then content, then name, then logo), the product reading, the thinking framework, what the design gives an owner, the value-proposition draft, open tensions, and what was dropped.
+- `content_principles.md`: the rules for every piece of content (landing page, Product Hunt, launch video, stories, questions and answers, pitch deck).
+- `landing_page_conventions.md`: what the industry does on landing pages, Product Hunt and launch videos; how people read pages; and what is wrong with today's usetend.in.
+- `ai_agent_landscape_2026.md`: the products this one is compared with (personal agents, Paperclip, Meta's Business AI, reply tools).
+- `how_the_owner_feels_research.md`: whether a business owner values the feeling of coordination happening for him, and under what conditions.
+- `name_tend_audit.md`: the research on the placeholder name "Tend", waiting for the naming step.
+- `logo_graphics_and_animation.md`: picture files, animation and the notebook sketch, waiting for the logo step.
+
+Pieces of content (the source of agreed facts, the landing page, the Product Hunt page, the launch video, the stories) are added here one file each, only when each is built in conversation and agreed.
+
 ### Research
 
 `research/` contains evidence, findings, maps, and analyses that inform product decisions. It includes research briefs, customer and business journeys, channel and compliance considerations, escalation expectations, market readiness, scaling comparisons, and findings from public sources and specific channels. Newer files also include the business-owner/stakeholder research run for the Journey and Business View categories (`research_owner_stakeholder_journeys.md`), which separates the breadth pass (Grok social mining) from the depth pass (published figures), plus a concept document on why the situation model holds both commercial and non-commercial relationships. The Compliance and Security batch added `security_and_compliance_research_record.md` — the verified-facts / reported-figures / named-incidents evidence record — plus three raw Grok research transcripts (`security_taxonomy_grok_breadth_transcript.md`, `security_tenant_isolation_and_llm_deep_dive_transcript.md`, `security_social_chatter_grok_transcript.md`).
@@ -481,7 +495,7 @@ Research supports the framework but does not replace the problem-framing or solu
 
 - Keep top-level documents focused on orientation, product context, and the design framework.
 - Add new Level 2 documents under the most specific problem-area folder available.
-- Add evidence and exploratory findings under `research/`.
+- Add evidence and exploratory findings under `research/`, except research on the product's identity and presentation, which lives in `content/`.
 - Keep Level 2 documents conceptual and technology-neutral.
 - Use descriptive lowercase filenames with underscores for question- or topic-based documents.
 - Update this file when a new top-level area or a meaningful subfolder is added.
