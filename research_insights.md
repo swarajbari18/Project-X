@@ -19,7 +19,7 @@ This file holds what the research says about two things: how to keep databases f
 - A **trace** is the saved record of one run of work.
 - **The harness study** is the knowledge base's study of the fixed code around Tend's AI.
 
-**A correction.** An earlier message said Meera's reply "waits in line" during a campaign's 8 minutes. That overstated it. The table in Part 1 now gives the correct version. Lesson 1, in `knowledge_base/product design and engineering learning/`, teaches this from the ground up, with the arithmetic shown.
+**A correction.** An earlier message said Meera's reply "waits in line" during a campaign's 8 minutes. That overstated it. The table in Part 1 now gives the correct version. Lesson 1, in `agent_memory/teachings/`, teaches this from the ground up, with the arithmetic shown.
 
 **What I could not find.**
 - **Swaraj's database scaling research.** He remembered it being in the research folder. I searched the research folder, the whole knowledge base, the git history, and file names in his other projects. Nothing covers sharding or database scaling. `smb_vs_corporate_scaling.md` is about businesses, not databases. If it lives somewhere else, the assistant needs to be told where. Part 1 below is built from primary sources instead.

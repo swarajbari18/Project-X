@@ -42,17 +42,17 @@ Five stories appear in many sources, under different names. Each row is still li
 
 ## Which stories confirm which plan
 
-The plans are listed in `knowledge_base/plans/situation_registrar/README.md`. Each ID's name is in the tables below. This is a first selection (**Proposal**), to be locked plan by plan. It runs the stories that test this component hardest first. The last plan runs every row in this file that does not say None.
+The plans are listed in `knowledge_base/plans/situation_registrar/README.md`. Each ID's name is in the tables below. This is a first selection (**Proposal**), to be locked plan by plan. It runs the stories that test this component hardest first. The last plan runs every row in this file that does not say None. The plans were renumbered on 9 November 2026, when the bench moved to the workbench.
 
 | Plan | Stories that confirm it |
 |---|---|
-| 2. Versions | SR-01 to SR-05, K06.0, MK-02, LOOP-X7, K01.0, K05.0, K03.0, K09.0, K14.m2, NEW-03, NEW-04, NEW-17 |
-| 3. Notices | SR-06, COMMON-1, K04.0, K01.e, MK-23, NEW-01, NEW-02 |
-| 4. The book of waits | K06.0, K06.b, K02.0, K01.d, K12.0, MK-31, K14.m2, NEW-06, NEW-07, NEW-16 |
-| 5. The registry and people | LOOP-S1, LOOP-S7, MK-16, MK-04, MK-36, MK-14, MK-26, MK-45, K08.0, FIND-1, LOOP-H1, NEW-13 |
-| 6. Corrections and links | K14.0, K08.c, MK-07, MK-22, MK-24, MK-27, MK-34, LOOP-X3, K04.c, NEW-09, NEW-10 |
-| 7. Erasure and ageing | MK-19, NEW-08, NEW-11, NEW-12 |
-| 8. The full replay | Every story below that is not marked None, plus NEW-05 and the people stories NEW-18 to NEW-20 |
+| 1. Versions | SR-01 to SR-05, K06.0, MK-02, LOOP-X7, K01.0, K05.0, K03.0, K09.0, K14.m2, NEW-03, NEW-04, NEW-17 |
+| 2. Notices | SR-06, COMMON-1, K04.0, K01.e, MK-23, NEW-01, NEW-02 |
+| 3. The book of waits | K06.0, K06.b, K02.0, K01.d, K12.0, MK-31, K14.m2, NEW-06, NEW-07, NEW-16 |
+| 4. The registry and people | LOOP-S1, LOOP-S7, MK-16, MK-04, MK-36, MK-14, MK-26, MK-45, K08.0, FIND-1, LOOP-H1, NEW-13 |
+| 5. Corrections and links | K14.0, K08.c, MK-07, MK-22, MK-24, MK-27, MK-34, LOOP-X3, K04.c, NEW-09, NEW-10 |
+| 6. Erasure and ageing | MK-19, NEW-08, NEW-11, NEW-12 |
+| 7. The full replay | Every story below that is not marked None, plus NEW-05 and the people stories NEW-18 to NEW-20 |
 
 ## The stories
 
@@ -419,12 +419,12 @@ The plans are listed in `knowledge_base/plans/situation_registrar/README.md`. Ea
 
 | ID | Story | Where it is written | This component |
 |---|---|---|---|
-| SR-01 | Meera at version 5; worker saves on 5 | `KB/software_factory_with_coding_agents.md:372` | Writes |
-| SR-02 | Worker read 5, the conversation manager saved 6, worker saves on 5 | `KB/software_factory_with_coding_agents.md:373` | Writes |
-| SR-03 | Worker re-reads 6 and saves again | `KB/software_factory_with_coding_agents.md:374` | Writes |
-| SR-04 | A save built on version 7, which does not exist | `KB/software_factory_with_coding_agents.md:375` | Writes |
-| SR-05 | A correction to Meera's address at version 3 | `KB/software_factory_with_coding_agents.md:376` | Writes |
-| SR-06 | Any save, nothing fails | `KB/software_factory_with_coding_agents.md:377` | Writes |
+| SR-01 | Meera at version 5; worker saves on 5 | `KB/software_factory_with_coding_agents.md:424` | Writes |
+| SR-02 | Worker read 5, the conversation manager saved 6, worker saves on 5 | `KB/software_factory_with_coding_agents.md:425` | Writes |
+| SR-03 | Worker re-reads 6 and saves again | `KB/software_factory_with_coding_agents.md:426` | Writes |
+| SR-04 | A save built on version 7, which does not exist | `KB/software_factory_with_coding_agents.md:427` | Writes |
+| SR-05 | A correction to Meera's address at version 3 | `KB/software_factory_with_coding_agents.md:428` | Writes |
+| SR-06 | Any save, nothing fails | `KB/software_factory_with_coding_agents.md:429` | Writes |
 
 ## Stories nobody has written yet
 
