@@ -1,6 +1,14 @@
+- [Iterate without writing code](feedback_iterate_without_writing_code.md) — Swaraj Bari's main principle; he is not a reviewer, so talk a change through and never show him prepared wording; the coding agent translates, never engineers
+- [Plan file is for the coding agent](feedback_plan_file_is_for_the_coding_agent.md) — rules only: no history, no who-said-what labels, no undecided or conflict notes; delete overridden lines; write looks and motion fully in words
+- [Files are requirements, not history](feedback_files_requirements_not_history.md) — present-tense rules in plan, AGENTS, constitution, and memory; git holds change history
+- [Handoff prompts](feedback_handoff_prompts.md) — Swaraj's verbose handoff requirements; workbench drift traps; status_quo.md missing
+- [Consultant, not assistant](feedback_consultant_not_assistant.md) — think independently and challenge when valid; never drift to where his last message points; pleasing him is not the job
+- [Stay on purpose](feedback_stay_on_purpose.md) — raise a task only when the current work needs it; no side tasks, no re-listing parked items
+- [Teach from first principles](feedback_teach_from_first_principles.md) — new CS learner, zero assumed vocabulary; define terms, use walkthroughs; no compressed glossary tables; reread every reply before sending
 - [Work environment execution preference](work-env-execution-preference.md) — execute end to end and verify live; don't gate on the spec baseline
 - [Work environment Phase A state](work-env-phase-a-state.md) — scripts, start time, report location, go-live verification
-- [Subagent usage](feedback_subagent_usage.md) — default model/effort only; gather and verify, never synthesize; Claude orchestrates
+- [Subagent usage](feedback_subagent_usage.md) — always-on reflection before substantive replies; angles include constitution+memory compliance and vocabulary/fundamentals gate on the Swaraj-facing draft; plan audit ≠ reply audit; 28 Nov 2026
+- [CallDynamicTool Task arguments](feedback_call_dynamic_tool_task_arguments.md) — reflection subagents need description and prompt inside CallDynamicTool `arguments`, not beside namespace/toolName; else prompt undefined
 - [Section 12 output shape](feedback_section12_output_shape.md) — all method views + build view (file per component); human + agent layers; constitution and architecture-folder audits after every write
 - [Ask before acting](feedback_ask_before_acting.md) — do only what was asked; ask before agents, scratch files, audits, extra edits
 - [Open labels: check the record first](feedback_open_labels_check_the_record.md) — decided, settled, agreed, or recorded means decided; correct the label, don't re-ask; never ask what the KB answers; stack answers short and direct
@@ -15,8 +23,24 @@
 - [Agent memory lives here](feedback_agent_memory_visible.md) — only in agent_memory/ at the repo root, never under ~/.claude; on GitHub on purpose, so never a secret in it
 - [Situation Registrar rulings](project_situation_record_rulings.md) — 4 Nov: name, one Durable Object per situation, sends all notices, plans in knowledge_base/plans/; lessons 1 to 8 taught; views updated; no code yet; plan 1 is next; nothing creates a business
 - [Product names](feedback_product_names.md) — names say what a thing is in product terms, even if long; never make him decode a technical name
+- [Level 3 before open items](feedback_level_3_before_open_items.md) — compare options and recommend; never leave open pins without a decision matrix
+- [Whiteboard: product names live in code](feedback_whiteboard_product_names_in_code.md) — WB14 is not UI-friendly labels over code names; variables and classes in source use product-purpose names; the screen shows what was logged
 - [AI scope is set by code](feedback_ai_scope_set_by_code.md) — the AI reasons inside a scope code sets; it never engineers its context or sees store IDs
 - [No Playwright](feedback_no_playwright.md) — never use or install it; browser automation only in a sandbox, after asking; what was removed on 4 Nov, and what remains
 - [Method and mechanism](feedback_explain_method_and_mechanism.md) — say what was done and how, with the real mechanism tied to what he knows; no results alone, no metaphors alone
 - [Delete teaching code](feedback_delete_teaching_code.md) — code written only to teach is deleted once its result is written down; it must not stay for agents to find
 - [No force push](feedback_no_force_push.md) — never rewrite commits already on GitHub or suggest a force push; if history must change, use a new branch
+- [If it can be done today](feedback_if_it_can_be_done_today.md) — what "no demos" means: never shift tomorrow what the product will certainly need; "later" must name a written plan
+- [Product engineering, not software engineering](feedback_product_engineering_not_software.md) — everything, backend included, follows product engineering; he has said it at least four times
+- [He has read nothing](feedback_he_has_read_nothing.md) — base status: remembers nothing; explain from zero; show everything in the conversation window, never a file to open
+- [Recall, not revisit](feedback_recall_not_revisit.md) — a question or a thought aloud about a past decision gets the record, not a redesign; never write musings into a plan; restate decisions whole
+- [Research, not experiments](feedback_research_not_experiments.md) — no experiment code anywhere; research and worked examples; tool choices judged for all of Tend from the knowledge base; verdict after the analysis
+- [Plan 1 conversation](project_plan_1_conversation.md) — workbench plan 1: screens and WR in the plan; top-level structure locked; compile-time dev log in the plan; per-folder file logic in conversation
+- [Workbench compile-time dev log](project_workbench_compile_time_dev_log.md) — transformer + Wrangler pre-bundle + runtime; instrumentation scope; OTel as reference only
+- [Teachings live in agent memory](feedback_teachings_in_agent_memory.md) — every lesson and the learning record go in agent_memory/teachings/; never in the product design and engineering learning folder, which is product-design study only
+- [Plan made from the conversation, never pasted back](feedback_plan_made_from_conversation_never_pasted_back.md) — build it step by step in the chat, write when he says so, then report in a few lines; never paste the written file into the chat
+- [Cross-channel, not one app](feedback_cross_channel_not_one_app.md) — the product spans WhatsApp, Telegram, email, SMS, web chat; a tool he names is an example, never the scope; never market it as a WhatsApp app
+- [Marketer: clarity from the buyer's words](feedback_marketer_clarity_from_buyer_words.md) — customer-facing content is built from buyers' own words and concrete scenes, never from architecture/vision abstractions; verbose is fine if clear
+- [Web research method](feedback_web_research_method.md) — every time: map subjects and angles, find where good sources live (most search results are written to rank, not to be true), then research; done by the assistant itself
+- [Value proposition before naming](project_value_proposition_before_naming.md) — order: product and value, then content (landing page, pitch deck), then name, then logo; framework built with him block by block; TEND trademark finding held
+- [Subagent effort check](project_subagent_effort_check.md) — Haiku xhigh line removed 30 Nov; read the next subagent log's effort; xhigh there means subagents copy the main session
