@@ -40,16 +40,17 @@
 - **Module** — a piece of code inside a component, small enough to plan in one conversation.
 - **The teacher** — the assistant when it teaches. It decides nothing about Tend.
 - **The planning agent** — the assistant when it plans with Swaraj, as a peer.
-- **The implementing agent** — the coding agent that turns an approved plan into tests and code.
-- **The plan** — the natural-language description of one module: what it must do, how it is built, and the exact tests that say it is done. It contains no code. One component usually takes several plans.
+- **The implementing agent** — the coding agent that **implements** an approved low-level spec: tests first, then code. It owns **implementation planning** inside each piece (patterns, class layout, naming per module specs). It does not invent rules or locked test values.
+- **The low-level spec** — the natural-language law for one bounded build (often one spec file per major product area): what it must do, how folders and modules are shaped, and the exact tests that say it is done. It contains no product code. One Tend component or product area may have several spec files.
+- **The plan** (historical word) — same document class as **low-level spec** in older conversations and Registrar folders; stored as `low_level_spec.md` under `knowledge_base/implementation_specs/`.
 - **The simulation** — a deployed copy of Tend where agents and scripts play everyone: customers, employees, owners, and outside systems.
 - **The whiteboard** — the screen where Swaraj watches Tend's parts light up, clicks on them, and steps through a run one state at a time. This is the name used here; Swaraj has not named it.
 - **The run store** — one small SQLite database per run, holding every event of that run in order. The whiteboard reads it.
 - **Story registry** — the list of every story Tend is tested against, in `story_registry.md`.
-- **Translation** — turning the plan into test files and code. The implementing agent writes the code. Swaraj understands it.
-- **Locked value** — an input or an expected result written in the plan before any code exists. The implementing agent may not change it.
+- **Implementation (of the spec)** — turning locked tests and module law into test files and code, piece by piece. The implementing agent writes code and tests; Swaraj understands it in review.
+- **Locked value** — an input or an expected result written in the low-level spec before any code exists. The implementing agent may not change it.
 - **Test family** — the group of tests one rule gets: the allowed case, the forbidden case, the edges, and so on.
-- **Manifest** — a list with one line per test, `test ID | input | expected`, made from the test files and compared with the plan.
+- **Manifest** — a list with one line per test, `test ID | input | expected`, made from the test files and compared with the spec.
 - **The gate** — the checks machines run before code is accepted: tests, anti-cheat checks, and scans.
 - **The study** — Swaraj reading the translated code, to learn from it and to find what the gate cannot.
 - **Golden walkthrough** — a full scenario run against the deployed simulation, with test data, and every step recorded.
@@ -177,13 +178,13 @@ Swaraj read the build view and the views around the Situation Registrar, and fou
 9. Each business has its own database, and there is no shop column.
 10. Each situation's saved history lives in its own Durable Object. Each business has one D1 for its registry, one for configuration, and one for learned knowledge.
 11. The first component is called the Situation Registrar.
-12. Plans live in `knowledge_base/plans/`, with one folder per plan, holding the plan and its final record.
+12. Low-level specs live in `knowledge_base/implementation_specs/`, with one folder per spec, holding `low_level_spec.md` and its final `record.md`. Piece choreography lives in `implementation_pieces.md` where written (workbench spec 01).
 13. In a simulation, every human is an agent. Each business starts empty, and the world around it is seeded. Only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
 14. While developing locally, debug information goes to a SQLite or JSON file and a local screen, not the terminal.
 15. Simulation uses real AI models. Swaraj: "simulation, I want AI models." A story is checked on what must always be true, not on exact words.
 16. We write our own run-time shape checks, and add a library only if we need one. Swaraj: "let's just keep it as lean as possible."
 
-The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on the Situation Registrar itself are in `knowledge_base/plans/situation_registrar/starting_point.md`, because they change the design, not this method.
+The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on the Situation Registrar itself are in `knowledge_base/implementation_specs/situation_registrar/starting_point.md`, because they change the design, not this method.
 
 ## The loop
 
@@ -191,23 +192,23 @@ The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on 
    for each component, in the build view's order
    ┌───────────────────────────────────────────────────────────────────────┐
    ▼                                                                       │
- 1. LEARN ──▶ 2. PLAN ──▶ 3. TRANSLATE ──▶ 4. REVIEW ──▶ 5. RECORD ────────┘
+ 1. LEARN ──▶ 2. SPEC ──▶ 3. IMPLEMENT ──▶ 4. REVIEW ──▶ 5. RECORD 
 ```
 
 | Stage | Who does it | What comes out |
 |---|---|---|
 | 1. Learn | The teacher teaches. Swaraj learns and asks. | Swaraj understands every concept the component touches |
-| 2. Plan | Swaraj decides. The planning agent works with him as a peer. | A plan in natural language, with locked tests |
-| 3. Translate | The implementing agent | Test files first, then code that passes them |
+| 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level spec in natural language, with locked tests (`low_level_spec.md`) |
+| 3. Implement | The implementing agent | Test files first, then code that passes them; one spec piece per goal |
 | 4. Review | Machines run the gate. Swaraj does the study. | Code accepted or blocked; what Swaraj learned and found |
 | 5. Record | The teacher writes. Swaraj checks. | The learning record, updated |
 
-The order of stages 1 to 4 is **Decided** (Swaraj, 1 November 2026): "first learn about all these concepts. Second, with those concepts, with that sharpened axe, I make the plan, I make the product. And third, after translation, I review it with all those things in my mind." Stage 5 is his want for a record. Its shape is a **Proposal**.
+The order of stages 1 to 4 is **Decided** (Swaraj, 1 November 2026): "first learn about all these concepts. Second, with those concepts, with that sharpened axe, I make the plan, I make the product. And third, after translation, I review it with all those things in my mind." Stage 5 is his want for a record. Its shape is a **Proposal**. On 30 November 2026 Swaraj renamed the Stage 2 output **low-level spec** and Stage 3 **implementation** (not "translation"): the agent implements the spec; Swaraj still authors the spec in conversation.
 
 Who decides what:
 - Swaraj decides everything about Tend: what each component does, how it is built, which patterns it uses, and which tests define it.
 - The teacher proposes the order of lessons and explains why each one is needed now (**Proposal**). Swaraj cannot pick lessons for topics he has never heard of. The teacher decides nothing about Tend.
-- The implementing agent decides nothing. It translates.
+- The implementing agent decides **implementation details inside a spec piece** (how to map module specs to code). It does not decide product rules, locked tests, or open spec items.
 - Machines decide whether code is accepted. Swaraj's reading adds checks and never removes one (**Proposal**; see Stage 4).
 
 ## Stage 1 — Learn
@@ -351,17 +352,17 @@ What this supports, and what it doesn't:
 - Whether tracing and explaining cause the ability to write, or tracing, explaining, and writing all come from something deeper, is still debated.
 - It does not settle whether rung 5 can be reached without writing some code. **Open.** The learning record will show where a little writing helps.
 
-## Stage 2 — Plan
+## Stage 2 — Low-level spec
 
-Swaraj writes each plan with the planning agent, as a peer, after the component's lessons: "with that sharpened axe, I make the plan." The plan is natural language. It contains no code.
+Swaraj writes each spec with the planning agent, as a peer, after the component's lessons: "with that sharpened axe, I make the plan." The spec is natural language. It contains no product code. In the repository it is stored as `low_level_spec.md` (older conversations said "plan").
 
-### The core idea: tests are written in the plan, not invented by the agent
+### The core idea: tests are written in the spec, not invented by the agent
 
-> **A test is not something the agent writes. A test is a contract in the plan, restated in code.**
+> **A test is not something the agent invents while coding. A test is a contract in the spec, restated in code.**
 
 Why this matters. Suppose the agent invents a test while it codes. Then it chooses both the input and the expected result, and it can always make the two agree. Swaraj approves nothing specific. He has to stop the run just to see what the agent decided. That is how Swaraj's earlier project failed (see "Where this pillar started").
 
-If the plan already holds the exact input and the exact expected result, writing the test is translation, just like writing the code. Both restate the same plan.
+If the spec already holds the exact input and the exact expected result, writing the test file is faithful restatement of the spec, like writing the code. Both implement the same law.
 
 This answers three questions:
 - **How do I think of test cases?** You don't invent them. You extract them from the plan's own sentences, using the method below.
@@ -585,14 +586,16 @@ The cost is a new language for Swaraj to read. Knowing Python helps him learn it
 
 **One caution.** Plans should get denser in values, not longer in prose: short prose, thick locked tables. If planning starts to feel like writing a book, the line between locked and free has drifted.
 
-## Stage 3 — Translate
+## Stage 3 — Implement the spec
 
-The implementing agent turns the plan into tests and code. Its job is translation, not engineering.
+The implementing agent turns the low-level spec into tests and code, **one piece at a time** (see `implementation_pieces.md` where it exists). Swaraj authors product and test law in Stage 2. The agent **implements** that law and owns **implementation planning** within each piece: design patterns, classes, and file structure required by module specs, plus gate choreography the factory describes here.
+
+Use the Cursor **`/code`** project skill when implementing from `knowledge_base/implementation_specs/`.
 
 **1. Tests first, and only tests.**
-- The agent writes only the test files, translating the plan's test tables word for word.
+- The agent writes only the test files, restating the spec's test tables word for word.
 - A manifest is made from those files: one line per test, `test ID | input | expected`.
-- Comparing the manifest with the plan is part of the gate. Any value that differs from the plan is a failure, not a negotiation.
+- Comparing the manifest with the spec is part of the gate. Any value that differs from the spec is a failure, not a negotiation.
 - Reading the test files themselves belongs to Swaraj's study (**Proposal**). It follows from his decided want that review must teach him.
 
 **2. Then the code.** The agent builds each module, with the named tests as the running gate at every step.
@@ -604,13 +607,13 @@ The implementing agent turns the plan into tests and code. Its job is translatio
 | Check | What it catches | Cost |
 |---|---|---|
 | **Flip the expected value** in a separate copy; the test must then fail | tests that check nothing; checks that are too loose ("not empty" instead of "5"); checking the wrong field | Almost none. On by default. |
-| **Test-ID audit**: every test ID in the plan exists exactly; none is renamed, deleted, or added without the plan | dropped or replaced tests; tests added to look thorough | Almost none. On by default. |
-| **Forbidden-call scan**: checks the plan's "who may call whom" and pattern rules | the design decaying; broken patterns | Cheap |
+| **Test-ID audit**: every test ID in the spec exists exactly; none is renamed, deleted, or added without the spec | dropped or replaced tests; tests added to look thorough | Almost none. On by default. |
+| **Forbidden-call scan**: checks the spec's "who may call whom" and pattern rules | the design decaying; broken patterns | Cheap |
 | **Sampled mutation testing**: put a small bug in on purpose; the tests must catch it | whatever slipped past the other checks | Higher. Used on the named tests, not everywhere. |
 
 The order to adopt them is a first-pass working recommendation (**Proposal**): start with the first three checks, and add mutation testing after the first module.
 
-The principle, stated once: **the plan locks both sides of every comparison**, the input and the expected output. The agent writes neither of them, so it cannot cheat by agreeing with itself.
+The principle, stated once: **the spec locks both sides of every comparison**, the input and the expected output. The agent writes neither of them, so it cannot cheat by agreeing with itself.
 
 **4. The golden walkthrough.**
 1. Deploy to the simulation, with test data.
@@ -627,7 +630,7 @@ For Tend, the scenarios are the stories in the story registry. The walks of each
 
 **The implementer never judges itself.**
 - Asking a second agent to "review the plan and the code" is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
-- A second agent becomes a real check only when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the plan, the flip results, and the mutations no test caught.
+- A second agent becomes a real check only when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the spec, the flip results, and the mutations no test caught.
 - The checks are computed by fixed tooling on the build server and never judged by an agent.
 
 ## Stage 4 — Review
@@ -808,7 +811,7 @@ Swaraj, 11 November 2026: "The teachings and memory does not go in there. It goe
 
 The lessons and the learning record were first written into the product-design folder on 4 November 2026. That was the teacher's mistake. They were moved to `agent_memory/teachings/` on 11 November 2026.
 
-**Each plan also has its own record (Decided, Swaraj, 4 November 2026).** It sits beside the plan, in `knowledge_base/plans/<component>/plan_NN_<name>/record.md`. It says what was built, what the gate found, how the walkthrough went, where the code differed from the plan, and what Swaraj learned. Its sections are a **Proposal**.
+**Each spec also has its own record (Decided, Swaraj, 4 November 2026).** It sits beside `low_level_spec.md`, in `knowledge_base/implementation_specs/<component>/spec_NN_<name>/record.md`. It says what was built, what the gate found, how the walkthrough went, where the code differed from the spec, and what Swaraj learned. Its sections are a **Proposal**.
 
 A side note from 1 November 2026: the design pillar's teaching skill tells an agent to read a `curriculum.md` when it starts. That file is not in the repository.
 
@@ -1260,7 +1263,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 9. Each business has its own database, and there is no shop column.
 10. Each situation's saved history lives in its own Durable Object; each business has a D1 each for its registry, configuration, and learned knowledge.
 11. The first component is called the Situation Registrar.
-12. Plans live in `knowledge_base/plans/`, each with its own final record.
+12. Low-level specs live in `knowledge_base/implementation_specs/`, each with its own final record.
 13. In a simulation, every human is an agent, and only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
 14. While developing locally, debug information goes to a SQLite or JSON file and a local screen, not the terminal.
 15. Simulation uses real AI models, and a story is checked on what must always be true, not on exact words.
@@ -1286,7 +1289,7 @@ Some sources could not be opened during the first pass. They were marked unverif
    - lines go in batches;
    - "off" is fixed when building, and the build deletes the code.
 5. Swaraj considers the whiteboard's product design complete. Its screens are tried as experiments before the plan is handed over.
-6. **The workbench is its own component,** with its own folder, `knowledge_base/plans/workbench/`. Swaraj: "It's a completely different component that every other component, including the registrar, will use." It is built first, in one plan: the project, the test shops, the clock, the gate, the dev log and the whiteboard. The dashboard for beta and production moves there as its plan 2, built after the Situation Registrar. The Registrar's remaining plans moved up by one.
+6. **The workbench is its own product area,** with specs in `knowledge_base/implementation_specs/workbench/`. Swaraj: "It's a completely different component that every other component, including the registrar, will use." It is built first, in spec 01: the project, the test shops, the clock, the gate, the dev log and the whiteboard. The dashboard for beta and production is spec 02, built after the Situation Registrar. The Registrar's remaining specs moved up by one.
 7. **The repository is organised by product, not by technology.** One folder per component at the root, each holding its own code, its screens and its tests. Swaraj: "We'll not have a technical software driven repository structure. We'll have more of a product driven repository structure."
 8. **Plans are translated by a cheaper coding agent, Cursor,** after Swaraj proofreads them. The planning agent then helps him verify.
 
@@ -1351,7 +1354,7 @@ These are for anyone who wants the full source. Nothing above requires opening t
 - **Added on 4 November 2026, at the root of the repository:**
   - `environments_simulation_and_whiteboard.md`: the road to customers, the simulation and the whiteboard, in full;
   - `story_registry.md`: every story, with where it is written;
-  - `knowledge_base/plans/situation_registrar/`: the first component's scope, Swaraj's rulings, and its plans;
+  - `knowledge_base/implementation_specs/situation_registrar/`: the first component's scope, Swaraj's rulings, and its specs;
   - `agent_memory/teachings/engineering_lesson_01_how_tend_stores_data.md`: the first engineering lesson. It was written in the product-design folder on 4 November and moved here on 11 November 2026, with every other lesson and the learning record;
   - `research_insights.md`: databases on Cloudflare, evaluation and simulation;
   - `programming_language_decisions.md`: the language decisions of 1 November;
