@@ -107,7 +107,7 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 
 | ID | Rule | Check |
 |---|---|---|
-| PR1 | While plan 1 is built in Project-X, the workbench implementation lives in `workbench/` at the repository root. Its plans stay in `knowledge_base/plans/workbench/`. The workbench folder holds workbench product code and `workbench/tests/gate/` and `workbench/tests/stories/` for workbench rules. It does not hold Bloom, Bob, or simulated businesses. Tend components live in their own top-level folders with their own gate and story tests (ST6). | Gate |
+| PR1 | While plan 1 is built in Project-X, the workbench implementation lives in `workbench/` at the repository root. Its specs stay in `knowledge_base/implementation_specs/workbench/`. The workbench folder holds workbench product code and `workbench/tests/gate/` and `workbench/tests/stories/` for workbench rules. It does not hold Bloom, Bob, or simulated businesses. Tend components live in their own top-level folders with their own gate and story tests (ST6). | Gate |
 | PR2 | One address serves both the whiteboard's page files and the workbench's server code. Vite is not used to serve or build pages. | Gate |
 | PR3 | There is one central install at the root, with one lock file. The workbench package lists its own dependencies. npm workspaces or an equivalent central install links the workbench package and Tend component packages in Project-X. | Gate |
 | PR4 | The bench simulation profile files for CFG1 to CFG6 live under `workbench/config/`. They are not the same file as a consumer's `workbench.toml`. | Gate |
@@ -1983,37 +1983,30 @@ Criteria: PR2 one address; ST5; WB20 server layout; DL35 binding-only batches; P
 
 **Cloudflare platform alignment (docs checked 30 November 2026).** Durable Objects declare `storage: "sqlite"` in Wrangler `exports` for new classes. Plan 1 ships **explicit** `wrangler.toml` bindings (ST table). `ctx.exports` auto-bindings (compatibility_date ≥ 2025-11-17) may appear in tests but are not the only door. Wrangler **Previews** isolate DO namespaces per preview when configured. Simulation deploy still requires SD3 alarm evidence on real Cloudflare (open item 5 above).
 
-## Translation handoff (implementing agent)
+## Implementation handoff (coding agent)
 
-The implementing agent implements **this file only** for plan 1 scope, not chat history. Before coding: read `knowledge_base/software_factory_with_coding_agents.md` Stage 2–3 (tests from plan, flip check, forbidden-import scan). Read `environments_simulation_and_whiteboard.md` only where screen copy conflicts — **this plan wins**.
+The coding agent implements **one piece at a time** per `implementation_pieces.md` in this folder. **Law** is this `low_level_spec.md`, not chat history. Before coding: read `knowledge_base/software_factory_with_coding_agents.md` Stage 3 (implement the spec: tests first, gate, flip check). Use the Cursor **`/code`** skill. Read `environments_simulation_and_whiteboard.md` only where screen copy conflicts — **this spec wins**.
 
-**Must read in full:** this `plan.md`; for screen visuals, section **The screens: what they do** and part **14** mapping to `screen_tries/`.
+**Must read in full for the active piece:** this `low_level_spec.md`; for piece 8+, section **The screens: what they do** and part **14** mapping to `screen_tries/`.
 
 **Must not read as law:** old handoffs; `try_02`–`try_05` unless part 14 names them; `project_plan_1_conversation.md` over this file.
 
-**Open before whole-repo green:** open items **1–3, 4–6, 7–10, 11–12** in **What the conversation has not locked** — especially gate test completion (1–2), stub worker (9), and SD3/SD2 (5–6, 10). **Whiteboard client translate** may start once root **PR5** scripts exist; use poll JSON tables in this file, not chat.
+**Open before whole-repo green:** open items **1–3, 4–6, 7–10, 11–12** in **What the conversation has not locked** — especially gate test completion (1–2), stub worker (9), and SD3/SD2 (5–6, 10). **Whiteboard client** may start once root **PR5** scripts exist; use poll JSON tables in this file, not chat.
 
-**Continuity when translating in slices:** read **Poll tick contract** and JSON tables before `workbench/whiteboard/`; read **Wrangler binding names** before any `wrangler.toml`; read **CFG profile files** before `workbench/config/`; read **module specs** for the folder you touch; read **open list** before assuming a gap is yours to invent.
+**Continuity when implementing in slices:** read **Poll tick contract** and JSON tables before `workbench/whiteboard/`; read **Wrangler binding names** before any `wrangler.toml`; read **CFG profile files** before `workbench/config/`; read **module specs** for the folder you touch; read **open list** before assuming a gap is yours to invent.
 
-**Suggested prompt skeleton (Swaraj pastes and fills branch):**
+**Suggested invocation (Swaraj):**
 
 ```text
-You are the implementing agent for workbench plan 1 only.
+/code
 
-Law: /home/swarajbari/Projects/Project-X/knowledge_base/plans/workbench/plan_01_bench_and_whiteboard/plan.md — read in full.
+Implement workbench spec 01 piece [N] only.
 
-Factory: /home/swarajbari/Projects/Project-X/knowledge_base/software_factory_with_coding_agents.md — Stage 2 (tests locked in plan), Stage 3 (translate, gate, flip check).
-
-Scope this pass: [e.g. workbench/whiteboard/ only | or workbench_program file N].
-
-Use poll JSON field names from the **Poll request JSON** / **Poll response JSON** tables only; stop and list gaps if a slice needs a field not in those tables.
-
-Do not import run store or dev log service from the browser (ST5).
-
-After translate: run tsc --noEmit and named gate tests for rules you touched.
+Law: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md
+Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
 ```
 
-**Do not** link every `agent_memory/` file unless this pass touches Swaraj-facing copy. **Do** link the exact plan path and factory path above.
+The agent owns implementation planning (patterns, classes, naming from module specs) inside the piece. The agent does not invent rules, tests, or open-item decisions.
 
 ---
 
@@ -2044,9 +2037,9 @@ Measured on the laptop with wrangler 4.157.0 on 5 and 9 November 2026. The test 
 ## Sources
 
 - `environments_simulation_and_whiteboard.md`, at the root: "The dev log (9 November 2026)", "How the whiteboard works (5 November 2026)", "What each line says", "Whiteboard requirements", "Conditions to test later, and when".
-- `knowledge_base/software_factory_with_coding_agents.md`: "Stage 2 — Plan" (how tests come from rules, and what a plan must lock), "Stage 3 — Translate" (the gate's checks, the golden walkthrough, what green means).
+- `knowledge_base/software_factory_with_coding_agents.md`: "Stage 2 — Low-level spec" (how tests come from rules), "Stage 3 — Implement the spec" (the gate, golden walkthrough, what green means).
 - `story_registry.md`, at the root: the stories. NEW-13 is the story of Bloom's path being handed Bob's ID.
 - `agent_memory/feedback_product_names.md`: names say what a thing is in product terms.
 - `agent_memory/teachings/`: lesson 3 (what a test is), lesson 4 (reading TypeScript), lesson 6 (a Cloudflare project).
-- `knowledge_base/plans/workbench/README.md`: the workbench's plans.
+- `knowledge_base/implementation_specs/workbench/README.md`: the workbench specs index.
 - `screen_tries/`, beside this file: the scrappy pages that show the screens.
