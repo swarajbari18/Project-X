@@ -5,7 +5,7 @@ metadata:
   type: feedback
 ---
 
-A plan file holds only what is agreed, written as plain rules the coding agent can translate. Everything else stays out of it.
+A low-level spec file (`low_level_spec.md`) holds only what is agreed, written as plain rules the coding agent implements. Everything else stays out of it.
 
 **Why:** Swaraj, 12 November 2026, after the assistant wrote the workbench's screens into plan 1 with labels ("Said", "Accepted", "Not objected"), a list of undecided points, and a table of "older lines this section replaces": "If something is not decided, or if there are parts of conflicts or some older lines are removed, why the fuck are you writing that in the file? The file is going to be read by another agent. It should not know these things. It will pollute its context and it will go haywire." And: "If it is accepted, it is accepted. If I told you yes, then it is yes. Delete the older lines. Do not mark it." He also found the section too thin: "Did you explain how the arrows are supposed to come, how the highlights are supposed to be done, how the animations are supposed to be done?"
 

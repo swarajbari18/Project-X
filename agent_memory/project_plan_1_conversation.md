@@ -8,7 +8,7 @@ metadata:
   modified: 2026-11-12T15:16:47.820Z
 ---
 
-**Current work on workbench plan 1.** Plan path: `knowledge_base/plans/workbench/plan_01_bench_and_whiteboard/plan.md`. Workbench is tooling (future npm package), dogfooded from Project-X; consumer `workbench.toml` and Wrangler `[build]` (PR8–PR15). Bloom/Bob live under `simulated_businesses/`; per-component gate tests live under each component's `tests/`. Plan 1 locks full instrumentation catalog DL24–DL30, surface/detail views DL28, resolver A3+S1 DL26, ResolvedWatchPlan DL27, PR17 data-class create pattern. Inject file walk in conversation next. Not ready to translate: most locked tests, contracts, data shapes. See [[project-workbench-compile-time-dev-log]].
+**Current work on workbench spec 01.** Law: `knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md`. Pieces: `implementation_pieces.md` in that folder. Implement with `/code`, one piece per goal. Workbench is tooling (future npm package), dogfooded from Project-X; consumer `workbench.toml` and Wrangler `[build]` (PR8–PR15). Bloom/Bob live under `simulated_businesses/`; per-component gate tests live under each component's `tests/`. Plan 1 locks full instrumentation catalog DL24–DL30, surface/detail views DL28, resolver A3+S1 DL26, ResolvedWatchPlan DL27, PR17 data-class create pattern. Inject file walk in conversation next. Not ready to translate: most locked tests, contracts, data shapes. See [[project-workbench-compile-time-dev-log]].
 
 **In conversation only until agreed for the plan.** Whiteboard lines for object construction and instance identity; source line numbers on records for the call card; other items listed in the plan section "What the conversation has not locked".
 

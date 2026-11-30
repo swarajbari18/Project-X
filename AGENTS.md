@@ -2,7 +2,7 @@
 
 **The main principle, which guides every other thing in this file. It is Swaraj Bari's principle.** Swaraj Bari, 12 November 2026: "the best way to move fast is to iterate without even writing a single line of code."
 - All iteration happens in conversation with him. A plan is finished in conversation before any file is written, and a file is finished before any code is written.
-- "The purpose of a coding agent is translation, not engineering." The engineering is done in the conversation and recorded in the plan. The coding agent turns the plan into code and decides nothing.
+- Engineering product and test law is done in conversation with Swaraj and recorded in the **low-level spec** (`low_level_spec.md`). The coding agent **implements** that spec piece by piece (see `/code` skill and `implementation_pieces.md`); it owns implementation planning inside a piece, not product rules or locked test values.
 - "I am not a reviewer." Never prepare the exact words of an edit and show them to him for approval. Talk through what has to change and why, as two people working it out together. Only when every detail is decided does the edit get made. This holds for plans, for code, and for every other file.
 
 **Memory.** All agent memory lives in `agent_memory/`, at the root of this repository. `agent_memory/MEMORY.md` is the index. Read and write memory only there. Never write memory under `~/.claude`, because Swaraj cannot always reach that folder.
@@ -17,8 +17,9 @@ This repository is public, so never write a secret in a memory note.
 
 | Path | Purpose | When to read |
 |---|---|---|
-| [`knowledge_base/plans/workbench/plan_01_bench_and_whiteboard/plan.md`](/home/swarajbari/Projects/Project-X/knowledge_base/plans/workbench/plan_01_bench_and_whiteboard/plan.md) | **Law** for workbench plan 1: rules, folder tables, module specs, screen copy, open items | Every workbench plan-1 thread; auditors verify every claim against this file |
-| [`knowledge_base/plans/workbench/README.md`](/home/swarajbari/Projects/Project-X/knowledge_base/plans/workbench/README.md) | Which workbench plans exist and how they relate to Tend | Orientation only; does not override plan 1 |
+| [`knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md`](/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md) | **Law** for workbench spec 01: rules, folder tables, module specs, screen copy, open items | Every workbench implement thread; auditors verify every claim against this file |
+| [`knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md`](/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md) | Piece-by-piece build order and human checkpoints for spec 01 | Every `/code` workbench piece; does not override the spec |
+| [`knowledge_base/implementation_specs/workbench/README.md`](/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/workbench/README.md) | Which workbench specs exist and how they relate to Tend | Orientation only; does not override spec 01 |
 | [`knowledge_base/software_factory_with_coding_agents.md`](/home/swarajbari/Projects/Project-X/knowledge_base/software_factory_with_coding_agents.md) | Factory patterns as **product checks** (Repository, Facade, etc.) | When a walk names or rejects a pattern |
 | [`knowledge_base/Level 2/`](/home/swarajbari/Projects/Project-X/knowledge_base/Level 2/) | Tend **conceptual** questions (technology-neutral) | When the thread is Tend product durability, coordination, trust — **not** for workbench file placement (that is plan 1 Level 3) |
 | [`knowledge_base/architecture/`](/home/swarajbari/Projects/Project-X/knowledge_base/architecture/) | Constructed Tend architecture views | Registrar and product arc; secondary for workbench-only file walks |
@@ -33,10 +34,10 @@ Root [`handoff_writing_instructions.md`](/home/swarajbari/Projects/Project-X/han
 |---|---|---|
 | **Readability** | A third party who has read only this message and earlier turns in **this** chat can follow without opening files | One main idea per sentence; no pointer without carrying the fact in-window (`feedback_he_has_read_nothing`); teaching order: problem → data → mechanism → pattern name last |
 | **Constitution / memory compliance** | Draft matches `conversation with swaraj.md` and listed `feedback_*` notes | Planning walks include per-file Given and call chain; consultant verdict with evidence; no "as we discussed" |
-| **Plan cohesion** | Draft matches `plan.md` rule IDs, module spec order, open items, and **does not re-open** what the conversation locked | Contradictions and stale memory called out with rule ID |
+| **Spec cohesion** | Draft matches `low_level_spec.md` rule IDs, module spec order, open items, and **does not re-open** what the conversation locked | Contradictions and stale memory called out with rule ID |
 | **Vocabulary gate** | Every technical token in the draft is defined or built in the same message or a prior turn he saw | Level 3 rows include mechanism walk, not trade-offs alone |
 | **Teaching buildup** | Same as readability for planning replies | FAIL if Adapter, rule IDs, or pattern labels appear before problem and one traced path |
-| **Handoff fidelity** (handoff drafts only) | Paste-in prompt carries non-obvious chat locks and drift traps | Per `agent_memory/feedback_handoff_prompts.md`; audit the prompt text, not only `plan.md` |
+| **Handoff fidelity** (handoff drafts only) | Paste-in prompt carries non-obvious chat locks and drift traps | Per `agent_memory/feedback_handoff_prompts.md`; audit the prompt text, not only `low_level_spec.md` |
 
 After synthesis, the lead tells Swaraj in a few lines **what reflection changed**. Do not paste auditor reports.
 
@@ -69,7 +70,7 @@ After synthesis, the lead tells Swaraj in a few lines **what reflection changed*
 
 Give each reflection subagent the draft reasoning in full and a distinct angle. Each task prompt must list **absolute paths to read** (plan slice, constitution, relevant `feedback_*`, `knowledge_base/STRUCTURE.md` when routing is in question). Plan-file diff alone is **not** a substitute for auditing the Swaraj-facing draft.
 
-1. **Plan cohesion:** attack contradictions against `plan.md`, open items, handoff locks, and the current conversation thread.
+1. **Spec cohesion:** attack contradictions against `low_level_spec.md`, open items, handoff locks, and the current conversation thread.
 2. **Constitution and memory compliance (reply draft):** read `conversation with swaraj.md` (including **Planning work: file-level logic and fundamentals together**) and these notes explicitly: `feedback_teach_from_first_principles.md`, `feedback_he_has_read_nothing.md`, `feedback_explain_method_and_mechanism.md`, `feedback_level_3_before_open_items.md`, `feedback_consultant_not_assistant.md`, `feedback_files_requirements_not_history.md`. Report undefined terms, trade-off tables without mechanism, and memory that should have fired but did not.
 3. **Steelman:** one plan-rejected alternative; walk mechanism order; say what breaks.
 4. **Vocabulary and fundamentals gate:** list every technical token in the draft; FAIL if any term lacks an in-window definition or mechanism step in that message or an earlier turn he saw. Level 3 options each need a plain walk of what runs in what order.

@@ -370,7 +370,7 @@ Swaraj: "Keep this stored somewhere in the whiteboard so that we know when to te
 
 **Decided, 5 November 2026.** "there we need some other kind of a dashboard, which is a requirement of future when we deploy it, right? But you have to record it somewhere, because we'll eventually also have to make the dashboard in as a part of this component only, because we will deploy it to production." He describes it as "more of a dashboard like a Datadog", and says Cloudflare's own tools "are all over the place, so we have to make something ourselves so that we can manage our production and beta applications properly, where all the GDPR compliance and other guidelines apply."
 
-It is not designed yet. Its place is `knowledge_base/plans/workbench/plan_02_beta_and_production_dashboard/`.
+It is not designed yet. Its place is `knowledge_base/implementation_specs/workbench/spec_02_beta_and_production_dashboard/`.
 
 **Changed, Decided, 9 November 2026.** The dashboard is part of the workbench, not the Situation Registrar: "the final dashboards will also be a part of the workbench". The workbench is the component every other component uses, and the whiteboard is in it too. The dashboard is built after the Situation Registrar is complete.
 
