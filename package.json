@@ -1,0 +1,14 @@
+{
+  "name": "project-x",
+  "private": true,
+  "workspaces": [
+    "workbench",
+    "simulated_businesses/bloom",
+    "simulated_businesses/bob"
+  ],
+  "scripts": {
+    "workbench-on-laptop": "npm run on-laptop -w @project-x/workbench",
+    "workbench-gate": "npm run gate -w @project-x/workbench",
+    "workbench-story": "npm run story -w @project-x/workbench"
+  }
+}

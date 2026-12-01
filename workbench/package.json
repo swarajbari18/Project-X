@@ -1,0 +1,27 @@
+{
+  "name": "@project-x/workbench",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ulid": "^2.3.0"
+  },
+  "bin": {
+    "run_workbench_compile_pipeline_before_wrangler": "dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "gate": "npm run typecheck && node scripts/piece_1_gate_checks.mjs",
+    "on-laptop": "wrangler dev --config workbench_program/wrangler.toml",
+    "story": "node story_runner/run_one_story_by_hand_entry.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.8.71",
+    "@cloudflare/workers-types": "^4.20251127.0",
+    "@types/node": "^22.19.1",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "vitest": "~3.2.4",
+    "wrangler": "^4.51.0"
+  }
+}
