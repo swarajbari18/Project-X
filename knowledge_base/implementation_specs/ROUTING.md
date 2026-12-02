@@ -7,7 +7,7 @@
 | Tend product behaviour (not workbench law) | `knowledge_base/architecture/` | `section_6`, `build_view` |
 | Conceptual product question | `knowledge_base/Level 2/` | category folder name |
 | Factory method | `knowledge_base/software_factory_with_coding_agents.md` | `Stage 3` |
-| Cursor implement invocation | `.cursor/skills/code/SKILL.md` | `/code` |
+| Cursor implement invocation | `.cursor/skills/code/SKILL.md` (sync with `knowledge_base/skills/implement-spec-piece/SKILL.md`) | `/code`, `Product names in code`, folder table |
 | Create piece choreography from a spec | `knowledge_base/skills/create-implementation-pieces/SKILL.md` | `What “piece N done” means` |
 
 **Do not** put workbench specs under `architecture/`; paths are intentionally separate.

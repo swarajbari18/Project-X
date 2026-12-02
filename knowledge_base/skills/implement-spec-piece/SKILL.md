@@ -31,12 +31,57 @@ Pieces: <path-to-implementation_pieces.md>
 
 If piece number is missing, **stop** and ask which piece (1–9 in workbench spec 01 table).
 
+**Where this skill lives.** Swaraj invokes `/code` from `.cursor/skills/code/SKILL.md`; that file must stay in sync with this file (`knowledge_base/skills/implement-spec-piece/SKILL.md`). **Do not** pull naming, folder, or gate conventions from `agent_memory/` — they are **not** law for the implementing agent. Use this skill, the spec **folder tables**, and `knowledge_base/implementation_specs/ROUTING.md`.
+
+---
+
+## Product names in code (implementing agent scale)
+
+Swaraj reads the code and the gate failures himself. Names must say **what happens in product terms**, in the language’s normal style (long names are fine).
+
+| Surface | Rule |
+|---------|------|
+| Functions, files, types, variables | Name the **scenario or job**. Reading the name alone should tell you what it does **without** a comment. |
+| Gate test files under `{component}/tests/gate/` | Name the **forbidden or allowed behaviour** and the **actors and data** (shops, record ids), not spec row ids. |
+| Gate test functions | Name the **assertion** (`assert_…`) or the **anti-cheat probe** in product words (what wrong belief would mean). |
+| `throw new Error(…)` and gate `fail(…)` strings | State **who did what, on which data, and what should have happened** — full scenario, not auditor shorthand. |
+| Spec rule ids (`TS4`, `TS4-a`, `DL12`, `PR13`, …) | **Spec table and manifest only** (piece 5+). **Never** as file names, export names, or the lead text of a failure message. |
+| Comments | Do **not** use block comments to explain cryptic names. Fix the name. |
+| Locked payload **field names** in law (e.g. `rule_id_or_plan_rule_name`) | Keep field names; **values** in product words (e.g. `forbidden_read_or_write_across_simulated_businesses`), not bare rule ids like `TS4`. |
+
+**Factory cross-check:** `knowledge_base/software_factory_with_coding_agents.md` — Swaraj learns from code; technical shorthand in tests blocks that.
+
+### Documented failure (workbench spec 01 piece 3 — do not repeat)
+
+Swaraj challenged the implementing agent for:
+
+1. **Cryptic gate test naming** — e.g. file `ts4_a_bloom_cannot_read_bob_record.ts`, `run_ts4_a_expect_refused()`, `run_ts4_a_flip_expect_ok_should_fail()`, errors like `TS4-a setup: Bob write refused`. He does **not** keep spec ids in memory; failures must read like the product story (Bloom asked for `B-1` which lives only in Bob’s store → refused, no Bob payload).
+2. **Fixture in the wrong tree** — Bloom/Bob **shared** create/load and cross-shop read/write belong under `simulated_businesses/fixture/` (repo root), not `workbench/`. Per-shop storage stays in `simulated_businesses/bloom/` and `simulated_businesses/bob/`. Gate, stories, and later Tend component tests import the **fixture**; they do not treat the workbench package as the Bloom/Bob entry.
+
+**Correct shape (after fix):** `simulated_businesses/fixture/load_fresh_bloom_and_bob_for_gate_and_stories.ts`, `read_record_using_one_test_business_context.ts`; gate file e.g. `forbidden_cross_shop_read_when_bloom_asks_for_bobs_record_B_1.ts` with `assert_bloom_cannot_read_bob_record_B_1_and_response_has_no_bob_data()`.
+
+---
+
+## Where code and tests go (workbench plan 1 — read folder tables)
+
+Read **Structure at the repository root** and **Structure inside `workbench/`** in the active `low_level_spec.md`. If this summary and the spec disagree, **the spec wins**.
+
+| Location | What belongs there | Implementing agent must not |
+|----------|-------------------|----------------------------|
+| `workbench/` | Bench machinery only: locked top-level folders (`config/`, `clocks/`, `dev_log_*`, `run_store/`, `workbench_program/`, `starters/`, `story_runner/`, `whiteboard/`, `tests/gate/`, `tests/stories/`, `future_workbench_product/`). Root-level `.ts` only for package wiring the spec already allows. | Put Bloom/Bob, simulated shops, or shared shop fixture APIs here (PR13). |
+| `simulated_businesses/bloom/`, `bob/` | That shop’s **own** storage and shop context APIs. | Shared cross-shop router, or imports that read the other shop’s store except via the fixture module. |
+| `simulated_businesses/fixture/` | **Single explicit entry** for gate and stories: load both shops fresh; read/write record **using one shop’s context**; TS4-style refusal in product payload shape. | New product logic for Tend components. |
+| `workbench/tests/gate/`, `workbench/tests/stories/` | Workbench rule judgments; import fixture from `simulated_businesses/fixture/`. | Repository root `tests/` (ST2). |
+| Top-level Tend component folders (when they exist) | That component’s product code; `tests/gate/` uses fixture + bench services as spec allows. | Inline shop invention; importing another component’s store. |
+
+Before creating a path, grep the spec folder table for the piece you are implementing.
+
 ---
 
 ## Stage 3 in one pass (per piece)
 
 1. **Read** — Full law file is context; for this turn focus on the piece row, folder table, module specs for that piece, and **open items** that block it.
-2. **Tests first** — Write or extend gate tests only from locked spec rows (**Exact yet? = Yes**) or values Swaraj locked since the spec was written. Update manifest if the piece introduces new locked IDs. **Gate must fail** before product code.
+2. **Tests first** — Write or extend gate tests only from locked spec rows (**Exact yet? = Yes**) or values Swaraj locked since the spec was written. Name tests and failures per **Product names in code** above. Update manifest if the piece introduces new locked IDs. **Gate must fail** before product code.
 3. **Implement test-by-test** — Minimal code per test; do not write the whole piece then test at the end.
 4. **Gate** — Run commands in `implementation_pieces.md` for that piece (when piece 5+ exists: root `npm run workbench-gate`).
 5. **Report to Swaraj** — What ran, what passed, what to look at, what questions remain (open items), not a dump of files.
