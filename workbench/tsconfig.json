@@ -14,6 +14,11 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["**/*.ts"],
+  "include": [
+    "**/*.ts",
+    "../simulated_businesses/bloom/**/*.ts",
+    "../simulated_businesses/bob/**/*.ts",
+    "../simulated_businesses/fixture/**/*.ts"
+  ],
   "exclude": ["node_modules", ".workbench-instrumented"]
 }
