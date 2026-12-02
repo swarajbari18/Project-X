@@ -4,7 +4,8 @@
   "workspaces": [
     "workbench",
     "simulated_businesses/bloom",
-    "simulated_businesses/bob"
+    "simulated_businesses/bob",
+    "simulated_businesses/fixture"
   ],
   "scripts": {
     "workbench-on-laptop": "npm run on-laptop -w @project-x/workbench",

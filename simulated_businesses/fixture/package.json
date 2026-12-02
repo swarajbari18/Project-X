@@ -1,0 +1,6 @@
+{
+  "name": "@project-x/simulated-business-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module"
+}
