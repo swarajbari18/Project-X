@@ -1,6 +1,7 @@
 /**
- * Piece 1 gate (before piece 5 Vitest manifest). Checks ST1 and the locked folder table
- * in low_level_spec.md — Structure inside workbench/.
+ * Piece 1 gate (before piece 5 Vitest manifest): workbench root layout, required
+ * bench folders, root npm scripts that delegate to @project-x/workbench, and
+ * the compile-pipeline bin name Wrangler invokes.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -43,14 +44,18 @@ for (const entry of rootEntries) {
     entry.isDirectory() &&
     FORBIDDEN_AT_WORKBENCH_ROOT.has(entry.name)
   ) {
-    fail(`ST1: forbidden folder at workbench root: ${entry.name}`);
+    fail(
+      `The workbench package root must not contain a top-level "${entry.name}" folder; bench code lives in the locked folder table under workbench/. (spec rule ST1)`,
+    );
   }
 }
 
 for (const rel of REQUIRED_TOP_LEVEL_FOLDERS) {
   const abs = path.join(workbenchRoot, rel);
   if (!fs.existsSync(abs)) {
-    fail(`missing required folder: workbench/${rel}`);
+    fail(
+      `The workbench package is missing required folder workbench/${rel} from the locked bench folder table.`,
+    );
   }
 }
 
@@ -62,19 +67,27 @@ for (const scriptName of [
   "workbench-story",
 ]) {
   if (typeof rootPkg.scripts?.[scriptName] !== "string") {
-    fail(`PR5: root package.json missing script ${scriptName}`);
+    fail(
+      `Repository root package.json must define npm script "${scriptName}" so one command delegates to the workbench package. (spec rule PR5)`,
+    );
   }
 }
 
 if (!Array.isArray(rootPkg.workspaces) || !rootPkg.workspaces.includes("workbench")) {
-  fail("PR3: root workspaces must include workbench");
+  fail(
+    "Repository root npm workspaces must list the workbench package so @project-x/workbench installs with the repo. (spec rule PR3)",
+  );
 }
 
 const wbPkgPath = path.join(workbenchRoot, "package.json");
 const wbPkg = JSON.parse(fs.readFileSync(wbPkgPath, "utf8"));
 const binName = "run_workbench_compile_pipeline_before_wrangler";
 if (!wbPkg.bin?.[binName]) {
-  fail(`PR18: workbench package.json missing bin ${binName}`);
+  fail(
+    `Workbench package.json must declare bin "${binName}" for the Wrangler pre-bundle compile pipeline command. (spec rule PR18)`,
+  );
 }
 
-console.log("workbench-gate (piece 1): ST1, folder table, PR3, PR5, PR18 — ok");
+console.log(
+  "workbench-gate (piece 1): no forbidden backend/frontend/src/lib at workbench root; required bench folders present; root workbench-on-laptop, workbench-gate, and workbench-story scripts; workbench workspace and compile-pipeline bin — ok",
+);
