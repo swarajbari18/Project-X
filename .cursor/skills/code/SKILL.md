@@ -37,28 +37,49 @@ If piece number is missing, **stop** and ask which piece (1–9 in workbench spe
 
 ## Product names in code (implementing agent scale)
 
-Swaraj reads the code and the gate failures himself. Names must say **what happens in product terms**, in the language’s normal style (long names are fine).
+Swaraj reads the code and the gate failures himself. Names must say **what happens in product terms**, in the language’s normal style (long names are fine). The same bar applies to **every** identifier you add: production modules, gate tests, gate scripts, constants, and console lines — not gate folders alone.
+
+**Swaraj’s naming feedback (read when naming):** [`agent_memory/feedback_product_names.md`](/home/swarajbari/Projects/Project-X/agent_memory/feedback_product_names.md) — product-oriented names even when long; he must not decode auditor shorthand. Whiteboard alignment: [`agent_memory/feedback_whiteboard_product_names_in_code.md`](/home/swarajbari/Projects/Project-X/agent_memory/feedback_whiteboard_product_names_in_code.md).
 
 | Surface | Rule |
 |---------|------|
-| Functions, files, types, variables | Name the **scenario or job**. Reading the name alone should tell you what it does **without** a comment. |
-| Gate test files under `{component}/tests/gate/` | Name the **forbidden or allowed behaviour** and the **actors and data** (shops, record ids), not spec row ids. |
+| Functions, files, types, variables, constants | Name the **scenario or job**. Reading the name alone should tell you what it does **without** a comment. |
+| Gate test files under `{component}/tests/gate/` | Name the **forbidden or allowed behaviour** and the **actors and data** (shops, record ids, clock names), not spec row ids. |
 | Gate test functions | Name the **assertion** (`assert_…`) or the **anti-cheat probe** in product words (what wrong belief would mean). |
-| `throw new Error(…)` and gate `fail(…)` strings | State **who did what, on which data, and what should have happened** — full scenario, not auditor shorthand. |
-| Spec rule ids (`TS4`, `TS4-a`, `DL12`, `PR13`, …) | **Spec table and manifest only** (piece 5+). **Never** as file names, export names, or the lead text of a failure message. |
-| Comments | Do **not** use block comments to explain cryptic names. Fix the name. |
+| Gate script `console.log` / `fail(…)` success and error lines | Same as tests: full product sentence first. |
+| `throw new Error(…)` | State **who did what, on which data, and what should have happened** — full scenario, not auditor shorthand. |
+| Comments and module docstrings | Explain **product behaviour** in plain language. Do **not** use spec ids as the heading or shorthand for a rule. Fix cryptic names instead of commenting around them. |
 | Locked payload **field names** in law (e.g. `rule_id_or_plan_rule_name`) | Keep field names; **values** in product words (e.g. `forbidden_read_or_write_across_simulated_businesses`), not bare rule ids like `TS4`. |
+
+### Spec rule and test ids (`CL3-a`, `TS4`, `DL12`, …) — spec file and manifest, not code
+
+Ids such as `CL3-a`, `TS4-a`, and `CFG6` exist so the **low-level spec** test tables and (from piece 5) the **manifest** can be audited. They are **not** vocabulary for the repository codebase.
+
+**Never put spec ids in:**
+
+- File or folder names
+- Exported function, class, type, or variable names
+- Constant names (e.g. `THURSDAY_FOR_CL3_A` is forbidden)
+- The **leading** text of errors, gate failures, or gate success lines (e.g. `CL3-a independence` as the message headline)
+
+**Where ids are allowed (optional, rare):**
+
+- After a **complete** product sentence in a comment or docstring, you may add a **bracketed** cross-reference for future agents only, e.g. `(spec locked test row CL3-a: advancing one named clock leaves the other unchanged)` or `(spec rule CL3: moving clock A must not change clock B)`. The sentence before the bracket must stand alone for Swaraj; the bracket is navigation, not the explanation.
+
+**Manifest / piece scripts:** piece gate scripts and `implementation_pieces.md` may say "piece 4" for choreography; they still must not use bare test-row ids as the only description of what passed.
 
 **Factory cross-check:** `knowledge_base/software_factory_with_coding_agents.md` — Swaraj learns from code; technical shorthand in tests blocks that.
 
-### Documented failure (workbench spec 01 piece 3 — do not repeat)
+### Documented failures — do not repeat
 
-Swaraj challenged the implementing agent for:
+**Piece 3 — cryptic gate naming and fixture placement.** Swaraj challenged the implementing agent for:
 
 1. **Cryptic gate test naming** — e.g. file `ts4_a_bloom_cannot_read_bob_record.ts`, `run_ts4_a_expect_refused()`, `run_ts4_a_flip_expect_ok_should_fail()`, errors like `TS4-a setup: Bob write refused`. He does **not** keep spec ids in memory; failures must read like the product story (Bloom asked for `B-1` which lives only in Bob’s store → refused, no Bob payload).
 2. **Fixture in the wrong tree** — Bloom/Bob **shared** create/load and cross-shop read/write belong under `simulated_businesses/fixture/` (repo root), not `workbench/`. Per-shop storage stays in `simulated_businesses/bloom/` and `simulated_businesses/bob/`. Gate, stories, and later Tend component tests import the **fixture**; they do not treat the workbench package as the Bloom/Bob entry.
 
 **Correct shape (after fix):** `simulated_businesses/fixture/load_fresh_bloom_and_bob_for_gate_and_stories.ts`, `read_record_using_one_test_business_context.ts`; gate file e.g. `forbidden_cross_shop_read_when_bloom_asks_for_bobs_record_B_1.ts` with `assert_bloom_cannot_read_bob_record_B_1_and_response_has_no_bob_data()`.
+
+**Piece 4 — spec ids leaked into code and gate output.** Examples to avoid: constants named `THURSDAY_FOR_CL3_A`, comments that start with `CL3-a:`, gate ok line `CL3-a independence`, docstrings that only cite `CL1, CL3` without saying what the clocks do. Use product clock names and the independence story; bracketed spec row only after a full sentence if needed for agent correlation.
 
 ---
 
