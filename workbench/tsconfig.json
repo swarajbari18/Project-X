@@ -16,6 +16,7 @@
   },
   "include": [
     "**/*.ts",
+    "cloudflare_vitest_gate_ambient_types.d.ts",
     "../simulated_businesses/bloom/**/*.ts",
     "../simulated_businesses/bob/**/*.ts",
     "../simulated_businesses/fixture/**/*.ts"
