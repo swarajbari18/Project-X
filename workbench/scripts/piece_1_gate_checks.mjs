@@ -1,5 +1,5 @@
 /**
- * Piece 1 gate (before piece 5 Vitest manifest): workbench root layout, required
+ * Piece 1 gate (layout; piece 5 adds manifest + Vitest Workers pool): workbench root layout, required
  * bench folders, root npm scripts that delegate to @project-x/workbench, and
  * the compile-pipeline bin name Wrangler invokes.
  */

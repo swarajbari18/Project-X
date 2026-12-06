@@ -1,3 +1,7 @@
+/**
+ * Superseded by piece 5 gate: Vitest CL3-a spec and run_gate_flip_checks.ts.
+ * Do not run beside npm run workbench-gate.
+ */
 import {
   assert_advancing_business_calendar_clock_for_priya_does_not_move_wait_timer_clock,
   wait_timer_clock_reads_ten_when_only_business_calendar_was_advanced,

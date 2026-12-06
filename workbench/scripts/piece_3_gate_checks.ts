@@ -1,3 +1,7 @@
+/**
+ * Superseded by piece 5 gate: run_gate_ts1_fixture_layout_checks.ts, Vitest TS4-a spec,
+ * and run_gate_flip_checks.ts. Do not run beside npm run workbench-gate.
+ */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
