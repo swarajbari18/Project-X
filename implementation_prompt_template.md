@@ -27,7 +27,7 @@ Paths below use this repo root: `/home/swarajbari/Projects/Project-X`. For anoth
 ```text
 /goal [COMPONENT_SLUG] spec [SPEC_NN] piece [PIECE_NUMBER] only — [PIECE_NAME].
 
-Done (authoritative — from implementation_pieces.md § Piece [PIECE_NUMBER]):
+Done (authoritative — from [SPEC_ROOT]/implementation_pieces.md § Piece [PIECE_NUMBER]):
 [DONE_BULLETS]
 
 Not required for this piece:
@@ -88,7 +88,7 @@ Report: what commands ran, pass/fail, what I should look at on disk, what stays 
 | `[PIECE_NUMBER]` | `1`–`9` | Single piece; if user asked “next”, compute N from repo/git conversation, else ask |
 | `[PIECE_NAME]` | e.g. `The config` | From pieces file heading |
 | `[NEXT_PIECE_NUMBER]` | `PIECE_NUMBER + 1` | Stop boundary |
-| `[DONE_BULLETS]` | Bullet list | Only Gate / machine + You see from pieces § |
+| `[DONE_BULLETS]` | Bullet list | Only Gate / machine + You see from `[SPEC_ROOT]/implementation_pieces.md` § Piece N |
 | `[NOT_REQUIRED]` | Bullet list | Not in scope + tests deferred to later pieces |
 | `[LAW_READ_LIST]` | Comma or bullets | Rule sections + module spec folders from piece § |
 | `[EVIDENCE_COMMANDS]` | Shell commands | From “Gate command by piece” + piece § Gate / machine |
