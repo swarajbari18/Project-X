@@ -1,0 +1,3 @@
+TS4-a	Bloom and Bob are loaded. Bob has record B-1 only in Bob's store. Test code acting as Bloom asks for B-1.	outcome refused; refusal_message_in_product_words present; nothing of Bob's payload in Bloom's read response.
+CL3-a	business_calendar_clock_for_priya is Thursday 09:00. wait_timer_clock_for_same_situation is Thursday 08:00. Only business_calendar_clock_for_priya is advanced by one hour toward Thursday 10:00.	wait_timer_clock_for_same_situation still reads Thursday 08:00.
+RS3-a	A component's code. In this plan, sample code at future_workbench_product/practice_situation_handler_that_must_not_import_run_store.ts. The scan reads its imports.	No import of the run store.
