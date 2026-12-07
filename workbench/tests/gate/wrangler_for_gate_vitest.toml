@@ -1,3 +1,4 @@
 name = "workbench-gate-vitest"
 main = "gate_vitest_worker_entry.ts"
 compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]

@@ -1,0 +1,4 @@
+# Tab-separated: test_id	deferred_until_piece	reason
+# Not audited by run_gate_manifest_audit.ts — tracking only until manifest-ready.
+DL1-a	7	needs tier-1 run store and lines in SQLite
+DL11-a	7	needs run store plus DL11-a fixtures (open items 2 and 6)

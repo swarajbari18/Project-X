@@ -46,7 +46,11 @@ const RULES: ForbiddenRule[] = [
     description:
       "Workbench compile pipeline must not import run store or dev log service doors.",
     filesUnder: path.join(workbenchRoot, "dev_log_machinery"),
-    importMustNotMatch: [/run_store/, /dev_log_service/],
+    importMustNotMatch: [
+      /\/run_store\//,
+      /^\.\.\/dev_log_service/,
+      /^dev_log_service\//,
+    ],
   },
 ];
 

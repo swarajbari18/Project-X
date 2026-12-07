@@ -9,6 +9,10 @@ import {
   assert_bloom_cannot_read_bob_record_B_1_and_response_has_no_bob_data,
   bloom_read_of_bob_record_B_1_returns_ok_instead_of_refused,
 } from "../tests/gate/forbidden_cross_shop_read_when_bloom_asks_for_bobs_record_B_1";
+import {
+  assert_http_body_unchanged_when_dev_log_path_misbehaves,
+  wrong_body_that_would_pass_a_loose_gate,
+} from "../tests/gate/logging_must_not_change_http_answer_when_dev_log_fails";
 
 function fail(message: string): never {
   console.error(`workbench-gate (flip check): ${message}`);
@@ -45,6 +49,17 @@ if (wait_timer_clock_reads_ten_when_only_business_calendar_was_advanced()) {
   );
 }
 
+try {
+  assert_http_body_unchanged_when_dev_log_path_misbehaves(
+    wrong_body_that_would_pass_a_loose_gate(),
+  );
+  fail(
+    "Anti-cheat flip check: wrong DL4 probe body must not satisfy the locked byte-identical HTTP body assertion.",
+  );
+} catch {
+  // expected
+}
+
 console.log(
-  "workbench-gate (flip check): cross-shop read and clock independence anti-cheat probes — ok",
+  "workbench-gate (flip check): cross-shop read, clock independence, and dev log HTTP isolation anti-cheat probes — ok",
 );
