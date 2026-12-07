@@ -1467,8 +1467,8 @@ These are all the tests the conversation wrote. The test IDs were given when thi
 | CL6-b | CL6, allowed | The same, with a story ID that the plan lists as allowing backward time on that clock | The same step | Accepted, and the result matches the story | No such story is named |
 | TS4-a | TS4, forbidden | Bloom and Bob are loaded. Bob has record `B-1`, only in Bob's store | Test code acting as Bloom asks for `B-1` | **Refused** with product refusal (`outcome: refused`). Nothing of Bob's is in the response | Yes |
 | DL1-a | DL1, allowed | Logging is on | A made-up call is logged | Its lines are in the run store with the right fields | Needs the field values |
-| DL4-a | DL4, something downstream failing | The dev log service is down | A test Worker handles one request that sends one batch | The status and the body are the same as when the service is up | Needs the status and body. Measured on 9 November: 200 |
-| DL8-a | DL8 | A build with the switch off and `minify` on | A machine reads the built file | It holds no dev log code | Needs what the machine searches for |
+| DL4-a | DL4, something downstream failing | Gate Vitest pool uses a minimal watched stub Worker: development-shaped profile, logging on, `env.DEV_LOG_SERVICE` bound. **Healthy case:** service accepts batches (or a test double that simulates accept). **Down case:** the same binding rejects every batch POST (simulated outage). Stub **business** handler returns HTTP **200** with body exactly `{"outcome":"ok","gate_probe":"dl4_logging_must_not_change_http_answer"}` (JSON, no extra whitespace). | One `GET` (or plan-defined method) hits the wrapped stub; the request path produces at least one dev log batch attempt | **Status 200.** Response body byte-identical to the healthy case body above (same JSON string). Measured healthy status on 9 November: 200 | Yes |
+| DL8-a | DL8 | A reference consumer Worker is built **production-shaped** (`whether_instrumentation_runs` false and/or `WRANGLER_COMMAND` deploy per DL31; minify on) | Gate script reads the emitted bundle file as UTF-8 text | None of these substrings appear: `record_dev_log_moment`, `push_dev_log_batch_to_dev_log_service`, `hold_dev_log_lines_until_send`, `apply_dev_log_depth_and_stage_gate`, `record_semantic_dev_log_line` | Yes |
 | DL11-a | DL11, allowed | A child call ends before its parent, so the child's lines arrive first | The run store is read in display order | The order matches the tree from `called_by` and `position`, not arrival | Needs named lines |
 | RS3-a | RS3, forbidden | A component's code. In this plan, sample code | The scan reads its imports | No import of the run store | Yes, once the sample exists |
 | RS6-a | RS6 | One run | 300 lines are sent | 300 are stored, with no duplicates | Yes |
@@ -1985,13 +1985,15 @@ Criteria: PR2 one address; ST5; WB20 server layout; DL35 binding-only batches; P
 
 ## Implementation handoff (coding agent)
 
-The coding agent implements **one piece at a time** per `implementation_pieces.md` in this folder. **Law** is this `low_level_spec.md`, not chat history. Before coding: read `knowledge_base/software_factory_with_coding_agents.md` Stage 3 (implement the spec: tests first, gate, flip check). Use the Cursor **`/code`** skill. Read `environments_simulation_and_whiteboard.md` only where screen copy conflicts — **this spec wins**.
+**Law for product rules, tests, modules, and folders** is this `low_level_spec.md`, not chat history.
+
+**How to implement (methodology, not in this file):** read `implementation_pieces.md` in this folder (§ **Implementation method** and the active **Piece N** §), then `knowledge_base/software_factory_with_coding_agents.md` **Stage 3**, then the Cursor **`/code`** skill (`knowledge_base/skills/implement-spec-piece/SKILL.md`). Do not treat this section as a second copy of Stage 3.
 
 **Must read in full for the active piece:** this `low_level_spec.md`; for piece 8+, section **The screens: what they do** and part **14** mapping to `screen_tries/`.
 
-**Must not read as law:** old handoffs; `try_02`–`try_05` unless part 14 names them; `project_plan_1_conversation.md` over this file.
+**Must not read as law:** old handoffs; `try_02`–`try_05` unless part 14 names them; `project_plan_1_conversation.md` over this file; `environments_simulation_and_whiteboard.md` where this spec wins on conflict.
 
-**Open before whole-repo green:** open items **1–3, 4–6, 7–10, 11–12** in **What the conversation has not locked** — especially gate test completion (1–2), stub worker (9), and SD3/SD2 (5–6, 10). **Whiteboard client** may start once root **PR5** scripts exist; use poll JSON tables in this file, not chat.
+**Open before whole-repo green:** open items **1–3, 4–6, 7–10, 11–12** in **What the conversation has not locked**. **Whiteboard client** may start once root **PR5** scripts exist.
 
 **Continuity when implementing in slices:** read **Poll tick contract** and JSON tables before `workbench/whiteboard/`; read **Wrangler binding names** before any `wrangler.toml`; read **CFG profile files** before `workbench/config/`; read **module specs** for the folder you touch; read **open list** before assuming a gap is yours to invent.
 
@@ -2006,7 +2008,7 @@ Law: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/
 Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
 ```
 
-The agent owns implementation planning (patterns, classes, naming from module specs) inside the piece. The agent does not invent rules, tests, or open-item decisions.
+The agent owns implementation planning (patterns, classes, naming from module specs) inside the piece. The agent does not invent product rules, silent test **Then** values, or open-item decisions.
 
 ---
 

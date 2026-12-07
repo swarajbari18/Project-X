@@ -1,136 +1,98 @@
 # Implementation prompt template (workbench and other `implementation_specs`)
 
-**How you use this file**
+**Purpose.** One **short** chat message you send to kick off an agent. Almost everything is **@ file references**; behaviour lives in the linked **skills** and **choreography**, not in this template.
 
-1. Open a **new** agent chat.
-2. Attach this template **and** ask the agent: *“Fill this template for workbench spec 01 piece [N] only; output a single copy-paste block for me to run in a fresh implement chat.”*
-3. The filling agent reads `implementation_pieces.md` § Piece N and `low_level_spec.md`; it must **not** widen done beyond that §.
-4. Paste the filled block into a **new** chat, attach the `@` files listed at the bottom, run it.
+**Two steps.** (1) **Briefing** — agent reads law + piece § + skills, reports scope and blockers, **stops for you** before editing product code. (2) **Execute** — you paste the small `/code` block (or ask the agent to emit it after briefing).
 
-**How the filling agent should think**
-
-- **[PIECE_NUMBER]** — Integer 1–9 from `implementation_pieces.md` build order. One piece only.
-- **[PIECE_NAME]** — Heading from `### Piece N — …` in `implementation_pieces.md`.
-- **[DONE_BULLETS]** — Copy or tight paraphrase of **Gate / machine** and **You see** for that piece only. Never paste the “Rule families (orientation)” row as done.
-- **[NOT_REQUIRED]** — From **Not in scope** and cross-piece notes (e.g. CFG2-a until piece 8).
-- **[LAW_READ_LIST]** — From piece § **Law to read** plus any module folders you will touch.
-- **[EVIDENCE_COMMANDS]** — Usually `npm run workbench-gate` from repo root; add any piece-specific checks from Gate / machine.
-- **[DELIVERABLES]** — From **Repo paths** + Gate / machine; concrete files and behaviours.
-- **[OPEN_ITEMS]** — From **Blocks piece N** / open-items table; what must not be invented.
-
-Paths below use this repo root: `/home/swarajbari/Projects/Project-X`. For another spec, change **[SPEC_ROOT]** and **[COMPONENT_SLUG]**.
+**Do not** duplicate Stage 3 prose here. Method: `implementation_pieces.md` § **Implementation method**, factory Stage 3, `/code` skill.
 
 ---
 
-## Filled prompt (copy everything below the line into the implement chat)
+## Step 1 — Briefing (copy, fill placeholders, attach @ files)
+
+Replace `NN` (spec id) and `N` (piece number). Attach **every** `@` path in the list (add or remove only when the spec says so).
 
 ```text
-/goal [COMPONENT_SLUG] spec [SPEC_NN] piece [PIECE_NUMBER] only — [PIECE_NAME].
+Briefing only — do not edit product code yet.
 
-Done (authoritative — from [SPEC_ROOT]/implementation_pieces.md § Piece [PIECE_NUMBER]):
-[DONE_BULLETS]
+Component: workbench spec NN
+Piece: N only (stop before piece N+1)
 
-Not required for this piece:
-[NOT_REQUIRED]
+Read fully, in order:
+@knowledge_base/skills/implement-spec-piece/SKILL.md
+@knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
+@knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md
+@knowledge_base/software_factory_with_coding_agents.md
+@knowledge_base/implementation_specs/ROUTING.md
+@workbench/tests/gate/gate_test_deferrals.tsv
 
-Evidence when complete:
-[EVIDENCE_COMMANDS]
-[OPTIONAL_EXTRA_EVIDENCE — e.g. file exists, specific test ID]
+Use implementation_pieces.md § Piece N (Spec modules, Test readiness, Gate / machine, You see, Not in scope) as the done definition — not the build-order rule-family column.
 
-Stop before piece [NEXT_PIECE_NUMBER]. UpdateGoal complete only after every evidence line is verified.
+Deliver in chat (plain language, no rule-id jargon unless bracketed):
+1. What this piece is for in product words (2–4 sentences).
+2. Repo folders/files you will touch (from law module tables).
+3. Test readiness: which IDs are ready now vs deferred (manifest vs gate_test_deferrals.tsv).
+4. Open items that block faithful tests or need my lock (cite open item numbers from the spec).
+5. Consultant verdict: can /code start tests-first for ready IDs in this session? What must I decide first?
+6. If anything is ambiguous, ask me numbered questions — then stop.
+
+After I answer, output Step 2 Execute block below (filled) for copy-paste.
+```
+
+**Optional @ when useful (uncomment in your message):**
+
+- `@agent_memory/feedback_product_names.md` — naming gate tests and errors
+- `@knowledge_base/architecture/constructed_architecture_from_section12/map.md` — Tend context only (not workbench folder law)
+- `@knowledge_base/skills/create-implementation-pieces/SKILL.md` — only when regenerating choreography, not `/code`
+
+**Other components** (future): swap law/pieces paths; keep the same skill + factory + ROUTING pattern.
 
 ---
 
+## Step 2 — Execute `/code` (after briefing and your go-ahead)
+
+Minimal; skills and law carry the rest.
+
+```text
 /code
 
-Implement [COMPONENT_SLUG] spec [SPEC_NN] piece [PIECE_NUMBER] only. Follow Stage 3 in the skill. Do not start piece [NEXT_PIECE_NUMBER].
+Implement workbench spec 01 piece [N] only.
 
-Skill (method):
-/home/swarajbari/Projects/Project-X/.cursor/skills/code/SKILL.md
+Law: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md
+Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
 
-Law:
-[SPEC_ROOT]/low_level_spec.md
-Read for this piece: [LAW_READ_LIST]
+Method: follow implement-spec-piece SKILL.md and implementation_pieces.md § Implementation method (spec-complete modules, test-ready-first).
 
-Pieces (choreography — done = § Piece [PIECE_NUMBER] only):
-[SPEC_ROOT]/implementation_pieces.md
-
-Routing:
-/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/ROUTING.md
-
-Factory Stage 3:
-/home/swarajbari/Projects/Project-X/knowledge_base/software_factory_with_coding_agents.md
-
-Repo root:
-/home/swarajbari/Projects/Project-X
-
-Assumes:
-[PREREQUISITE_ASSUMPTION — e.g. “Pieces 1–(N−1) checkpoints met; npm run workbench-gate currently passes.”]
-
-Build this piece:
-[DELIVERABLES]
-
-Do not invent product rules or test IDs:
-[OPEN_ITEMS]
-
-Report: what commands ran, pass/fail, what I should look at on disk, what stays open for later pieces. Stop for human checkpoint.
+Before first product edit: confirm ready test IDs in chat; red gate; then modules.
+Stop at piece checkpoint; report gate output and deferred tests; do not start piece [N+1].
 ```
 
 ---
 
-## Placeholder reference (for the agent that fills the template)
+## Planner variant (like early piece 6 conversation)
 
-| Placeholder | What to write | How to think |
-|-------------|---------------|--------------|
-| `[COMPONENT_SLUG]` | e.g. `workbench` | Folder under `knowledge_base/implementation_specs/` |
-| `[SPEC_NN]` | e.g. `01` | Spec folder name segment |
-| `[SPEC_ROOT]` | Absolute path to spec folder | e.g. `.../workbench/spec_01_bench_and_whiteboard` |
-| `[PIECE_NUMBER]` | `1`–`9` | Single piece; if user asked “next”, compute N from repo/git conversation, else ask |
-| `[PIECE_NAME]` | e.g. `The config` | From pieces file heading |
-| `[NEXT_PIECE_NUMBER]` | `PIECE_NUMBER + 1` | Stop boundary |
-| `[DONE_BULLETS]` | Bullet list | Only Gate / machine + You see from `[SPEC_ROOT]/implementation_pieces.md` § Piece N |
-| `[NOT_REQUIRED]` | Bullet list | Not in scope + tests deferred to later pieces |
-| `[LAW_READ_LIST]` | Comma or bullets | Rule sections + module spec folders from piece § |
-| `[EVIDENCE_COMMANDS]` | Shell commands | From “Gate command by piece” + piece § Gate / machine |
-| `[OPTIONAL_EXTRA_EVIDENCE]` | Bullets or “none” | Locked Vitest IDs if piece lists them with Exact yet? Yes |
-| `[PREREQUISITE_ASSUMPTION]` | One sentence | Prior pieces; current gate state |
-| `[DELIVERABLES]` | Bullet list | Repo paths + behaviours to implement |
-| `[OPEN_ITEMS]` | Bullet list | Spec “What the conversation has not locked” that applies; do not close in code |
-
----
-
-## Cursor `@` attachments (implement chat)
-
-Attach the filled prompt plus:
-
-- `@[SPEC_ROOT]/low_level_spec.md`
-- `@[SPEC_ROOT]/implementation_pieces.md`
-- `@/home/swarajbari/Projects/Project-X/.cursor/skills/code/SKILL.md`
-
-Optional for routing confusion:
-
-- `@/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/ROUTING.md`
-
----
-
-## Workbench spec 01 default paths (shortcut)
-
-| Role | Path |
-|------|------|
-| Law | `/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md` |
-| Pieces | `/home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md` |
-| Code skill | `/home/swarajbari/Projects/Project-X/.cursor/skills/code/SKILL.md` |
-
----
-
-## Example: filling agent instruction (you say this in the templating chat)
+Use when you want **discussion before any implement intent** (open items, factory vs spec, scope). No `/code` in the first message.
 
 ```text
-Read /home/swarajbari/Projects/Project-X/implementation_prompt_template.md
-and /home/swarajbari/Projects/Project-X/knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md.
+Planning only — no code, no file writes unless I say.
 
-Fill the template for workbench spec 01 piece 3 only.
-Output one fenced ```text block I can paste into a new chat with /goal and /code.
-List the @ attachments under the block.
-Do not implement code in this chat.
+Topic: workbench spec 01 piece [N]
+
+Read:
+@knowledge_base/skills/create-implementation-pieces/SKILL.md
+@knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
+@knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md
+@knowledge_base/software_factory_with_coding_agents.md
+
+Walk: open items for piece N, test readiness, blocks, one end-to-end product path in plain words.
+Then offer Step 1 Briefing template filled for piece N when I say go.
 ```
+
+---
+
+## Checklist (you)
+
+- [ ] Piece number `N` set; not a range unless you explicitly want two pieces.
+- [ ] All `@` files attached on the first message.
+- [ ] Briefing completed; you said go before Step 2.
+- [ ] For piece 5+: gate is `npm run workbench-gate` from repository root.

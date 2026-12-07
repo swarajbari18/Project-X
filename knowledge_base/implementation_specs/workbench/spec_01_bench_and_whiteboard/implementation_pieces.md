@@ -18,6 +18,20 @@ These rules bind humans, `/code`, and `/goal`:
 
 ---
 
+## Implementation method (Stage 3 — binds `/code`)
+
+**Spec-complete modules, test-ready-first.** Choreography schedules work; **`low_level_spec.md` is law.**
+
+1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **Not in scope** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**.
+2. **Tests — ready:** A spec test row is **test-ready** when **Exact yet? = Yes** or Swaraj locked Given/When/Then in conversation (update the spec when agreed). For each **ready** row this piece owns: write the gate test → gate must **fail** → implement until **green** (factory Stage 3, flip check, manifest).
+3. **Tests — deferred:** When a row needs a later piece (e.g. run store, whiteboard, deploy) or **Then** is still open (open item 2), record in `workbench/tests/gate/gate_test_deferrals.tsv` (`test_id`, `deferred_until_piece_N`, `reason`). **Never** in `gate_test_manifest.tsv` (GT1/GT4: three columns only). No silent drops. When ready, remove deferral row, add manifest row, test-first.
+4. **Open item 2:** Missing **Then** blocks a **faithful** test for that ID until Swaraj or the spec locks values. It does **not** block building modules in the current piece. The agent may **propose** exact values; Swaraj locks in conversation; then test-first for that ID.
+5. **Anti-cheat:** Trivial assertions, invented test IDs, or skipping module specs to get green are failures. Expectations come from **spec or Swaraj lock**, not from unapproved copy-paste off the code just written.
+
+**Plan 1 gate runs on the laptop** (`npm run workbench-gate`), not on a build server (law non-goal).
+
+---
+
 ## Law, choreography, and where to read
 
 | Need | Read | Do not use for workbench folder law |
@@ -84,9 +98,9 @@ Same order as **What is in this plan, and the order it is built** in the law fil
 
 For **piece N**:
 
-1. **Read** — `low_level_spec.md`: **Words used here**; rules in the piece’s **Law to read** list; folder and module spec tables for paths you touch; **What the conversation has not locked** for blockers.
-2. **Checks first (piece-aware)** — If this piece lists **Locked Vitest IDs**, write or extend those tests first; gate must fail before the fix (factory). If **no** locked IDs apply yet, use only **Gate / machine** below (layout scripts, `tsc`, etc.). Never invent test IDs without spec or Swaraj lock (open item 1).
-3. **Implement** — Paths and binding names match module specs. Agent owns class layout where the spec is silent.
+1. **Read** — `low_level_spec.md`: **Words used here**; rules in the piece’s **Law to read** list; folder and module spec tables for paths you touch; **What the conversation has not locked** for blockers; this file’s **Test readiness** for the piece (if present).
+2. **Test-ready-first** — For each **ready** test ID in the piece § or [Test readiness](#test-readiness-and-deferrals): write or extend gate tests; gate must fail before product code for that ID. For **deferred** IDs, record deferral in the manifest; do not invent **Then** values (open item 2).
+3. **Implement modules** — All module paths for this piece per law (see [Implementation method](#implementation-method-stage-3--binds-code)). Minimal increments: prefer one ready test → code → green before the next. Paths and binding names match module specs.
 4. **Run gate** — Exact commands from **Gate / machine** for piece N (see [Gate command by piece](#gate-command-by-piece)).
 5. **Human sees** — **You see** for piece N.
 6. **Stop** — Report; wait for Swaraj before N+1.
@@ -119,7 +133,7 @@ From **Tests the conversation holds** in the law file (`Exact yet? = Yes` only).
 | CL3-a | CL3 | **4** |
 | RS3-a | RS3 | **5+** (needs sample paths; **6+** for real bundles) |
 | RS4-a, RS6-a | RS4, RS6 | **7** |
-| DL4-a, DL8-a | DL4, DL8 | **6** (needs values / search strings; open item 2) |
+| DL4-a, DL8-a | DL4, DL8 | **6** (Exact yet? = Yes in law table) |
 | DL1-a, DL11-a | DL1, DL11 | **6–7** when fixtures locked |
 | WB13-a | WB13 | **8** |
 | CFG2-a | CFG2, WB19 | **8** (profile → page visibility) |
@@ -127,12 +141,35 @@ From **Tests the conversation holds** in the law file (`Exact yet? = Yes` only).
 
 ---
 
+## Test readiness and deferrals
+
+Per piece, **`implementation_pieces.md` lists readiness under each Piece §** (authoritative for that piece). Summary for workbench spec 01:
+
+**Piece 6 — dev log**
+
+| Test ID | Readiness | Notes |
+|---------|-----------|--------|
+| DL4-a | **Ready now** | Spec **Exact yet? = Yes** — stub JSON body and 200 locked in test table |
+| DL8-a | **Ready now** | Spec **Exact yet? = Yes** — denylist substrings locked in test table |
+| DL1-a | **Deferred → piece 7** | Asserts lines in tier-1 run store; store and starters land in piece 7. |
+| DL11-a | **Deferred → piece 7** | Tier-1 display order; needs run store + fixtures (open items 2, 6). |
+| RS3-a | **Ready at 6+** when sample consumer bundle paths exist | Forbidden import scan; **Exact yet? = Yes** once sample exists. |
+
+**Piece 7 — run store** picks up **DL1-a**, **DL11-a**, **RS4-a**, **RS6-a** when fixtures and store exist.
+
+Deferral tracking (piece 5+): `gate_test_deferrals.tsv` until the test is added to `gate_test_manifest.tsv` and green. Gate manifest audit (`run_gate_manifest_audit.ts`) applies only to the manifest file, not deferrals.
+
+---
+
 ## Manifest growth
 
 The spec test table is **incomplete** (open item 1). After **piece 5**:
 
-- Add test files only when the spec row is **Exact yet? = Yes**, or Swaraj locks Given/When/Then in conversation and the spec is updated.
+- Add manifest rows only when the spec row is **Exact yet? = Yes**, or Swaraj locks Given/When/Then in conversation (then add `test_id | input | expected` to `gate_test_manifest.tsv`).
+- Track not-yet-ready IDs in `gate_test_deferrals.tsv` (see [Implementation method](#implementation-method-stage-3--binds-code)).
 - Never add test IDs without spec or conversation law.
+
+**Per-piece detail:** Pieces 1–5 and 7–9 follow the same **Implementation method**; full **Spec modules** / **Test readiness** blocks are written out for **piece 6** first. Other pieces use **Locked Vitest IDs** + law module tables until refreshed in conversation.
 
 ---
 
@@ -141,7 +178,7 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 | Open item | Topic | Usually blocks |
 |-----------|--------|----------------|
 | 1 | Most gate tests not written | Expanding manifest before IDs locked |
-| 2 | Exact test values | DL4-a, DL8-a, DL1-a, DL11-a, WB10-a, etc. |
+| 2 | Exact test values | Blocks **faithful test** for that ID until lock; does **not** block module implementation in the current piece |
 | 3 | Refusal copy | CL6-a, profile missing, empty batch, … |
 | 5 | SD3 alarms on real Cloudflare | **9** |
 | 8 | WB19 backends | **8** phase 2 |
@@ -273,17 +310,47 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 
 **Repo paths:** `workbench/dev_log_machinery/`, `workbench/dev_log_service/`; consumer `[build].command` uses bin (PR8).
 
+**Spec modules (required this piece):** Full `dev_log_machinery/` (transformer + runtime + `dev_log_call`) and `dev_log_service/` per law module tables — including tier-2 scratch path, coordinator DO, tier-1 **append adapter** to run-store binding ( **`RUN_STORE` Durable Object implementation is piece 7** ; piece 6 wires the binding and adapter only). Pipeline **no longer DL31 skip-only**.
+
+**Conversation locks (piece 6, December 2026):**
+
+- **WR10 generator:** UUID version 7 only, in `mint_time_ordered_unique_string.ts` (tier-2 ephemeral keys in piece 6; tier-1 recording keys use the same module from starters in piece 7).
+- **Tier-1 persistence:** no SQLite run store in piece 6; DL4-a gate stub uses **tier-2 scratch** so batches need not hit `RUN_STORE`.
+- **Gate harness placement (open item 9 partial):** one mini consumer project per job under `workbench/tests/gate/harness/<product-purpose-name>/` (`wrangler.toml`, `workbench.toml`, `main` — not under `dev_log_machinery/`). DL4-a minimal watched stub; DL8-a reference consumer for production-shaped bundle scan.
+- **Open item 7:** module spec tables in the law are the public contract for piece 6 exports; no separate contract doc required to start.
+
+**Test readiness:**
+
+- **Ready now (law Exact yet? = Yes):** DL4-a, DL8-a — test-first; see [Test readiness](#test-readiness-and-deferrals).
+- **Deferred to piece 7:** DL1-a, DL11-a — rows in `gate_test_deferrals.tsv` only (not manifest) until piece 7 pickup.
+- **Ready when sample paths exist:** RS3-a (6+).
+
 **Gate / machine:**
 
-- **DL4-a**, **DL8-a** when locked values / search strings exist (open item 2).
-- Production-shaped bundle scan (DL8); dev log service Worker (DL3).
-- Pipeline no longer skip-only: instrumentation per DL31.
+- `npm run workbench-gate` (piece 5+ full gate).
+- DL4-a and DL8-a green in manifest when ready tests pass; DL1-a and DL11-a remain deferred per `gate_test_deferrals.tsv`.
+- Production-shaped bundle scan (DL8); dev log service Worker (DL3); instrumentation per DL31.
 
 **You see:** batches, not printf (DL2); watched Worker → `env.DEV_LOG_SERVICE.fetch` only (DL35).
 
 **Integration:** watched Worker batch append via service binding, not public HTTP.
 
-**Blocks:** many test fields still open (open item 2).
+**Not in scope:** tier-1 lines provably in SQLite (DL19 proof), starters ceremony (GT10), full DL11-a gate — **piece 7**, not “skip dev log modules.”
+
+**Blocks piece 6 “done”:** none for **module** work if ready tests and modules above are met.
+
+**Carry-forward to piece 7 (repository state after piece 6 translate — not law):**
+
+- **Gate at piece 6 checkpoint:** `npm run workbench-gate` green with manifest rows **TS4-a**, **CL3-a**, **RS3-a**, **DL4-a**, **DL8-a**; **DL1-a** and **DL11-a** remain only in `workbench/tests/gate/gate_test_deferrals.tsv` (not manifest).
+- **`workbench/run_store/`:** `tier_1_run_store_durable_object.ts` is a **binding placeholder** (accepts append POST, no SQLite). Piece 7 **replaces** this with law module specs (`initialize_run_store_sqlite_schema.ts`, `append_tier_1_line_rows_to_sqlite.ts`, `read_tier_1_lines_after_display_number.ts`, …). Do not add a second tier-1 store path.
+- **`workbench/starters/`:** not built in piece 6; piece 7 owns all six starter modules and **GT10** gate harness ceremony before product code in tier-1 tests.
+- **Tier-1 dev log path:** `dev_log_service/append_tier_1_batch_to_run_store.ts` and `RUN_STORE` binding in `dev_log_service/wrangler.toml` exist; real persistence waits on piece 7 run store.
+- **Compile transformer:** `inject_went_in_and_came_out_calls.ts` implements a **first slice** of DL25 (e.g. `function_went_in` on function declarations). Full catalog hooks remain law work when consumers need them; piece 7 does not require completing every hook unless a piece-7 test or gate row demands it.
+- **DL8-a machine path:** `scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts` runs compile-pipeline skip (`whether_instrumentation_runs = false` / `WRANGLER_COMMAND=deploy`) then **esbuild** minified bundle of `tests/gate/harness/reference_consumer_for_production_shaped_bundle_scan/`. Wrangler `deploy --dry-run` on that harness failed (static-assets detection); gate uses emitted bundle text, not wrangler outdir alone.
+- **DL4-a machine path:** Vitest pool + `gate_vitest_worker_entry.ts` routes; wrapped handler + tier-2 scratch; **mock** `DEV_LOG_SERVICE` healthy vs outage (no full multi-Worker dev log service required in pool for DL4-a).
+- **WR10:** `mint_time_ordered_unique_string.ts` uses **UUID v7** (`uuid` package); tier-1 recording keys in starters must call the same module (open item 12 partial lock).
+
+**/goal paste:** Workbench spec 01 piece 6 only. Spec-complete dev log modules + test-ready-first; defer DL1-a/DL11-a to piece 7 per implementation_pieces.md. Harness under `tests/gate/harness/`; UUID v7; tier-1 store piece 7. Done = § Piece 6 (modules + ready tests + You see). Law + Pieces paths.
 
 ---
 
@@ -291,14 +358,29 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 
 **Rule families (orientation):** RS1–RS8, WR1–WR11, GT10.
 
-**Law to read:** **The run store (RS)**; **WR** rules; `workbench/starters/` module specs; open items 11–12.
+**Law to read:** **The run store (RS)**; **WR** rules; `workbench/starters/` module specs; open items 11–12 (tier-1 recording keys use same **UUID v7** generator locked in piece 6).
 
 **Repo paths:** `workbench/run_store/`; `workbench/starters/` (six modules per law).
+
+**Pickup from piece 6 (deferrals — mandatory):**
+
+1. Read `workbench/tests/gate/gate_test_deferrals.tsv` for `deferred_until_piece` = **7** (today: **DL1-a**, **DL11-a**).
+2. Lock any remaining **Then** values in conversation; update law test rows if needed (open items 2, 6).
+3. **Test-first:** implement Vitest; add manifest rows; remove deferral rows; gate green for each id before piece 7 checkpoint.
+
+**Assumes from piece 6 (read before `/code` — see piece 6 § Carry-forward):**
+
+- Replace **placeholder** `run_store/tier_1_run_store_durable_object.ts` with SQLite-backed law modules; wire existing `append_tier_1_batch_to_run_store` to the real DO export.
+- Build **`workbench/starters/`** (six modules); tier-1 gate tests use starters ceremony (GT10), not inline harness duplication.
+- Pick up **DL1-a** and **DL11-a** from deferrals after **Then** locks; extend manifest and `locked_gate_manifest_correlation.ts` like piece 6 did for DL4-a / DL8-a.
+- Do not assume tier-1 paths were exercised at piece 6 checkpoint (DL4-a used tier-2 scratch + mocked service binding).
+- UUID **v7** generator already lives in `dev_log_machinery/dev_log_runtime/mint_time_ordered_unique_string.ts`.
 
 **Gate / machine:**
 
 - **RS4-a**, **RS6-a** on real SQLite-backed Durable Object.
-- **DL11-a** when fixtures named (open item 2).
+- **DL1-a**, **DL11-a** from deferrals pickup above.
+- **DL11-a** when fixtures named (open item 6).
 - Gate harness uses starters ceremony (GT10) before product code in tests.
 
 **You see:** tier 1 lines after display number N on poll path (RS4).

@@ -41,6 +41,8 @@ Read the full `low_level_spec.md` once. Extract into notes:
 
 Do **not** treat `knowledge_base/architecture/` as source for workbench piece boundaries; use `knowledge_base/implementation_specs/ROUTING.md`.
 
+When the law file has **Implementation handoff**, it should **point** to `implementation_pieces.md` § **Implementation method**, factory Stage 3, and `/code` — **not** restate methodology (no duplicate “tests first” prose in the law file). Methodology lives in factory, choreography, and skills only.
+
 ---
 
 ## Required sections in output file
@@ -57,10 +59,12 @@ Every `implementation_pieces.md` must include:
 | **Law, choreography, and where to read** | Law file path; ROUTING; architecture only when needed |
 | **How to invoke** | `/code` and optional `/goal` templates with law + pieces paths |
 | **Build order** | Table with **Done (= § below)** column linking to anchors |
-| **Per-piece checkpoint** | Stage 3 steps; **checks first (piece-aware)** — Vitest only when locked IDs apply |
+| **Implementation method (Stage 3)** | **Spec-complete modules, test-ready-first**; anti-cheat; local gate when plan says so |
+| **Per-piece checkpoint** | Stage 3 steps; test-ready-first; module implement; deferrals in `gate_test_deferrals.tsv` (not manifest) |
 | **Gate command by piece** | Exact shell commands; when the root gate script changes behaviour |
-| **Locked Vitest IDs — when each piece may use them** | From spec test table; **Exact yet? = Yes** only |
-| **Manifest growth** | No invented test IDs; piece 5+ rules |
+| **Locked Vitest IDs — when each piece may use them** | From spec test table; **Exact yet? = Yes** or conversation lock |
+| **Test readiness and deferrals** | Per-piece (at least cross-piece IDs); ready vs `deferred_until_piece_N` |
+| **Manifest growth** | No invented test IDs; `gate_test_deferrals.tsv` for not-ready IDs; piece 5+ rules |
 | **Open items mapped to pieces** | From spec open list — do not invent |
 | **Per-piece definitions** | One `### Piece N — …` per build-order row |
 
@@ -79,17 +83,24 @@ For each row in the build order table, write:
 
 **Repo paths:** {folders and key files from structure/module tables}
 
+**Spec modules (required this piece):** {module folders that must exist per law — not optional because a test defers}
+
+**Test readiness:**
+- **Ready now:** {test IDs — Exact yet? = Yes}
+- **Ready after conversation lock:** {test IDs with open Then in spec}
+- **Deferred → piece M:** {test IDs + one-line reason — cross-piece dependencies}
+
 **Gate / machine:**
 - {exact commands}
-- {which locked test IDs apply this piece, if any}
+- {which **ready** test IDs must be green for this piece checkpoint}
 
 **You see:** {human-visible outcomes — from conversation or spec “how we will know”}
 
 **Golden / Visual:** {if any checks apply this piece}
 
-**Not in scope:** {rules from orientation column deferred to later pieces}
+**Not in scope:** {product behaviour deferred to later pieces — not “skip modules because tests defer”}
 
-**Blocks piece N “done”:** {open items that explicitly block only this piece, or “none”}
+**Blocks piece N “done”:** {open items blocking **faithful tests** or **modules** — separate bullets, or “none”}
 
 **/goal paste:** {one sentence Swaraj can copy into CreateGoal}
 ```
@@ -98,9 +109,11 @@ For each row in the build order table, write:
 
 - **Separate orientation from done.** The law file build table often lists many rule IDs per piece; **done** must be narrower (machine gate + human sees).
 - **Gate evolves.** Early pieces may use `tsc` + layout scripts; later pieces rewire the same **root script name** (PR5-style) to Vitest manifest — say when in **Gate command by piece**.
-- **Locked tests arrive late.** If piece 1 has no **Exact yet? = Yes** rows, say **machine checks only** — do not require Vitest.
-- **Cross-piece tests.** Note when a locked ID needs two pieces (e.g. CFG2-a needs whiteboard → piece 8 not piece 2).
+- **Spec-complete modules, test-ready-first.** Every piece must list **Spec modules** and **Test readiness** (ready / lock-then-ready / deferred). Never imply “skip Vitest when open item 2” — open item 2 blocks **faithful Then**, not module folders.
+- **Locked tests arrive late.** Early pieces may be machine checks only until Vitest exists; from piece 5+ use full gate when law says so.
+- **Cross-piece tests.** Note when a locked ID needs two pieces (e.g. CFG2-a needs whiteboard → piece 8; DL1-a → piece 7). Put **Deferred → piece M** in the piece § and in **Test readiness and deferrals** summary.
 - **Stubs.** If law allows stub until open item resolved, say so under **You see** or **Not in scope** (e.g. story runner open item 9).
+- **Manifest deferrals.** Track deferred IDs in `gate_test_deferrals.tsv`, not in `gate_test_manifest.tsv` (GT1/GT4). Gate audit tool enforces three-column manifest only.
 
 ---
 
@@ -115,6 +128,9 @@ For each row in the build order table, write:
 ## Anti-patterns (do not write)
 
 - Defining done as “all rule IDs in the orientation column green for piece N” when the law file spans multiple pieces.
+- Saying piece N is done without **Spec modules** or implying tests are optional when **Test readiness** lists ready IDs.
+- “When open item 2” as permission to skip Vitest — open item 2 blocks **Then** until Swaraj locks; modules still ship.
+- Copying Stage 3 or “tests first” into `low_level_spec.md` **Implementation handoff** — handoff points at choreography and `/code` only.
 - Copying full rule paragraphs into `implementation_pieces.md` (pointer to law IDs only).
 - Inventing test IDs or Expected values not in the spec.
 - Putting workbench folder law under `architecture/`.

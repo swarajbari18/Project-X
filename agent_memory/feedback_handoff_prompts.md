@@ -12,7 +12,7 @@ metadata:
 
 ## What a workbench plan 1 handoff must do
 
-1. **Primary deliverable is the chat prompt** Swaraj pastes into the new conversation. A saved file is optional; he may copy from chat only.
+1. **Primary deliverable is the chat prompt** Swaraj pastes into the new conversation — the **full text in chat**, not a path on disk. Do **not** create `implementation_prompt_piece_*.md` or similar unless he explicitly asks to save (see [[feedback_implementation_prompt_chat_only.md]]).
 2. **Carry non-file insights** — decisions reached in chat that are not obvious from `plan.md` alone, or that contradict an older mental model (for example manual `devLog` everywhere).
 3. **Absolute paths** to every file the next agent must read; say **read the full file**, chunk if needed until EOF.
 4. **Freeze arc** — what is locked, what is explicitly not done, what the **next single step** is (one file or one folder slice).

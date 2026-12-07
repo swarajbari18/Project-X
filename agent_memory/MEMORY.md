@@ -2,6 +2,7 @@
 - [Plan file is for the coding agent](feedback_plan_file_is_for_the_coding_agent.md) — rules only: no history, no who-said-what labels, no undecided or conflict notes; delete overridden lines; write looks and motion fully in words
 - [Files are requirements, not history](feedback_files_requirements_not_history.md) — present-tense rules in plan, AGENTS, constitution, and memory; git holds change history
 - [Handoff prompts](feedback_handoff_prompts.md) — Swaraj's verbose handoff requirements; workbench drift traps; status_quo.md missing
+- [Implementation prompts: chat only](feedback_implementation_prompt_chat_only.md) — filled maker/implement prompts are pasted in chat; never write implementation_prompt_piece_*.md unless he explicitly asks
 - [Consultant, not assistant](feedback_consultant_not_assistant.md) — think independently and challenge when valid; never drift to where his last message points; pleasing him is not the job
 - [Stay on purpose](feedback_stay_on_purpose.md) — raise a task only when the current work needs it; no side tasks, no re-listing parked items
 - [Teach from first principles](feedback_teach_from_first_principles.md) — new CS learner, zero assumed vocabulary; define terms, use walkthroughs; no compressed glossary tables; reread every reply before sending

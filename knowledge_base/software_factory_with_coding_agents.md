@@ -40,7 +40,7 @@
 - **Module** — a piece of code inside a component, small enough to plan in one conversation.
 - **The teacher** — the assistant when it teaches. It decides nothing about Tend.
 - **The planning agent** — the assistant when it plans with Swaraj, as a peer.
-- **The implementing agent** — the coding agent that **implements** an approved low-level spec: tests first, then code. It owns **implementation planning** inside each piece (patterns, class layout, naming per module specs). It does not invent rules or locked test values.
+- **The implementing agent** — the coding agent that **implements** an approved low-level spec: **spec-complete modules** per piece; **test-ready-first** for rows with locked Given/When/Then. It owns **implementation planning** inside each piece (patterns, class layout, naming per module specs). It does not invent product rules or silent **Then** values.
 - **The low-level spec** — the natural-language law for one bounded build (often one spec file per major product area): what it must do, how folders and modules are shaped, and the exact tests that say it is done. It contains no product code. One Tend component or product area may have several spec files.
 - **The plan** (historical word) — same document class as **low-level spec** in older conversations and Registrar folders; stored as `low_level_spec.md` under `knowledge_base/implementation_specs/`.
 - **The simulation** — a deployed copy of Tend where agents and scripts play everyone: customers, employees, owners, and outside systems.
@@ -199,7 +199,7 @@ The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on 
 |---|---|---|
 | 1. Learn | The teacher teaches. Swaraj learns and asks. | Swaraj understands every concept the component touches |
 | 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level spec in natural language, with locked tests (`low_level_spec.md`) |
-| 3. Implement | The implementing agent | Test files first, then code that passes them; one spec piece per goal |
+| 3. Implement | The implementing agent | Spec-complete modules per piece; test-ready-first for ready rows; one spec piece per goal |
 | 4. Review | Machines run the gate. Swaraj does the study. | Code accepted or blocked; what Swaraj learned and found |
 | 5. Record | The teacher writes. Swaraj checks. | The learning record, updated |
 
@@ -592,17 +592,24 @@ The implementing agent turns the low-level spec into tests and code, **one piece
 
 Use the Cursor **`/code`** project skill when implementing from `knowledge_base/implementation_specs/`.
 
-**1. Tests first, and only tests.**
-- The agent writes only the test files, restating the spec's test tables word for word.
-- A manifest is made from those files: one line per test, `test ID | input | expected`.
-- Comparing the manifest with the spec is part of the gate. Any value that differs from the spec is a failure, not a negotiation.
+Where **`implementation_pieces.md`** exists (workbench spec 01 today), it schedules **test-ready-first** and **spec-complete modules** for each piece. **Law** stays in `low_level_spec.md`; choreography does not replace it.
+
+**Changed (Decided, 1 December 2026).** Swaraj: implement **all module law** for the piece; use **test-driven order only for test-ready rows**; defer cross-piece tests with an explicit manifest line, not by skipping modules; allow the agent to **propose** expected values when Swaraj locks them in conversation (same bar as spec lock). Anti-cheat targets **self-graded green** and **hollow implementations**, not “agent typed the number after approval.”
+
+**1. Spec-complete modules, test-ready-first (per piece).**
+- **Modules:** The agent implements every module folder and product job the law assigns to the current piece, unless choreography **Not in scope** defers it. A deferred **test** does not defer required **module code**.
+- **Test-ready:** A row is ready when the spec marks **Exact yet? = Yes** or Swaraj locked Given/When/Then in conversation (spec update preferred). For each **ready** row this piece owns: write the gate test (faithful to spec) → gate **red** → implement until **green**.
+- **Deferred:** When a test needs a later piece (run store, whiteboard, deploy) or **Then** is still open, record `test_id | deferred_until_piece_N | reason` in `gate_test_deferrals.tsv` (workbench), **not** in `gate_test_manifest.tsv` (GT1/GT4 three-column manifest). No silent drops. When the piece arrives, add manifest row and test-first for that ID.
+- **Proposals:** The agent may draft exact **Then** values from module spec; Swaraj locks in conversation; then the test is written. The agent does not lock values alone.
+
+**2. Manifest and Vitest.**
+- A manifest is made from test files: `test ID | input | expected`, plus deferral rows where applicable.
+- Comparing the manifest with the spec is part of the gate. Any value that differs from the locked spec (or Swaraj-locked conversation) is a failure, not a negotiation.
 - Reading the test files themselves belongs to Swaraj's study (**Proposal**). It follows from his decided want that review must teach him.
 
-**2. Then the code.** The agent builds each module, with the named tests as the running gate at every step.
-- Simple gates stay simple. Does the module exist? Do the locked functions exist? Does the "who may call whom" rule hold?
-- Logic gates are real tests.
+**3. Incremental implement.** Prefer one ready test → minimal code → green before the next. Simple gates stay simple: module exists, locked exports exist, **forbidden-call** scan holds. Logic gates are real Vitest tests where the plan assigns them.
 
-**3. Checks that stop cheating.** These run where the agent has no control, on the build server.
+**4. Checks that stop cheating.** These run in **fixed tooling** Swaraj does not control. For workbench plan 1, the gate is **local** (`npm run workbench-gate`), not a cloud build server (the plan's own non-goals).
 
 | Check | What it catches | Cost |
 |---|---|---|
@@ -613,9 +620,9 @@ Use the Cursor **`/code`** project skill when implementing from `knowledge_base/
 
 The order to adopt them is a first-pass working recommendation (**Proposal**): start with the first three checks, and add mutation testing after the first module.
 
-The principle, stated once: **the spec locks both sides of every comparison**, the input and the expected output. The agent writes neither of them, so it cannot cheat by agreeing with itself.
+The principle, stated once: **for each ready test, both sides of the comparison are locked in the spec or by Swaraj in conversation** before the test is treated as law. The agent does not invent **Then** silently. **Cheating** means: weak assertions, inventing test IDs, skipping module specs, or green without running the gate command. **Not cheating:** agent-drafted expectations Swaraj approved, flip check still fails when the value is wrong on purpose.
 
-**4. The golden walkthrough.**
+**5. The golden walkthrough.**
 1. Deploy to the simulation, with test data.
 2. Run the scenarios through the real entry point.
 3. Open the run on the whiteboard.
@@ -631,7 +638,7 @@ For Tend, the scenarios are the stories in the story registry. The walks of each
 **The implementer never judges itself.**
 - Asking a second agent to "review the plan and the code" is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
 - A second agent becomes a real check only when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the spec, the flip results, and the mutations no test caught.
-- The checks are computed by fixed tooling on the build server and never judged by an agent.
+- The checks are computed by fixed tooling (local or build server per plan) and never judged by an agent alone.
 
 ## Stage 4 — Review
 

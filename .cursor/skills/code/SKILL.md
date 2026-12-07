@@ -1,9 +1,8 @@
 ---
 name: code
 description: >-
-  Implement one piece of a low-level spec from implementation_specs: tests
-  first, gate, subagent audits. Use when the user invokes /code or asks to
-  implement a spec piece, workbench piece, or locked implementation law.
+  Implement one spec piece: spec-complete modules, test-ready-first, gate,
+  subagent audits. Use for /code, workbench pieces, or locked implementation law.
 disable-model-invocation: true
 ---
 
@@ -101,11 +100,14 @@ Before creating a path, grep the spec folder table for the piece you are impleme
 
 ## Stage 3 in one pass (per piece)
 
-1. **Read** — Full law file is context; for this turn focus on the piece row, folder table, module specs for that piece, and **open items** that block it.
-2. **Tests first** — Write or extend gate tests only from locked spec rows (**Exact yet? = Yes**) or values Swaraj locked since the spec was written. Name tests and failures per **Product names in code** above. Update manifest if the piece introduces new locked IDs. **Gate must fail** before product code.
-3. **Implement test-by-test** — Minimal code per test; do not write the whole piece then test at the end.
-4. **Gate** — Run commands in `implementation_pieces.md` for that piece (when piece 5+ exists: root `npm run workbench-gate`).
-5. **Report to Swaraj** — What ran, what passed, what to look at, what questions remain (open items), not a dump of files.
+Method: **`implementation_pieces.md`** § **Implementation method** (spec-complete modules, test-ready-first) + factory Stage 3 (1 December 2026).
+
+1. **Read** — Law file for module jobs; `implementation_pieces.md` for piece § **Spec modules**, **Test readiness**, **Gate / machine**, and open items.
+2. **Spec modules** — Implement every module path required for this piece in the law (unless **Not in scope** defers **behaviour** to a later piece). Deferred Vitest IDs do not excuse missing module folders.
+3. **Test-ready-first** — For each **ready** row (Exact yet? = Yes, or Swaraj locked **Then** in conversation): write gate test → add `gate_test_manifest.tsv` row → **red** gate → code until **green** for that ID. For **deferred** rows, add `gate_test_deferrals.tsv` only (never deferral rows in manifest — `run_gate_manifest_audit.ts` requires exactly three columns).
+4. **Proposals** — May draft exact expectations for open **Then**; stop until Swaraj locks; then step 3 for that ID.
+5. **Gate** — Run `implementation_pieces.md` commands (workbench piece 5+: `npm run workbench-gate` from repo root).
+6. **Report to Swaraj** — What ran, ready vs deferred tests, module gaps, open items; not a dump of files.
 
 ---
 
@@ -120,7 +122,13 @@ You reason and edit. Subagents **must not** create, edit, or delete product code
 | Same | Second angle — steelman a wrong implementation order; what breaks |
 | After code exists | Run tests in shell or task prompt **run gate only** — no edits |
 
-Parallelize independent audits. Synthesize yourself; do not paste subagent reports to Swaraj.
+**Wait rule:** On a large piece, run **explore** (or equivalent reads) **before the first product edit**. Do not edit while an explore Task is in flight. When a Task returns, synthesize into your plan yourself; do not paste subagent output to Swaraj.
+
+**CallDynamicTool:** `cursor` / `Task` requires `description`, `prompt`, and `subagent_type` inside the `arguments` object — see `agent_memory/feedback_call_dynamic_tool_task_arguments.md`. If Task fails, fix `arguments` and **respawn**; after two failures, **read yourself** and log what you read — do not bypass the crawl.
+
+**Doubts during implement:** Search `knowledge_base/` (`STRUCTURE.md`, Level 2, `architecture/`, `research/`, skills) before asking Swaraj. If still not definitive, deliver **Level 3** in the same message: criteria, options with mechanism walk, decision matrix, recommendation (`conversation with swaraj.md`, `feedback_level_3_before_open_items.md`). Do not end on bare questions. Workbench **law** stays in `low_level_spec.md` (`ROUTING.md`).
+
+Parallelize independent **read-only** audits only when edits do not depend on their output. Synthesize yourself; do not paste subagent reports to Swaraj.
 
 Use **scratch reasoning** in your thinking; optional notes in agent stores only for multi-turn goals, not as law.
 
@@ -128,9 +136,11 @@ Use **scratch reasoning** in your thinking; optional notes in agent stores only 
 
 ## Anti-cheat (non-negotiable)
 
-- Locked expected values come from the **spec**, not from the code you just wrote.
+- Expected values for **ready** tests come from the **spec** or **Swaraj lock in conversation**, not from unapproved copy-paste off the code just written.
+- **Cheating:** weak assertions, invented test IDs, skipping module specs, declaring green without running the gate command.
+- **Not cheating:** agent-drafted **Then** values Swaraj approved in the same piece session (flip check still required).
 - **Flip check** — wrong expectation must fail.
-- **Manifest** — test IDs match spec table; no extra IDs without spec update.
+- **Manifest** — test IDs match spec table; deferral rows explicit; no extra IDs without spec update.
 - **Forbidden imports** — who-may-call-whom matrix in spec ST section.
 - Implementing agent **never** judges gate green alone; machines run the commands.
 
@@ -138,10 +148,11 @@ Use **scratch reasoning** in your thinking; optional notes in agent stores only 
 
 ## Scope discipline
 
-- **One piece per goal** unless Swaraj names more.
-- Do not implement piece N+1 in the same goal.
-- Do not fill **open items** in the spec file; list them and stop.
-- **`/goal`** — if used, objective must name the piece explicitly (e.g. "workbench spec 01 piece 3 only").
+- **One piece per chat goal** unless Swaraj names more.
+- Do not implement piece N+1 in the same chat.
+- Do not fill **open items** in the spec file; **list gaps and ask Swaraj** — gate green is not a substitute for consultation on locked test values.
+- If the implement paste includes **session scope** (e.g. “Phase A only”), end the chat when that scope is met; do not consume the whole piece unless Swaraj widens scope.
+- **`/goal`** (optional, Swaraj-only): use only when he wants Cursor goal UI across multiple chats; default invoke is **`/code`** only (`implementation_prompt_template.md`). Never treat `UpdateGoal complete` as permission to skip human checkpoint or invent open-item values.
 
 ---
 
