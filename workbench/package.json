@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "ulid": "^2.3.0"
+    "uuid": "^11.1.0"
   },
   "bin": {
     "run_workbench_compile_pipeline_before_wrangler": "dev_log_machinery/dev_log_transformer/compile_pipeline_command_entry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "gate": "npm run typecheck && node scripts/piece_1_gate_checks.mjs && npx tsx scripts/piece_2_gate_checks.ts && npx tsx scripts/run_gate_ts1_fixture_layout_checks.ts && npx tsx scripts/run_gate_manifest_audit.ts && npx tsx scripts/run_gate_forbidden_import_scan.ts && vitest run --config vitest.config.ts && npx tsx scripts/run_gate_flip_checks.ts",
+    "gate": "npm run typecheck && node scripts/piece_1_gate_checks.mjs && npx tsx scripts/piece_2_gate_checks.ts && npx tsx scripts/run_gate_ts1_fixture_layout_checks.ts && npx tsx scripts/run_gate_manifest_audit.ts && npx tsx scripts/run_gate_forbidden_import_scan.ts && npx tsx scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts && vitest run --config vitest.config.ts && npx tsx scripts/run_gate_flip_checks.ts",
     "on-laptop": "wrangler dev --config workbench_program/wrangler.toml",
     "story": "node story_runner/run_one_story_by_hand_entry.mjs"
   },
