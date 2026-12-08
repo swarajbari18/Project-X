@@ -22,11 +22,11 @@ These rules bind humans, `/code`, and `/goal`:
 
 **Spec-complete modules, test-ready-first.** Choreography schedules work; **`low_level_spec.md` is law.**
 
-1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **Not in scope** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**.
-2. **Tests — ready:** A spec test row is **test-ready** when **Exact yet? = Yes** or Swaraj locked Given/When/Then in conversation (update the spec when agreed). For each **ready** row this piece owns: write the gate test → gate must **fail** → implement until **green** (factory Stage 3, flip check, manifest).
+1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **Not in scope** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**. Named algorithm paths and **Rejected:** lines in module specs are required code (see `/code` skill § **Mechanism law vs outcome tests**).
+2. **Tests — ready:** A spec test row is **test-ready** when **Exact yet? = Yes** or Swaraj locked Given/When/Then in conversation (update the spec when agreed). For each **ready** row this piece owns: write the gate test → gate must **fail** → implement until **green** (factory Stage 3, flip check, manifest). Outcome-only ready rows do not excuse omitting named paths (piece 7 RS8: DL11-a green with fallback-only non-fast was incomplete).
 3. **Tests — deferred:** When a row needs a later piece (e.g. run store, whiteboard, deploy) or **Then** is still open (open item 2), record in `workbench/tests/gate/gate_test_deferrals.tsv` (`test_id`, `deferred_until_piece_N`, `reason`). **Never** in `gate_test_manifest.tsv` (GT1/GT4: three columns only). No silent drops. When ready, remove deferral row, add manifest row, test-first.
-4. **Open item 2:** Missing **Then** blocks a **faithful** test for that ID until Swaraj or the spec locks values. It does **not** block building modules in the current piece. The agent may **propose** exact values; Swaraj locks in conversation; then test-first for that ID.
-5. **Anti-cheat:** Trivial assertions, invented test IDs, or skipping module specs to get green are failures. Expectations come from **spec or Swaraj lock**, not from unapproved copy-paste off the code just written.
+4. **Open item 2:** Missing **Then** blocks a **faithful** test for that ID until Swaraj or the spec locks values. It does **not** block building modules in the current piece. The agent may **propose** exact values; Swaraj locks in conversation; then test-first for that ID. Propose a **mechanism Then** when Check = Gate names an algorithm but no Exact row locks it.
+5. **Anti-cheat:** Trivial assertions, invented test IDs, skipping module specs, or shipping a Rejected algorithm shape to get green are failures. Expectations come from **spec or Swaraj lock**, not from unapproved copy-paste off the code just written.
 
 **Plan 1 gate runs on the laptop** (`npm run workbench-gate`), not on a build server (law non-goal).
 

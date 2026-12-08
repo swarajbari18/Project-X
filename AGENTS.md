@@ -28,6 +28,8 @@ This repository is public, so never write a secret in a memory note.
 
 Root [`handoff_writing_instructions.md`](/home/swarajbari/Projects/Project-X/handoff_writing_instructions.md) is a **method** for some knowledge-base batches, not law. There is **no** root `status_quo.md` in this repository today. Workbench plan 1 handoffs follow `agent_memory/feedback_handoff_prompts.md`; do not require Level 2 status-quo ritual unless the batch is actually Level 2 knowledge-base writing.
 
+**Stage 4 / piece review agents.** Re-running `npm run workbench-gate` and saying Accept is **not** a translation review. They must run the factory **mechanism audit** (named algorithm paths and **Rejected:** strategies vs real code branches). Gate green is the floor only. Law: `knowledge_base/software_factory_with_coding_agents.md` Stage 4; memory: `agent_memory/feedback_review_mechanism_vs_gate_green.md`. Implementers: `/code` skill § **Mechanism law vs outcome tests**.
+
 **Auditor subagents (reflection).** Auditors read the same constitution and memory notes as the lead. Their job is to pressure-test the **Swaraj-facing draft** (or handoff paste-in prompt), not to replace the lead's reading. Subagents do not search the web. Give each auditor the **full draft** in the task prompt plus absolute paths to read.
 
 | Audit | What it means | Pass criteria |

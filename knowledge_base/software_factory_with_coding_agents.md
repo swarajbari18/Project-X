@@ -597,10 +597,12 @@ Where **`implementation_pieces.md`** exists (workbench spec 01 today), it schedu
 **Changed (Decided, 1 December 2026).** Swaraj: implement **all module law** for the piece; use **test-driven order only for test-ready rows**; defer cross-piece tests with an explicit manifest line, not by skipping modules; allow the agent to **propose** expected values when Swaraj locks them in conversation (same bar as spec lock). Anti-cheat targets **self-graded green** and **hollow implementations**, not “agent typed the number after approval.”
 
 **1. Spec-complete modules, test-ready-first (per piece).**
-- **Modules:** The agent implements every module folder and product job the law assigns to the current piece, unless choreography **Not in scope** defers it. A deferred **test** does not defer required **module code**.
+- **Modules:** The agent implements every module folder and product job the law assigns to the current piece, unless choreography **Not in scope** defers it. A deferred **test** does not defer required **module code**. **Named algorithm paths** in module specs (for example fast path, shift path, fallback) and every **Rejected:** line are part of module law. An escape-hatch path must not become the only non-default implementation.
 - **Test-ready:** A row is ready when the spec marks **Exact yet? = Yes** or Swaraj locked Given/When/Then in conversation (spec update preferred). For each **ready** row this piece owns: write the gate test (faithful to spec) → gate **red** → implement until **green**.
+- **Outcome tests are not the whole module.** A ready row that locks a **product outcome** (display order, counts, field presence) does **not** excuse omitting a named algorithm. Green under that row is incomplete translation if the code matches a **Rejected** strategy or skips a required path. **Documented case (2 December 2026, workbench piece 7):** RS8 option C requires shift on insert with fast path; the implementer shipped fast + fallback renumber only; DL11-a stayed green.
 - **Deferred:** When a test needs a later piece (run store, whiteboard, deploy) or **Then** is still open, record `test_id | deferred_until_piece_N | reason` in `gate_test_deferrals.tsv` (workbench), **not** in `gate_test_manifest.tsv` (GT1/GT4 three-column manifest). No silent drops. When the piece arrives, add manifest row and test-first for that ID.
-- **Proposals:** The agent may draft exact **Then** values from module spec; Swaraj locks in conversation; then the test is written. The agent does not lock values alone.
+- **Proposals:** The agent may draft exact **Then** values from module spec; Swaraj locks in conversation; then the test is written. The agent does not lock values alone. When a rule’s Check is Gate and the rule names an algorithm, but no Exact row locks a **mechanism Then**, the agent **proposes** that Then and still implements the algorithm.
+- **Smarter models do not replace locks.** The same outcome-only gate still greens a hollow algorithm. Fix the comparison (mechanism Then + module completeness), not only the model.
 
 **2. Manifest and Vitest.**
 - A manifest is made from test files: `test ID | input | expected`, plus deferral rows where applicable.
@@ -620,7 +622,7 @@ Where **`implementation_pieces.md`** exists (workbench spec 01 today), it schedu
 
 The order to adopt them is a first-pass working recommendation (**Proposal**): start with the first three checks, and add mutation testing after the first module.
 
-The principle, stated once: **for each ready test, both sides of the comparison are locked in the spec or by Swaraj in conversation** before the test is treated as law. The agent does not invent **Then** silently. **Cheating** means: weak assertions, inventing test IDs, skipping module specs, or green without running the gate command. **Not cheating:** agent-drafted expectations Swaraj approved, flip check still fails when the value is wrong on purpose.
+The principle, stated once: **for each ready test, both sides of the comparison are locked in the spec or by Swaraj in conversation** before the test is treated as law. The agent does not invent **Then** silently. **Cheating** means: weak assertions, inventing test IDs, skipping module specs, green without running the gate command, or **outcome-only green while the code omits named algorithm paths / matches a Rejected strategy**. **Not cheating:** agent-drafted expectations Swaraj approved, flip check still fails when the value is wrong on purpose.
 
 **5. The golden walkthrough.**
 1. Deploy to the simulation, with test data.
@@ -639,6 +641,7 @@ For Tend, the scenarios are the stories in the story registry. The walks of each
 - Asking a second agent to "review the plan and the code" is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
 - A second agent becomes a real check only when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the spec, the flip results, and the mutations no test caught.
 - The checks are computed by fixed tooling (local or build server per plan) and never judged by an agent alone.
+- **Gate green is not a mechanism audit.** Re-running the gate and writing Accept does not prove named paths and Rejected strategies. See Stage 4 **Mechanism audit (mandatory for review agents)**.
 
 ## Stage 4 — Review
 
@@ -660,11 +663,29 @@ The first version was built for the opposite. It was designed so that Swaraj wou
 In the first version, review taught in one direction only: Swaraj taught the agent, as a senior teaches a junior. Now it runs both ways. The agent explains the code to Swaraj, and his findings go back to the agent as fixes.
 
 "Who is to say the translation was correct?" Both jobs say it, for different parts:
-- The tests say it for everything the plan locked.
-- Swaraj says it for what the plan did not lock. That includes how the code is organised inside, hidden costs (one database query per item instead of one query in total), and checks that nobody wrote a test for.
+- The tests say it for everything the plan locked **as Exact Given/When/Then**.
+- Swaraj (and a review agent doing **study**, not gate theatre) say it for module-spec algorithms, Rejected strategies, organisation, hidden costs, and checks nobody wrote a test for.
+
+### Mechanism audit (mandatory for review agents) — Decided lesson, 2 December 2026
+
+**Problem.** A review agent re-ran `npm run workbench-gate`, matched the manifest, and said **Accept**. Swaraj later found by luck that workbench piece 7 never implemented RS8’s **shift** path — only fast + fallback renumber — while DL11-a (outcome) stayed green. The review treated gate green as faithful translation.
+
+**Rule.** Stage 4 review that claims translation fidelity must include a **mechanism audit**, not only “run it and watch” the gate.
+
+| Step | What the review agent does |
+|------|----------------------------|
+| 1. Gate floor | Run the piece gate command; report raw pass/fail. This is **acceptance floor**, not the end of review. |
+| 2. Algorithm inventory | From the piece’s law: list every rule/module that names paths (fast/shift/…) or a **Rejected:** strategy. |
+| 3. Code open | Open the implementing files. For each named path: **present / missing / inverted**, with the branch cited in product words. For each Rejected strategy: say whether the shipped code **is** that shape. |
+| 4. Outcome vs mechanism | For each ready test in the piece: say whether its Then locks an **outcome** only or also a **mechanism**. If outcome-only, say what algorithm law remains unproven by that row. |
+| 5. Judgment | **Accept for gate** may be true while **Accept for translation** is false. Do not bury a missing required path under “optional hardening” or “code exists for fallback.” If Rejected shape is the only non-default path → translation **FAIL** even when Vitest is green. |
+
+**Forbidden review shape:** gate table all pass → module folders “Present” → Accept, without step 3–5. That is the theatre Stage 3 already warned about.
+
+**Swaraj does not have to catch every case by luck.** The review agent’s job is to run the mechanism audit; his study samples seams and teaches him. New Exact **mechanism** rows (when he locks them) move proofs into the gate so machines refuse the next hollow build.
 
 This raises two questions (**Proposal** for both answers):
-- **Who protects Tend while Swaraj's reading is still growing?** The machine gate stays as the floor, always. His reading adds checks and never replaces one. Otherwise Tend would be only as safe as his reading on that day.
+- **Who protects Tend while Swaraj's reading is still growing?** The machine gate stays as the floor, always. His reading adds checks and never replaces one. Otherwise Tend would be only as safe as his reading on that day. Review agents that only re-state gate green **weaken** that floor by false confidence.
 - **Which parts does he read?** Agents write faster than anyone reads, so the study needs a rule for choosing. Swaraj reads two kinds of places:
   - the parts where a concept he has just learned shows up;
   - the places where mistakes hurt most: tables and queries, anything that touches another shop's data, and anything that sends a message.
@@ -1380,6 +1401,7 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
+- **2026-12-02.** After workbench piece 7 study: Stage 3 — outcome-only ready tests do not complete module law; named paths and Rejected strategies bind; smarter models do not replace mechanism locks. Stage 4 — mandatory **mechanism audit** for review agents; gate green ≠ Accept for translation. Documented RS8 shift miss (fast + fallback-only non-fast while DL11-a green). Cross-links: `/code` skill § Mechanism law vs outcome tests; `agent_memory/feedback_review_mechanism_vs_gate_green.md`.
 - **2026-11-11 (tenth pass).** Recorded six points Swaraj decided in the planning conversation for the workbench's plan 1, in the decisions list: screens are translated only after the visual specification is in the plan; build to the full requirements and let stories check; one plan file for a component's server side and screens; a plan file stands alone; the workbench's code folder; one simulation set by a config file.
 - **2026-11-11 (ninth pass).** On Swaraj's correction, moved the engineering lessons, the note on how they connect, and the learning record from `knowledge_base/product design and engineering learning/` to `agent_memory/teachings/`. Rewrote "Where it lives" in Stage 5 as Decided. The product-design folder keeps its modules and `scratch.md`, and holds only product-design and product-engineering study.
 - **2026-11-09 (eighth pass).** Recorded the dev log: our own function and service for Level B, with depth set by stage and removed when building for beta and production. It replaces the tail collector for the whiteboard.

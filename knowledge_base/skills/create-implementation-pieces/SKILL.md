@@ -14,6 +14,8 @@ You **author choreography**, not law. Output is `implementation_pieces.md` besid
 
 **Factory:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3 assumes this file exists before `/code`.
 
+**Algorithm / mechanism (2 December 2026).** When extracting rules and module specs, if Check = Gate and the text names paths or **Rejected:** strategies, the piece § must not imply that outcome-only Exact rows finish that module. Point implementers at `/code` § **Mechanism law vs outcome tests**; list missing mechanism Then rows under open / test readiness until Swaraj locks them.
+
 ---
 
 ## When to use

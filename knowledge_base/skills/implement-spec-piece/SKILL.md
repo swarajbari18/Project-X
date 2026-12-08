@@ -103,11 +103,26 @@ Before creating a path, grep the spec folder table for the piece you are impleme
 Method: **`implementation_pieces.md`** § **Implementation method** (spec-complete modules, test-ready-first) + factory Stage 3 (1 December 2026).
 
 1. **Read** — Law file for module jobs; `implementation_pieces.md` for piece § **Spec modules**, **Test readiness**, **Gate / machine**, and open items.
-2. **Spec modules** — Implement every module path required for this piece in the law (unless **Not in scope** defers **behaviour** to a later piece). Deferred Vitest IDs do not excuse missing module folders.
-3. **Test-ready-first** — For each **ready** row (Exact yet? = Yes, or Swaraj locked **Then** in conversation): write gate test → add `gate_test_manifest.tsv` row → **red** gate → code until **green** for that ID. For **deferred** rows, add `gate_test_deferrals.tsv` only (never deferral rows in manifest — `run_gate_manifest_audit.ts` requires exactly three columns).
-4. **Proposals** — May draft exact expectations for open **Then**; stop until Swaraj locks; then step 3 for that ID.
+2. **Spec modules** — Implement every module path required for this piece in the law (unless **Not in scope** defers **behaviour** to a later piece). Deferred Vitest IDs do not excuse missing module folders. See **Mechanism law vs outcome tests** below.
+3. **Test-ready-first** — For each **ready** row (Exact yet? = Yes, or Swaraj locked **Then** in conversation): write gate test → add `gate_test_manifest.tsv` row → **red** gate → code until **green** for that ID. For **deferred** rows, add `gate_test_deferrals.tsv` only (never deferral rows in manifest — `run_gate_manifest_audit.ts` requires exactly three columns). Outcome-only ready rows do **not** excuse skipping named algorithm paths in module specs.
+4. **Proposals** — May draft exact expectations for open **Then**; stop until Swaraj locks; then step 3 for that ID. When a rule’s **Check** is Gate and the rule names an algorithm, but no Exact row locks a mechanism **Then**, **propose** that Then in the piece report (do not invent it into the manifest alone).
 5. **Gate** — Run `implementation_pieces.md` commands (workbench piece 5+: `npm run workbench-gate` from repo root).
-6. **Report to Swaraj** — What ran, ready vs deferred tests, module gaps, open items; not a dump of files.
+6. **Report to Swaraj** — What ran, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files.
+
+### Mechanism law vs outcome tests (Decided lesson, 2 December 2026)
+
+**Spec-complete modules** means the **code** matches the module spec’s named paths and **Rejected:** lines — not only that ready Vitest rows are green.
+
+| Law text | Implementing agent must |
+|----------|-------------------------|
+| Named paths (e.g. fast path, shift path, fallback) | Implement each path the module assigns as normal or escape. An escape hatch must not become the **only** non-default implementation. |
+| **Rejected:** strategies | Ensure the shipped code is not that shape (e.g. “full renumber every batch as the only strategy”). |
+| Ready test **Then** that only locks a **product outcome** (order on read, counts, fields) | Still implement the algorithm the rule/module names. Green outcome ≠ complete module law. |
+| Algorithm rule with Check = Gate and no Exact mechanism row | Implement the algorithm anyway; list the missing mechanism Then as a gap; propose lock text for Swaraj. |
+
+**Documented failure — piece 7 run store (RS8).** Law: option C = shift on insert with fast path; fallback renumber only when shifts are disproportionate; rejected = renumber as the only non-fast strategy. Implementation shipped fast + fallback only. DL11-a (tree order on read) stayed green. Gate and a gate-only review both missed it. On redo or fix: implement real shift; add or lock a mechanism Then that fails if fallback is the sole non-fast path.
+
+**Smarter models do not replace this.** Same outcome-only gate still greens a fallback-only non-fast path.
 
 ---
 
@@ -137,12 +152,13 @@ Use **scratch reasoning** in your thinking; optional notes in agent stores only 
 ## Anti-cheat (non-negotiable)
 
 - Expected values for **ready** tests come from the **spec** or **Swaraj lock in conversation**, not from unapproved copy-paste off the code just written.
-- **Cheating:** weak assertions, invented test IDs, skipping module specs, declaring green without running the gate command.
+- **Cheating:** weak assertions, invented test IDs, skipping module specs, declaring green without running the gate command, **or** implementing only enough to green outcome rows while omitting named algorithm paths / shipping a **Rejected:** shape.
 - **Not cheating:** agent-drafted **Then** values Swaraj approved in the same piece session (flip check still required).
 - **Flip check** — wrong expectation must fail.
 - **Manifest** — test IDs match spec table; deferral rows explicit; no extra IDs without spec update.
 - **Forbidden imports** — who-may-call-whom matrix in spec ST section.
 - Implementing agent **never** judges gate green alone; machines run the commands.
+- **Review theatre:** a second agent that only re-runs the gate and says Accept has **not** verified translation. Mechanism audit is required (`agent_memory/feedback_review_mechanism_vs_gate_green.md`).
 
 ---
 
