@@ -30,7 +30,7 @@ Pieces: <path-to-implementation_pieces.md>
 
 If piece number is missing, **stop** and ask which piece (1–9 in workbench spec 01 table).
 
-**Where this skill lives.** Swaraj invokes `/code` from `.cursor/skills/code/SKILL.md`; that file must stay in sync with this file (`knowledge_base/skills/implement-spec-piece/SKILL.md`). **Do not** pull naming, folder, or gate conventions from `agent_memory/` — they are **not** law for the implementing agent. Use this skill, the spec **folder tables**, and `knowledge_base/implementation_specs/ROUTING.md`.
+**Where this skill lives.** Swaraj invokes `/code` from `.cursor/skills/code/SKILL.md`; that file must stay in sync with this file (`knowledge_base/skills/implement-spec-piece/SKILL.md`). Product **folder names, module paths, and Exact Then values** come from the law + this skill + `ROUTING.md` — not from inventing them out of memory notes. **Exception (mandatory behaviour):** for `/code`, also apply the implement notes listed in `AGENTS.md` **Memory routing** (`feedback_product_names.md`, `feedback_review_mechanism_vs_gate_green.md`, `feedback_implement_mid_module_mechanism_audit.md`, `feedback_call_dynamic_tool_task_arguments.md`). Those notes do not invent product folders; they bind how you audit and name.
 
 ---
 
@@ -103,11 +103,11 @@ Before creating a path, grep the spec folder table for the piece you are impleme
 Method: **`implementation_pieces.md`** § **Implementation method** (spec-complete modules, test-ready-first) + factory Stage 3 (1 December 2026).
 
 1. **Read** — Law file for module jobs; `implementation_pieces.md` for piece § **Spec modules**, **Test readiness**, **Gate / machine**, and open items.
-2. **Spec modules** — Implement every module path required for this piece in the law (unless **Not in scope** defers **behaviour** to a later piece). Deferred Vitest IDs do not excuse missing module folders. See **Mechanism law vs outcome tests** below.
+2. **Spec modules (with mid-module hard wait)** — Implement every module path required for this piece in the law (unless **Not in scope** defers **behaviour** to a later piece). Deferred Vitest IDs do not excuse missing module folders. See **Mechanism law vs outcome tests** below. **After each** law module or named algorithm: run **Module mechanism gate (hard wait)** before the next module — do not batch all modules then audit once at the end.
 3. **Test-ready-first** — For each **ready** row (Exact yet? = Yes, or Swaraj locked **Then** in conversation): write gate test → add `gate_test_manifest.tsv` row → **red** gate → code until **green** for that ID. For **deferred** rows, add `gate_test_deferrals.tsv` only (never deferral rows in manifest — `run_gate_manifest_audit.ts` requires exactly three columns). Outcome-only ready rows do **not** excuse skipping named algorithm paths in module specs.
 4. **Proposals** — May draft exact expectations for open **Then**; stop until Swaraj locks; then step 3 for that ID. When a rule’s **Check** is Gate and the rule names an algorithm, but no Exact row locks a mechanism **Then**, **propose** that Then in the piece report (do not invent it into the manifest alone).
-5. **Gate** — Run `implementation_pieces.md` commands (workbench piece 5+: `npm run workbench-gate` from repo root).
-6. **Report to Swaraj** — What ran, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files.
+5. **Gate** — Run `implementation_pieces.md` commands (workbench piece 5+: `npm run workbench-gate` from repo root). Green gate does not erase missing mid-module PASSes on algorithm modules.
+6. **Report to Swaraj** — What ran, mid-module audit PASS/FAIL lines, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files.
 
 ### Mechanism law vs outcome tests (Decided lesson, 2 December 2026)
 
@@ -133,17 +133,30 @@ You reason and edit. Subagents **must not** create, edit, or delete product code
 | Use | Subagent role |
 |-----|----------------|
 | Before a large piece | **explore** — read spec slices, repo state, report gaps |
-| After your draft / before send | **generalPurpose** — cohesion vs `low_level_spec.md`, factory Stage 3, vocabulary |
-| Same | Second angle — steelman a wrong implementation order; what breaks |
-| After code exists | Run tests in shell or task prompt **run gate only** — no edits |
+| **After each law module / named algorithm (hard wait)** | **Module mechanism audit** — see below. Not optional. |
+| Before a substantive report to Swaraj | Reply-reflection angles in `AGENTS.md` (draft to Swaraj). Separate from module mechanism audit. |
+| After ready tests exist | Run gate commands in the shell — machines decide green; still not a substitute for mechanism audit |
 
-**Wait rule:** On a large piece, run **explore** (or equivalent reads) **before the first product edit**. Do not edit while an explore Task is in flight. When a Task returns, synthesize into your plan yourself; do not paste subagent output to Swaraj.
+### Module mechanism gate (hard wait) — Decided, 2 December 2026
 
-**CallDynamicTool:** `cursor` / `Task` requires `description`, `prompt`, and `subagent_type` inside the `arguments` object — see `agent_memory/feedback_call_dynamic_tool_task_arguments.md`. If Task fails, fix `arguments` and **respawn**; after two failures, **read yourself** and log what you read — do not bypass the crawl.
+**Algorithm (follow every time):**
+
+1. Finish one **law module** (or one named algorithm inside it, e.g. display-number assigner with fast/shift/fallback).
+2. **Stop editing.** Do not open the next module file.
+3. Spawn a **read-only** `generalPurpose` (or explore) Task whose prompt includes: absolute paths of files just written; absolute path to the matching module spec / rule rows in `low_level_spec.md` (including **Rejected:**); `agent_memory/feedback_review_mechanism_vs_gate_green.md`. Ask for a table: named path → present / missing / inverted; Rejected strategy → shipped or not; PASS/FAIL.
+4. **Wait** for that Task to finish. Do not edit while it is in flight.
+5. On **FAIL:** fix before the next module. On **PASS:** proceed. Record one line in the piece report (module name + PASS/FAIL).
+6. At piece end: still run `npm run workbench-gate`. Green gate without mid-module PASSes for algorithm modules is incomplete work.
+
+**Why this exists:** AGENTS.md reply-reflection audits messages to Swaraj, not code-vs-law after each edit. “After code exists → run gate only” previously trained hollow green. Piece 7 RS8 shift miss is the example.
+
+**Does not contradict** `feedback_subagent_usage.md`: that note forbids web research by subagents and defines reply reflection. Module mechanism audit is **code vs law**, read-only, no web — allowed and required here.
+
+**Wait rule (first edit):** On a large piece, run **explore** (or equivalent reads) **before the first product edit**. Do not edit while an explore or mechanism-audit Task is in flight. When a Task returns, synthesize yourself; do not paste subagent reports to Swaraj.
+
+**CallDynamicTool:** `cursor` / `Task` requires `description`, `prompt`, and `subagent_type` inside the `arguments` object — see `agent_memory/feedback_call_dynamic_tool_task_arguments.md`. If Task fails, fix `arguments` and **respawn**. After two spawn failures: **you** still run the same mechanism-audit checklist yourself (named path → present/missing/inverted; Rejected → shipped or not; PASS/FAIL) and record it in the piece report — that is not permission to skip the audit, only to skip the broken Task tool.
 
 **Doubts during implement:** Search `knowledge_base/` (`STRUCTURE.md`, Level 2, `architecture/`, `research/`, skills) before asking Swaraj. If still not definitive, deliver **Level 3** in the same message: criteria, options with mechanism walk, decision matrix, recommendation (`conversation with swaraj.md`, `feedback_level_3_before_open_items.md`). Do not end on bare questions. Workbench **law** stays in `low_level_spec.md` (`ROUTING.md`).
-
-Parallelize independent **read-only** audits only when edits do not depend on their output. Synthesize yourself; do not paste subagent reports to Swaraj.
 
 Use **scratch reasoning** in your thinking; optional notes in agent stores only for multi-turn goals, not as law.
 

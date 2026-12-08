@@ -64,7 +64,8 @@ Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboa
 Method: follow implement-spec-piece SKILL.md and implementation_pieces.md § Implementation method (spec-complete modules, test-ready-first).
 
 Before first product edit: confirm ready test IDs in chat; red gate; then modules.
-Stop at piece checkpoint; report gate output and deferred tests; do not start piece [N+1].
+Hard wait: after each law module / named algorithm, run Module mechanism gate (SKILL.md) before the next module — not only end-of-piece gate.
+Stop at piece checkpoint; report gate output, mid-module audit PASS/FAIL lines, and deferred tests; do not start piece [N+1].
 ```
 
 ---

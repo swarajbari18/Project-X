@@ -5,6 +5,7 @@
 - [Implementation prompts: chat only](feedback_implementation_prompt_chat_only.md) — filled maker/implement prompts are pasted in chat; never write implementation_prompt_piece_*.md unless he explicitly asks
 - [Consultant, not assistant](feedback_consultant_not_assistant.md) — think independently and challenge when valid; never drift to where his last message points; pleasing him is not the job
 - [Review: mechanism vs gate green](feedback_review_mechanism_vs_gate_green.md) — Stage 4 must audit named algorithm paths and Rejected strategies in code; gate re-run alone is not Accept for translation; piece 7 RS8 shift miss (2 Dec 2026)
+- [Implement: mid-module mechanism audit](feedback_implement_mid_module_mechanism_audit.md) — /code hard-wait after each law module; AGENTS reply-reflection ≠ edit-loop audit; why audits were skipped (2 Dec 2026)
 - [Stay on purpose](feedback_stay_on_purpose.md) — raise a task only when the current work needs it; no side tasks, no re-listing parked items
 - [Teach from first principles](feedback_teach_from_first_principles.md) — new CS learner, zero assumed vocabulary; define terms, use walkthroughs; no compressed glossary tables; reread every reply before sending
 - [Work environment execution preference](work-env-execution-preference.md) — execute end to end and verify live; don't gate on the spec baseline
@@ -12,7 +13,7 @@
 - [Subagent usage](feedback_subagent_usage.md) — always-on reflection before substantive replies; angles include constitution+memory compliance and vocabulary/fundamentals gate on the Swaraj-facing draft; plan audit ≠ reply audit; 28 Nov 2026
 - [CallDynamicTool Task arguments](feedback_call_dynamic_tool_task_arguments.md) — reflection subagents need description and prompt inside CallDynamicTool `arguments`, not beside namespace/toolName; else prompt undefined
 - [Section 12 output shape](feedback_section12_output_shape.md) — all method views + build view (file per component); human + agent layers; constitution and architecture-folder audits after every write
-- [Ask before acting](feedback_ask_before_acting.md) — do only what was asked; ask before agents, scratch files, audits, extra edits
+- [Ask before acting](feedback_ask_before_acting.md) — do only what was asked; ask before optional extras; does not cancel skill-mandated mid-module mechanism audits on `/code`
 - [Open labels: check the record first](feedback_open_labels_check_the_record.md) — decided, settled, agreed, or recorded means decided; correct the label, don't re-ask; never ask what the KB answers; stack answers short and direct
 - [Memory and knowledge redesign](project_memory_loop_redesign.md) — then the product loop (29 Oct): loops from stages, harness study rewritten, Section 12 reworked; drafts 40–53; uncommitted
 - [Section 12 full agency](project_section12_full_agency.md) — 2026-10-22: owner accepted all 7 answers + every recommendation; applied, audited; see decisions register part 4

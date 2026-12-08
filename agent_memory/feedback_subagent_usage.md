@@ -14,6 +14,15 @@ Swaraj, 24 November 2026: "Use sub-agents to explore contradictions that you are
 
 **Why:** he wants the assistant to look at the material itself, and he wants its thinking pressure-tested from several angles before it reaches him.
 
+**Two jobs (do not collapse them):**
+
+| Job | When | What the subagent gets |
+|-----|------|-------------------------|
+| **Reply reflection** | Before a substantive message to Swaraj | Full Swaraj-facing draft; constitution + teach feedback notes |
+| **Module mechanism audit** | During `/code`, after each law module / named algorithm | Paths to code just written + matching module spec / Rejected lines; **not** a chat draft. See [[feedback-implement-mid-module-mechanism-audit]] |
+
+Reply reflection does **not** satisfy the implement edit-loop. “Skip reflection” for short acknowledgements does **not** skip mid-module mechanism audits.
+
 **How to apply:**
 - Never override model or effort on Agent calls.
 - A reflection prompt carries the draft reasoning in full and asks for numbered, blunt findings. It may let the subagent read repository files to check claims, but not search the web.

@@ -611,6 +611,8 @@ Where **`implementation_pieces.md`** exists (workbench spec 01 today), it schedu
 
 **3. Incremental implement.** Prefer one ready test → minimal code → green before the next. Simple gates stay simple: module exists, locked exports exist, **forbidden-call** scan holds. Logic gates are real Vitest tests where the plan assigns them.
 
+**3b. Mid-module mechanism audit (hard wait, 2 December 2026).** After each law module or named algorithm is written, the implementing agent **stops**, runs a **read-only** subagent that scores named paths and Rejected strategies against the files just written, **waits**, fixes FAILs, then continues. End-of-piece gate green does not replace this. Reply-reflection in AGENTS.md (Swaraj-facing drafts) does not replace this. Skill: `/code` § **Module mechanism gate (hard wait)**; memory: `feedback_implement_mid_module_mechanism_audit.md`.
+
 **4. Checks that stop cheating.** These run in **fixed tooling** Swaraj does not control. For workbench plan 1, the gate is **local** (`npm run workbench-gate`), not a cloud build server (the plan's own non-goals).
 
 | Check | What it catches | Cost |
@@ -1401,7 +1403,7 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
-- **2026-12-02.** After workbench piece 7 study: Stage 3 — outcome-only ready tests do not complete module law; named paths and Rejected strategies bind; smarter models do not replace mechanism locks. Stage 4 — mandatory **mechanism audit** for review agents; gate green ≠ Accept for translation. Documented RS8 shift miss (fast + fallback-only non-fast while DL11-a green). Cross-links: `/code` skill § Mechanism law vs outcome tests; `agent_memory/feedback_review_mechanism_vs_gate_green.md`.
+- **2026-12-02.** After workbench piece 7 study: Stage 3 — outcome-only ready tests do not complete module law; named paths and Rejected strategies bind; smarter models do not replace mechanism locks; **mid-module mechanism audit hard wait** during `/code`. Stage 4 — mandatory **mechanism audit** for review agents; gate green ≠ Accept for translation. Documented RS8 shift miss and why agents skipped mid-build audits (reply-reflection ≠ edit-loop). Cross-links: `/code` skill §§ Mechanism law / Module mechanism gate; `feedback_review_mechanism_vs_gate_green.md`; `feedback_implement_mid_module_mechanism_audit.md`.
 - **2026-11-11 (tenth pass).** Recorded six points Swaraj decided in the planning conversation for the workbench's plan 1, in the decisions list: screens are translated only after the visual specification is in the plan; build to the full requirements and let stories check; one plan file for a component's server side and screens; a plan file stands alone; the workbench's code folder; one simulation set by a config file.
 - **2026-11-11 (ninth pass).** On Swaraj's correction, moved the engineering lessons, the note on how they connect, and the learning record from `knowledge_base/product design and engineering learning/` to `agent_memory/teachings/`. Rewrote "Where it lives" in Stage 5 as Decided. The product-design folder keeps its modules and `scratch.md`, and holds only product-design and product-engineering study.
 - **2026-11-09 (eighth pass).** Recorded the dev log: our own function and service for Level B, with depth set by stage and removed when building for beta and production. It replaces the tail collector for the whiteboard.

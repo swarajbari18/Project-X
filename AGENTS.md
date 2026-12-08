@@ -30,6 +30,10 @@ Root [`handoff_writing_instructions.md`](/home/swarajbari/Projects/Project-X/han
 
 **Stage 4 / piece review agents.** Re-running `npm run workbench-gate` and saying Accept is **not** a translation review. They must run the factory **mechanism audit** (named algorithm paths and **Rejected:** strategies vs real code branches). Gate green is the floor only. Law: `knowledge_base/software_factory_with_coding_agents.md` Stage 4; memory: `agent_memory/feedback_review_mechanism_vs_gate_green.md`. Implementers: `/code` skill § **Mechanism law vs outcome tests**.
 
+**/code implement loop (not the same as reply reflection).** While implementing a piece, after each law module or named algorithm: **hard-wait** a read-only mechanism-audit subagent (code paths + module spec + Rejected lines) before the next module. See `/code` skill § **Module mechanism gate (hard wait)** and `agent_memory/feedback_implement_mid_module_mechanism_audit.md`. Skipping this because “AGENTS reflection is for chat drafts” or “constitution is not for implementation” is a **rule violation**. Constitution’s “not default for implementation” means do not force teaching dialogue while coding — it does **not** mean skip mechanism audits.
+
+**Memory routing (when which note fires).** `agent_memory/MEMORY.md` is the index. For `/code`, always apply: `feedback_product_names.md`, `feedback_review_mechanism_vs_gate_green.md`, `feedback_implement_mid_module_mechanism_audit.md`, `feedback_call_dynamic_tool_task_arguments.md`. For Swaraj-facing teaching replies, apply the teach/consultant/`he_has_read_nothing` set. Do not treat “I skimmed MEMORY once” as applying the right note at the right step.
+
 **Auditor subagents (reflection).** Auditors read the same constitution and memory notes as the lead. Their job is to pressure-test the **Swaraj-facing draft** (or handoff paste-in prompt), not to replace the lead's reading. Subagents do not search the web. Give each auditor the **full draft** in the task prompt plus absolute paths to read.
 
 | Audit | What it means | Pass criteria |
@@ -82,6 +86,6 @@ Subagents may read repository files only to verify claims. They must not edit. T
 
 **Before sending any substantive reply to Swaraj,** the lead agent applies the same checklist as angles 2 and 4 even if other reflection is skipped. Plan-file cohesion alone does not excuse a shallow teaching reply.
 
-**When to skip reflection:** one-line acknowledgements, pure file-write confirmations with no new decisions, or when Swaraj explicitly says to skip for that turn — but **never skip angles 2 and 4** for planning walks, workbench/dev_log threads, architectural recommendations, or any message that contains Level 3 options, including the first message after writing a plan or teaching file.
+**When to skip reply-reflection:** one-line acknowledgements, or when Swaraj explicitly says to skip for that turn — but **never skip angles 2 and 4** for planning walks, workbench/dev_log threads, architectural recommendations, or any message that contains Level 3 options, including the first message after writing a plan or teaching file. **Never** treat “I just edited a product file” as a reason to skip the **/code Module mechanism gate** — that gate is not reply-reflection.
 
-**Other subagent use:** long verification reads (whole files, EOF) when the lead agent needs a second pair of eyes on facts — still no synthesis by the subagent.
+**Other subagent use:** long verification reads (whole files, EOF) when the lead agent needs a second pair of eyes on facts — still no synthesis by the subagent. **/code** mid-module mechanism audits are mandatory (see above), not optional “other use.”
