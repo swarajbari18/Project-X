@@ -1,31 +1,25 @@
 #!/usr/bin/env -S npx --yes tsx
 /**
- * PR18 / DL31 — Wrangler [build].command entry. Full transform ships in piece 6;
- * piece 1 implements skip paths only so the bin exists and type-checks.
+ * PR18 / DL31 — Wrangler [build].command entry: instrument watched sources or skip.
  */
 import fs from "node:fs";
 import path from "node:path";
 
+import { inject_went_in_and_came_out_calls } from "./inject_went_in_and_came_out_calls";
+import { read_workbench_toml_for_watch_globs } from "./read_workbench_toml_for_watch_globs";
+import { resolve_watched_source_paths_from_globs } from "./resolve_watched_source_paths_from_globs";
+import { write_instrumented_source_tree } from "./write_instrumented_source_tree";
+
 const SKIP_COMMANDS = new Set(["deploy", "versions upload", "types"]);
 
-function readInstrumentationFlag(consumerRoot: string): boolean | null {
-  const tomlPath = path.join(consumerRoot, "workbench.toml");
-  if (!fs.existsSync(tomlPath)) {
-    return null;
-  }
-  const text = fs.readFileSync(tomlPath, "utf8");
-  const match = text.match(
-    /whether_instrumentation_runs\s*=\s*(true|false)/,
-  );
-  if (!match) {
-    return null;
-  }
-  return match[1] === "true";
-}
-
-function skip(message: string): void {
+function skip(message: string): never {
   console.error(`workbench compile pipeline: ${message}`);
   process.exit(0);
+}
+
+function fail(message: string): never {
+  console.error(`workbench compile pipeline: ${message}`);
+  process.exit(1);
 }
 
 const wranglerCommand = process.env.WRANGLER_COMMAND;
@@ -35,18 +29,44 @@ if (wranglerCommand && SKIP_COMMANDS.has(wranglerCommand)) {
   skip(`skipped (${wranglerCommand})`);
 }
 
-const instrumentation = readInstrumentationFlag(consumerRoot);
-if (instrumentation === false) {
-  skip("skipped (whether_instrumentation_runs is false)");
+let toml;
+try {
+  toml = read_workbench_toml_for_watch_globs(consumerRoot);
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
 }
-if (instrumentation === null) {
-  skip("skipped (no workbench.toml or whether_instrumentation_runs)");
+
+if (!toml.whether_instrumentation_runs) {
+  skip("skipped (whether_instrumentation_runs is false)");
 }
 
 if (wranglerCommand && wranglerCommand !== "dev") {
   skip(`skipped (WRANGLER_COMMAND=${wranglerCommand})`);
 }
 
-skip(
-  "skipped (instrumentation pipeline ships in piece 6; DL31 no-op until then)",
+const plan = resolve_watched_source_paths_from_globs(
+  consumerRoot,
+  toml.whether_instrumentation_runs,
+  toml.ignore_folders,
+);
+
+const transformed = new Map<string, string>();
+for (const rel of plan.relative_ts_paths_sorted) {
+  const sourcePath = path.join(consumerRoot, rel);
+  const text = fs.readFileSync(sourcePath, "utf8");
+  if (text.includes("record_dev_log_moment")) {
+    fail(`source already instrumented at ${rel}; read originals only`);
+  }
+  try {
+    transformed.set(rel, inject_went_in_and_came_out_calls(rel, text));
+  } catch (error) {
+    fail(
+      `transform failed for ${rel}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+write_instrumented_source_tree(plan, transformed);
+console.error(
+  `workbench compile pipeline: wrote ${transformed.size} instrumented file(s) under .workbench-instrumented/`,
 );
