@@ -13,4 +13,5 @@ class_name = "Tier1RunStoreDurableObject"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
+new_classes = ["DevLogServiceCoordinator"]
+new_sqlite_classes = ["Tier1RunStoreDurableObject"]
