@@ -1,3 +1,16 @@
 name = "workbench-program"
 main = "serve_workbench_program_worker.ts"
 compatibility_date = "2025-11-17"
+compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "WORKBENCH_HOME_CATALOG"
+class_name = "WorkbenchHomeCatalogDurableObject"
+
+[[durable_objects.bindings]]
+name = "RUN_STORE"
+class_name = "Tier1RunStoreDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurableObject"]
