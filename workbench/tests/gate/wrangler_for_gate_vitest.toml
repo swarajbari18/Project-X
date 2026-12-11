@@ -2,3 +2,28 @@ name = "workbench-gate-vitest"
 main = "gate_vitest_worker_entry.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "RUN_STORE"
+class_name = "Tier1RunStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "WORKBENCH_HOME_CATALOG"
+class_name = "WorkbenchHomeCatalogDurableObject"
+
+[[durable_objects.bindings]]
+name = "DEV_LOG_COORDINATOR"
+class_name = "DevLogServiceCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Tier1RunStoreDurableObject", "WorkbenchHomeCatalogDurableObject"]
+new_classes = ["DevLogServiceCoordinator"]
+
+[[services]]
+binding = "WORKBENCH_PROGRAM"
+service = "workbench-gate-vitest"
+
+[[services]]
+binding = "DEV_LOG_SERVICE"
+service = "workbench-gate-vitest"
