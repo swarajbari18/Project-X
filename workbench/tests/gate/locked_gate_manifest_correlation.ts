@@ -18,6 +18,31 @@ export const gate_vitest_specs_bound_to_locked_manifest_rows = [
     vitest_spec_relative_path:
       "tests/gate/logging_must_not_change_http_answer_when_dev_log_fails.spec.ts",
   },
+  {
+    plan_test_id: "RS4-a",
+    vitest_spec_relative_path:
+      "tests/gate/read_after_display_number_returns_changed_then_came_out.spec.ts",
+  },
+  {
+    plan_test_id: "RS6-a",
+    vitest_spec_relative_path:
+      "tests/gate/three_hundred_sent_lines_are_stored_once_each.spec.ts",
+  },
+  {
+    plan_test_id: "DL1-a",
+    vitest_spec_relative_path:
+      "tests/gate/watched_call_lines_land_in_run_store_with_core_fields.spec.ts",
+  },
+  {
+    plan_test_id: "DL11-a",
+    vitest_spec_relative_path:
+      "tests/gate/child_lines_arriving_first_still_display_in_tree_order.spec.ts",
+  },
+  {
+    plan_test_id: "RS8-a",
+    vitest_spec_relative_path:
+      "tests/gate/mid_rank_child_insert_shifts_later_display_numbers_not_fallback_only.spec.ts",
+  },
 ] as const;
 
 /** RS3-a and DL8-a are enforced by gate scripts, not Vitest behavioral rows. */
@@ -39,4 +64,9 @@ export const all_locked_manifest_test_ids_in_gate_manifest = [
   "RS3-a",
   "DL4-a",
   "DL8-a",
+  "RS4-a",
+  "RS6-a",
+  "DL1-a",
+  "DL11-a",
+  "RS8-a",
 ] as const;

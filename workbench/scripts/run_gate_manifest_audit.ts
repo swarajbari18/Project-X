@@ -51,6 +51,31 @@ const LAW_ROWS: Record<
     when: "The gate script reads the emitted bundle as UTF-8.",
     then: "None of the locked dev log runtime symbol names appear in the bundle text.",
   },
+  "RS4-a": {
+    given: "The run store holds line 1 went in, line 2 changed, line 3 came out.",
+    when: "The page asks what comes after number 1.",
+    then: "Exactly line 2 changed, then line 3 came out.",
+  },
+  "RS6-a": {
+    given: "One run.",
+    when: "300 lines are sent.",
+    then: "300 are stored, with no duplicates.",
+  },
+  "DL1-a": {
+    given: "Logging is on. Starters open a tier-1 watched recording.",
+    when: "One watched call records went in and came out.",
+    then: "Those lines are in the run store with core fields for that recording key.",
+  },
+  "DL11-a": {
+    given: "outer_for_display_order_test / inner_for_display_order_test. Child lines may arrive first.",
+    when: "The run store is read in display order.",
+    then: "Order matches the call tree, not arrival.",
+  },
+  "RS8-a": {
+    given: "Parent went-in and came-out already stored. A mid-rank child line is inserted.",
+    when: "Display numbers are assigned on append.",
+    then: "Assignment path is shift_on_insert; parent came-out display number bumps; fallback-only non-fast fails this check.",
+  },
 };
 
 function normalizeManifestField(text: string): string {
@@ -156,6 +181,41 @@ for (const id of all_locked_manifest_test_ids_in_gate_manifest) {
         `Manifest expected for DL8-a must list forbidden dev log runtime symbol names.`,
       );
     }
+  } else if (id === "RS4-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("changed") ||
+      !normalizeManifestField(manifestThen).includes("came out")
+    ) {
+      fail(`Manifest expected for RS4-a must require changed then came out.`);
+    }
+  } else if (id === "RS6-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("300") ||
+      !normalizeManifestField(manifestThen).includes("duplicate")
+    ) {
+      fail(`Manifest expected for RS6-a must require 300 stored with no duplicates.`);
+    }
+  } else if (id === "DL1-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("run store") ||
+      !normalizeManifestField(manifestThen).includes("recording key")
+    ) {
+      fail(`Manifest expected for DL1-a must require run store lines for the recording key.`);
+    }
+  } else if (id === "DL11-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("tree") ||
+      !normalizeManifestField(manifestThen).includes("arrival")
+    ) {
+      fail(`Manifest expected for DL11-a must require tree order not arrival.`);
+    }
+  } else if (id === "RS8-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("shift") ||
+      !normalizeManifestField(manifestThen).includes("fallback")
+    ) {
+      fail(`Manifest expected for RS8-a must require shift path and reject fallback-only.`);
+    }
   }
 }
 
@@ -197,5 +257,5 @@ if (idsInCorrelation.size !== all_locked_manifest_test_ids_in_gate_manifest.leng
 }
 
 console.log(
-  `workbench-gate (manifest audit): ${manifestPath.replace(workbenchRoot + path.sep, "workbench/")} matches locked rows for TS4-a, CL3-a, RS3-a, DL4-a, DL8-a; test ids once each — ok`,
+  `workbench-gate (manifest audit): ${manifestPath.replace(workbenchRoot + path.sep, "workbench/")} matches locked rows for ${all_locked_manifest_test_ids_in_gate_manifest.join(", ")}; test ids once each — ok`,
 );

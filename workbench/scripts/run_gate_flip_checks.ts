@@ -13,6 +13,11 @@ import {
   assert_http_body_unchanged_when_dev_log_path_misbehaves,
   wrong_body_that_would_pass_a_loose_gate,
 } from "../tests/gate/logging_must_not_change_http_answer_when_dev_log_fails";
+import {
+  assert_after_display_number_1_is_changed_then_came_out,
+  wrong_after_n_order_that_would_pass_a_loose_gate,
+} from "../tests/gate/read_after_display_number_returns_changed_then_came_out";
+import { assert_mid_rank_child_used_shift_and_bumped_parent_came_out } from "../tests/gate/mid_rank_child_insert_shifts_later_display_numbers_not_fallback_only";
 
 function fail(message: string): never {
   console.error(`workbench-gate (flip check): ${message}`);
@@ -60,6 +65,33 @@ try {
   // expected
 }
 
+try {
+  assert_after_display_number_1_is_changed_then_came_out(
+    wrong_after_n_order_that_would_pass_a_loose_gate(),
+  );
+  fail(
+    "Anti-cheat flip check: wrong after-N order must not satisfy the changed-then-came-out assertion.",
+  );
+} catch {
+  // expected
+}
+
+try {
+  assert_mid_rank_child_used_shift_and_bumped_parent_came_out(
+    "fallback_renumber_whole_bucket",
+    [
+      { logical_line_id: "rs8-parent-in", display_line_number: 1 },
+      { logical_line_id: "rs8-child-in", display_line_number: 2 },
+      { logical_line_id: "rs8-parent-out", display_line_number: 3 },
+    ],
+  );
+  fail(
+    "Anti-cheat flip check: fallback-only path label must not satisfy the mid-rank shift assertion.",
+  );
+} catch {
+  // expected
+}
+
 console.log(
-  "workbench-gate (flip check): cross-shop read, clock independence, and dev log HTTP isolation anti-cheat probes — ok",
+  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, and mid-rank shift anti-cheat probes — ok",
 );
