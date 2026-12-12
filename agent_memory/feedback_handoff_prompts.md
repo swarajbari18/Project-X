@@ -14,12 +14,13 @@ metadata:
 
 1. **Primary deliverable is the chat prompt** Swaraj pastes into the new conversation — the **full text in chat**, not a path on disk. Do **not** create `implementation_prompt_piece_*.md` or similar unless he explicitly asks to save (see [[feedback_implementation_prompt_chat_only.md]]).
 2. **Carry non-file insights** — decisions reached in chat that are not obvious from `plan.md` alone, or that contradict an older mental model (for example manual `devLog` everywhere).
-3. **Absolute paths** to every file the next agent must read; say **read the full file**, chunk if needed until EOF.
+3. **Absolute paths** to every file the next agent must read; say **read the full file**, chunk if needed until EOF. Prefer starting piece consultant chats from root **`consultation_prompt_template.md`** (filled FREEZE + piece N) so law, skills, and the right `feedback_*` notes are attached every time — do not leave context gathering to the agent.
 4. **Freeze arc** — what is locked, what is explicitly not done, what the **next single step** is (one file or one folder slice).
-5. **Drift traps** — name stale memory, outdated handoffs, and screen tries that are not law.
+5. **Drift traps** — name stale memory, outdated handoffs, and screen tries that are not law (only part-14-named tries are pictures).
 6. **Do not** tell the next agent to read all of `MEMORY.md` links unless the handoff lists which feedback notes matter for this thread.
 7. **`handoff_writing_instructions.md`** at repo root is written for Level 2 knowledge-base batches. It names **`status_quo.md`**, which **does not exist**. For workbench plan 1, **do not** require Level 2 status-quo ritual unless the batch is actually Level 2 writing.
 8. Before Swaraj copies the handoff, run **reflection subagents** on the **handoff draft itself** (angles in `feedback_subagent_usage.md` and `AGENTS.md`), including the vocabulary gate and drift-trap closure from this file's audit table. A handoff that only audited `plan.md` but not the paste-in prompt is incomplete.
+9. **Stage 4** handoffs / requests must name mechanism audit and, for screen pieces, **Visual code audit** + eye checklist ([[feedback_review_visual_code_vs_screen_law.md]]).
 
 Swaraj, 28 November 2026: handoff authoring must use subagents to audit the lead agent's thought process against constitution, agent memory, and knowledge-base stale traps — not only plan cohesion.
 

@@ -1,10 +1,12 @@
 # Implementation prompt template (workbench and other `implementation_specs`)
 
-**Purpose.** One **short** chat message you send to kick off an agent. Almost everything is **@ file references**; behaviour lives in the linked **skills** and **choreography**, not in this template.
+**Purpose.** One **short** chat message you send to kick off an **implement** agent. Almost everything is **@ file references**; behaviour lives in the linked **skills** and **choreography**, not in this template.
 
-**Two steps.** (1) **Briefing** — agent reads law + piece § + skills, reports scope and blockers, **stops for you** before editing product code. (2) **Execute** — you paste the small `/code` block (or ask the agent to emit it after briefing).
+**Consultant chat first.** Start each piece from root `consultation_prompt_template.md` (briefing → locks → `/code` paste → Stage 4). That template attaches the memory and skill files so context gathering is not left to chance. This file is the Briefing + `/code` shape the consultant fills.
 
-**Do not** duplicate Stage 3 prose here. Method: `implementation_pieces.md` § **Implementation method**, factory Stage 3, `/code` skill.
+**Two steps.** (1) **Briefing** — agent reads law + piece § + skills, reports scope and blockers, **stops for you** before editing product code. (2) **Execute** — you paste the small `/code` block (or ask the consultant to emit it after briefing).
+
+**Do not** duplicate Stage 3 prose here. Method: `implementation_pieces.md` § **Implementation method**, factory Stage 3, `/code` skill. Screen pieces: Stage 4 Visual code audit is mandatory (`feedback_review_visual_code_vs_screen_law.md`) even if implement was logic-first.
 
 ---
 
@@ -66,7 +68,10 @@ Method: follow implement-spec-piece SKILL.md and implementation_pieces.md § Imp
 Before first product edit: confirm ready test IDs in chat; red gate; then modules.
 Hard wait: after each law module / named algorithm, run Module mechanism gate (SKILL.md) before the next module — not only end-of-piece gate.
 Stop at piece checkpoint; report gate output, mid-module audit PASS/FAIL lines, and deferred tests; do not start piece [N+1].
+Do not self-Accept translation — Stage 4 returns to the consultant chat (mechanism + Visual code audit if screens + eye checklist for Swaraj).
 ```
+
+**When Piece N owns screens**, add to the `/code` paste (or run a follow-up Visual `/code`): part-14 try → product CSS/DOM mapping; screen section words win; logic-first OK but piece not closed until Visual Stage 4.
 
 ---
 
