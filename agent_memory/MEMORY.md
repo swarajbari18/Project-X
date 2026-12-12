@@ -1,11 +1,15 @@
 - [Iterate without writing code](feedback_iterate_without_writing_code.md) — Swaraj Bari's main principle; he is not a reviewer, so talk a change through and never show him prepared wording; the coding agent translates, never engineers
+- [Spec authoring: design before Exact](feedback_spec_authoring_design_before_exact.md) — Stage 2 purpose→responsibilities→how it works→then Exact; Stage 3 still test-ready-first; 2 Dec 2026
 - [Plan file is for the coding agent](feedback_plan_file_is_for_the_coding_agent.md) — rules only: no history, no who-said-what labels, no undecided or conflict notes; delete overridden lines; write looks and motion fully in words
 - [Files are requirements, not history](feedback_files_requirements_not_history.md) — present-tense rules in plan, AGENTS, constitution, and memory; git holds change history
 - [Handoff prompts](feedback_handoff_prompts.md) — Swaraj's verbose handoff requirements; workbench drift traps; status_quo.md missing
 - [Implementation prompts: chat only](feedback_implementation_prompt_chat_only.md) — filled maker/implement prompts are pasted in chat; never write implementation_prompt_piece_*.md unless he explicitly asks
 - [Consultant, not assistant](feedback_consultant_not_assistant.md) — think independently and challenge when valid; never drift to where his last message points; pleasing him is not the job
 - [Review: mechanism vs gate green](feedback_review_mechanism_vs_gate_green.md) — Stage 4 must audit named algorithm paths and Rejected strategies in code; gate re-run alone is not Accept for translation; piece 7 RS8 shift miss (2 Dec 2026)
+- [Review: Visual code vs screen law](feedback_review_visual_code_vs_screen_law.md) — Stage 4 + `/code`: try vs product matrix; ban existence-only Visual PASS; eye checklist for Swaraj (2 Dec 2026)
+- [Visual: browser world feedback](feedback_visual_browser_world_feedback.md) — Cursor IDE browser; try-vs-product match/miss (not existence inventory); world vs subagent vs own thinking (2 Dec 2026)
 - [Implement: mid-module mechanism audit](feedback_implement_mid_module_mechanism_audit.md) — /code hard-wait after each law module; AGENTS reply-reflection ≠ edit-loop audit; why audits were skipped (2 Dec 2026)
+- [Consultation prompt template](../consultation_prompt_template.md) — start every piece consultant chat from this paste; attach listed law/skills/memory; do not leave context gathering to chance
 - [Stay on purpose](feedback_stay_on_purpose.md) — raise a task only when the current work needs it; no side tasks, no re-listing parked items
 - [Teach from first principles](feedback_teach_from_first_principles.md) — new CS learner, zero assumed vocabulary; define terms, use walkthroughs; no compressed glossary tables; reread every reply before sending
 - [Work environment execution preference](work-env-execution-preference.md) — execute end to end and verify live; don't gate on the spec baseline

@@ -358,19 +358,30 @@ Plan files follow the stricter rule in agent memory: rules only, written for the
 
 ## Planning work: file-level logic and fundamentals together
 
-This applies when Swaraj is planning a component in natural language before any code is written — not when he has asked only to translate an already agreed plan.
+This applies when Swaraj is planning a component in natural language before any code is written — not when he has asked only to translate an already agreed plan. Factory Stage 2 authoring order (Decided, 2 December 2026) lives in `knowledge_base/software_factory_with_coding_agents.md` and binds this section.
+
+**Spec authoring order (do not invert).**
+
+1. Purpose in product words.
+2. Responsibilities (Level 2 / constructed architecture where it applies).
+3. How it works: end-to-end path; per-folder Given; each file and call chain; module specs; named paths and Rejected strategies; patterns and YAGNI as reasons; screen words and part-14 pictures when screens are in scope.
+4. **Then** derive test families and Exact / open items from that finished design (outcome Exact, mechanism Exact, visual structural invariants — not carpet Exact). Place locked tests where the implementing agent will catch them.
+5. Only after Swaraj agrees, write the low-level spec file from the conversation.
+
+Stage 3 **test-ready-first** (agent writes the gate test before code for ready rows) is a different rule. It must not be used as an excuse to author thin Exact tables before the design walk. Incomplete Exact that was never backed by logic is how implementing agents get loopholes.
 
 **What the plan conversation must produce for him.**
 
 - Structure is not a one-paragraph “happy path” per folder. It is **each file** in that folder, what each holds, which pieces are plain functions versus types that keep state, and **how one file calls the next**, all in **natural language**, not TypeScript.
 - Before each folder, state a **Given**: what is already true when this code runs (active profile, whether this run is kept forever on the home screen or is scratch-only, who started the run). Then change the Given and ask what should break.
 - **Public contracts** in the plan are a short extract from what was already traced file by file. They are not a separate genre that replaces the file-level walk.
+- **Tests** are extracted from that walk and from numbered rules — not invented first to “drive” a design that was never talked through. Architecture responsibilities become rules and tests; they do not replace module law or mechanism Then rows.
 
 **How teaching fits the same conversation.**
 
 - Swaraj’s goal is **skill**, not a glossary. He should be able to **see a problem** in unfamiliar code (extra work inside a loop, an extra network hop, a missing gate) even when he has forgotten the label (N+1, facade, and so on). Labels come after recognition.
 - Fundamentals — design patterns as product checks, security at the door, data structures and cost, how the runtime behaves (promises, `waitUntil`, isolates), SOLID and YAGNI as reasons for one file versus two — are taught **when that file forces the question**, not as a checklist finished before planning starts.
-- One product decision should be walked as **several linked decisions at once** (table shape, security, pattern check, test). Do not march “patterns day, then security day” in isolation.
+- One product decision should be walked as **several linked decisions at once** (table shape, security, pattern check, **then** the Exact or open item that locks it). Do not march “patterns day, then security day” in isolation. Do not march “test IDs day” before the path is traced.
 - The assistant follows the rules on questions, challenge, and disagreement elsewhere in this file. It uses research itself and does not paste sub-agent reports as the answer.
 
 **Level 3 when something is still open.**
@@ -386,6 +397,7 @@ See `agent_memory/feedback_level_3_before_open_items.md`.
 - Do not hand a module summary shaped for an implementing agent’s convenience and treat it as finished structure.
 - Do not let the implementing agent “engineer” layout, contracts, or flush rules that the conversation never named.
 - Do not separate “teaching mode” and “plan mode” so sharply that Swaraj learns abstract SOLID but plans without naming files.
+- Do not jump to numbering rules and Exact tables before purpose, responsibilities, and the file-level how-it-works walk.
 - When no industry tool already produces the product’s output shape, plan workbench-owned machinery and study existing tools only for build-pipeline and visitor mistakes, not as the product dependency.
 
 **After translation (later).** Swaraj reads the code and says whether the translation matches the file-level conversation. That reading is part of understanding, not a separate chore.

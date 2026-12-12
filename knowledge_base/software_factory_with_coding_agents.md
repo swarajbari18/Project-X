@@ -48,7 +48,7 @@
 - **The run store** — one small SQLite database per run, holding every event of that run in order. The whiteboard reads it.
 - **Story registry** — the list of every story Tend is tested against, in `story_registry.md`.
 - **Implementation (of the spec)** — turning locked tests and module law into test files and code, piece by piece. The implementing agent writes code and tests; Swaraj understands it in review.
-- **Locked value** — an input or an expected result written in the low-level spec before any code exists. The implementing agent may not change it.
+- **Locked value** — an input or an expected result written in the low-level spec before any code exists, after Stage 2’s design walk (purpose → responsibilities → how it works → Exact). The implementing agent may not change it. An **Exact** row is a test contract with locked **Given**, **When**, and **Then** (or a locked invariant/frame when exact words are impossible).
 - **Test family** — the group of tests one rule gets: the allowed case, the forbidden case, the edges, and so on.
 - **Manifest** — a list with one line per test, `test ID | input | expected`, made from the test files and compared with the spec.
 - **The gate** — the checks machines run before code is accepted: tests, anti-cheat checks, and scans.
@@ -140,7 +140,7 @@ Each point below sums up what Swaraj said above; Stage 1 quotes his exact words 
 5. How a language behaves, and how a technology behaves, are things Swaraj must understand himself. They are not left to the agent.
 6. Review must make him a better engineer. It is not only there to accept or block code.
 7. A learning record points back to when and where he learned each thing, so revision is easy. It is shaped to his strengths and weaknesses. The record's exact shape is not decided; it is a Proposal (Stage 5).
-8. Kirana is no longer the subject. Its lessons stay: tests must be locked in the plan; a test needs a standard to be judged by; and the language must not stay a wall. They are kept, in general form, in "Where this pillar started".
+8. Kirana is no longer the subject. Its lessons stay: tests must be locked in the plan **after the Stage 2 design walk** (purpose → responsibilities → how it works → Exact — not thin Exact before logic); a test needs a standard to be judged by; and the language must not stay a wall. They are kept, in general form, in "Where this pillar started".
 9. No async lesson is written yet. Its details are taught when a component needs them.
 10. Learning must link ideas together. It must not turn into a procedure to follow.
 11. The fundamentals come first, and they must not depend on one coding language or one technology stack.
@@ -198,7 +198,7 @@ The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on 
 | Stage | Who does it | What comes out |
 |---|---|---|
 | 1. Learn | The teacher teaches. Swaraj learns and asks. | Swaraj understands every concept the component touches |
-| 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level spec in natural language, with locked tests (`low_level_spec.md`) |
+| 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level spec in natural language: purpose → responsibilities → how it works → then locked Exact tests (`low_level_spec.md`; see Stage 2 Spec authoring order) |
 | 3. Implement | The implementing agent | Spec-complete modules per piece; test-ready-first for ready rows; one spec piece per goal |
 | 4. Review | Machines run the gate. Swaraj does the study. | Code accepted or blocked; what Swaraj learned and found |
 | 5. Record | The teacher writes. Swaraj checks. | The learning record, updated |
@@ -356,26 +356,58 @@ What this supports, and what it doesn't:
 
 Swaraj writes each spec with the planning agent, as a peer, after the component's lessons: "with that sharpened axe, I make the plan." The spec is natural language. It contains no product code. In the repository it is stored as `low_level_spec.md` (older conversations said "plan").
 
+### Spec authoring order (Decided, 2 December 2026)
+
+**Two different “test-first” ideas must not be collapsed.**
+
+| Layer | Who | Order |
+|---|---|---|
+| **Spec authoring (this Stage)** | Swaraj + planning agent in conversation | Purpose → responsibilities → how it works (file walk, module specs, algorithms, Rejected paths, patterns, YAGNI) → **then** derive test families and **Exact** rows / open items. **Exact** means a locked Given/When/Then contract (or locked invariant/frame when exact words are impossible). |
+| **Implementation (Stage 3)** | Implementing agent | For each **ready** Exact row (**Exact yet? = Yes**, or Swaraj locked Given/When/Then in conversation): write the gate test → red → code → green (**test-ready-first**) |
+
+Test-driven development (Beck) applies to **Stage 3**: the coding agent must not invent both the input and the expected result while coding. It does **not** mean Swaraj authors a thin test table first and invents logic later. Doing that left incomplete rules and incomplete Exact rows; implementing agents greened outcomes and left hollow modules (workbench piece 7–8 class of failure).
+
+**Architecture responsibilities** (for example under `knowledge_base/architecture/`) stay as Level 2 requirements: what a component must own. They become numbered rules and tests. They are **not** enough alone. One-to-one “responsibility → Allowed/Forbidden Exact” without the design conversation wastes the file walk, Rejected strategies, and module law. Those must land in the spec as module specs and the right **kind** of test (see Exact tiers below).
+
+**Authoring sequence in the conversation (then the file records it):**
+
+1. **Purpose** — what this bounded build is for in product words.
+2. **Responsibilities** — what this component (or slice) must own; reuse constructed-architecture walks where they apply.
+3. **How it works** — end-to-end path; per-folder Given; file-level call chain; module specs; named algorithm paths and **Rejected:** strategies; design patterns as product checks; YAGNI; screen words and part-14 pictures when the piece owns screens.
+4. **Derive tests** — only after step 3 is talked through: number rules, give each a family, sweep gaps, lock **Exact** rows (Given/When/Then) or open items, place the locked test tables where the implementing agent will find them (often near the top of the rule sections or in a dedicated tests section — layout is product choice; completeness is not).
+5. Swaraj says **write** → the file records the conversation. Nothing enters the file that was not talked through.
+
+**Exact tiers when deriving (avoid carpet Exact — blanketing every wire field or pixel as an Exact row):**
+
+1. **Outcome Exact** — stable Given/When/Then the gate can assert.
+2. **Mechanism Exact** — when the rule’s **Check** column is **Gate** (machines must prove the rule; not eye alone) and the rule names algorithm paths or Rejected strategies, lock a Then that proves the path, not only the final outcome.
+3. **Visual structural Exact / invariants** — when screens are law: required regions, forbidden stub shells, interactions named in screen words / part-14 tries. Not exhaustive pixel Exact (see also “When the AI writes the output” for invariant/frame).
+4. **Deferral** — set **Exact yet?** to **No** only with a recorded open item and reason; **module law** (named files, call chain, algorithms, Rejected paths) for that piece still ships. Deferral is not permission to skip painters or named paths.
+
+**Anti-pattern:** finishing a rough design, then freezing hundreds of wire or DOM Exact values. Wrong geometry becomes law; a fat manifest looks complete while look and mechanism stay prose.
+
 ### The core idea: tests are written in the spec, not invented by the agent
+
+This subsection is **Stage 2 after the design walk** (see **Spec authoring order** above): purpose → responsibilities → how it works, **then** lock Exact Given/When/Then in the spec. Stage 3 is test-ready-first (gate test before code). Neither stage means inventing thin Exact tables before the file-level walk.
 
 > **A test is not something the agent invents while coding. A test is a contract in the spec, restated in code.**
 
 Why this matters. Suppose the agent invents a test while it codes. Then it chooses both the input and the expected result, and it can always make the two agree. Swaraj approves nothing specific. He has to stop the run just to see what the agent decided. That is how Swaraj's earlier project failed (see "Where this pillar started").
 
-If the spec already holds the exact input and the exact expected result, writing the test file is faithful restatement of the spec, like writing the code. Both implement the same law.
+After that walk, when the spec already holds locked Given/When/Then for a rule, writing the gate test file is faithful restatement of the spec, like writing the code. Both implement the same law.
 
 This answers three questions:
-- **How do I think of test cases?** You don't invent them. You extract them from the plan's own sentences, using the method below.
+- **How do I think of test cases?** After the design conversation (purpose → responsibilities → how it works), extract them from the **finished** plan sentences and module law, using the method below. Do not invent Exact rows to “drive” a design that was never walked.
 - **How do I judge a test?** Against the plan's locked value. First, does the test check exactly that value? Second, if you change the expected value, does the test fail? Two yeses, and the test does its job.
-- **Where is the hard part?** In planning: making each rule concrete enough to test. That happens in the planning conversation, where Swaraj is present.
+- **Where is the hard part?** In planning: finishing how it works, then making each rule concrete enough to test. That happens in the planning conversation, where Swaraj is present.
 
-**The plan's lie detector.** If you cannot write down the expected value for a rule, the plan is incomplete. That is a planning finding, fixed in the conversation. It is not a detail left for the agent to guess.
+**The plan's lie detector.** If you cannot write down the expected value for a rule **after** the design walk, the plan is incomplete. That is a planning finding, fixed in the conversation. It is not a detail left for the agent to guess. Leaving Exact open on purpose (open item) is allowed; shipping the module without module law is not.
 
-**Hypothesis.** This idea comes from two places. In the first pass, the tests the agent had written turned out well whenever the values existed. Test-driven development, the practice Kent Beck described in his 2002 book of that name, teaches the same thing: the tests exist, and fail, before the code is written. The idea has not yet been tried on a real Tend module, and the first cycle will test it.
+**Hypothesis (historical).** Locking Exact in the spec before coding came from early agent runs where tests were good whenever values existed, and from Beck’s TDD for the **coding** loop. Workbench plan 1 proved the Stage 3 half. The Stage 2 half that failed in practice was “thin rules and tests before logic”; the Decided authoring order above corrects that.
 
 ### Extracting tests from the plan
 
-This method comes from the first pass's research on test design. It is a procedure, not a talent. It has not been used on Tend yet (**Hypothesis**, to be tried in the first cycle).
+Use this method **only after** the authoring sequence’s “how it works” step is done in conversation (or while closing gaps the sweep finds — each fix returns to design, then to Exact). This method comes from the first pass's research on test design. It is a procedure, not a talent.
 
 **Step 1 — Number the rules.** Read the plan one sentence at a time. A sentence is a rule if it contains:
 - a must or a must-not: must, cannot, always, never;
@@ -686,11 +718,33 @@ In the first version, review taught in one direction only: Swaraj taught the age
 
 **Swaraj does not have to catch every case by luck.** The review agent’s job is to run the mechanism audit; his study samples seams and teaches him. New Exact **mechanism** rows (when he locks them) move proofs into the gate so machines refuse the next hollow build.
 
+### Visual code audit (mandatory for review agents when the piece owns screens) — Decided, 2 December 2026
+
+**Problem.** Workbench piece 8 shipped a green gate and a mechanism-facing Accept path while the whiteboard product HTML/CSS/renderers were empty shells and `textContent` stubs. The low-level spec already locked **The screens: what they do** and part **14** (`screen_tries/` pictures). Stage 4 that only audited algorithms and Rejected strategies still missed the look. Swaraj’s rule: the first implement pass may focus on logic; **Stage 4 must still catch Visual** as far as code structure goes. Only eyes can judge the live page; the review agent must **call out** that eye checklist for him — it must not pretend gate green or mechanism PASS means the screens match.
+
+**When it applies.** Any piece whose law or choreography owns UI surfaces (for workbench spec 01: piece 8 whiteboard and any later piece that touches those screens). Skip only when the piece has no screen/HTML/CSS product surface.
+
+**Rule.** Translation Accept for a screen piece requires **gate floor + mechanism audit + Visual code audit**. Logic-first implement is allowed. Blank Accept without Visual code audit is forbidden.
+
+| Step | What the review agent does |
+|------|----------------------------|
+| V1. Screen inventory | From the law: **The screens: what they do** (or equivalent) and any **part 14** / picture table that names try HTML/CSS. List each locked surface (bar, home rows/tiles, map tools/cards, compare mode, simulation strip look, …). |
+| V2. Picture files | Open only the try files/parts the law names as the picture of the rule (e.g. workbench part 14). Words of the screen section win when a try page differs. Other tries in the folder are not law. |
+| V3. Product code open | Open product shell, CSS, and render/paint modules. For each locked surface: **present / missing / inverted** in **code structure** (regions, class/layout patterns, typography rules from the screen law, tile/bar/map chrome — not a screenshot judgment). Cite the product file and the try/spec row used. |
+| V4. Stub detection | If the product still paints a surface as a single `textContent` line or empty chrome while the screen law requires structured UI (rows, tiles, tools, cards), that surface is **missing** — translation **FAIL** for look, even when Vitest is green. |
+| V5. Eye checklist for Swaraj | End the Stage 4 report with a short **eye pass** list: what only he can judge by opening the real page (spacing, whether it *reads* like the try, greys in use). The agent does **not** Accept the eye layer. Do not use Playwright for plan-1 Visual Accept (see product non-goals). |
+
+**Forbidden review shape (screens):** mechanism table all PASS → “Visual deferred / polish” → Accept translation, while product CSS/DOM still ignore part-14-linked tries and screen words.
+
+**Relation to Stage 3.** Implement may land logic before Visual. Mid-module mechanism audits stay required for algorithms. Visual completeness is enforced at **Stage 4** (and any Visual repair `/code` he starts). Piece choreography **You see** and consultant/`/code` pastes should still name Visual when known — Stage 4 remains the hard catch if implement under-scoped look.
+
+Memory: `agent_memory/feedback_review_visual_code_vs_screen_law.md`. Cross-link: `feedback_review_mechanism_vs_gate_green.md`.
+
 This raises two questions (**Proposal** for both answers):
 - **Who protects Tend while Swaraj's reading is still growing?** The machine gate stays as the floor, always. His reading adds checks and never replaces one. Otherwise Tend would be only as safe as his reading on that day. Review agents that only re-state gate green **weaken** that floor by false confidence.
 - **Which parts does he read?** Agents write faster than anyone reads, so the study needs a rule for choosing. Swaraj reads two kinds of places:
   - the parts where a concept he has just learned shows up;
-  - the places where mistakes hurt most: tables and queries, anything that touches another shop's data, and anything that sends a message.
+  - the places where mistakes hurt most: tables and queries, anything that touches another shop's data, and anything that sends a message — **and**, for screen pieces, the live page against the eye checklist Stage 4 called out.
 
 ### How senior engineers actually review (research, first pass)
 
@@ -760,12 +814,13 @@ Prediction keeps Swaraj inside the test, even before he reads code fluently. The
 
 ### Reading the tests
 
-- **At the gate, before any code exists, using the manifest.**
+- **In the low-level spec, after the Stage 2 design walk, before implementation.** Read the locked Exact tables in the spec (Given/When/Then), not the gate manifest yet — the manifest is built later from test files.
   - Is the input locked?
-  - Is the expected value exact?
+  - Is the expected value Exact?
   - Does the ID trace to a rule?
   - Is the family complete: the allowed case, the forbidden case, the edges, the refusal, and the round trip?
-- **Machine checks.** The flip check and the ID audit then answer the senior's question by machine: "would this test actually catch a bug?"
+  - Was Exact derived after purpose → responsibilities → how it works (not thin Exact before logic)?
+- **Machine checks (Stage 3 gate).** The flip check and the ID audit then answer the senior's question by machine: "would this test actually catch a bug?" The manifest compares test files to the spec.
 - **In the study.** Reading the test code itself shows how each table was translated.
 
 ### Large changes
@@ -1212,7 +1267,7 @@ The first pass, on 13 September 2026, studied the workflow of Swaraj's earlier p
 **One counter-finding.** The tests the agent wrote were reasonably good. They had named IDs, concrete values, and exact refusal text. So the machinery of good tests was within reach. What was missing was that none of those values were in the plan beforehand.
 
 **How each failure is answered now.**
-1. Tests are locked in the plan, with both the input and the expected result (Stage 2).
+1. Tests are locked in the plan as Exact Given/When/Then **after** the Stage 2 design walk (purpose → responsibilities → how it works → Exact — Spec authoring order). Stage 3 does not invent those values while coding.
 2. The test family is the standard (Stage 2). So is the flip check: change the expected value on purpose, and the test must then fail (Stage 3).
 3. The first version answered the language failure by keeping Swaraj away from the code. Since 1 November 2026, it is answered by teaching him to read the code, with the machine gate as the floor while his reading grows.
 
@@ -1228,7 +1283,7 @@ This research was gathered in the first pass, on 13 September 2026. Research is 
 The labels below ("adopted", "tried", and so on) are the first pass's labels for the research. They are not decisions about Tend. In this file's status words, every item is a **Proposal**: none has been separately approved by Swaraj.
 
 **Adopted as principles:**
-- **Specification first, with gates before implementation** (GitHub Spec Kit). Its task templates put tests before implementation. On 1 November 2026 this was checked only in a community copy of the template.
+- **Specification first, with gates before implementation** (GitHub Spec Kit). Inspiration for “law before code” and Stage 3 choreography that writes the gate test before product code for ready Exact rows. **Not** Stage 2 law: Spec Kit’s “tests before implementation” must not be read as “thin Exact before the design walk.” Tend Stage 2 order is purpose → responsibilities → how it works → then Exact (Decided, 2 December 2026). On 1 November 2026 Spec Kit was checked only in a community copy of the template.
 - **Plan before editing, with human approval** (Anthropic's guidance for Claude Code, and Cursor's plan mode). Both name the central failure: code that looks plausible but misses edge cases.
 - **The implementer is never the only checker**, either of its code or of its tests.
 - **Contract testing between modules** (Pact). Each side tests against a shared contract, and a "can I deploy?" gate checks both.
@@ -1242,7 +1297,7 @@ The labels below ("adopted", "tried", and so on) are the first pass's labels for
 - **Mutation testing** (Stryker, PIT): putting small bugs into the code on purpose, to see whether the tests catch them.
   - The first pass's research said that the quality of the expected values matters more than the mutation score. The paper it cited could not be found again on 1 November 2026.
   - A related 2024 study (Konstantinou, Degiovanni, and Papadakis) found that tests written by language models mostly check what the code currently does, not what it should do. That makes bugs hard to find.
-  - So locked values come first, and mutation testing catches what is left.
+  - So Exact values locked in the spec after the design walk come before coding; mutation testing then catches what is left.
 
 **Useful inspiration:**
 - **Aider's architect and editor split:** planning and editing as separate roles.
@@ -1403,6 +1458,8 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
+- **2026-12-02 (night).** Stage 2 — **Spec authoring order** Decided: purpose → responsibilities → how it works → then Exact tiers; Beck TDD is Stage 3 only; architecture responsibilities insufficient alone; carpet Exact anti-pattern. Cross-links: constitution Planning work; `feedback_spec_authoring_design_before_exact.md`; create-implementation-pieces / implement-spec-piece / AGENTS memory routing.
+- **2026-12-02 (evening).** After workbench piece 8 Visual miss: Stage 4 — mandatory **Visual code audit** when a piece owns screens (product HTML/CSS/renderers vs screen law + part-14 `screen_tries`); eye checklist for Swaraj; logic-first implement allowed; mechanism-only Accept of look forbidden. Cross-links: `feedback_review_visual_code_vs_screen_law.md`; root `consultation_prompt_template.md`.
 - **2026-12-02.** After workbench piece 7 study: Stage 3 — outcome-only ready tests do not complete module law; named paths and Rejected strategies bind; smarter models do not replace mechanism locks; **mid-module mechanism audit hard wait** during `/code`. Stage 4 — mandatory **mechanism audit** for review agents; gate green ≠ Accept for translation. Documented RS8 shift miss and why agents skipped mid-build audits (reply-reflection ≠ edit-loop). Cross-links: `/code` skill §§ Mechanism law / Module mechanism gate; `feedback_review_mechanism_vs_gate_green.md`; `feedback_implement_mid_module_mechanism_audit.md`.
 - **2026-11-11 (tenth pass).** Recorded six points Swaraj decided in the planning conversation for the workbench's plan 1, in the decisions list: screens are translated only after the visual specification is in the plan; build to the full requirements and let stories check; one plan file for a component's server side and screens; a plan file stands alone; the workbench's code folder; one simulation set by a config file.
 - **2026-11-11 (ninth pass).** On Swaraj's correction, moved the engineering lessons, the note on how they connect, and the learning record from `knowledge_base/product design and engineering learning/` to `agent_memory/teachings/`. Rewrote "Where it lives" in Stage 5 as Decided. The product-design folder keeps its modules and `scratch.md`, and holds only product-design and product-engineering study.

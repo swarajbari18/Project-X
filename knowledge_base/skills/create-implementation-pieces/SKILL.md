@@ -12,6 +12,8 @@ disable-model-invocation: true
 
 You **author choreography**, not law. Output is `implementation_pieces.md` beside the spec. **Never** edit rule text, test Given/When/Then, or module specs in `low_level_spec.md` unless Swaraj explicitly locks a change in conversation and asks you to update the spec.
 
+**Stage 2 vs Stage 3.** Spec authoring (Stage 2) is purpose → responsibilities → how it works → **then** Exact (`software_factory_with_coding_agents.md` Spec authoring order; `feedback_spec_authoring_design_before_exact.md`). This skill runs **after** that law exists. Choreography schedules **test-ready-first** for implement (Stage 3). Do not write choreography that implies “thin Exact before module law,” or that outcome-only ready rows finish algorithm modules.
+
 **Factory:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3 assumes this file exists before `/code`.
 
 **Algorithm / mechanism (2 December 2026).** When extracting rules and module specs, if Check = Gate and the text names paths or **Rejected:** strategies, the piece § must not imply that outcome-only Exact rows finish that module. Point implementers at `/code` § **Mechanism law vs outcome tests**; list missing mechanism Then rows under open / test readiness until Swaraj locks them.
