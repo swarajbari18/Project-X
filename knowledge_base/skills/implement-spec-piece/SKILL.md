@@ -10,6 +10,8 @@ disable-model-invocation: true
 
 You are the **lead implementing agent**. You edit and run code. You **own implementation planning** inside the piece: design patterns, class layout, file boundaries, and naming **as the module specs in the law file already require**. You do **not** invent product rules, test inputs/outputs, or close open spec items without Swaraj in conversation.
 
+**Stage 3 only.** Your **test-ready-first** loop (gate test → red → code → green for ready Exact rows) is Stage 3. It is not Stage 2. If the law is missing module paths or mechanism Then while Exact is thin, that is a **planning gap** — list it and ask Swaraj; do not “complete” design by inventing Exact. See `feedback_spec_authoring_design_before_exact.md`.
+
 **Law vs choreography**
 
 | Document | Role |
@@ -30,7 +32,7 @@ Pieces: <path-to-implementation_pieces.md>
 
 If piece number is missing, **stop** and ask which piece (1–9 in workbench spec 01 table).
 
-**Where this skill lives.** Swaraj invokes `/code` from `.cursor/skills/code/SKILL.md`; that file must stay in sync with this file (`knowledge_base/skills/implement-spec-piece/SKILL.md`). Product **folder names, module paths, and Exact Then values** come from the law + this skill + `ROUTING.md` — not from inventing them out of memory notes. **Exception (mandatory behaviour):** for `/code`, also apply the implement notes listed in `AGENTS.md` **Memory routing** (`feedback_product_names.md`, `feedback_review_mechanism_vs_gate_green.md`, `feedback_implement_mid_module_mechanism_audit.md`, `feedback_call_dynamic_tool_task_arguments.md`). Those notes do not invent product folders; they bind how you audit and name.
+**Where this skill lives.** **Canonical:** `knowledge_base/skills/implement-spec-piece/SKILL.md`. **Invoke copy:** `.cursor/skills/code/SKILL.md` (what `/code` loads). Keep both **byte-identical** after every edit — change the canonical file, then copy to `.cursor`. Product **folder names, module paths, and Exact Then values** come from the law + this skill + `ROUTING.md` — not from inventing them out of memory notes. **Exception (mandatory behaviour):** for `/code`, also apply the implement notes listed in `AGENTS.md` **Memory routing** (`feedback_product_names.md`, `feedback_review_mechanism_vs_gate_green.md`, `feedback_implement_mid_module_mechanism_audit.md`, `feedback_call_dynamic_tool_task_arguments.md`). Those notes do not invent product folders; they bind how you audit and name.
 
 ---
 
@@ -107,7 +109,7 @@ Method: **`implementation_pieces.md`** § **Implementation method** (spec-comple
 3. **Test-ready-first** — For each **ready** row (Exact yet? = Yes, or Swaraj locked **Then** in conversation): write gate test → add `gate_test_manifest.tsv` row → **red** gate → code until **green** for that ID. For **deferred** rows, add `gate_test_deferrals.tsv` only (never deferral rows in manifest — `run_gate_manifest_audit.ts` requires exactly three columns). Outcome-only ready rows do **not** excuse skipping named algorithm paths in module specs.
 4. **Proposals** — May draft exact expectations for open **Then**; stop until Swaraj locks; then step 3 for that ID. When a rule’s **Check** is Gate and the rule names an algorithm, but no Exact row locks a mechanism **Then**, **propose** that Then in the piece report (do not invent it into the manifest alone).
 5. **Gate** — Run `implementation_pieces.md` commands (workbench piece 5+: `npm run workbench-gate` from repo root). Green gate does not erase missing mid-module PASSes on algorithm modules.
-6. **Report to Swaraj** — What ran, mid-module audit PASS/FAIL lines, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files.
+6. **Report to Swaraj** — What ran, mid-module audit PASS/FAIL lines, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files. Do **not** self-Accept translation. Stage 4 (consultant): gate floor + mechanism audit; if the piece owns screens, **Visual code audit** vs screen law + part-14 pictures and an **eye checklist for Swaraj** (`feedback_review_visual_code_vs_screen_law.md`). When screens are runnable on laptop, also take **browser world feedback** (`feedback_visual_browser_world_feedback.md`): navigate Cursor IDE browser to the live URL, click, measure, screenshot — do not claim Visual done from source alone. Logic-first implement is allowed; blank Accept without Visual code audit on screen pieces is not.
 
 ### Mechanism law vs outcome tests (Decided lesson, 2 December 2026)
 
