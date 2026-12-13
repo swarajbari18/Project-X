@@ -1,8 +1,24 @@
-import { call_run_store_binding_for_tier_1_read_after_n } from "./call_run_store_binding_for_tier_1_read_after_n";
+import { assemble_poll_tick_response_for_browser } from "./assemble_poll_tick_response_for_browser";
+import { expose_active_workbench_profile_to_page } from "./expose_active_workbench_profile_to_page";
+import { call_dev_log_service_scratch_delete_bucket } from "./call_dev_log_service_binding_for_tier_2_read_or_delete";
+import { seed_one_finished_tier_1_attempt_for_laptop_home_visual } from "./seed_one_finished_tier_1_attempt_for_laptop_home_visual";
+import { start_tier_1_thing_again_from_workbench } from "./start_tier_1_thing_again_from_workbench";
+import {
+  run_thing_again_from_workbench,
+  whether_thing_can_run_with_an_edited_input,
+} from "./things_the_workbench_can_run_again";
+import {
+  WHITEBOARD_INDEX_HTML,
+  WHITEBOARD_LAYOUT_CSS,
+} from "../whiteboard/whiteboard_static_shell_bytes";
+import { WHITEBOARD_CLIENT_BOOT_BUNDLE_JAVASCRIPT } from "../whiteboard/whiteboard_client_boot_bundle_bytes";
 
 export type WorkbenchProgramEnv = {
   WORKBENCH_HOME_CATALOG: DurableObjectNamespace;
   RUN_STORE: DurableObjectNamespace;
+  DEV_LOG_SERVICE?: { fetch: typeof fetch };
+  WORKBENCH_PROGRAM?: { fetch: typeof fetch };
+  WORKBENCH_ACTIVE_PROFILE?: string;
 };
 
 const HOME_CATALOG_SINGLETON = "workbench_home_catalog_singleton";
@@ -20,19 +36,202 @@ async function call_home_catalog(
   });
 }
 
+function not_available_yet(reason: string): Response {
+  return Response.json({
+    outcome: "not_available_yet",
+    reason_plain_text: reason,
+  });
+}
+
+function serve_static(pathname: string): Response | null {
+  if (
+    pathname === "/" ||
+    pathname === "/whiteboard/" ||
+    pathname === "/whiteboard/index.html"
+  ) {
+    return new Response(WHITEBOARD_INDEX_HTML, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+  if (pathname === "/whiteboard/whiteboard_layout.css") {
+    return new Response(WHITEBOARD_LAYOUT_CSS, {
+      status: 200,
+      headers: { "content-type": "text/css; charset=utf-8" },
+    });
+  }
+  if (pathname === "/whiteboard/boot_whiteboard_client_on_first_load.js") {
+    return new Response(WHITEBOARD_CLIENT_BOOT_BUNDLE_JAVASCRIPT, {
+      status: 200,
+      headers: { "content-type": "text/javascript; charset=utf-8" },
+    });
+  }
+  return null;
+}
+
 /**
- * Piece 7 minimal workbench program: starter binding routes + tier-1 read-after-N.
- * No whiteboard/poll pages.
+ * One Worker address for whiteboard static assets and JSON APIs (PR2, ST5).
+ * Rejected: separate API origin; Vite dev server; browser calling run store or log service.
  */
 export default {
   async fetch(
     request: Request,
     env: WorkbenchProgramEnv,
+    ctx?: ExecutionContext,
   ): Promise<Response> {
     const url = new URL(request.url);
+    const pathname = url.pathname;
+
+    if (request.method === "GET") {
+      const staticResponse = serve_static(pathname);
+      if (staticResponse) {
+        return staticResponse;
+      }
+      if (pathname === "/workbench/active_profile") {
+        const flags = expose_active_workbench_profile_to_page({
+          env: { WORKBENCH_ACTIVE_PROFILE: env.WORKBENCH_ACTIVE_PROFILE },
+          prefer_bundled_for_worker: true,
+        });
+        return Response.json(flags);
+      }
+    }
+
+    if (request.method === "POST" && pathname === "/workbench/poll_tick") {
+      const body = (await request.json()) as Parameters<
+        typeof assemble_poll_tick_response_for_browser
+      >[1];
+      const envForPoll = {
+        ...env,
+        DEV_LOG_SERVICE: env.DEV_LOG_SERVICE ?? {
+          fetch: async () =>
+            new Response("dev log service binding missing", { status: 503 }),
+        },
+      };
+      const tick = await assemble_poll_tick_response_for_browser(
+        envForPoll,
+        body,
+        { include_profile_flags: true },
+      );
+      return Response.json(tick);
+    }
+
     if (
       request.method === "POST" &&
-      url.pathname === "/workbench/give_next_attempt_number_for_thing"
+      pathname === "/workbench/scratch_delete_bucket"
+    ) {
+      const body = (await request.json()) as {
+        ephemeral_watch_key_for_tier_2?: string;
+      };
+      if (!env.DEV_LOG_SERVICE) {
+        return new Response("dev log service binding missing", { status: 503 });
+      }
+      await call_dev_log_service_scratch_delete_bucket(
+        { DEV_LOG_SERVICE: env.DEV_LOG_SERVICE },
+        String(body.ephemeral_watch_key_for_tier_2 ?? ""),
+      );
+      return Response.json({ deleted: true });
+    }
+
+    if (request.method === "POST" && pathname === "/workbench/run_again") {
+      const body = (await request.json()) as { thing_name?: string };
+      const thing_name = String(body.thing_name ?? "").trim();
+      // Only a thing the workbench can run; never an attempt with nothing to run (§3.37).
+      const result = await run_thing_again_from_workbench(
+        env,
+        thing_name,
+        "run_again_from_whiteboard",
+        ctx ? (rest_of_the_run) => ctx.waitUntil(rest_of_the_run) : undefined,
+      );
+      if (!result) {
+        return Response.json(
+          { started: false, thing_name, reason_plain_text: "The workbench cannot run this thing yet." },
+          { status: 409 },
+        );
+      }
+      return Response.json({
+        started: true,
+        thing_name: result.thing_name,
+        recording_key: result.recording_key,
+        attempt_number_for_thing: result.attempt_number_for_thing,
+      });
+    }
+
+    if (
+      request.method === "POST" &&
+      pathname ===
+        "/workbench/seed_one_finished_tier_1_attempt_for_laptop_home_visual"
+    ) {
+      const result =
+        await seed_one_finished_tier_1_attempt_for_laptop_home_visual(env);
+      return Response.json(result);
+    }
+
+    if (
+      request.method === "POST" &&
+      pathname === "/workbench/run_with_edited_input"
+    ) {
+      const body = (await request.json()) as {
+        thing_name?: string;
+        edited_input_json?: unknown;
+      };
+      const thing_name = String(body.thing_name ?? "").trim();
+      if (!whether_thing_can_run_with_an_edited_input(thing_name)) {
+        return Response.json(
+          { started: false, thing_name, reason_plain_text: "The workbench cannot run this thing with an edited input yet." },
+          { status: 409 },
+        );
+      }
+      const result = await start_tier_1_thing_again_from_workbench(env, {
+        thing_name,
+        edited_input_json: body.edited_input_json,
+      });
+      return Response.json(result);
+    }
+
+    if (
+      request.method === "POST" &&
+      pathname === "/workbench/attempt_note_read"
+    ) {
+      const body = (await request.json()) as {
+        recording_key_for_tier_1?: string;
+      };
+      return call_home_catalog(env, {
+        operation: "read_attempt_note_plain_text",
+        recording_key: body.recording_key_for_tier_1,
+      });
+    }
+
+    if (
+      request.method === "POST" &&
+      pathname === "/workbench/attempt_note_save"
+    ) {
+      const body = (await request.json()) as {
+        recording_key_for_tier_1?: string;
+        note_plain_text?: string;
+      };
+      return call_home_catalog(env, {
+        operation: "save_attempt_note_plain_text",
+        recording_key: body.recording_key_for_tier_1,
+        note_plain_text: body.note_plain_text,
+      });
+    }
+
+    // WB19 simulation action stubs (open item 8) — controls may render; actions not live.
+    if (
+      request.method === "POST" &&
+      (pathname === "/workbench/simulation_start" ||
+        pathname === "/workbench/simulation_stop" ||
+        pathname === "/workbench/simulation_step_in_as_builder" ||
+        pathname === "/workbench/simulation_set_grouping")
+    ) {
+      return not_available_yet(
+        "Simulation Start, Stop, step-in, and grouping are not available yet in plan 1.",
+      );
+    }
+
+    if (
+      request.method === "POST" &&
+      pathname === "/workbench/give_next_attempt_number_for_thing"
     ) {
       const body = (await request.json()) as { thing_name?: string };
       return call_home_catalog(env, {
@@ -42,7 +241,7 @@ export default {
     }
     if (
       request.method === "POST" &&
-      url.pathname === "/workbench/record_tier_1_attempt_metadata"
+      pathname === "/workbench/record_tier_1_attempt_metadata"
     ) {
       const body = (await request.json()) as {
         thing_name?: string;
@@ -55,21 +254,6 @@ export default {
         operation: "record_tier_1_attempt_metadata_from_starter",
         ...body,
       });
-    }
-    if (
-      request.method === "POST" &&
-      url.pathname === "/workbench/read_tier_1_lines_after_display_number"
-    ) {
-      const body = (await request.json()) as {
-        recording_key?: string;
-        display_number_n?: number;
-      };
-      const lines = await call_run_store_binding_for_tier_1_read_after_n(
-        env,
-        String(body.recording_key ?? ""),
-        Number(body.display_number_n ?? 0),
-      );
-      return Response.json({ lines });
     }
     return new Response("workbench program route not found", { status: 404 });
   },

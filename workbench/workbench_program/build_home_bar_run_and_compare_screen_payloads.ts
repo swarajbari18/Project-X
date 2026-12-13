@@ -1,0 +1,567 @@
+import { whether_the_workbench_can_run_thing_again } from "./things_the_workbench_can_run_again";
+import {
+  build_compare_shared_layout_and_attempt_contents,
+  build_home_tiny_picture_from_dev_log_lines,
+  build_run_map_layout_from_recorded_run,
+  read_recorded_run_from_dev_log_lines,
+  type CallTreeLayoutModel,
+  type CompareAttemptBoxContents,
+  type DevLogLineForLayout,
+  type HomeTinyPicture,
+} from "./build_call_tree_layout_from_dev_log_lines";
+import {
+  HOME_ROW_MOST_SMALL_TILES,
+  thing_kind_for_home_row,
+  type HomeAttemptTileForPage,
+  type HomeDayLineScreenChrome,
+  type HomePointerTileForPage,
+} from "./filter_home_rows_for_shown_calendar_day_and_row_filter";
+import {
+  calendar_day_key_from_instant,
+  calendar_month_key_from_day_key,
+  days_in_utc_month,
+  monday_based_weekday_of_first_of_month,
+  shift_calendar_day_key,
+  shift_calendar_month_key,
+  words_for_calendar_month_key,
+} from "./home_day_line_for_poll_and_home_screen";
+
+/**
+ * Screen payloads the page paints without working anything out (WB20): the bar (screen §2),
+ * home rows and calendar (§3), the run strip and map (§6–10), compare (§5).
+ * Words, counts, tiles, calendar cells and every position are decided here.
+ */
+
+/* ---------- words the workbench says ---------- */
+
+/** "from a terminal", "from VS Code", "from the workbench" or "by a coding agent"; null when not known (§3.23). */
+export function how_started_words_for_attempt(how_started: string | null | undefined): string | null {
+  const how = String(how_started ?? "").toLowerCase();
+  if (!how) {
+    return null;
+  }
+  if (how.includes("terminal")) {
+    return "from a terminal";
+  }
+  if (how.includes("vs_code") || how.includes("vscode") || how.includes("vs code")) {
+    return "from VS Code";
+  }
+  if (how.includes("agent")) {
+    return "by a coding agent";
+  }
+  if (
+    how.includes("workbench") ||
+    how.includes("whiteboard") ||
+    how.includes("run_again") ||
+    how.includes("edited_input") ||
+    how === "laptop_home_visual_seed"
+  ) {
+    return "from the workbench";
+  }
+  return null;
+}
+
+/** "0:04" — how long a running attempt has been running (§2.12). */
+export function running_clock_words(elapsed_ms: number): string {
+  const seconds = Math.max(0, Math.floor(elapsed_ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** "last record 45 s ago" (§2.19, §6.5). */
+export function last_record_words(ago_ms: number): string {
+  const seconds = Math.max(0, Math.floor(ago_ms / 1000));
+  return seconds < 60
+    ? `last record ${seconds} s ago`
+    : `last record ${Math.floor(seconds / 60)} min ago`;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/* ---------- the bar ---------- */
+
+export type BarRunningTab = {
+  recording_key: string;
+  thing_name: string;
+  facts_words: string;
+};
+
+export type BarOpenedTab = {
+  tab_kind: "tier_1_run" | "tier_2_scratch";
+  tab_key: string;
+  thing_name: string;
+  attempt_number_for_thing: number | null;
+  /** "error", "stopped" or "no ending record" once the run has ended another way (§2.18). */
+  ended_word: string | null;
+  scratch_trigger_words: string | null;
+};
+
+export type BarScreenSlice = {
+  opened_tabs: BarOpenedTab[];
+  running: {
+    count: number;
+    visible_tabs: BarRunningTab[];
+    overflow_tabs: BarRunningTab[];
+  };
+  whether_simulation_controls_visible: boolean;
+};
+
+/* ---------- home ---------- */
+
+export type HomeTileForPage = HomeAttemptTileForPage & {
+  /** What follows the start time on the tile's fixed-width line, such as "8 calls · 0.4 s". */
+  facts_after_time_words: string;
+  how_started_words: string | null;
+  tiny_picture: HomeTinyPicture | null;
+};
+
+export type HomeRowForPage = {
+  thing_kind: "story" | "test" | "file";
+  thing_name: string;
+  /** The thing's line of plain words; null until a record carries it. */
+  plain_words: string | null;
+  whether_run_again_shown: boolean;
+  count_words: string;
+  latest_tile: HomeTileForPage | null;
+  small_tiles: HomeTileForPage[];
+  gathered_tile: {
+    count: number;
+    oldest_started_at: string;
+    newest_started_at: string;
+  } | null;
+  later_pointer: HomePointerTileForPage | null;
+  earlier_pointer: HomePointerTileForPage | null;
+  whether_first_attempt_is_on_shown_day: boolean;
+};
+
+export type HomeCalendarCellForPage = {
+  calendar_day_key: string;
+  day_number: number;
+  whether_other_month: boolean;
+  run_count: number;
+  whether_shown: boolean;
+  whether_today: boolean;
+  /** Lock A: today and every past day can be picked, with or without runs; future days cannot. */
+  whether_pickable: boolean;
+};
+
+export type HomeScreenSlice = {
+  filter_choices: Array<{ filter_key: string; words: string; whether_on: boolean }>;
+  shown_day_key: string;
+  today_day_key: string;
+  day_words: string;
+  whether_shown_day_is_today: boolean;
+  previous_day_key: string;
+  /** Null when the day shown is today: "›" is faint and does nothing (§3.3). */
+  next_day_key: string | null;
+  calendar: {
+    month_key: string;
+    month_words: string;
+    previous_month_key: string;
+    next_month_key: string | null;
+    weekday_words: string[];
+    cells: HomeCalendarCellForPage[];
+    key_words: string;
+  };
+  nothing_ran_words: string | null;
+  rows: HomeRowForPage[];
+};
+
+/* ---------- run strip, map, compare ---------- */
+
+export type RunStripScreenSlice = {
+  recording_key: string;
+  thing_kind_words: string;
+  thing_name: string;
+  plain_words: string | null;
+  attempt_number_for_thing: number;
+  /** "running", "finished", "error", "stopped" or "no ending record" (§6.1). */
+  state_word: string;
+  error_message: string | null;
+  previous_attempt_recording_key: string | null;
+  next_attempt_recording_key: string | null;
+  last_record_words: string | null;
+  total_walk_step_count: number;
+  /** The day this attempt ran: "Compare with…" opens home on it (§4.4). */
+  calendar_day_key_of_attempt: string;
+  /** The number "Run with this input" would make (§12.4). */
+  next_attempt_number_for_thing: number;
+  note_plain_text: string;
+};
+
+export type RunMapLayoutSlice = {
+  recording_key: string;
+  whether_run_is_live: boolean;
+  layout: CallTreeLayoutModel;
+};
+
+export type CompareFlipScreenSlice = {
+  list_of_recording_keys_in_flip_order: string[];
+  which_recording_key_is_baseline: string;
+  attempt_numbers_in_flip_order: number[];
+  whether_same_thing: boolean;
+  /** Attempts of one thing share this map (§5.3). */
+  shared_layout: CallTreeLayoutModel | null;
+  attempts: CompareAttemptBoxContents[];
+  /** Attempts of different things: each is shown in its own layout, with nothing marked (§5.11). */
+  own_layout_by_recording_key: Record<string, CallTreeLayoutModel> | null;
+};
+
+export type AttemptFromCatalogForScreens = {
+  recording_key: string;
+  thing_name: string;
+  attempt_number_for_thing: number;
+  started_at: string;
+  how_started: string | null;
+  outcome: string | null;
+  outcome_error_message: string | null;
+  note_plain_text: string;
+};
+
+export type ScreenPayloadBuildInput = {
+  which_screen_is_visible: string;
+  whether_home_rows_are_frozen: boolean;
+  whether_simulation_controls_visible: boolean;
+  now_ms: number;
+  home?: HomeDayLineScreenChrome;
+  lines_by_recording_key: Record<string, readonly DevLogLineForLayout[]>;
+  all_attempts: readonly AttemptFromCatalogForScreens[];
+  opened_tabs: Array<{
+    which_watched_recording_tier: "tier_1" | "tier_2";
+    tab_key: string;
+  }>;
+  running_attempts: readonly AttemptFromCatalogForScreens[];
+  active_run?: {
+    recording_key: string;
+    lines: readonly DevLogLineForLayout[];
+  };
+  compare?: {
+    list_of_recording_keys_in_flip_order: string[];
+    which_recording_key_is_baseline: string;
+    lines_by_recording_key: Record<string, readonly DevLogLineForLayout[]>;
+  };
+};
+
+const FILTER_CHOICES: Array<{ filter_key: string; words: string }> = [
+  { filter_key: "what_ran_this_day", words: "what ran today" },
+  { filter_key: "all_stories", words: "all stories" },
+  { filter_key: "other_tests", words: "other tests" },
+  { filter_key: "files", words: "files" },
+];
+
+function home_tile_for_page(
+  tile: HomeAttemptTileForPage,
+  attempt: AttemptFromCatalogForScreens | undefined,
+  lines: readonly DevLogLineForLayout[] | undefined,
+): HomeTileForPage {
+  const run = lines ? read_recorded_run_from_dev_log_lines(lines) : null;
+  const calls = run ? run.calls_in_tree_order.length : 0;
+  let facts_after_time_words: string;
+  if (tile.whether_running) {
+    facts_after_time_words = `${plural(calls, "call", "calls")} so far`;
+  } else {
+    const started_ms = Date.parse(tile.started_at);
+    const ended_ms = run?.run_ended_at_ms ?? null;
+    const seconds =
+      ended_ms !== null && Number.isFinite(started_ms)
+        ? `${(Math.max(0, ended_ms - started_ms) / 1000).toFixed(1)} s`
+        : null;
+    facts_after_time_words = seconds
+      ? `${plural(calls, "call", "calls")} · ${seconds}`
+      : plural(calls, "call", "calls");
+  }
+  return {
+    ...tile,
+    facts_after_time_words,
+    how_started_words: how_started_words_for_attempt(attempt?.how_started),
+    tiny_picture: lines
+      ? build_home_tiny_picture_from_dev_log_lines(lines, tile.whether_running)
+      : null,
+  };
+}
+
+function calendar_for_month(
+  month_key: string,
+  shown_day_key: string,
+  today_day_key: string,
+  all_attempts: readonly AttemptFromCatalogForScreens[],
+): HomeScreenSlice["calendar"] {
+  const counts = new Map<string, number>();
+  for (const attempt of all_attempts) {
+    const day = calendar_day_key_from_instant(attempt.started_at);
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const lead = monday_based_weekday_of_first_of_month(month_key);
+  const first_day_key = `${month_key}-01`;
+  const days = days_in_utc_month(month_key);
+  const total_cells = Math.ceil((lead + days) / 7) * 7;
+  const cells: HomeCalendarCellForPage[] = [];
+  for (let index = 0; index < total_cells; index += 1) {
+    const day_key = shift_calendar_day_key(first_day_key, index - lead);
+    cells.push({
+      calendar_day_key: day_key,
+      day_number: Number(day_key.slice(8, 10)),
+      whether_other_month: calendar_month_key_from_day_key(day_key) !== month_key,
+      run_count: counts.get(day_key) ?? 0,
+      whether_shown: day_key === shown_day_key,
+      whether_today: day_key === today_day_key,
+      whether_pickable: day_key <= today_day_key,
+    });
+  }
+  const this_month = calendar_month_key_from_day_key(today_day_key);
+  return {
+    month_key,
+    month_words: words_for_calendar_month_key(month_key),
+    previous_month_key: shift_calendar_month_key(month_key, -1),
+    next_month_key: month_key < this_month ? shift_calendar_month_key(month_key, 1) : null,
+    weekday_words: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    cells,
+    key_words:
+      "A day in a box had runs. Past days with no runs can still be opened. Future days cannot be picked.",
+  };
+}
+
+function home_screen_slice_from(
+  home: HomeDayLineScreenChrome,
+  input: ScreenPayloadBuildInput,
+): HomeScreenSlice {
+  const attempt_by_key = new Map(input.all_attempts.map((a) => [a.recording_key, a]));
+  const day_word = home.whether_shown_day_is_today ? "today" : "this day";
+  const rows: HomeRowForPage[] = home.rows.map((row) => {
+    const [latest, ...older] = row.attempts_on_shown_day;
+    const small = older.slice(0, HOME_ROW_MOST_SMALL_TILES);
+    const gathered = older.slice(HOME_ROW_MOST_SMALL_TILES);
+    const tile = (t: HomeAttemptTileForPage) =>
+      home_tile_for_page(t, attempt_by_key.get(t.recording_key), input.lines_by_recording_key[t.recording_key]);
+    return {
+      thing_kind: row.thing_kind,
+      thing_name: row.thing_name,
+      plain_words: null,
+      whether_run_again_shown: whether_the_workbench_can_run_thing_again(row.thing_name),
+      count_words: `${plural(row.attempts_on_shown_day.length, "attempt", "attempts")} ${day_word} · ${row.attempts_in_all_count} in all`,
+      latest_tile: latest ? tile(latest) : null,
+      small_tiles: small.map(tile),
+      gathered_tile: gathered.length
+        ? {
+            count: gathered.length,
+            oldest_started_at: gathered[gathered.length - 1]!.started_at,
+            newest_started_at: gathered[0]!.started_at,
+          }
+        : null,
+      later_pointer: row.later_pointer,
+      earlier_pointer: row.earlier_pointer,
+      whether_first_attempt_is_on_shown_day: row.whether_first_attempt_is_on_shown_day,
+    };
+  });
+  const nothing_ran =
+    rows.length === 0 || rows.every((row) => row.latest_tile === null)
+      ? home.last_day_that_had_runs_label
+        ? `Nothing ran on this day; the last day with runs is ${home.last_day_that_had_runs_label}.`
+        : "Nothing ran on this day, and no day has runs yet."
+      : null;
+  return {
+    filter_choices: FILTER_CHOICES.map((choice) => ({
+      filter_key: choice.filter_key,
+      words:
+        choice.filter_key === "what_ran_this_day" && !home.whether_shown_day_is_today
+          ? "what ran this day"
+          : choice.words,
+      whether_on: choice.filter_key === home.which_home_row_filter_is_on,
+    })),
+    shown_day_key: home.calendar_day_key_being_shown,
+    today_day_key: home.today_calendar_day_key,
+    day_words: home.day_label,
+    whether_shown_day_is_today: home.whether_shown_day_is_today,
+    previous_day_key: shift_calendar_day_key(home.calendar_day_key_being_shown, -1),
+    next_day_key: home.whether_shown_day_is_today
+      ? null
+      : shift_calendar_day_key(home.calendar_day_key_being_shown, 1),
+    calendar: calendar_for_month(
+      home.calendar_month_key_being_shown,
+      home.calendar_day_key_being_shown,
+      home.today_calendar_day_key,
+      input.all_attempts,
+    ),
+    nothing_ran_words: nothing_ran,
+    rows,
+  };
+}
+
+function running_tab_for(
+  attempt: AttemptFromCatalogForScreens,
+  now_ms: number,
+): BarRunningTab {
+  const started = Date.parse(attempt.started_at);
+  const how = how_started_words_for_attempt(attempt.how_started);
+  const facts = [
+    `attempt ${attempt.attempt_number_for_thing}`,
+    running_clock_words(Number.isFinite(started) ? now_ms - started : 0),
+  ];
+  if (how) {
+    facts.push(how);
+  }
+  return {
+    recording_key: attempt.recording_key,
+    thing_name: attempt.thing_name,
+    facts_words: facts.join(" · "),
+  };
+}
+
+function ended_word_for(outcome: string | null | undefined): string | null {
+  if (outcome === "error" || outcome === "stopped") {
+    return outcome;
+  }
+  if (outcome === "no_ending_record" || outcome === "no ending record") {
+    return "no ending record";
+  }
+  return null;
+}
+
+export function build_home_bar_run_and_compare_screen_payloads(
+  input: ScreenPayloadBuildInput,
+): {
+  bar_screen_slice: BarScreenSlice;
+  home_screen_slice?: HomeScreenSlice;
+  run_strip_screen_slice?: RunStripScreenSlice;
+  run_map_layout_slice?: RunMapLayoutSlice;
+  compare_flip_screen_slice?: CompareFlipScreenSlice;
+} {
+  const attempt_by_key = new Map(input.all_attempts.map((a) => [a.recording_key, a]));
+
+  /* The bar (§2). Running tabs are tier 1 only, newest first, at most three shown. */
+  const running = [...input.running_attempts].sort((a, b) =>
+    b.started_at.localeCompare(a.started_at),
+  );
+  const running_tabs = running.map((attempt) => running_tab_for(attempt, input.now_ms));
+  const bar_screen_slice: BarScreenSlice = {
+    opened_tabs: input.opened_tabs.map((tab) => {
+      if (tab.which_watched_recording_tier === "tier_2") {
+        return {
+          tab_kind: "tier_2_scratch" as const,
+          tab_key: tab.tab_key,
+          thing_name: "",
+          attempt_number_for_thing: null,
+          ended_word: null,
+          scratch_trigger_words: null,
+        };
+      }
+      const meta = attempt_by_key.get(tab.tab_key);
+      return {
+        tab_kind: "tier_1_run" as const,
+        tab_key: tab.tab_key,
+        thing_name: meta?.thing_name ?? tab.tab_key,
+        attempt_number_for_thing: meta?.attempt_number_for_thing ?? null,
+        ended_word: ended_word_for(meta?.outcome),
+        scratch_trigger_words: null,
+      };
+    }),
+    running: {
+      count: running_tabs.length,
+      visible_tabs: running_tabs.slice(0, 3),
+      overflow_tabs: running_tabs.slice(3),
+    },
+    whether_simulation_controls_visible: input.whether_simulation_controls_visible,
+  };
+
+  /* Home (§3). While the rows are frozen the page keeps their order and tiles, and uses this
+     slice only to grow running tiles and to count new attempts for "N new attempts, show them"
+     (§3.26, §3.38–39); so the slice is built either way. */
+  let home_screen_slice: HomeScreenSlice | undefined;
+  if (
+    input.home &&
+    (input.which_screen_is_visible === "home" ||
+      input.which_screen_is_visible === "compare_choosing")
+  ) {
+    home_screen_slice = home_screen_slice_from(input.home, input);
+  }
+
+  /* The run strip and the map (§6–10). */
+  let run_strip_screen_slice: RunStripScreenSlice | undefined;
+  let run_map_layout_slice: RunMapLayoutSlice | undefined;
+  if (input.active_run && input.which_screen_is_visible === "run_tab") {
+    const meta = attempt_by_key.get(input.active_run.recording_key);
+    const run = read_recorded_run_from_dev_log_lines(input.active_run.lines);
+    const whether_live = meta ? meta.outcome === null : !run.whether_run_ended;
+    const layout = build_run_map_layout_from_recorded_run(run, { whether_live });
+    const same_thing = meta
+      ? input.all_attempts
+          .filter((a) => a.thing_name === meta.thing_name)
+          .sort((a, b) => a.attempt_number_for_thing - b.attempt_number_for_thing)
+      : [];
+    const at = meta
+      ? same_thing.findIndex((a) => a.recording_key === meta.recording_key)
+      : -1;
+    const thing_name = meta?.thing_name ?? input.active_run.recording_key;
+    const kind = thing_kind_for_home_row(thing_name);
+    run_strip_screen_slice = {
+      recording_key: input.active_run.recording_key,
+      thing_kind_words: kind === "story" ? "Story" : kind === "test" ? "Test" : "File",
+      thing_name,
+      plain_words: null,
+      attempt_number_for_thing: meta?.attempt_number_for_thing ?? 0,
+      state_word: whether_live ? "running" : ended_word_for(meta?.outcome) ?? "finished",
+      error_message: meta?.outcome === "error" ? meta.outcome_error_message : null,
+      previous_attempt_recording_key: at > 0 ? same_thing[at - 1]!.recording_key : null,
+      next_attempt_recording_key:
+        at >= 0 && at < same_thing.length - 1 ? same_thing[at + 1]!.recording_key : null,
+      last_record_words:
+        whether_live && run.last_record_at_ms !== null
+          ? last_record_words(input.now_ms - run.last_record_at_ms)
+          : null,
+      total_walk_step_count: layout.steps.length,
+      calendar_day_key_of_attempt: meta ? calendar_day_key_from_instant(meta.started_at) : "",
+      next_attempt_number_for_thing:
+        same_thing.reduce((most, a) => Math.max(most, a.attempt_number_for_thing), 0) + 1,
+      note_plain_text: meta?.note_plain_text ?? "",
+    };
+    run_map_layout_slice = {
+      recording_key: input.active_run.recording_key,
+      whether_run_is_live: whether_live,
+      layout,
+    };
+  }
+
+  /* Compare (§5): one shared map for attempts of one thing. */
+  let compare_flip_screen_slice: CompareFlipScreenSlice | undefined;
+  if (input.compare && input.which_screen_is_visible === "compare_tab") {
+    const keys = input.compare.list_of_recording_keys_in_flip_order;
+    const things = new Set(keys.map((key) => attempt_by_key.get(key)?.thing_name ?? key));
+    const whether_same_thing = things.size === 1;
+    const lines_by_key = input.compare.lines_by_recording_key;
+    const matched = whether_same_thing
+      ? build_compare_shared_layout_and_attempt_contents(
+          lines_by_key,
+          keys,
+          input.compare.which_recording_key_is_baseline,
+        )
+      : null;
+    const own: Record<string, CallTreeLayoutModel> = {};
+    if (!whether_same_thing) {
+      for (const key of keys) {
+        own[key] = build_run_map_layout_from_recorded_run(
+          read_recorded_run_from_dev_log_lines(lines_by_key[key] ?? []),
+        );
+      }
+    }
+    compare_flip_screen_slice = {
+      list_of_recording_keys_in_flip_order: keys,
+      which_recording_key_is_baseline: input.compare.which_recording_key_is_baseline,
+      attempt_numbers_in_flip_order: keys.map(
+        (key) => attempt_by_key.get(key)?.attempt_number_for_thing ?? 0,
+      ),
+      whether_same_thing,
+      shared_layout: matched ? matched.shared_layout : null,
+      attempts: matched ? matched.attempts : [],
+      own_layout_by_recording_key: whether_same_thing ? null : own,
+    };
+  }
+
+  return {
+    bar_screen_slice,
+    home_screen_slice,
+    run_strip_screen_slice,
+    run_map_layout_slice,
+    compare_flip_screen_slice,
+  };
+}
