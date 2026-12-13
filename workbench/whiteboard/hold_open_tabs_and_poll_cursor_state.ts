@@ -1,0 +1,423 @@
+import type { WhiteboardProfileFlagsForPage } from "../workbench_program/expose_active_workbench_profile_to_page";
+import {
+  calendar_month_key_from_day_key,
+  utc_calendar_day_key_for_today,
+  type HomeDayLineWhenVisibleOnPoll,
+  type HomeRowFilterOnWhiteboard,
+} from "../workbench_program/home_day_line_for_poll_and_home_screen";
+
+/**
+ * In-memory client repository for the UI session: open tabs (in the order they were opened),
+ * which tab is being looked at, the poll cursor N per watch tab, home freeze, compare choosing.
+ * Rejected: localStorage as source of truth for N or line bodies. Only the list of opened tabs is
+ * kept in the browser between reloads (screen §2.7); every line is read again from the program.
+ */
+
+export type OpenWatchTabState = {
+  which_watched_recording_tier: "tier_1" | "tier_2";
+  recording_key_for_tier_1?: string;
+  ephemeral_watch_key_for_tier_2?: string;
+  display_line_number_after_which_to_read: number;
+  client_known_logical_line_fragment_pairs: Array<{
+    logical_line_id: string;
+    fragment_index: number;
+  }>;
+};
+
+/** One tab in the bar, left to right in the order it was opened. It never moves (screen §2.6). */
+export type OpenedTabInBar =
+  | { tab_kind: "tier_1_run"; tab_key: string }
+  | { tab_kind: "tier_2_scratch"; tab_key: string }
+  | { tab_kind: "compare"; tab_key: string; recording_keys_in_order_picked: string[] };
+
+export type WhiteboardClientSessionState = {
+  profile_flags: WhiteboardProfileFlagsForPage | null;
+  which_screen_is_visible: "home" | "run_tab" | "compare_tab" | "compare_choosing";
+  whether_home_rows_are_frozen: boolean;
+  open_watch_tabs: OpenWatchTabState[];
+  opened_tabs_in_bar: OpenedTabInBar[];
+  /** "home", or the tab_key of the opened tab being looked at. */
+  current_tab_key: string;
+  /** The step shown while walking; at rest it is the last step (screen §10.1). */
+  walk_step_index: number;
+  total_walk_step_count: number;
+  whether_walk_is_at_rest: boolean;
+  compare_selection: {
+    list_of_recording_keys_in_flip_order: string[];
+    which_recording_key_is_baseline: string;
+  } | null;
+  /** Which attempt of the compare tab is showing (screen §5.4). */
+  compare_flip_index: number;
+  /** While choosing attempts on home (screen §4): picked in order, numbered 1, 2, 3. */
+  compare_choosing_picked_keys: string[];
+  /** Home day line (screen §3): filter, shown day, calendar open — survives poll rebuild. */
+  home_day_line: HomeDayLineWhenVisibleOnPoll;
+};
+
+const OPENED_TABS_STORAGE_KEY = "workbench_whiteboard_opened_tabs";
+
+function default_home_day_line(): HomeDayLineWhenVisibleOnPoll {
+  const today = utc_calendar_day_key_for_today();
+  return {
+    which_home_row_filter_is_on: "what_ran_this_day",
+    calendar_day_key_being_shown: today,
+    calendar_month_key_being_shown: calendar_month_key_from_day_key(today),
+    whether_calendar_panel_is_open: false,
+  };
+}
+
+let session: WhiteboardClientSessionState | null = null;
+
+export function create_empty_whiteboard_client_session(): WhiteboardClientSessionState {
+  session = {
+    profile_flags: null,
+    which_screen_is_visible: "home",
+    whether_home_rows_are_frozen: false,
+    open_watch_tabs: [],
+    opened_tabs_in_bar: [],
+    current_tab_key: "home",
+    walk_step_index: 0,
+    total_walk_step_count: 0,
+    whether_walk_is_at_rest: true,
+    compare_selection: null,
+    compare_flip_index: 0,
+    compare_choosing_picked_keys: [],
+    home_day_line: default_home_day_line(),
+  };
+  return session;
+}
+
+export function get_whiteboard_client_session(): WhiteboardClientSessionState {
+  if (!session) {
+    return create_empty_whiteboard_client_session();
+  }
+  return session;
+}
+
+export function set_profile_flags_on_whiteboard_session(flags: WhiteboardProfileFlagsForPage): void {
+  get_whiteboard_client_session().profile_flags = flags;
+}
+
+/* ---------- keeping the opened tabs across a reload (screen §2.7) ---------- */
+
+type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void };
+
+function browser_storage(): StorageLike | null {
+  const store = (globalThis as { localStorage?: StorageLike }).localStorage;
+  return store ?? null;
+}
+
+function save_opened_tabs(): void {
+  const store = browser_storage();
+  if (!store) {
+    return;
+  }
+  try {
+    store.setItem(OPENED_TABS_STORAGE_KEY, JSON.stringify(get_whiteboard_client_session().opened_tabs_in_bar));
+  } catch {
+    // A browser that refuses storage still works; its tabs just do not survive a reload.
+  }
+}
+
+export function restore_opened_tabs_after_reload(): void {
+  const store = browser_storage();
+  if (!store) {
+    return;
+  }
+  let saved: OpenedTabInBar[] = [];
+  try {
+    saved = JSON.parse(store.getItem(OPENED_TABS_STORAGE_KEY) ?? "[]") as OpenedTabInBar[];
+  } catch {
+    saved = [];
+  }
+  const s = get_whiteboard_client_session();
+  for (const tab of Array.isArray(saved) ? saved : []) {
+    if (tab && typeof tab.tab_key === "string" && tab.tab_key) {
+      add_opened_tab(tab);
+    }
+  }
+  s.current_tab_key = "home";
+}
+
+/* ---------- the tabs ---------- */
+
+function add_opened_tab(tab: OpenedTabInBar): void {
+  const s = get_whiteboard_client_session();
+  if (!s.opened_tabs_in_bar.some((t) => t.tab_key === tab.tab_key)) {
+    s.opened_tabs_in_bar = [...s.opened_tabs_in_bar, tab];
+  }
+  if (tab.tab_kind === "tier_1_run") {
+    ensure_watch_tab("tier_1", tab.tab_key);
+  } else if (tab.tab_kind === "tier_2_scratch") {
+    ensure_watch_tab("tier_2", tab.tab_key);
+  }
+}
+
+function ensure_watch_tab(tier: "tier_1" | "tier_2", key: string): void {
+  const s = get_whiteboard_client_session();
+  const known = s.open_watch_tabs.some((tab) =>
+    tier === "tier_1" ? tab.recording_key_for_tier_1 === key : tab.ephemeral_watch_key_for_tier_2 === key,
+  );
+  if (known) {
+    return;
+  }
+  s.open_watch_tabs = [
+    ...s.open_watch_tabs,
+    tier === "tier_1"
+      ? {
+          which_watched_recording_tier: "tier_1",
+          recording_key_for_tier_1: key,
+          display_line_number_after_which_to_read: 0,
+          client_known_logical_line_fragment_pairs: [],
+        }
+      : {
+          which_watched_recording_tier: "tier_2",
+          ephemeral_watch_key_for_tier_2: key,
+          display_line_number_after_which_to_read: 0,
+          client_known_logical_line_fragment_pairs: [],
+        },
+  ];
+}
+
+/** Leave run/compare and show home (bar Home control). Rows are brought up to date (§3.39). */
+export function show_home_screen_on_whiteboard_session(): void {
+  const s = get_whiteboard_client_session();
+  s.which_screen_is_visible = "home";
+  s.current_tab_key = "home";
+  s.whether_home_rows_are_frozen = false;
+  s.compare_choosing_picked_keys = [];
+}
+
+/** Open or focus a forever-kept tier-1 attempt as a run tab (screen §2.15, §3.29). */
+export function open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key_for_tier_1: string): void {
+  const key = recording_key_for_tier_1.trim();
+  if (!key) {
+    return;
+  }
+  const s = get_whiteboard_client_session();
+  add_opened_tab({ tab_kind: "tier_1_run", tab_key: key });
+  if (s.current_tab_key !== key) {
+    s.whether_walk_is_at_rest = true;
+    s.walk_step_index = 0;
+    s.total_walk_step_count = 0;
+  }
+  s.which_screen_is_visible = "run_tab";
+  s.current_tab_key = key;
+  save_opened_tabs();
+}
+
+/** A scratch watch's own address opens its striped tab (screen §2.8–9). */
+export function open_tier_2_scratch_watch_as_tab_on_whiteboard_session(ephemeral_watch_key: string): void {
+  const key = ephemeral_watch_key.trim();
+  if (!key) {
+    return;
+  }
+  const s = get_whiteboard_client_session();
+  add_opened_tab({ tab_kind: "tier_2_scratch", tab_key: key });
+  s.which_screen_is_visible = "run_tab";
+  s.current_tab_key = key;
+  save_opened_tabs();
+}
+
+/** "Run with this input" shows the new attempt in the same tab, in place of the one there (§12.6). */
+export function replace_run_tab_with_new_attempt_on_whiteboard_session(old_key: string, new_key: string): void {
+  const s = get_whiteboard_client_session();
+  s.opened_tabs_in_bar = s.opened_tabs_in_bar.map((tab) =>
+    tab.tab_key === old_key && tab.tab_kind === "tier_1_run" ? { tab_kind: "tier_1_run", tab_key: new_key } : tab,
+  );
+  ensure_watch_tab("tier_1", new_key);
+  s.open_watch_tabs = s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 !== old_key);
+  s.current_tab_key = new_key;
+  s.which_screen_is_visible = "run_tab";
+  s.whether_walk_is_at_rest = true;
+  s.walk_step_index = 0;
+  s.total_walk_step_count = 0;
+  save_opened_tabs();
+}
+
+/** "◂" / "▸" change the attempt shown in this same tab (§6.3). */
+export function show_other_attempt_in_same_tab_on_whiteboard_session(old_key: string, new_key: string): void {
+  const s = get_whiteboard_client_session();
+  if (s.opened_tabs_in_bar.some((tab) => tab.tab_key === new_key)) {
+    s.opened_tabs_in_bar = s.opened_tabs_in_bar.filter((tab) => tab.tab_key !== old_key);
+    s.open_watch_tabs = s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 !== old_key);
+    open_tier_1_attempt_as_run_tab_on_whiteboard_session(new_key);
+    return;
+  }
+  replace_run_tab_with_new_attempt_on_whiteboard_session(old_key, new_key);
+}
+
+export function open_compare_tab_on_whiteboard_session(recording_keys_in_order_picked: string[]): void {
+  const tab_key = `compare:${recording_keys_in_order_picked.join(",")}`;
+  add_opened_tab({ tab_kind: "compare", tab_key, recording_keys_in_order_picked });
+  show_compare_tab_on_whiteboard_session(tab_key);
+  save_opened_tabs();
+}
+
+export function show_compare_tab_on_whiteboard_session(tab_key: string): void {
+  const s = get_whiteboard_client_session();
+  const tab = s.opened_tabs_in_bar.find((t) => t.tab_key === tab_key);
+  if (!tab || tab.tab_kind !== "compare") {
+    return;
+  }
+  if (s.current_tab_key !== tab_key) {
+    s.compare_flip_index = 0;
+  }
+  s.compare_selection = {
+    list_of_recording_keys_in_flip_order: tab.recording_keys_in_order_picked,
+    which_recording_key_is_baseline: tab.recording_keys_in_order_picked[0] ?? "",
+  };
+  s.which_screen_is_visible = "compare_tab";
+  s.current_tab_key = tab_key;
+}
+
+/** Closing a tab: a scratch tab's key is deleted by its own sender (WR11); the others just leave. */
+export function close_opened_tab_on_whiteboard_session(tab_key: string): void {
+  const s = get_whiteboard_client_session();
+  const tab = s.opened_tabs_in_bar.find((t) => t.tab_key === tab_key);
+  if (!tab) {
+    return;
+  }
+  s.opened_tabs_in_bar = s.opened_tabs_in_bar.filter((t) => t.tab_key !== tab_key);
+  if (tab.tab_kind === "tier_1_run") {
+    s.open_watch_tabs = s.open_watch_tabs.filter((t) => t.recording_key_for_tier_1 !== tab_key);
+  } else if (tab.tab_kind === "tier_2_scratch") {
+    s.open_watch_tabs = s.open_watch_tabs.filter((t) => t.ephemeral_watch_key_for_tier_2 !== tab_key);
+  }
+  if (s.current_tab_key === tab_key) {
+    show_home_screen_on_whiteboard_session();
+  }
+  save_opened_tabs();
+}
+
+/* ---------- choosing attempts to compare (screen §4) ---------- */
+
+export function start_compare_choosing_on_whiteboard_session(first_key: string, day_key?: string): void {
+  const s = get_whiteboard_client_session();
+  if (day_key) {
+    set_shown_calendar_day_on_whiteboard_session(day_key);
+  }
+  s.which_screen_is_visible = "compare_choosing";
+  s.current_tab_key = "home";
+  s.compare_choosing_picked_keys = first_key ? [first_key] : [];
+}
+
+/** Click selects; a second click unselects and the later ones are renumbered (§4.7–8). */
+export function toggle_compare_choosing_pick_on_whiteboard_session(key: string): void {
+  const s = get_whiteboard_client_session();
+  s.compare_choosing_picked_keys = s.compare_choosing_picked_keys.includes(key)
+    ? s.compare_choosing_picked_keys.filter((k) => k !== key)
+    : [...s.compare_choosing_picked_keys, key];
+}
+
+export function cancel_compare_choosing_on_whiteboard_session(): void {
+  const s = get_whiteboard_client_session();
+  s.compare_choosing_picked_keys = [];
+  s.which_screen_is_visible = "home";
+}
+
+/* ---------- the poll request ---------- */
+
+/** The program draws the first tier 1 tab it is sent (poll table), so the current run goes first; the bar keeps its own order. */
+export function snapshot_for_poll_request(): Record<string, unknown> {
+  const s = get_whiteboard_client_session();
+  const current = s.current_tab_key;
+  const watch_tabs = [
+    ...s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 === current),
+    ...s.open_watch_tabs.filter((tab) => tab.recording_key_for_tier_1 !== current),
+  ];
+  const body: Record<string, unknown> = {
+    poll_client_request_version: 1,
+    which_screen_is_visible: s.which_screen_is_visible,
+    whether_home_rows_are_frozen: s.whether_home_rows_are_frozen,
+    open_watch_tabs: watch_tabs,
+  };
+  if (s.compare_selection && s.which_screen_is_visible === "compare_tab") {
+    body.compare_selection_when_visible = s.compare_selection;
+  }
+  if (s.which_screen_is_visible === "run_tab" && s.total_walk_step_count > 0) {
+    body.walk_ui_state_when_finished_run = {
+      walk_step_index: s.walk_step_index,
+      total_walk_step_count: s.total_walk_step_count,
+    };
+  }
+  if (s.which_screen_is_visible === "home" || s.which_screen_is_visible === "compare_choosing") {
+    body.home_day_line_when_visible = { ...s.home_day_line };
+  }
+  return body;
+}
+
+/* ---------- home day line ---------- */
+
+export function set_home_row_filter_on_whiteboard_session(which_home_row_filter_is_on: HomeRowFilterOnWhiteboard): void {
+  const s = get_whiteboard_client_session();
+  s.home_day_line.which_home_row_filter_is_on = which_home_row_filter_is_on;
+  s.whether_home_rows_are_frozen = false;
+}
+
+export function set_shown_calendar_day_on_whiteboard_session(calendar_day_key_being_shown: string): void {
+  const s = get_whiteboard_client_session();
+  s.home_day_line.calendar_day_key_being_shown = calendar_day_key_being_shown;
+  s.home_day_line.calendar_month_key_being_shown = calendar_month_key_from_day_key(calendar_day_key_being_shown);
+  s.home_day_line.whether_calendar_panel_is_open = false;
+  s.whether_home_rows_are_frozen = false;
+}
+
+export function set_calendar_panel_open_on_whiteboard_session(whether_calendar_panel_is_open: boolean): void {
+  const s = get_whiteboard_client_session();
+  s.home_day_line.whether_calendar_panel_is_open = whether_calendar_panel_is_open;
+  if (whether_calendar_panel_is_open) {
+    s.home_day_line.calendar_month_key_being_shown = calendar_month_key_from_day_key(
+      s.home_day_line.calendar_day_key_being_shown,
+    );
+  }
+}
+
+export function set_calendar_month_on_whiteboard_session(calendar_month_key_being_shown: string): void {
+  get_whiteboard_client_session().home_day_line.calendar_month_key_being_shown = calendar_month_key_being_shown;
+}
+
+/* ---------- walking ---------- */
+
+export function advance_walk_step(delta: number): void {
+  const s = get_whiteboard_client_session();
+  const last = Math.max(0, s.total_walk_step_count - 1);
+  const from = s.whether_walk_is_at_rest ? last : s.walk_step_index;
+  set_walk_step(from + delta);
+}
+
+export function set_walk_step(index: number): void {
+  const s = get_whiteboard_client_session();
+  const last = Math.max(0, s.total_walk_step_count - 1);
+  s.walk_step_index = Math.max(0, Math.min(index, last));
+  s.whether_walk_is_at_rest = s.walk_step_index === last;
+}
+
+/** A finished run rests at its last step; a run that grows keeps resting at its newest step (§10.1). */
+export function set_walk_totals(total: number): void {
+  const s = get_whiteboard_client_session();
+  s.total_walk_step_count = total;
+  if (s.whether_walk_is_at_rest) {
+    s.walk_step_index = Math.max(0, total - 1);
+  } else {
+    s.walk_step_index = Math.min(s.walk_step_index, Math.max(0, total - 1));
+  }
+}
+
+/* ---------- the poll cursor ---------- */
+
+export function update_poll_cursor_after_draw(
+  watch_key: string,
+  highest_display_line_number: number,
+  new_pairs: Array<{ logical_line_id: string; fragment_index: number }>,
+): void {
+  const s = get_whiteboard_client_session();
+  for (const tab of s.open_watch_tabs) {
+    const key = tab.recording_key_for_tier_1 ?? tab.ephemeral_watch_key_for_tier_2;
+    if (key !== watch_key) {
+      continue;
+    }
+    tab.display_line_number_after_which_to_read = highest_display_line_number;
+    tab.client_known_logical_line_fragment_pairs = [...tab.client_known_logical_line_fragment_pairs, ...new_pairs];
+  }
+}

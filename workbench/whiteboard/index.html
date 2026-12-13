@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workbench whiteboard</title>
+    <link rel="stylesheet" href="/whiteboard/whiteboard_layout.css" />
+  </head>
+  <body>
+    <div class="page" id="whiteboard-page">
+      <header class="tab-bar" id="whiteboard-bar"></header>
+      <div class="sim-strip" id="whiteboard-simulation-controls" hidden></div>
+      <p class="reachability-line" id="whiteboard-reachability"></p>
+      <section class="screen-region" id="whiteboard-home"></section>
+      <section class="screen-region" id="whiteboard-run" hidden>
+        <div class="run-strip" id="whiteboard-run-strip"></div>
+        <div class="middle" id="whiteboard-map"></div>
+        <aside class="notes-panel" id="whiteboard-notes" hidden></aside>
+      </section>
+      <section class="screen-region" id="whiteboard-compare" hidden></section>
+    </div>
+    <script type="module" src="/whiteboard/boot_whiteboard_client_on_first_load.js"></script>
+  </body>
+</html>
