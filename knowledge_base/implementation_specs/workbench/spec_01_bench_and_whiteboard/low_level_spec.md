@@ -1475,6 +1475,7 @@ These are all the tests the conversation wrote. The test IDs were given when thi
 | WB10-a | WB10, forbidden | The run store cannot be reached | The same request is sent as when the store is healthy | The same status and body. No waiting on the store | Needs the status and body |
 | WB13-a | WB13, edge | A finished run with many walk steps | Client apply path runs once (Vitest, no browser) | Wall time from handler entry to DOM patch complete ≤ 100 ms | Yes (threshold in test) |
 | CFG2-a | CFG2 and WB19 | The quiet laptop profile, then the full simulation profile | The whiteboard is opened under each | Hidden under the first, shown under the second | Yes |
+| ST5-a | ST5, forbidden | Whiteboard client modules under `workbench/whiteboard/` | Gate scans imports and HTTP call sites | No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes (`/workbench/…`) | Yes |
 | SD4-a | DL6 on the deploy | The deployed simulation | A batch is sent with `ctx.waitUntil`; and one without | With: the lines are in the run store. Without: the conversation says it "must fail review" | The second half is not a machine check yet |
 
 **How RS4-a was judged.** It was checked against three broken versions of the code. "Some lines came back" passed all three. Only the exact answer caught every one.

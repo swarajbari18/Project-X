@@ -410,22 +410,34 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 
 ---
 
-### Piece 9 — Simulation deploy
+### Piece 9 — Simulation deploy (extended)
 
-**Rule families (orientation):** SD1–SD5.
+**Rule families (orientation):** SD1–SD5; plus conversation-locked carry-ins below (open items **5**, **9**, **10**; GT11; DL25 injector beyond Phase A; coordinator dedupe durability).
 
-**Law to read:** **The first deploy to the simulation (SD)**; open items **5**, **10**.
+**Law to read:** **The first deploy to the simulation (SD)**; open items **5**, **9**, **10**; DL25 / transformer inject; DL32 coordinator; GT11; story runner / `workbench-story`.
 
-**Repo paths:** Wrangler deploy targets; tests tagged `requires_simulation` when SD2 locked.
+**Repo paths:** Wrangler deploy targets; tests tagged `requires_simulation` when SD2 locked; `workbench/story_runner/`; `workbench/tests/stories/`; `workbench/dev_log_machinery/dev_log_transformer/`; `workbench/dev_log_service/` (coordinator); gate scripts for GT11.
 
-**Gate / machine:**
+**Gate / machine (base SD):**
 
 - **SD4-a** when deploy path exists; **SD2** when addresses locked (open item 10).
 - Movable clocks still on simulation (SD3 — real alarm evidence open item 5).
 
-**You see:** same code on Cloudflare simulation; clocks still movable in tests.
+**Gate / machine (EXTRA — required for piece 9 done, 2 December 2026 conversation):**
 
-**Golden:** one story on simulation whiteboard with notes.
+- **GT11** machine check present and green (instrumented-glob / production-shaped bundle vs law).
+- Story runner / `workbench-story` no longer exit-stub; at least one story path runnable; `workbench/tests/stories/` not empty `.gitkeep`-only.
+- Dev-log inject path past Phase A toward locked DL25 catalog when recording flags are on (mechanism audit, not “file exists”).
+- Dev-log coordinator dedupe ledger durable per DL32 intent (not only an in-memory Set that dies with the isolate).
+- Manifest / deferrals updated for any new ready Exact rows; mid-module mechanism audits on each EXTRA module.
+
+**You see:** same code on Cloudflare simulation; clocks still movable in tests; laptop seed still works (`npm run workbench-seed-laptop-home-visual`); story can be started for golden.
+
+**Golden:** one story on simulation whiteboard with notes; Hybrid D re-walk Home→run on simulation after deploy (piece 8 Visual try-fidelity already completed with Opus — this is regression/re-walk, not first Visual build).
+
+**Not in scope:** WB19 live Start/Stop/agents (open item 8 — stub “not available yet” unless Swaraj unlocks); beta/production; load measurement (SD5); reopening piece 7 RS8/run_store numberer; second Visual rebuild of whiteboard painters.
+
+**Blocks piece 9 “done”:** open items **5** and **10** until locked then tested; EXTRA bullets above until green + mechanism PASS; empty story stub left in place.
 
 ---
 
