@@ -9,6 +9,7 @@ import {
   all_locked_manifest_test_ids_in_gate_manifest,
   gate_forbidden_scan_manifest_row,
   gate_production_bundle_scan_manifest_row,
+  gate_whiteboard_program_only_scan_manifest_row,
   gate_vitest_specs_bound_to_locked_manifest_rows,
 } from "../tests/gate/locked_gate_manifest_correlation";
 
@@ -75,6 +76,21 @@ const LAW_ROWS: Record<
     given: "Parent went-in and came-out already stored. A mid-rank child line is inserted.",
     when: "Display numbers are assigned on append.",
     then: "Assignment path is shift_on_insert; parent came-out display number bumps; fallback-only non-fast fails this check.",
+  },
+  "WB13-a": {
+    given: "A finished run with many walk steps.",
+    when: "Client apply path runs once (Vitest, no browser).",
+    then: "Wall time from handler entry to DOM patch complete ≤ 100 ms.",
+  },
+  "CFG2-a": {
+    given: "The quiet laptop profile, then the full simulation profile.",
+    when: "The whiteboard is opened under each.",
+    then: "Hidden under the first, shown under the second.",
+  },
+  "ST5-a": {
+    given: "Whiteboard client modules under workbench/whiteboard/.",
+    when: "Gate scans imports and HTTP call sites.",
+    then: "No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes.",
   },
 };
 
@@ -216,6 +232,29 @@ for (const id of all_locked_manifest_test_ids_in_gate_manifest) {
     ) {
       fail(`Manifest expected for RS8-a must require shift path and reject fallback-only.`);
     }
+  } else if (id === "WB13-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("100") ||
+      !normalizeManifestField(manifestThen).includes("dom")
+    ) {
+      fail(`Manifest expected for WB13-a must require ≤ 100 ms DOM patch.`);
+    }
+  } else if (id === "CFG2-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("hidden") ||
+      !normalizeManifestField(manifestThen).includes("shown")
+    ) {
+      fail(`Manifest expected for CFG2-a must require hidden then shown.`);
+    }
+  } else if (id === "ST5-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("workbench") ||
+      !normalizeManifestField(manifestThen).includes("import")
+    ) {
+      fail(
+        `Manifest expected for ST5-a must require program-only routes and no forbidden imports.`,
+      );
+    }
   }
 }
 
@@ -235,6 +274,7 @@ for (const row of gate_vitest_specs_bound_to_locked_manifest_rows) {
 
 idsInCorrelation.add(gate_forbidden_scan_manifest_row.plan_test_id);
 idsInCorrelation.add(gate_production_bundle_scan_manifest_row.plan_test_id);
+idsInCorrelation.add(gate_whiteboard_program_only_scan_manifest_row.plan_test_id);
 
 const sampleAbs = path.join(
   workbenchRoot,
@@ -250,6 +290,14 @@ const bundleScriptAbs = path.join(
 );
 if (!fs.existsSync(bundleScriptAbs)) {
   fail(`DL8-a gate script missing at ${bundleScriptAbs}.`);
+}
+
+const st5ScriptAbs = path.join(
+  workbenchRoot,
+  gate_whiteboard_program_only_scan_manifest_row.gate_script_relative_path,
+);
+if (!fs.existsSync(st5ScriptAbs)) {
+  fail(`ST5-a gate script missing at ${st5ScriptAbs}.`);
 }
 
 if (idsInCorrelation.size !== all_locked_manifest_test_ids_in_gate_manifest.length) {

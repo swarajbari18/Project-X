@@ -43,6 +43,16 @@ export const gate_vitest_specs_bound_to_locked_manifest_rows = [
     vitest_spec_relative_path:
       "tests/gate/mid_rank_child_insert_shifts_later_display_numbers_not_fallback_only.spec.ts",
   },
+  {
+    plan_test_id: "WB13-a",
+    vitest_spec_relative_path:
+      "tests/gate/finished_run_walk_apply_path_completes_within_one_tenth_second.spec.ts",
+  },
+  {
+    plan_test_id: "CFG2-a",
+    vitest_spec_relative_path:
+      "tests/gate/simulation_controls_hidden_on_quiet_shown_on_full_profile.spec.ts",
+  },
 ] as const;
 
 /** RS3-a and DL8-a are enforced by gate scripts, not Vitest behavioral rows. */
@@ -58,6 +68,12 @@ export const gate_production_bundle_scan_manifest_row = {
     "scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts",
 } as const;
 
+export const gate_whiteboard_program_only_scan_manifest_row = {
+  plan_test_id: "ST5-a",
+  gate_script_relative_path:
+    "scripts/run_gate_whiteboard_talks_only_to_workbench_program.ts",
+} as const;
+
 export const all_locked_manifest_test_ids_in_gate_manifest = [
   "TS4-a",
   "CL3-a",
@@ -69,4 +85,7 @@ export const all_locked_manifest_test_ids_in_gate_manifest = [
   "DL1-a",
   "DL11-a",
   "RS8-a",
+  "WB13-a",
+  "CFG2-a",
+  "ST5-a",
 ] as const;

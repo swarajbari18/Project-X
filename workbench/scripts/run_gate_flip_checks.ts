@@ -18,6 +18,11 @@ import {
   wrong_after_n_order_that_would_pass_a_loose_gate,
 } from "../tests/gate/read_after_display_number_returns_changed_then_came_out";
 import { assert_mid_rank_child_used_shift_and_bumped_parent_came_out } from "../tests/gate/mid_rank_child_insert_shifts_later_display_numbers_not_fallback_only";
+import { assert_finished_run_walk_apply_path_within_100_ms } from "../tests/gate/finished_run_walk_apply_path_completes_within_one_tenth_second";
+import {
+  assert_bundled_profiles_match_disk_for_simulation_controls,
+  assert_simulation_controls_hidden_under_quiet_and_shown_under_full,
+} from "../tests/gate/simulation_controls_hidden_on_quiet_shown_on_full_profile";
 
 function fail(message: string): never {
   console.error(`workbench-gate (flip check): ${message}`);
@@ -92,6 +97,22 @@ try {
   // expected
 }
 
+try {
+  assert_finished_run_walk_apply_path_within_100_ms(101);
+  fail(
+    "Anti-cheat flip check: walk apply path over 100 ms must not satisfy the WB13 latency assertion.",
+  );
+} catch {
+  // expected
+}
+
+try {
+  assert_bundled_profiles_match_disk_for_simulation_controls();
+  assert_simulation_controls_hidden_under_quiet_and_shown_under_full();
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err));
+}
+
 console.log(
-  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, and mid-rank shift anti-cheat probes — ok",
+  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, mid-rank shift, walk latency, and profile controls anti-cheat probes — ok",
 );

@@ -8,3 +8,6 @@ RS6-a	One run. 300 lines are sent.	300 are stored, with no duplicates.
 DL1-a	Logging is on. Starters open a tier-1 watched recording and one watched call records went in and came out.	Those lines are in the run store with core fields for that recording key.
 DL11-a	outer_for_display_order_test / inner_for_display_order_test. Child lines may arrive first. The run store is read in display order.	Order matches the call tree, not arrival.
 RS8-a	Parent went-in and came-out already stored. A mid-rank child line is inserted.	Assignment path is shift_on_insert; parent came-out display number bumps; fallback-only non-fast fails this check.
+WB13-a	A finished run with many walk steps.	Wall time from handler entry to DOM patch complete ≤ 100 ms (Vitest, no browser).
+CFG2-a	The quiet laptop profile, then the full simulation profile. The whiteboard is opened under each.	Hidden under the first, shown under the second (profile flags and paint path).
+ST5-a	Whiteboard client modules under workbench/whiteboard/.	No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes (/workbench/…).
