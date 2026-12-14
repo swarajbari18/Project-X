@@ -58,7 +58,12 @@ for (const rel of plan.relative_ts_paths_sorted) {
     fail(`source already instrumented at ${rel}; read originals only`);
   }
   try {
-    transformed.set(rel, inject_went_in_and_came_out_calls(rel, text));
+    transformed.set(
+      rel,
+      inject_went_in_and_came_out_calls(rel, text, {
+        consumer_root_absolute: consumerRoot,
+      }),
+    );
   } catch (error) {
     fail(
       `transform failed for ${rel}: ${error instanceof Error ? error.message : String(error)}`,
