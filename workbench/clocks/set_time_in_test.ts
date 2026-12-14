@@ -7,8 +7,11 @@ import type {
 
 /**
  * Set one named clock to an instant; other clocks in the same run stay at their own instants.
- * Refuses moving to an earlier instant unless options carry the story backward-time flag (exact refusal copy is open item 3).
- * (Spec rules CL2, CL3.)
+ * Refuses moving to an earlier instant unless options carry the story backward-time flag.
+ *
+ * After setting a clock that has Durable Object alarms scheduled, callers that
+ * need those alarms must await
+ * `fire_due_durable_object_alarms_after_named_clocks_moved` (SD3 bridge).
  */
 export function set_time_in_test(
   clockIdentifier: WorkbenchClockIdentifier,
