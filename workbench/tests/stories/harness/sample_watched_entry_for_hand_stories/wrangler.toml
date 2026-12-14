@@ -1,0 +1,4 @@
+name = "sample-watched-entry-for-hand-stories"
+main = "sample_watched_entry_worker.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
