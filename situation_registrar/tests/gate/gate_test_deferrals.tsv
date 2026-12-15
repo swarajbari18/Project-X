@@ -1,0 +1,8 @@
+# Tab-separated: test_id	deferred_until_piece	reason
+# Not audited by registrar structure/manifest checks — tracking only until manifest-ready.
+EX-R71	open_item	OI2 retry backoff numbers — never invent Then.
+EX-R80_full_enum	open_item	OI3 full change_kind enum / partner map freeze — never invent Then. Partitioning examples ship via EX-R46/EX-R47.
+OI2	open_item	Retry backoff numbers — never invent Then.
+OI3	open_item	Full change_kind enum / partner map cells — never invent Then.
+OI4	open_item	Deeper optional-hearer Exact families — never invent Then.
+OI5	open_item	Refusal display strings — never invent Then; reason_kind remains contract.

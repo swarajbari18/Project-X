@@ -1,0 +1,7 @@
+# Watched Situation Registrar consumer. Wrangler does not read this file.
+# The workbench compile pipeline uses it before a development-shaped bundle.
+whether_instrumentation_runs = true
+
+# Spec DL26: ignore tests/ so gate and story harnesses are not instrumented.
+# (Pipeline reader may still need this documented for humans; product path is under packaging/ + Spec folders.)
+# ignore_folders = ["tests"] — documented intent; wire when workbench toml reader parses lists.

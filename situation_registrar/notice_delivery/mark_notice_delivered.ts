@@ -1,0 +1,44 @@
+import type { SituationStoreForSaveDoor } from "../situation_store/situation_store_for_save";
+import type { ProductReviewRecorder } from "../review_evidence/product_review_recorder";
+
+export type MarkNoticeDeliveredInput = {
+  situation_store: SituationStoreForSaveDoor;
+  situation_id: string;
+  version_number: number;
+  hearer: string;
+  notice_kind: string;
+  review?: ProductReviewRecorder;
+};
+
+export type MarkNoticeDeliveredResult =
+  | { ok: true; already_marked: boolean }
+  | { ok: false; reason: "pending_row_missing" };
+
+/**
+ * Record that this pending notice row is done so retries stop.
+ * Marks after successful deliver; if the hearer already applied, mark too
+ * (second copy harmless). Does not delete version history or deliver again.
+ */
+export function mark_notice_delivered(
+  input: MarkNoticeDeliveredInput,
+): MarkNoticeDeliveredResult {
+  const result = input.situation_store.mark_pending_notice_delivered({
+    situation_id: input.situation_id,
+    version_number: input.version_number,
+    hearer: input.hearer,
+    notice_kind: input.notice_kind,
+  });
+  if (!result.ok) {
+    return { ok: false, reason: "pending_row_missing" };
+  }
+  input.review?.b_changed("notice_marked_delivered");
+  input.review?.record_level_a({
+    kind: "A-notice",
+    situation_id: input.situation_id,
+    version_number: input.version_number,
+    hearer: input.hearer,
+    notice_kind: input.notice_kind,
+    status: "delivered",
+  });
+  return { ok: true, already_marked: result.already_marked };
+}

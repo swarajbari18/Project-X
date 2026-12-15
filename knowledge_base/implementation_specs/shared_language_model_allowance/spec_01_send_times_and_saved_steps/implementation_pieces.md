@@ -14,12 +14,12 @@
 
 ## What “piece N done” means (authoritative)
 
-These rules bind humans, `/code`, and `/goal`:
+These rules bind humans and `/code`:
 
 1. **Done for piece N** is **only** the subsection **“Piece N — …”** under [Per-piece definitions](#per-piece-definitions) below (**Gate / machine**, **You see**, **Blocks piece N**, and **Not in scope**).
 2. The [Build order](#build-order) table and **Rule families (orientation)** name which law you will eventually touch. They are **not** the definition of done for a single piece.
-3. A **`/goal` objective** must **paste** the **Gate / machine** and **You see** bullets for that piece (or a tight paraphrase). Do **not** use the rule-family range alone as the completion checklist.
-4. **`UpdateGoal complete`** (when using `/goal`) is allowed only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
+3. A **`/code` paste** (and the human checkpoint) must treat **Gate / machine** and **You see** as the completion checklist (or a tight paraphrase). Do **not** use the rule-family range alone as the completion checklist.
+4. Piece N is **done** only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
 5. Finishing piece N does **not** allow starting piece N+1 until Swaraj says so or a new `/code` invocation names N+1.
 
 ---
@@ -190,7 +190,7 @@ Law locks **three folder names**: `send_time_counter`, `gateway_worker`, `ask_th
 
 **Blocks piece 1 “done”:** none for modules; open **h** blocks only production margin Then.
 
-**/goal paste:** Spec 01 piece 1 only — send_time_counter modules + piece 1 Exact IDs green under `npm run allowance-gate`; stop before piece 2.
+**/code scope:** Spec 01 piece 1 only — send_time_counter modules + piece 1 Exact IDs green under `npm run allowance-gate`; stop before piece 2.
 
 ---
 
@@ -228,7 +228,7 @@ Law locks **three folder names**: `send_time_counter`, `gateway_worker`, `ask_th
 
 **Blocks piece 2 “done”:** piece 1 not at checkpoint.
 
-**/goal paste:** Spec 01 piece 2 only — gateway_worker modules + piece 2 Exact IDs green; stop before piece 3.
+**/code scope:** Spec 01 piece 2 only — gateway_worker modules + piece 2 Exact IDs green; stop before piece 3.
 
 ---
 
@@ -266,7 +266,7 @@ Law locks **three folder names**: `send_time_counter`, `gateway_worker`, `ask_th
 
 **Blocks piece 3 “done”:** pieces 1 and 2 not at checkpoint; open **h** does not block modules or fixture Exact.
 
-**/goal paste:** Spec 01 piece 3 only — ask_the_model modules + remaining Exact yet? = Yes IDs green under `npm run allowance-gate`; stop; no Phase F product invent beyond Spec.
+**/code scope:** Spec 01 piece 3 only — ask_the_model modules + remaining Exact yet? = Yes IDs green under `npm run allowance-gate`; stop; no Phase F product invent beyond Spec.
 
 ---
 

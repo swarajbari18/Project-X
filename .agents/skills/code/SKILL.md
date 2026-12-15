@@ -179,11 +179,10 @@ Use **scratch reasoning** in your thinking; optional notes in agent stores only 
 
 ## Scope discipline
 
-- **One piece per chat goal** unless Swaraj names more.
+- **One piece per `/code` chat** unless Swaraj names more.
 - Do not implement piece N+1 in the same chat.
 - Do not fill **open items** in the spec file; **list gaps and ask Swaraj** — gate green is not a substitute for consultation on locked test values.
 - If the implement paste includes **session scope** (e.g. “Phase A only”), end the chat when that scope is met; do not consume the whole piece unless Swaraj widens scope.
-- **`/goal`** (optional, Swaraj-only): use only when he wants Codex goal UI across multiple chats; default invoke is **`/code`** only (`implementation_prompt_template.md`). Never treat `UpdateGoal complete` as permission to skip human checkpoint or invent open-item values.
 
 ---
 

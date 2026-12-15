@@ -1,0 +1,132 @@
+/**
+ * Doors into Tend hearer parts that receive a pending notice.
+ * Second copy of an already-applied notice is a harmless no-op.
+ */
+
+export type TypedNoticePayload = {
+  situation_id: string;
+  version_number: number;
+  notice_kind: string;
+  hearer: string;
+};
+
+export type HearerApplyResult =
+  | { ok: true; already_applied: boolean }
+  | { ok: false; reason: "hearer_apply_failed" };
+
+export type HearerDoor = {
+  apply_pending_notice: (payload: TypedNoticePayload) => HearerApplyResult;
+};
+
+export type HearerDoorRegistry = {
+  get_hearer: (hearer_name: string) => HearerDoor | undefined;
+  invoke_count_for: (hearer_name: string) => number;
+  apply_count_for: (hearer_name: string) => number;
+  effect_count_for: (hearer_name: string) => number;
+  total_invoke_count: () => number;
+  payloads_for: (hearer_name: string) => TypedNoticePayload[];
+  fail_hearer_next: (hearer_name: string) => void;
+  fail_hearer_always: (hearer_name: string) => void;
+  clear_hearer_failures: (hearer_name: string) => void;
+  /** Anti-cheat: intake must never call the worker directly. */
+  direct_intake_to_worker_call_count: () => number;
+  record_direct_intake_to_worker_call: () => void;
+};
+
+type HearerState = {
+  door: HearerDoor;
+  invoke_count: number;
+  apply_count: number;
+  effect_count: number;
+  payloads: TypedNoticePayload[];
+  fail_next: boolean;
+  fail_always: boolean;
+  applied_keys: Set<string>;
+};
+
+function notice_key(payload: TypedNoticePayload): string {
+  return `${payload.situation_id}|${payload.version_number}|${payload.hearer}|${payload.notice_kind}`;
+}
+
+/**
+ * Local doubles for acting hearers. Freshness destinations (person_file /
+ * register) are delivered through their own doors in deliver_one.
+ */
+export function create_in_memory_hearer_door_registry(): HearerDoorRegistry {
+  const by_name = new Map<string, HearerState>();
+  let direct_intake_to_worker = 0;
+
+  function ensure(hearer_name: string): HearerState {
+    let state = by_name.get(hearer_name);
+    if (state !== undefined) return state;
+    const self: HearerState = {
+      door: {
+        apply_pending_notice(payload) {
+          self.invoke_count += 1;
+          self.apply_count += 1;
+          self.payloads.push({ ...payload });
+          if (self.fail_always || self.fail_next) {
+            self.fail_next = false;
+            return { ok: false, reason: "hearer_apply_failed" };
+          }
+          const key = notice_key(payload);
+          if (self.applied_keys.has(key)) {
+            return { ok: true, already_applied: true };
+          }
+          self.applied_keys.add(key);
+          self.effect_count += 1;
+          return { ok: true, already_applied: false };
+        },
+      },
+      invoke_count: 0,
+      apply_count: 0,
+      effect_count: 0,
+      payloads: [],
+      fail_next: false,
+      fail_always: false,
+      applied_keys: new Set(),
+    };
+    by_name.set(hearer_name, self);
+    return self;
+  }
+
+  return {
+    get_hearer(hearer_name) {
+      return ensure(hearer_name).door;
+    },
+    invoke_count_for(hearer_name) {
+      return by_name.get(hearer_name)?.invoke_count ?? 0;
+    },
+    apply_count_for(hearer_name) {
+      return by_name.get(hearer_name)?.apply_count ?? 0;
+    },
+    effect_count_for(hearer_name) {
+      return by_name.get(hearer_name)?.effect_count ?? 0;
+    },
+    total_invoke_count() {
+      let sum = 0;
+      for (const state of by_name.values()) {
+        sum += state.invoke_count;
+      }
+      return sum;
+    },
+    payloads_for(hearer_name) {
+      return [...(by_name.get(hearer_name)?.payloads ?? [])];
+    },
+    fail_hearer_next(hearer_name) {
+      ensure(hearer_name).fail_next = true;
+    },
+    fail_hearer_always(hearer_name) {
+      ensure(hearer_name).fail_always = true;
+    },
+    clear_hearer_failures(hearer_name) {
+      const state = ensure(hearer_name);
+      state.fail_next = false;
+      state.fail_always = false;
+    },
+    direct_intake_to_worker_call_count: () => direct_intake_to_worker,
+    record_direct_intake_to_worker_call() {
+      direct_intake_to_worker += 1;
+    },
+  };
+}
