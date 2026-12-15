@@ -12,10 +12,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "bundle-whiteboard-client": "npx tsx scripts/bundle_whiteboard_client_for_workbench_program.ts",
-    "gate": "npm run bundle-whiteboard-client && npm run typecheck && node scripts/piece_1_gate_checks.mjs && npx tsx scripts/piece_2_gate_checks.ts && npx tsx scripts/run_gate_ts1_fixture_layout_checks.ts && npx tsx scripts/run_gate_manifest_audit.ts && npx tsx scripts/run_gate_forbidden_import_scan.ts && npx tsx scripts/run_gate_whiteboard_talks_only_to_workbench_program.ts && npx tsx scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts && vitest run --config vitest.config.ts && npx tsx scripts/run_gate_flip_checks.ts",
+    "gate": "npm run bundle-whiteboard-client && npm run typecheck && node scripts/piece_1_gate_checks.mjs && npx tsx scripts/piece_2_gate_checks.ts && npx tsx scripts/run_gate_ts1_fixture_layout_checks.ts && npx tsx scripts/run_gate_manifest_audit.ts && npx tsx scripts/run_gate_forbidden_import_scan.ts && npx tsx scripts/run_gate_whiteboard_talks_only_to_workbench_program.ts && npx tsx scripts/run_gate_production_bundle_has_no_dev_log_runtime_symbols.ts && npx tsx scripts/run_gate_development_injector_emits_full_moment_catalog.ts && npx tsx scripts/run_gate_development_shaped_bundle_has_watched_instrumentation.ts && npx tsx scripts/run_gate_simulation_deploy_target_is_documented.ts && vitest run --config vitest.config.ts && npx tsx scripts/run_gate_flip_checks.ts",
     "on-laptop": "npm run bundle-whiteboard-client && wrangler dev --config workbench_program/wrangler.toml",
     "seed-laptop-home-visual": "node scripts/seed_one_finished_tier_1_attempt_for_laptop_home_visual.mjs",
-    "story": "node story_runner/run_one_story_by_hand_entry.mjs"
+    "story": "node story_runner/run_one_story_by_hand_entry.mjs",
+    "deploy-simulation": "node scripts/deploy_workbench_to_simulation.mjs",
+    "gate-against-simulation": "WORKBENCH_SIMULATION_BASE_URL=\"${WORKBENCH_SIMULATION_BASE_URL:?set WORKBENCH_SIMULATION_BASE_URL first}\" npm run gate"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.8.71",

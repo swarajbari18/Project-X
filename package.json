@@ -11,6 +11,7 @@
     "workbench-on-laptop": "npm run on-laptop -w @project-x/workbench",
     "workbench-gate": "npm run gate -w @project-x/workbench",
     "workbench-seed-laptop-home-visual": "npm run seed-laptop-home-visual -w @project-x/workbench",
-    "workbench-story": "npm run story -w @project-x/workbench"
+    "workbench-story": "npm run story -w @project-x/workbench",
+    "workbench-deploy-simulation": "npm run deploy-simulation -w @project-x/workbench"
   }
 }
