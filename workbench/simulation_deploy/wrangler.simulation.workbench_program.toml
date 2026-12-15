@@ -1,0 +1,30 @@
+# Simulation-only workbench program Worker. Never reuse these names for beta or production.
+name = "workbench-program-simulation"
+main = "../workbench_program/serve_workbench_program_worker.ts"
+compatibility_date = "2025-11-17"
+compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "WORKBENCH_HOME_CATALOG"
+class_name = "WorkbenchHomeCatalogDurableObject"
+
+# Same run-store Durable Object the simulation log service owns (append + read share one namespace).
+[[durable_objects.bindings]]
+name = "RUN_STORE"
+class_name = "Tier1RunStoreDurableObject"
+script_name = "workbench-dev-log-service-simulation"
+
+# v1 already applied on the live simulation: it once listed Tier1RunStoreDurableObject
+# locally. v2 deletes that local class so only the log-service Worker owns the store.
+[[migrations]]
+tag = "v1-simulation"
+new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurableObject"]
+
+[[migrations]]
+tag = "v2-simulation-run-store-owned-by-log-service-only"
+deleted_classes = ["Tier1RunStoreDurableObject"]
+
+# Bind the simulation dev log service after it is deployed (same Cloudflare account, simulation only).
+[[services]]
+binding = "DEV_LOG_SERVICE"
+service = "workbench-dev-log-service-simulation"

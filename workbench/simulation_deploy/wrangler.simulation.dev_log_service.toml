@@ -1,0 +1,17 @@
+# Simulation-only dev log service Worker. Never reuse these names for beta or production.
+name = "workbench-dev-log-service-simulation"
+main = "../dev_log_service/serve_dev_log_service_worker.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "DEV_LOG_COORDINATOR"
+class_name = "DevLogServiceCoordinator"
+
+[[durable_objects.bindings]]
+name = "RUN_STORE"
+class_name = "Tier1RunStoreDurableObject"
+
+[[migrations]]
+tag = "v1-simulation"
+new_sqlite_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
