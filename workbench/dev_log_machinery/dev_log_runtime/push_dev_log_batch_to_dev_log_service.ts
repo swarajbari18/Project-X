@@ -36,6 +36,11 @@ async function post_once(
   }
 }
 
+function whether_error_is_durable_object_invalidation(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("invalidating this Durable Object");
+}
+
 export async function push_dev_log_batch_to_dev_log_service(
   env: DevLogServiceBindingEnv,
   envelope: DevLogBatchEnvelope,
@@ -43,8 +48,14 @@ export async function push_dev_log_batch_to_dev_log_service(
   if (!envelope.lines.length) {
     return true;
   }
-  if (await post_once(env, envelope)) {
-    return true;
+  try {
+    if (await post_once(env, envelope)) {
+      return true;
+    }
+  } catch (error) {
+    if (!whether_error_is_durable_object_invalidation(error)) {
+      throw error;
+    }
   }
   return post_once(env, envelope);
 }
