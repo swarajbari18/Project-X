@@ -15,10 +15,27 @@ class_name = "WorkbenchHomeCatalogDurableObject"
 name = "DEV_LOG_COORDINATOR"
 class_name = "DevLogServiceCoordinator"
 
+[[durable_objects.bindings]]
+name = "NAMED_CLOCK_ALARM_PROBE"
+class_name = "NamedClockAlarmProbeDurableObject"
+
+[[durable_objects.bindings]]
+name = "NAMED_CLOCK_ALARM_SCHEDULE_LEDGER"
+class_name = "NamedClockAlarmScheduleLedgerDurableObject"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["Tier1RunStoreDurableObject", "WorkbenchHomeCatalogDurableObject"]
-new_classes = ["DevLogServiceCoordinator"]
+new_sqlite_classes = [
+  "Tier1RunStoreDurableObject",
+  "WorkbenchHomeCatalogDurableObject",
+  "DevLogServiceCoordinator",
+  "NamedClockAlarmProbeDurableObject",
+]
+
+[[migrations]]
+tag = "v2-named-clock-alarm-schedule-ledger"
+new_sqlite_classes = ["NamedClockAlarmScheduleLedgerDurableObject"]
+
 
 [[services]]
 binding = "WORKBENCH_PROGRAM"

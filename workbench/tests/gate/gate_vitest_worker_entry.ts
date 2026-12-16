@@ -8,6 +8,8 @@ import { locked_http_body_when_logging_probe_runs } from "./logging_must_not_cha
 export { Tier1RunStoreDurableObject } from "../../run_store/tier_1_run_store_durable_object";
 export { WorkbenchHomeCatalogDurableObject } from "../../workbench_program/workbench_home_catalog_durable_object";
 export { DevLogServiceCoordinator } from "../../dev_log_service/dev_log_service_coordinator";
+export { NamedClockAlarmProbeDurableObject } from "./gate_vitest_named_clock_alarm_probe_durable_object";
+export { NamedClockAlarmScheduleLedgerDurableObject } from "../../clocks/named_clock_alarm_schedule_ledger_durable_object";
 
 const lockedBody = locked_http_body_when_logging_probe_runs;
 
