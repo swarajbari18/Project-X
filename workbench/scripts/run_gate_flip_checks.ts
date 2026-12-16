@@ -23,6 +23,15 @@ import {
   assert_bundled_profiles_match_disk_for_simulation_controls,
   assert_simulation_controls_hidden_under_quiet_and_shown_under_full,
 } from "../tests/gate/simulation_controls_hidden_on_quiet_shown_on_full_profile";
+import {
+  assert_consult_reports_no_new_fragments_when_ledger_already_holds_them,
+  consult_wrongly_treats_storage_seeded_fragments_as_new,
+} from "../tests/gate/coordinator_dedupe_ledger_survives_new_isolate_and_replay";
+import {
+  assert_alarm_handler_ran_exactly_once,
+  empty_durable_schedule_ledger_wrongly_treated_as_recorded,
+  zero_alarm_runs_wrongly_treated_as_success,
+} from "../tests/gate/named_clock_advance_fires_durable_object_alarm_once";
 
 function fail(message: string): never {
   console.error(`workbench-gate (flip check): ${message}`);
@@ -113,6 +122,44 @@ try {
   fail(err instanceof Error ? err.message : String(err));
 }
 
+try {
+  assert_consult_reports_no_new_fragments_when_ledger_already_holds_them([]);
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err));
+}
+
+if (
+  !consult_wrongly_treats_storage_seeded_fragments_as_new([
+    {
+      bucket_key: "flip",
+      logical_line_id: "flip-line",
+      fragment_index: 0,
+    },
+  ])
+) {
+  fail(
+    "Anti-cheat flip check: storage-seeded fragments wrongly treated as new must be detectable.",
+  );
+}
+
+try {
+  assert_alarm_handler_ran_exactly_once(1);
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err));
+}
+
+if (!zero_alarm_runs_wrongly_treated_as_success(0)) {
+  fail(
+    "Anti-cheat flip check: zero alarm runs wrongly treated as success must be detectable.",
+  );
+}
+
+if (!empty_durable_schedule_ledger_wrongly_treated_as_recorded(0)) {
+  fail(
+    "Anti-cheat flip check: empty durable named-clock schedule ledger wrongly treated as recorded must be detectable.",
+  );
+}
+
 console.log(
-  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, mid-rank shift, walk latency, and profile controls anti-cheat probes — ok",
+  "workbench-gate (flip check): cross-shop read, clock independence, dev log HTTP isolation, after-N order, mid-rank shift, walk latency, profile controls, durable coordinator ledger, and named-clock alarm bridge anti-cheat probes — ok",
 );

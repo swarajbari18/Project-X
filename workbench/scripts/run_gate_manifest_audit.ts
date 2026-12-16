@@ -10,6 +10,9 @@ import {
   gate_forbidden_scan_manifest_row,
   gate_production_bundle_scan_manifest_row,
   gate_whiteboard_program_only_scan_manifest_row,
+  gate_development_injector_moment_catalog_manifest_row,
+  gate_development_shaped_watched_instrumentation_manifest_row,
+  gate_simulation_deploy_target_manifest_row,
   gate_vitest_specs_bound_to_locked_manifest_rows,
 } from "../tests/gate/locked_gate_manifest_correlation";
 
@@ -91,6 +94,41 @@ const LAW_ROWS: Record<
     given: "Whiteboard client modules under workbench/whiteboard/.",
     when: "Gate scans imports and HTTP call sites.",
     then: "No import of run-store, log-service, or scratch-buffer paths. Poll, profile, and action requests use only workbench program relative routes.",
+  },
+  "DL32-a": {
+    given:
+      "Fragments recorded in the coordinator Durable Object ledger. A new isolate of the same coordinator singleton loads.",
+    when: "The same fragments are replayed to the coordinator.",
+    then: "Replay yields idempotent accept with accepted_line_count 0 (already seen), not a blank ledger.",
+  },
+  "DL25-a": {
+    given:
+      "Development-shaped compile of a watched fixture with constructors, getters, setters, await, yield, branches, loops, and local assignment.",
+    when: "The injector transforms the fixture source.",
+    then: "Instrumented source includes constructor_born, getter_read, setter_write, threw, await_suspended, yield_suspended, branch_taken, loop_iteration, and local_changed — not Phase-A went_in/came_out only.",
+  },
+  "GT11-a": {
+    given:
+      "Development-shaped compile of a consumer with workbench.toml covering known exported functions in the reference tree.",
+    when: "Gate reads emitted development-shaped bundle and resolved watch paths.",
+    then: "Instrumentation evidence (record_dev_log_moment) for those watched functions; empty plan / mismatch fails.",
+  },
+  "SD1-a": {
+    given:
+      "Simulation deploy documentation and simulation-prefixed Wrangler configs in workbench/simulation_deploy/.",
+    when: "Gate reads the deploy target doc and configs.",
+    then: "One simulation target documented; not shared with beta/production; no secrets embedded; WORKBENCH_SIMULATION_BASE_URL named.",
+  },
+  "SD3-a": {
+    given: "Alarm scheduled for named clock C at instant T on Durable Object X.",
+    when: "Advance C to T with no wall sleep.",
+    then: "X alarm handler ran exactly once; advancing another clock does not fire X.",
+  },
+  "SD4-a": {
+    given:
+      "Deployed simulation with WORKBENCH_SIMULATION_BASE_URL set; watched fetch returns after registering waitUntil flush of a dev-log batch.",
+    when: "Gate runs the requires_simulation waitUntil proof against that base URL.",
+    then: "Those lines are in the run store. Tagged requires_simulation; skips when env unset.",
   },
 };
 
@@ -255,6 +293,60 @@ for (const id of all_locked_manifest_test_ids_in_gate_manifest) {
         `Manifest expected for ST5-a must require program-only routes and no forbidden imports.`,
       );
     }
+  } else if (id === "DL32-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("accepted_line_count") ||
+      !normalizeManifestField(manifestThen).includes("0")
+    ) {
+      fail(
+        `Manifest expected for DL32-a must require accepted_line_count 0 on replay.`,
+      );
+    }
+  } else if (id === "DL25-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("constructor_born") ||
+      !normalizeManifestField(manifestThen).includes("phase-a")
+    ) {
+      fail(
+        `Manifest expected for DL25-a must require non–Phase-A moment kinds including constructor_born.`,
+      );
+    }
+  } else if (id === "GT11-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("record_dev_log_moment") ||
+      !normalizeManifestField(manifestThen).includes("mismatch")
+    ) {
+      fail(
+        `Manifest expected for GT11-a must require record_dev_log_moment evidence and mismatch failure.`,
+      );
+    }
+  } else if (id === "SD1-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("simulation") ||
+      !normalizeManifestField(manifestThen).includes("secret")
+    ) {
+      fail(
+        `Manifest expected for SD1-a must require simulation-only target and no secrets.`,
+      );
+    }
+  } else if (id === "SD3-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("exactly once") ||
+      !normalizeManifestField(manifestThen).includes("another clock")
+    ) {
+      fail(
+        `Manifest expected for SD3-a must require exactly-once fire and other-clock isolation.`,
+      );
+    }
+  } else if (id === "SD4-a") {
+    if (
+      !normalizeManifestField(manifestThen).includes("run store") ||
+      !normalizeManifestField(manifestThen).includes("requires_simulation")
+    ) {
+      fail(
+        `Manifest expected for SD4-a must require run store lines and requires_simulation tagging.`,
+      );
+    }
   }
 }
 
@@ -275,6 +367,13 @@ for (const row of gate_vitest_specs_bound_to_locked_manifest_rows) {
 idsInCorrelation.add(gate_forbidden_scan_manifest_row.plan_test_id);
 idsInCorrelation.add(gate_production_bundle_scan_manifest_row.plan_test_id);
 idsInCorrelation.add(gate_whiteboard_program_only_scan_manifest_row.plan_test_id);
+idsInCorrelation.add(
+  gate_development_injector_moment_catalog_manifest_row.plan_test_id,
+);
+idsInCorrelation.add(
+  gate_development_shaped_watched_instrumentation_manifest_row.plan_test_id,
+);
+idsInCorrelation.add(gate_simulation_deploy_target_manifest_row.plan_test_id);
 
 const sampleAbs = path.join(
   workbenchRoot,
@@ -298,6 +397,31 @@ const st5ScriptAbs = path.join(
 );
 if (!fs.existsSync(st5ScriptAbs)) {
   fail(`ST5-a gate script missing at ${st5ScriptAbs}.`);
+}
+
+const dl25ScriptAbs = path.join(
+  workbenchRoot,
+  gate_development_injector_moment_catalog_manifest_row.gate_script_relative_path,
+);
+if (!fs.existsSync(dl25ScriptAbs)) {
+  fail(`DL25-a gate script missing at ${dl25ScriptAbs}.`);
+}
+
+const gt11ScriptAbs = path.join(
+  workbenchRoot,
+  gate_development_shaped_watched_instrumentation_manifest_row
+    .gate_script_relative_path,
+);
+if (!fs.existsSync(gt11ScriptAbs)) {
+  fail(`GT11-a gate script missing at ${gt11ScriptAbs}.`);
+}
+
+const sd1ScriptAbs = path.join(
+  workbenchRoot,
+  gate_simulation_deploy_target_manifest_row.gate_script_relative_path,
+);
+if (!fs.existsSync(sd1ScriptAbs)) {
+  fail(`SD1-a gate script missing at ${sd1ScriptAbs}.`);
 }
 
 if (idsInCorrelation.size !== all_locked_manifest_test_ids_in_gate_manifest.length) {
