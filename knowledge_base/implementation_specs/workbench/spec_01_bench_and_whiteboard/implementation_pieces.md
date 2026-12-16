@@ -443,7 +443,7 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 
 ## Records
 
-After the full spec is implemented and reviewed, write `record.md` in this folder (Stage 5 — factory).
+Do **not** write `record.md` in this folder. Factory Stage 5 for implementation specs is teachings in `agent_memory/teachings/` only. Spec accept is Stage 4 in consultant chat; product law stays in `low_level_spec.md` and this `implementation_pieces.md`.
 
 ---
 
