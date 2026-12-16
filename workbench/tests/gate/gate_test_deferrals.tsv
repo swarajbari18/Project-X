@@ -1,2 +1,4 @@
 # Tab-separated: test_id	deferred_until_piece	reason
 # Not audited by run_gate_manifest_audit.ts — tracking only until manifest-ready.
+SD4-a-without-waitUntil	later	Conversation lock: without waitUntil must fail review — not a machine Exact yet.
+SD5	n/a	Load is not measured (rule check is dash).
