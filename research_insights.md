@@ -30,6 +30,8 @@ This file holds what the research says about two things: how to keep databases f
 
 # Part 1. Databases
 
+**Changed 5 December 2026.** Part 3 supersedes this part's store table and options: every business-wide store is now a Durable Object running Tend's own code (the architecture's decisions 43 to 47). This part keeps the reasoning of 4 November.
+
 ## The one fact that changes the conversation
 
 **Fact.** Each D1 database runs one query at a time. Behind each D1 database sits one Durable Object. Cloudflare's storage guide says plainly: "D1 and Queues are built on Durable Objects".
@@ -79,7 +81,7 @@ This is the standard ladder, cheapest rung first.
 | Fewer requests | Send many statements in one trip | Yes: `batch()` |
 | Cache reads | Keep a copy for reads | Yes, with KV. A cache may never guard a decision (Tend's existing rule) |
 | Connection pooling | Share connections | Not needed; Hyperdrive does this for outside databases |
-| Read replicas | Copies that serve reads | D1 only |
+| Read replicas | Copies that serve reads | Built into D1, one per region. For Durable Objects, Tend can build its own readers, as many as the load needs (Part 3) |
 | A bigger machine | Pay for more power | **Not offered** |
 | Move derived writes out of the way | Write what can wait later, in batches | Yes: Queues, then `batch()` |
 | Split by job | Separate databases for separate kinds of data | Yes, and cheap |
@@ -234,6 +236,57 @@ These come from the research folder and the saved papers. Each ends with what it
 
 ---
 
+# Part 3. What a store is made of (5 December 2026)
+
+Swaraj asked why Tend used D1 at all, "since D1 is built on durable objects". Part 1 already held the key fact: "D1 and Queues are built on Durable Objects". What was missing on 4 November was the question that fact raises: whose code sits next to the data? This part holds what Cloudflare's pages say about it, read on 5 December 2026, and what Tend decided (decisions 43 to 47 in the architecture's decisions file).
+
+## What D1 is made of
+
+- **Fact.** Cloudflare's blog: "D1 is itself built on SQLite-in-DO." And: "you should think of D1 as a more 'managed' database product, while SQLite-in-DO is more of a lower-level 'compute with storage' building block."
+- **My read.** So a D1 database is a Durable Object running Cloudflare's code. That code takes a query, runs it on its SQLite file, and sends back the rows. A Durable Object of Tend's own runs Tend's code beside the same kind of file.
+- **Fact.** Inside an object, "Latency is effectively zero" between the code and its data (the same blog post).
+- **Fact.** "An individual Object has a soft limit of 1,000 requests per second" (Durable Object limits page).
+- **Fact.** A D1 database "processes queries one at a time" (D1 limits page). An object also runs one piece of code at a time. While its code waits on something outside the object, such as another service's reply, the next request may run (the rules page).
+- **Fact.** Both hold 10 GB each. Both can be restored to any point in the last 30 days: D1 by Time Travel, an object by point-in-time recovery, which restores it to "any point in the past 30 days". Neither page describes any expiry, so the 30 days is how far back a restore reaches, not how long data lives. A restore is "a destructive operation" (D1's page) and hands back a bookmark, so the restore itself can be undone.
+- **Fact.** A row read or written costs the same in both. Stored data costs $0.75 per GB a month in D1, and $0.20 in objects. Objects add $0.15 per million requests, and $12.50 per million GB-seconds of busy time, each object counted at 0.125 GB.
+- **My arithmetic.** One object busy every second of a 30-day month: 0.125 × 2,592,000 = 324,000 GB-seconds, about $4. Ten million requests in that month add $1.50.
+
+## What only Tend's own code next to the data can do
+
+- **Fact.** An object's storage is "accessible only within that object", and "A Durable Object's attached storage is private to its unique instance and cannot be accessed by other objects."
+- **Fact.** "D1 does not support interactive BEGIN/COMMIT transactions." D1's page suggests a batch of statements for several writes, and a Durable Object for logic that must read, then choose, then write.
+- **Fact.** In an object, `transactionSync` runs a group of writes that is rolled back if any part throws; its callback must finish without waiting on anything outside. `blockConcurrencyWhile()` "ensures no requests are delivered until initialization completes", which lets an object change its own tables when it wakes, before any request runs.
+- **My read.** So Tend's own object can (1) apply each asker's boundary inside the store, so no program can skip it; (2) read, decide and write with nothing in between; and (3) answer a question of several steps in one trip. These are the three walks of decision 43.
+
+## What D1 gives that Tend must build
+
+- **Fact.** Cloudflare's rules page: "D1 aims for a 'batteries included' feature set", and "With SQLite in Durable Objects, you may also need to build some of your own database tooling that comes out-of-the-box with D1."
+- **Fact.** For objects, Cloudflare's Data Studio runs one-off queries, which "send requests to your remote, deployed objects".
+- **Fact.** "Durable Objects support a subset of SQLite extensions", including FTS5, the word index. No page describes loading other extensions.
+- **My read.** Tend builds table changes, export, one-off queries, query timing, and its own readers.
+
+## Names, uniqueness and copies
+
+- **Fact.** "Each Durable Object has a globally-unique name." And: "To guarantee that only one instance of the Durable Object is created, the system must check that the Durable Object has not been created anywhere else."
+- **My read.** So two objects cannot share one store, and a SQLite file cannot be copied into several objects. The uniqueness is what keeps one change from silently wiping out another.
+- **Fact.** D1's read copies: "each replica instance is a different Durable Object"; "The read throughput increases by distributing load across multiple replicas"; "All write queries are still forwarded to the primary database instance"; "a read replica may be arbitrarily out of date". D1 makes "a read replica in every available region, including the region where the primary database instance is located". A bookmark lets a query ask for "a database version that is at least as up-to-date as the provided bookmark". Read copies have been a public beta since 10 April 2025.
+- **My read.** D1 fixes one copy per region. Tend's own readers can be as many as the load needs, by the same arithmetic Cloudflare's rules page gives for spreading load: needed = peak requests per second ÷ the requests per second each should carry, rounded up (decision 44).
+- **Fact.** Cloudflare lists a namespace's objects only through its account management interface, which returns each object's 64-character ID, not its name. So Tend keeps its own list of every situation and person ever created (the business register).
+
+## Where an object lives
+
+- **Fact.** An object "is automatically provisioned geographically close to where it is first requested", and objects "do not currently change locations after they are created". They are "not yet available in every Cloudflare data center".
+- **Fact.** A location hint is honoured only on "the first call to get() for a particular Object", and is "a best effort and not a guarantee". D1 places its main copy near the request that creates it, and also takes a location hint at creation: wnam, enam, weur, eeur, apac or oc. "Providing a location hint does not guarantee that D1 runs in your preferred location."
+- **Fact.** Jurisdictions, which keep an object or database inside one legal region: eu, us and fedramp, for both products. India is not one of them.
+- **My arithmetic.** Wei writes to Bloom from Singapore, and Bloom's shared stores live in India. Two or three round trips of roughly 50 to 80 milliseconds each add a tenth to a quarter of a second to a reply whose AI steps take seconds. The count assumed business knowledge's most-read part kept as a file in each step's memory; without that file (decision 43), each question to business knowledge adds a trip, unless a reader is near her. These numbers are estimates, for the simulation to measure.
+
+## Search
+
+- **Fact.** Vectorize filters before it ranks: the "filter is applied first, and the topK results are taken from the filtered set". Its filters match single values.
+- **Fact.** Vectorize's upsert inserts a vector, or replaces the vector with the same ID.
+- **My read.** SQLite's trigram option for FTS5 is not named on Cloudflare's pages. The build file of Cloudflare's open-source runtime switches FTS5 on, and switches off nothing it needs, and trigram has been part of FTS5 since 2020. So it is very likely available; the first build that creates a trigram table will show it.
+- **Fact.** Cloudflare's AI Search runs "vector and keyword search in parallel and merges the results", but holds at most 500,000 files per instance with word search on, and filters on at most 5 custom fields. It indexes a connected source on its own schedule. It does not fit situation records.
+
 # Sources
 
 **Cloudflare documentation** (read 4 November 2026):
@@ -242,6 +295,14 @@ These come from the research folder and the saved papers. Each ends with what it
 - [Control and data plane pattern](https://developers.cloudflare.com/reference-architecture/diagrams/storage/durable-object-control-data-plane-pattern/), [choosing a storage product](https://developers.cloudflare.com/workers/platform/storage-options/)
 - [Workers for Platforms](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/), its [limits](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/platform/limits/), [pricing](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/platform/pricing/) and [bindings](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/bindings/)
 - [Queues limits](https://developers.cloudflare.com/queues/platform/limits/), [delivery guarantees](https://developers.cloudflare.com/queues/reference/delivery-guarantees/), [K2](https://developers.cloudflare.com/k2/), [Basin Pipelines](https://developers.cloudflare.com/basin-pipelines/), [Basin Catalog](https://developers.cloudflare.com/basin-catalog/), [Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/), [Hyperdrive](https://developers.cloudflare.com/hyperdrive/concepts/how-hyperdrive-works/), [Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/), [local D1 development](https://developers.cloudflare.com/d1/best-practices/local-development/), [Docs for agents](https://developers.cloudflare.com/docs-for-agents/)
+
+**Cloudflare documentation and blog** (read 5 December 2026, Part 3):
+- [How KV works](https://developers.cloudflare.com/kv/concepts/how-kv-works/): "In other global network locations changes may take up to 60 seconds or more to be visible".
+- [Zero-latency SQLite storage in every Durable Object](https://blog.cloudflare.com/sqlite-in-durable-objects/) (blog); [D1 read replication beta](https://blog.cloudflare.com/d1-read-replication-beta/) (blog).
+- [Rules of Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/), [What are Durable Objects](https://developers.cloudflare.com/durable-objects/concepts/what-are-durable-objects/), [Access storage](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/), [SQLite storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), [Storage API](https://developers.cloudflare.com/durable-objects/api/storage-api/), [Data location](https://developers.cloudflare.com/durable-objects/reference/data-location/), [Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/), [limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [listing objects](https://developers.cloudflare.com/api/resources/durable_objects/subresources/namespaces/subresources/objects/methods/list/).
+- [D1 read replication](https://developers.cloudflare.com/d1/best-practices/read-replication/), [D1 data location](https://developers.cloudflare.com/d1/configuration/data-location/), [D1 SQL statements](https://developers.cloudflare.com/d1/sql-api/sql-statements/), [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 release notes](https://developers.cloudflare.com/d1/platform/release-notes/).
+- [Vectorize metadata filtering](https://developers.cloudflare.com/vectorize/reference/metadata-filtering/), [inserting vectors](https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/), [AI Search limits](https://developers.cloudflare.com/ai-search/platform/limits-pricing/), [AI Search hybrid search](https://developers.cloudflare.com/ai-search/configuration/indexing/hybrid-search/).
+- The runtime's SQLite build file: [workerd build/BUILD.sqlite3](https://github.com/cloudflare/workerd/blob/main/build/BUILD.sqlite3).
 
 **Binding limits, community sources, undated:** [workerd discussion 3564](https://github.com/cloudflare/workerd/discussions/3564), [Cloudflare community thread](https://community.cloudflare.com/t/dynamically-create-d1-instance/515284).
 
