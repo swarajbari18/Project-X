@@ -9,7 +9,7 @@ Swaraj decided on 4 November 2026 that locked implementation law lives in the kn
 - Each spec folder holds:
   - **`low_level_spec.md`** — law: rules, module specs, locked tests, open items. No product code.
   - **`implementation_pieces.md`** — optional choreography for piece-by-piece builds (agent + human checkpoints). Present for workbench spec 01.
-  - **`record.md`** — written after implementation and review (factory Stage 5).
+- **No per-spec `record.md`.** Factory Stage 5 is teachings in `agent_memory/teachings/` only. Stage 4 accept lives in consultant chat; do not add a diary file beside the law.
 
 **Where high-level architecture lives**
 
@@ -18,7 +18,7 @@ Swaraj decided on 4 November 2026 that locked implementation law lives in the kn
 
 **Where the method lives**
 
-- `knowledge_base/software_factory_with_coding_agents.md` — learn, write spec, **implement spec**, review, record.
+- `knowledge_base/software_factory_with_coding_agents.md` — learn, write spec, **implement spec**, review; teachings (Stage 5) separate from spec folders.
 - Cursor **`/code`** skill — one piece per invocation; read spec + `implementation_pieces.md`.
 
 **Components here**

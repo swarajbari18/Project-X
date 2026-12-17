@@ -178,7 +178,7 @@ Swaraj read the build view and the views around the Situation Registrar, and fou
 9. Each business has its own database, and there is no shop column.
 10. Each situation's saved history lives in its own Durable Object. Each business has one D1 for its registry, one for configuration, and one for learned knowledge.
 11. The first component is called the Situation Registrar.
-12. Low-level specs live in `knowledge_base/implementation_specs/`, with one folder per spec, holding `low_level_spec.md` and its final `record.md`. Piece choreography lives in `implementation_pieces.md` where written (workbench spec 01).
+12. Low-level specs live in `knowledge_base/implementation_specs/`, with one folder per spec, holding `low_level_spec.md`. Piece choreography lives in `implementation_pieces.md` where written (workbench spec 01). Per-spec `record.md` beside the law file is **not required** (Decided, 3 December 2026 — see Stage 5).
 13. In a simulation, every human is an agent. Each business starts empty, and the world around it is seeded. Only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
 14. While developing locally, debug information goes to a SQLite or JSON file and a local screen, not the terminal.
 15. Simulation uses real AI models. Swaraj: "simulation, I want AI models." A story is checked on what must always be true, not on exact words.
@@ -201,9 +201,9 @@ The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on 
 | 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level spec in natural language: purpose → responsibilities → how it works → then locked Exact tests (`low_level_spec.md`; see Stage 2 Spec authoring order) |
 | 3. Implement | The implementing agent | Spec-complete modules per piece; test-ready-first for ready rows; one spec piece per goal |
 | 4. Review | Machines run the gate. Swaraj does the study. | Code accepted or blocked; what Swaraj learned and found |
-| 5. Record | The teacher writes. Swaraj checks. | The learning record, updated |
+| 5. Record | The teacher writes. Swaraj checks. | Teachings and `engineering_learning_record.md` in `agent_memory/teachings/` |
 
-The order of stages 1 to 4 is **Decided** (Swaraj, 1 November 2026): "first learn about all these concepts. Second, with those concepts, with that sharpened axe, I make the plan, I make the product. And third, after translation, I review it with all those things in my mind." Stage 5 is his want for a record. Its shape is a **Proposal**. On 30 November 2026 Swaraj renamed the Stage 2 output **low-level spec** and Stage 3 **implementation** (not "translation"): the agent implements the spec; Swaraj still authors the spec in conversation.
+The order of stages 1 to 4 is **Decided** (Swaraj, 1 November 2026): "first learn about all these concepts. Second, with those concepts, with that sharpened axe, I make the plan, I make the product. And third, after translation, I review it with all those things in my mind." A spec is **done** when Stage 4 accepts translation for that scope — there is no Stage 6. **Stage 5** is ongoing teaching memory only (Decided, 3 December 2026); it does not require `record.md` beside `low_level_spec.md`. On 30 November 2026 Swaraj renamed the Stage 2 output **low-level spec** and Stage 3 **implementation** (not "translation"): the agent implements the spec; Swaraj still authors the spec in conversation.
 
 Who decides what:
 - Swaraj decides everything about Tend: what each component does, how it is built, which patterns it uses, and which tests define it.
@@ -839,9 +839,18 @@ The first version had put off writing a "language constitution": a one-time writ
 
 If review becomes only machine checks, Swaraj becomes an approve button. That is the formality the practitioners quoted above warn about: "LGTM becomes the default." Prediction and the study keep him inside the work. The plan is still where quality is born. Review catches what the plan's lie detector missed.
 
-## Stage 5 — Record: the learning record
+## Stage 5 — Record: teachings only (no per-spec `record.md`)
 
-### What Swaraj asked for (Decided, his words, 1 November 2026)
+### Per-spec folder law (Decided, Swaraj, 3 December 2026)
+
+For each implementation spec under `knowledge_base/implementation_specs/`:
+
+- **Law and choreography:** `low_level_spec.md` and, when present, `implementation_pieces.md`. Agents implement and audit against those files.
+- **Accept / review:** Stage 4 in consultant chat (gate floor, mechanism audit, eye checklist for Swaraj). The conversation and git history hold what was built; do not add a second diary file beside the law.
+- **Do not** require or create `record.md` in the spec folder when a spec or piece is accepted. Optional hygiene (status line, Exact tables) updates **only** `low_level_spec.md` after conversation lock.
+- Legacy `record.md` placeholders in some folders are not factory law; do not fill them unless Swaraj explicitly re-opens that pattern.
+
+### What Swaraj asked for in teachings (Decided, his words, 1 November 2026)
 
 - **Revision by pointing back:** "I taught you this at that particular thing and you can take a look at this for reference", instead of "you know this".
 - **Repetition:** "if I as a human keep revising things, it's much easier for me."
@@ -895,8 +904,6 @@ They never go in `knowledge_base/product design and engineering learning/`. That
 Swaraj, 11 November 2026: "The teachings and memory does not go in there. It goes into the agent memory."
 
 The lessons and the learning record were first written into the product-design folder on 4 November 2026. That was the teacher's mistake. They were moved to `agent_memory/teachings/` on 11 November 2026.
-
-**Each spec also has its own record (Decided, Swaraj, 4 November 2026).** It sits beside `low_level_spec.md`, in `knowledge_base/implementation_specs/<component>/spec_NN_<name>/record.md`. It says what was built, what the gate found, how the walkthrough went, where the code differed from the spec, and what Swaraj learned. Its sections are a **Proposal**.
 
 A side note from 1 November 2026: the design pillar's teaching skill tells an agent to read a `curriculum.md` when it starts. That file is not in the repository.
 
@@ -1458,6 +1465,7 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
+- **2026-12-03.** Stage 5 — per-spec `record.md` beside `low_level_spec.md` is **not** required; law + `implementation_pieces.md`; Stage 4 accept in consultant chat; teachings in `agent_memory/teachings/` only. `feedback_stage5_no_per_spec_record.md`.
 - **2026-12-02 (night).** Stage 2 — **Spec authoring order** Decided: purpose → responsibilities → how it works → then Exact tiers; Beck TDD is Stage 3 only; architecture responsibilities insufficient alone; carpet Exact anti-pattern. Cross-links: constitution Planning work; `feedback_spec_authoring_design_before_exact.md`; create-implementation-pieces / implement-spec-piece / AGENTS memory routing.
 - **2026-12-02 (evening).** After workbench piece 8 Visual miss: Stage 4 — mandatory **Visual code audit** when a piece owns screens (product HTML/CSS/renderers vs screen law + part-14 `screen_tries`); eye checklist for Swaraj; logic-first implement allowed; mechanism-only Accept of look forbidden. Cross-links: `feedback_review_visual_code_vs_screen_law.md`; root `consultation_prompt_template.md`.
 - **2026-12-02.** After workbench piece 7 study: Stage 3 — outcome-only ready tests do not complete module law; named paths and Rejected strategies bind; smarter models do not replace mechanism locks; **mid-module mechanism audit hard wait** during `/code`. Stage 4 — mandatory **mechanism audit** for review agents; gate green ≠ Accept for translation. Documented RS8 shift miss and why agents skipped mid-build audits (reply-reflection ≠ edit-loop). Cross-links: `/code` skill §§ Mechanism law / Module mechanism gate; `feedback_review_mechanism_vs_gate_green.md`; `feedback_implement_mid_module_mechanism_audit.md`.
