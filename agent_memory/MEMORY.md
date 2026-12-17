@@ -1,5 +1,6 @@
 - [Iterate without writing code](feedback_iterate_without_writing_code.md) — Swaraj Bari's main principle; he is not a reviewer, so talk a change through and never show him prepared wording; the coding agent translates, never engineers
 - [Spec authoring: design before Exact](feedback_spec_authoring_design_before_exact.md) — Stage 2 purpose→responsibilities→how it works→then Exact; Stage 3 still test-ready-first; 2 Dec 2026
+- [Stage 5: no per-spec record.md](feedback_stage5_no_per_spec_record.md) — teachings only in agent_memory/teachings; law in low_level_spec; accept in Stage 4 chat; 3 Dec 2026
 - [Plan file is for the coding agent](feedback_plan_file_is_for_the_coding_agent.md) — rules only: no history, no who-said-what labels, no undecided or conflict notes; delete overridden lines; write looks and motion fully in words
 - [Files are requirements, not history](feedback_files_requirements_not_history.md) — present-tense rules in plan, AGENTS, constitution, and memory; git holds change history
 - [Handoff prompts](feedback_handoff_prompts.md) — Swaraj's verbose handoff requirements; workbench drift traps; status_quo.md missing
