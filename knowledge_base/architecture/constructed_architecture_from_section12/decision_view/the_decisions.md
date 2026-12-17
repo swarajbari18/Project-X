@@ -341,6 +341,7 @@ For example, the refund tool for order 9912 gets no final answer. Its result say
 
 ## 22. The book of waits is data kept by the Situation Registrar
 
+- **Changed 2026-12-05 (decision 43):** each wait is still saved with its situation's version, by the Situation Registrar. The business-wide list is now a copy in memory and knowledge's business index, written by its indexer from the registrar's notices. <!-- decided by the owner, 2026-12-05: data as classes -->
 - **Changed 2026-11-04 (decision 41):** a wait is still saved with its situation's version. The business-wide list now follows a moment later, instead of in the same save.
 - **The problem:** which part holds the list of every wait that may outlast its run? <!-- decided 2026-10-22: the book of waits -->
 - **The evidence:** the book of waits is the only list of what each situation is waiting for; no second such list may be built. The Situation Registrar keeps the versions and the book, sends notices, and decides nothing. A time signal wakes only the worker. <!-- Level 2 coordination: the book is the registry; Section 7: the record does not act; decision record 2 -->
@@ -349,7 +350,7 @@ For example, the refund tool for order 9912 gets no final answer. Its result say
   - a new timekeeper part. **Rejected:** a second store that can drift, and a part nothing needed.
   - the status-check service keeps it. **Rejected:** it would mix waits on people and dates with waits on outside systems.
 - **The choice:** <!-- decided 2026-10-22: the book of waits -->
-  - The book is one shared table of every open wait that may outlast its run, kept by the Situation Registrar.
+  - The book is every open wait that may outlast its run. Each wait is kept in its own situation by the Situation Registrar. The business-wide list is a copy, kept in the business index (decision 43).
   - The worker writes each wait with its situation's version, and ends it the same way. The business-wide list follows a moment later, and can be rebuilt from the situations.
   - The worker sets each wait's **time signal**, the alarm for that wait's due time. When it fires, it comes straight back to the worker for that situation.
   - After a crash, every time signal is set again from the book.
@@ -673,10 +674,11 @@ The project owner made these after reading the build view: "Maybe we should call
 
 ## 39. It writes what other parts decide
 
+- **Changed 2026-12-05 (decision 43):** there is no longer one registry. The registrar keeps the business register, each person's file, and each address entry. The copies used for searching across the business moved to memory and knowledge's business index. <!-- decided by the owner, 2026-12-05: data as classes -->
 - **The problem:** who stores the registry, people, links, splits and merges?
 - **The evidence:** the project owner: "The memory and knowledge layer might say that these two situations have to be linked, but who will write that in the database? It is this component." And: "one of the responsibilities of the situation record is to keep a registry". And on the link from a person to their situations: "this has to be there."
 - **The options:** links as memory and knowledge's own records (the rule of 2026-10-28). **Rejected:** a question across situations and links is one query only if they are kept together.
-- **The choice:** deciding and writing are separated. Each kind of change has one author, and every write passes through one door, which records the author. Memory and knowledge still decides links. The situation worker still decides splits, merges and reroutes, and the Situation Registrar carries them out, so a worker still never writes into another situation. It also keeps the registry and the person records.
+- **The choice:** deciding and writing are separated. Each kind of change has one author, and every write passes through one door, which records the author. Memory and knowledge still decides links. The situation worker still decides splits, merges and reroutes, and the Situation Registrar carries them out, so a worker still never writes into another situation. It also keeps the business register, the person files and the address entries (decision 43).
 - **The trade-off and the cost:** one part has more to do, and a merge touches two situations.
 - **Reopen if:** this part's own rules start to depend on what the links or people mean.
 
@@ -690,15 +692,16 @@ The project owner made these after reading the build view: "Maybe we should call
 
 ## 41. Each situation's history lives in its own Durable Object (Level 3)
 
+- **Changed 2026-12-05 (decisions 43 to 45):** the second half of this decision was reopened, because its own condition was met. Meera's second message could miss the situation her first had started, and two situations about one order number could miss each other (decision 45). What crosses situations now lives in Durable Objects of Tend's own classes, not in D1. <!-- decided by the owner, 2026-12-05: data as classes -->
 - **The problem:** one D1 database does one thing at a time, and cannot grow past 10 GB. Should one business's situations share it?
 - **The evidence:** Cloudflare: "Each individual D1 database is inherently single-threaded", and "the 10 GB limit of a D1 database cannot be further increased". The project owner: "The main principle of a database is the less load we put on it", and "One durable object per situation, excellent idea."
 - **The options:**
   - all versions in one D1 per business (the choice of September). **Rejected:** a busy business waits behind itself, and hits a wall at 10 GB.
   - versions in both, written eventually. **Rejected:** two stores would both claim to be the truth.
-  - one Durable Object per situation for the truth, and a D1 per business for what crosses situations. **Chosen.**
-- **The choice:** one Durable Object per situation holds its versions, state, waits and undelivered notices, saved in one transaction. One D1 per business holds the registry, people, links and the business-wide list of waits. Configuration and learned knowledge each have their own D1. The rule: one truth for each fact; the save to the truth waits; everything derived does not. Anything that must be exact, such as a part woken by a wait's notice, asks the situation itself, and the business-wide list is for finding and showing.
-- **The trade-off and the cost:** the business-wide list and the registry are a moment behind. A merge and an erasure must visit several objects. The project owner accepted this: "It's fine if merges and erasures have to visit several objects."
-- **Reopen if:** measurement in the simulation shows the guessed numbers were badly wrong, or the registry falling behind causes a real wrong result.
+  - one Durable Object per situation for the truth, and other stores for what crosses situations. **Chosen.** Those other stores were D1 databases until 2026-12-05 (decision 43).
+- **The choice:** one Durable Object per situation holds its versions, state, waits and undelivered notices, saved in one transaction. What crosses situations lives in the classes of decision 43: the business register, the person files and the address entries, kept by the registrar; and the business index, kept by memory and knowledge. The rule: one truth for each fact; the save to the truth waits; everything derived does not, except the writes decision 45 names. Anything that must be exact, such as a part woken by a wait's notice, asks the situation itself, and the business-wide list is for finding and showing.
+- **The trade-off and the cost:** the business index is a moment behind. A merge and an erasure must visit several objects. The project owner accepted this: "It's fine if merges and erasures have to visit several objects."
+- **Reopen if:** measurement in the simulation shows the guessed numbers were badly wrong, or the registry falling behind causes a real wrong result. The second was met on 2026-12-05: a person's second message could start a duplicate situation (decisions 43 and 45).
 
 ## 42. The front door is a Worker; the conversation manager is a Durable Object (Level 3)
 
@@ -707,6 +710,138 @@ The project owner made these after reading the build view: "Maybe we should call
 - **The choice (the design's reading of his words):** a Worker per business is the front door, and accepts every arrival. One Durable Object per person runs that person's arrival loop, one at a time.
 - **Not settled:** where the update loop runs, since a situation can involve several people. To settle in the conversation manager's plan.
 - **Reopen if:** one person's line becomes a real bottleneck.
+
+## Decisions 43 to 47: Tend's data as classes (2026-12-05)
+
+The project owner made these on 2026-12-05, after a long look at one question: where does the data that crosses situations live? Decision 41 had put it in D1 databases. Two walks then showed a wrong result: Meera's second message could miss the situation her first had started, and two situations about one order number could miss each other. The project owner then asked why D1 at all: "D1 is built on top of durable objects. So we can just build our own version of D1, right". The design now treats Tend's data the way one app on one laptop would: as classes, each with its own data and its own code. <!-- decided by the owner, 2026-12-05: data as classes -->
+
+Words for these five decisions:
+- A **class** describes one kind of thing a program keeps: its data, and the code that works on that data. An **object** is one thing made from a class. A **subclass** is built on a **parent class**: it gets all of the parent's code, and adds its own.
+- A Durable Object runs one piece of code at a time, so requests wait their turn in a **line**.
+- **Truth** is the one saved record that counts as correct. A **copy** is made from the truth, and can always be rebuilt from it.
+- The **writer** of a store is the one part allowed to change it. A **reader** is an object that holds a full copy of a writer's tables, and only answers questions.
+- **D1** is Cloudflare's managed database: a program sends it a query, written in SQL, and gets rows back.
+- A **boundary** is the set of records one asker may be shown (decision 33).
+
+## 43. Tend's data is a set of classes, each a Durable Object running Tend's own code (Level 3)
+
+- **The problem:** where do the stores that cross situations live, and who may reach them? These are the list of who is on what, the tables for searching across the business, business knowledge, and configuration. <!-- decided by the owner, 2026-12-05: data as classes -->
+- **The evidence:**
+  - Cloudflare's blog: "D1 is itself built on SQLite-in-DO", and "you should think of D1 as a more 'managed' database product, while SQLite-in-DO is more of a lower-level 'compute with storage' building block." So a D1 database is a Durable Object running Cloudflare's code. That code takes a query, runs it on its SQLite file, and sends back the rows.
+  - The two share one line each (a D1 database "processes queries one at a time"), a cap of 10 GB each, a rewind to any point in the last 30 days, and the same price for each row read and written. So the real question is whose code sits next to the data.
+  - **Walk 1: the boundary.** Kabir, an employee, asks: "how many of my open situations have Sunil on them?" Through D1, every program that asks must add Kabir's boundary to its own query; or one program is kept in front of D1 by a setting, which someone can later change. In Tend's own object, the object's code works out Kabir's boundary and searches only inside it, and there is no other way in: an object's storage is "accessible only within that object".
+  - **Walk 2: read, decide, then write.** The index holds version 6 of Meera's refund, and version 7 arrives. The code reads 6, decides that 7 is newer, and writes three tables, with nothing in between. "D1 does not support interactive BEGIN/COMMIT transactions", so with D1 the whole decision must fit into one batch of queries. An object runs the three steps without stopping, and can wrap the writes so that none is saved if one fails.
+  - **Walk 3: questions with several steps.** The owner's "what happened with that t-shirt refund?" takes five steps, with code between them. Through D1, each step that needs its own query is one trip across the network. Inside an object, "Latency is effectively zero."
+  - **Cost.** Stored data costs $0.20 per GB a month in objects, and $0.75 in D1. Objects add $0.15 per million requests, and $12.50 per million GB-seconds of busy time, counted at 0.125 GB. One object busy every second of a 30-day month uses 0.125 × 2,592,000 = 324,000 GB-seconds, about $4.
+  - The project owner: "If I were to run everything on my laptop, right, not on cloud, I would make a data class like this. I would not think about a database. I would rather save everything in SQLite, and I would make the data in classes and subclasses... It is similar to just developing an app for a laptop, which just happens to run in a cloud."
+- **The options:**
+  - D1 for the business-wide stores (decision 41). **Rejected:** walks 1 to 3.
+  - One Durable Object per store, running Tend's own code.
+  - The same, with readers added by load (decision 44). **Chosen**, and built as the option above on the first day.
+  - One running object that manages all of a business's data. **Rejected:** one object is one line, so every question and every save in the business would wait in it. Cloudflare: "Do not create a single 'global' Durable Object." The idea lives on as shared code: one parent class.
+  - Two objects sharing one store, or one SQLite file copied into many objects. **Rejected, because Cloudflare does not allow it:** "Each Durable Object has a globally-unique name", and "A Durable Object's attached storage is private to its unique instance and cannot be accessed by other objects." Two writers on one store would also let one change silently wipe out another. The goal behind the idea, many readers, is decision 44.
+- **The choice:** each class below is a Durable Object class, and each has exactly one writer.
+
+  | Class | One per | What it holds | Its writer |
+  |---|---|---|---|
+  | Situation | situation | Truth: every version, its state, its waits, and its notices not yet delivered | The Situation Registrar |
+  | Address entry | phone number or email address | Truth: which person owns the address | The Situation Registrar |
+  | Person file | person | The person's record (name, language, preferences), which is truth; and a copy of each situation the person is on, with its current understanding (decision 46) | The Situation Registrar |
+  | Conversation manager | person | That person's line of arrivals, and their message history (decision 42; the design's reading for the history) | The conversation manager |
+  | Business register | business | Truth: every link between situations, and every situation and person ever created. A copy written at once: for each order or incident number, the situations that carry it (decision 45) | The Situation Registrar |
+  | Business index | business: one writer, plus readers (decision 44) | Copies: each situation's typed facts, the people on each situation, each person's name, the waits, and every code and name (decision 47) | Memory and knowledge's indexer |
+  | Message text | business: one per year, once the text grows large | Copies: every message and document passage, with a word index | The indexer, through the business index's code |
+  | Business knowledge | business: one writer, plus readers | What the business knows that is no one person's record: its events and their dates, its words, procedures, skills and tools | Memory and knowledge |
+  | Configuration | business | The business's settings, permissions and members | Configuration's own fixed tools, which only the configurator may use |
+
+  - The business index answers **named questions**: fixed operations with their inputs spelled out, such as "Kabir's count, asked by Kabir". It applies the asker's boundary inside its own code. Its code is the only code that writes this data's meaning vectors into Vectorize, and its large files into R2.
+  - Business knowledge starts like every other business-wide store: one writer behind the reader path, answering named questions such as "what these words mean at Bloom", with readers added by load (decision 44). A step that knows several lookups in advance may ask for them in one question. Its small, most-read part (word meanings, event names and dates, configured facts, the list of tools) is not also published as a file. Such a file, stamped with a version number and kept in the memory of the code running each step, would turn a message's lookups into one check of the version number. It is built only if the simulation's measurements show that readers fall short: business knowledge's reads per message, how long each holds its line, and the round trips of people far from its stores (plan 7).
+  - **Changed later on 2026-12-05:** this choice first included that file. The project owner asked whether option 3, built as option 2 on the first day, satisfies YAGNI ("build nothing that no rule asks for"). Walked piece by piece, the file did not pass: business knowledge's reads are certain, but the trouble they might cause rests on guesses, and readers already cure both kinds of that trouble, a full line and far-away trips. The project owner: "I will go with your recommendation that the business knowledge is file weight for measurement, option B." (Read as: "business knowledge's file waits for measurement".)
+  - **One parent class**, a store with readers, holds the machinery every such store needs: change numbers, the reader path, start-up files, table changes, and fingerprint checks. The business index and business knowledge are its subclasses. Configuration is built on it too, so one set of tools serves all three stores.
+  - Message text has its own objects, so that a slow word search over every message never holds the index's line, and so that no object passes 10 GB.
+  - **Where each object lives.** An object is "automatically provisioned geographically close to where it is first requested", and objects "do not currently change locations after they are created". So the code that creates a business's shared stores passes the business's own region as a **location hint**. Only the first request's hint counts, and Cloudflare calls a hint "a best effort and not a guarantee". Without it, a business whose owner first set Tend up while travelling in London would keep its stores in Europe for good.
+- **The trade-off and the cost:** Tend builds the tools D1 comes with. Each object checks its own tables when it wakes, and changes them before any request runs. Tend also builds export, one-off queries by a developer (Cloudflare's Data Studio sends its queries as requests to the deployed object), and the timing of each query. A busy store costs a few dollars a month more in busy time, and less to store.
+- **Not settled:** whether a person's own search also runs inside their person file. An earlier model gave the file its own word index and meaning vectors; this class list gives the file its copies and their understanding, and sends questions across situations to the business index, inside the asker's boundary.
+- **Reopen if:** a store needs none of the three walks: no boundary, no read-decide-write, and no question with several steps. Configuration comes closest.
+
+## 44. A business-wide store grows by readers, added by load (Level 3)
+
+- **The problem:** one object is one line. When questions to a business-wide store arrive faster than that line can answer, waits grow fast, and Cloudflare offers no bigger object. <!-- decided by the owner, 2026-12-05: data as classes -->
+- **The evidence:**
+  - D1 also keeps read copies: "each replica instance is a different Durable Object", and "The read throughput increases by distributing load across multiple replicas." But D1 makes "a read replica in every available region, including the region where the primary database instance is located": one copy per region, and a region is one of six large areas of the world. Bloom's customers sit mostly in one region.
+  - Cloudflare's rules page gives the arithmetic for spreading load: the number needed is the peak requests per second, divided by the requests per second each one should carry, rounded up.
+  - The project owner: "Can we create read replicas, not the write replica? There would be one durable object which would basically be responsible for writing the main file of that store ID... We can just create more read replicas here, which will not be based on the edge concept, but based on the scale and the number of requests we are getting."
+- **The options:**
+  - D1's read copies. **Rejected:** one per region, and Cloudflare decides how many.
+  - The writer's SQLite file copied into other objects. **Rejected, because Cloudflare does not allow it** (decision 43).
+  - Readers kept current by Tend's own code. **Chosen.**
+- **The choice:**
+  1. **Numbered changes.** Every change the writer saves gets the next number: 1,041, then 1,042. The writer keeps each change in a change list, saved in the same transaction as the change itself.
+  2. **Readers apply changes in order.** After saving, the writer sends each change to every reader, and retries until each confirms. A reader applies changes in number order. A change that arrives twice is ignored, because the reader already holds that number.
+  3. **Never older than what the asker has seen.** A question carries the newest change number its asker has seen. A reader behind that number passes the question to the writer. So the owner's refreshed list never moves backwards in time.
+  4. **A new reader starts from a file.** The writer saves its tables as a file in R2, marked with its change number, in pieces between other requests if the store is large. The new reader loads the file, then asks the writer for every later change.
+  5. **Fingerprints.** The writer and each reader compute one short number from every row, at the same change number. A reader whose number differs is taken out, and rebuilt from the file.
+  6. **A writer that stops mid-send** resends, when it wakes, whatever a reader has not confirmed. Tend already uses this rule for notices.
+  - **Built as one writer on the first day.** Every question goes through the reader path. Until readers exist, that path leads straight to the writer. Readers are added when measurement shows one store above 500 questions a second. No program that asks questions changes when readers arrive.
+  - Readers needed = peak questions per second ÷ safe questions per second for one reader, rounded up. A worked example, where every number is an estimate: business knowledge gets 2,000 searches a second on a sale day; each holds the line about 1 millisecond, so one line answers about 1,000 a second; each reader runs at half that, because waits grow very fast as a line fills; 2,000 ÷ 500 = 4 readers.
+  - A reader can take a location hint, so a business with many customers in one place can keep a reader near them.
+- **The trade-off and the cost:** every change is written once in the writer and again in each reader. A reader runs about one network trip behind (estimate). A large new reader takes minutes to start (estimate), so readers are added before a peak, not during one. Tend's own copying code could leave a reader quietly wrong, which the fingerprints catch. Engineers call this design a **primary with read replicas**.
+- **Reopen if:** measurement in the simulation shows the guessed numbers were badly wrong.
+
+## 45. What a person must see next is saved before their work ends (Level 3)
+
+- **The problem:** decision 41 let everything derived follow "a moment later". Two walks broke on that. <!-- decided by the owner, 2026-12-05: data as classes -->
+  - **Meera's second message.** At 10:00:00, Meera writes "my parcel still hasn't come", and situation s-50 starts. At 10:00:01, she writes "order 8830". Her conversation manager asks for her open situations. If the business-wide list has not caught up, the answer is "none", and a second situation starts for one problem.
+  - **Order 8830 from two channels.** At 10:00:00, Meera writes on WhatsApp about a refund for order 8830. In the same second, an email about order 8830 arrives from an address Tend cannot yet link to her. Two situations start. Before deciding, each situation's worker looks up "other situations sharing a number". If numbers are kept only in a copy written a few seconds later, each misses the other, and both act alone on the same order.
+- **The evidence:** Level 2 memory and knowledge: "Needed items come from typed fields written by the situation's own save, so they never lag." Level 2 has the worker find "other situations sharing a number whether or not the link is written yet". Decision 41 said to reopen if "the registry falling behind causes a real wrong result", and a duplicate situation is that result.
+- **Fresh for the asker.** A person can only refer to two kinds of things: what they did, and what Tend told them. So whatever a person did, or was told, must be visible to their very next question. Everything else may run a little behind.
+- **The options:**
+  - Let the copies lag, and merge duplicates later. **Rejected:** Meera sees two threads for one problem.
+  - Make every save wait for the business-wide copies. **Rejected:** the index's work is heavy (word indexes and meaning vectors), so every save would wait for it, and the index would have two writers.
+  - Save at once only what a person's next question needs. **Chosen.**
+- **The choice:**
+  - **A person's own changes.** The person whose arrival or action caused a version has that version in their own person file before their work ends. So Meera's second message finds s-50 in her file.
+  - **What a person is told.** Before Tend tells a person anything about a version, that version is in their file. The communication layer's send check asks the file which version it has taken in. If the file is behind, the registrar writes it first, and the message goes only after that.
+  - **Everyone else on the situation** takes the new version into their own file by notice, within about a second (estimate).
+  - **New numbers.** When a version records an order or incident number for the first time, the registrar writes that number into the business register before the save counts as done. That happens about once per situation, not once per message.
+  - The situation, the person file and the register are separate objects, so these writes cannot share one transaction. So each one is also saved with the version as a notice, and retried until it lands.
+  - Everything else derived still follows a moment later: the business index, message text, and meaning vectors.
+- **The trade-off and the cost:** this bends decision 41's rule, "the save to the truth waits; everything derived does not", for a person's own file and for a new number's row. A person's work ends a few milliseconds later (estimate). A save that records a new number waits for one more write.
+- **Not settled:** which people count as "on a situation" for person files (a proposal: the people Tend talks to about it, not everyone watching it); and an outreach's central situation, with its many people, which the walk of a 30-person outreach must test.
+- **Reopen if:** a busy employee's person file nears an object's limits. It would then be split, by role or by period.
+
+## 46. Each situation keeps a current understanding (Level 2)
+
+- **The problem:** a meaning search across situations needs one text per situation that says what the situation is. Level 2's understanding steps wrote what each new arrival changed, not a standing description of the whole situation. The conversation manager saw the sender's open situations "as summaries of typed fields", with no sentences. <!-- decided by the owner, 2026-12-05: data as classes -->
+- **The evidence:** the project owner: "the situation model will have an understanding step where it basically understands this situation... That understanding is the... sentence that we would vectorize. It won't be one single sentence, it would be the understanding, so it would be 2, 3, 4, 5 sentences, but it won't be a paragraph that blends several topics... this understanding will be shared by the conversation manager as well, so that it can in its understanding step basically understand what the situation's current status and understanding is, and route it properly. we will have one meaning vector per situation, and as the situations move we will have to discard the previous vector and update it with the new one."
+- **The options:**
+  - Typed facts only. **Rejected:** meaning search has nothing descriptive to read, so a customer who wrote "tee" is never found by meaning.
+  - A separate short "about" sentence, written by the worker in each version. **Rejected:** a second text to keep in step with the understanding.
+  - A paragraph per situation. **Rejected:** one meaning vector of a long text blends several topics, and matches each of them less sharply.
+  - One meaning vector per message. **Rejected:** at 2,000,000 situations it costs about $172 a month, against about $22 for one per situation (estimates), and many messages ("ok", "order 8830") mean little. The word index already finds their words.
+  - A current understanding of two to five sentences for each situation. **Chosen.**
+- **The choice:**
+  1. Each time the situation worker's understanding step runs, it also rewrites the situation's **current understanding**: two to five sentences on what this one situation is.
+  2. A new situation's first current understanding comes from the conversation manager's understanding artifact. The artifact gains one section: two to five sentences for each ask that fits "a new situation". The worker's understanding step is still skipped for a new situation (Level 2's word is "passed"). Running that step once for every new situation was rejected: it costs one more AI call per new situation.
+  3. The current understanding says what the problem is, and what has happened in substance. **It never states status or waits.** Those come only from typed fields, which code updates in every version. Without this rule, the carrier's typed result "delivered, 3 December", saved by code with the understanding step passed, would leave the sentences saying "no reply yet".
+  4. The conversation manager's understanding step receives each open situation's current understanding, with its typed fields.
+  5. Each situation has one meaning vector, made from its current understanding, and replaced whenever that changes. Vectorize's **upsert** ("insert, or replace the vector that has the same name") does the replacing.
+  6. The worker view rule is unchanged: a worker sees another situation's typed facts, "never its free text". A meaning search tells a worker which situations matched; it never shows their sentences.
+  7. The understanding is for Tend's steps to use. What a customer is told still comes from the step that writes messages.
+- **The trade-off and the cost:** one more section in the artifact, and a rewrite in every run of the worker's understanding step. The meaning vector changes only when the substance changes.
+- **Reopen if:** evaluation shows meaning search missing what lives only in messages. Vectors per message can then be added without changing any class, because the text is kept.
+
+## 47. A code is found from any three-letter piece of it (Level 3)
+
+- **The problem:** a person types part of a code, "883", and means "BLM-8830-X". A word index finds whole words, and words that start with a piece: SQLite's word index, FTS5, finds "jacket" from "jack". A piece from the middle of a code needs more. <!-- decided by the owner, 2026-12-05: data as classes -->
+- **The evidence:** FTS5 has a **trigram** option, which indexes every three-letter slice of a text: "BLM", "LM-", "M-8", "-88", "883", and so on. Cloudflare lists FTS5 as supported, but its pages never name trigram. The build file of Cloudflare's open-source runtime switches FTS5 on, and switches off nothing FTS5 needs. Trigram has been part of FTS5 since 2020. So trigram is very likely there; that is an inference, not Cloudflare's statement.
+- **The options:**
+  - (a) Trigram, on a small table of codes and names only. **Chosen.** Slicing every message instead would make an index several times the size of the text, past 10 GB.
+  - (b) Tend's own table of each code's three-letter slices. **The fallback, and not built.** The project owner: "only if A does not work will we use B as fallback, but we will not code or implement B."
+  - (c) Reading every code and checking each one. **Rejected:** with millions of codes, it holds the line for a second or more (estimate).
+- **The choice:** the business index keeps a small table of codes and names, with a trigram index. The first build that creates the table shows at once whether Cloudflare accepts it. A piece shorter than three letters matches nothing.
+- **The trade-off and the cost:** a second index beside the word index, over one small table.
+- **Reopen if:** Cloudflare refuses the trigram table.
 
 ## Other decisions the design rests on
 
