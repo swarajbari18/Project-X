@@ -108,6 +108,16 @@ These do not change this folder. They sit in earlier files, outside it; anyone r
 | 42 | Person records | The responsibility view and Level 2 both require them | The state view's table of records had no row for them | Added to the state view; kept by the Situation Registrar (decision 39) |
 | 43 | The factory's isolation audit | "Used exactly as written" (2026-09-13); it asks for the query condition naming the shop | One database per business has no such condition (decision 15) | **Open for the project owner** |
 
+## Conflicts of 2026-12-05: Tend's data as classes
+
+| # | The conflict | One source | The other source | The answer |
+|---|---|---|---|---|
+| 44 | Where the stores that cross situations live | Decision 41, the harness study and the factory: a D1 database per business for the registry, one for configuration, and one for learned knowledge | The project owner, 2026-12-05: "I still think that durable object can be a better solution for us", and "Forget what I decided on 4th November" | Durable Objects running Tend's own code, one class per kind of data (decision 43) |
+| 45 | Whether needed items can lag | Level 2 memory and knowledge: "Needed items come from typed fields written by the situation's own save, so they never lag" | Decision 41: the registry is "a moment behind" | Fresh for the asker: a person's file, and a new number's row in the register, are written before the work ends (decision 45) |
+| 46 | Who writes the business-wide list of waits | Decision 22: kept by the Situation Registrar | Decision 43: the business index, written by memory and knowledge's indexer, holds every business-wide copy | Each wait's truth stays in its situation, kept by the registrar; the business-wide list is a copy in the business index |
+| 47 | What the conversation manager sees of a sender's open situations | Level 2: "summaries of typed fields" | The project owner, 2026-12-05: the understanding "will be shared by the conversation manager as well" | Typed fields, plus each situation's current understanding (decision 46) |
+| 48 | Where conversations live | The harness study of September: "Conversations; message metadata" in the business's D1 | Decision 42: one conversation manager per person, a Durable Object | That person's line and message history live in their conversation manager; message text is copied into the business's message text stores for word search (decision 43; the design's reading) |
+
 ## How a conflict is closed
 
 A conflict closes when the project owner answers it, or when it is settled under their instruction. The answer is written in the construction record, the governing line is kept, and every file that repeats the point is changed to match. An earlier line outside this folder closes when it is corrected where it sits. <!-- method: change after completion -->

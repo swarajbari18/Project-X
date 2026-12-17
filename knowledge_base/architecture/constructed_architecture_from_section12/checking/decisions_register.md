@@ -2,12 +2,13 @@
 
 This register lists each decision Tend's design rests on, its reason in one line, and what would make us look at it again. It is for checking. The full reasoning lives in [the decisions file](../decision_view/the_decisions.md); this register points there and does not retell it. <!-- method: the decisions register -->
 
-It has five parts (the fifth added on 2026-10-28):
-- the twenty-five decisions;
+It has nine parts (the fifth added on 2026-10-28; the sixth to the ninth on 2026-10-29, 2026-11-04 and 2026-12-05):
+- the twenty-five decisions of part 1;
 - the calls the design made earlier, accepted by the project owner on 2026-10-22;
 - the calls made while writing this folder, accepted the same day;
 - the points settled on 2026-10-22, under the project owner's instruction to settle the smaller questions in the way that best fits;
-- the decisions of 2026-10-28 on memory and knowledge (part 5).
+- the decisions of 2026-10-28 on memory and knowledge (part 5);
+- the decisions of 2026-10-29 (parts 6 and 7), of 2026-11-04 on the Situation Registrar (part 8), and of 2026-12-05 on Tend's data as classes (part 9).
 
 Status words are the folder's status words, explained in [the map](../map.md): **Decided**, **Provisional**, **Rejected**, and the three deferral labels. The earlier words **To confirm** and **Open** are no longer used. The project owner is the person designing Tend; the business owner runs the business Tend serves.
 
@@ -255,14 +256,24 @@ Also settled that day, from the Level 2 answers and the design:
 | # | The decision | Where |
 |---|---|---|
 | 38 | The Situation Registrar sends every notice, by a fixed table | [the decisions file](../decision_view/the_decisions.md) |
-| 39 | It writes what other parts decide: the registry, people, links, splits, merges | The same |
+| 39 | It writes what other parts decide: the business register, person files, address entries, links, splits, merges (changed 2026-12-05) | The same |
 | 40 | It never judges; it refuses only what a table rules out | The same |
-| 41 | Each situation's history lives in its own Durable Object; a D1 per business holds what crosses situations | The same |
+| 41 | Each situation's history lives in its own Durable Object; what crosses situations lives in the classes of decision 43 (changed 2026-12-05) | The same |
 | 42 | The front door is a Worker; the conversation manager is a Durable Object per person (the design's reading) | The same |
+
+## 9. The decisions of 2026-12-05: Tend's data as classes
+
+| # | The decision | Where |
+|---|---|---|
+| 43 | Tend's data is a set of classes, each a Durable Object running Tend's own code, with one writer each | [the decisions file](../decision_view/the_decisions.md) |
+| 44 | A business-wide store grows by readers added by load, through one reader path; built as one writer on the first day | The same |
+| 45 | What a person must see next is saved before their work ends: their own file, and a new number's row in the register | The same |
+| 46 | Each situation keeps a current understanding of two to five sentences, with one meaning vector made from it | The same |
+| 47 | A code is found from any three-letter piece of it, by a trigram index on a small table of codes and names | The same |
 
 ## Where each decision's reasoning lives
 
-- The twenty-five decisions, in full: [the decisions file](../decision_view/the_decisions.md).
+- Every decision, in full: [the decisions file](../decision_view/the_decisions.md).
 - The seven decided on 2026-10-22, with every option compared: [the seven blocking questions](blocking_questions.md).
 - Where each came from: [the chain](../traceability_view/the_chain.md).
 - What was missing, and how each gap was closed: [the gap register](gap_register.md).
