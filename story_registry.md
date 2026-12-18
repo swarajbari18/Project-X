@@ -439,7 +439,7 @@ These are **Proposals**. No source holds them. I found them while reading what t
 | NEW-05 | The owner sends a campaign to 50,000 people while Meera writes about her parcel | Meera's reply must not wait behind the campaign |
 | NEW-06 | Priya answers in the moment before her new wait reaches the book | The reply must still end the right wait |
 | NEW-07 | The book is rebuilt from every situation, and compared with the live one | This is the design's own reopen condition for the book |
-| NEW-08 | A business nears its storage limit | D1's 10 GB cannot be raised, so someone must be told long before the wall |
+| NEW-08 | A business nears its storage limit | Each store's 10 GB cannot be raised, so someone must be told long before the wall |
 | NEW-09 | Two situations are merged, and each has its own open wait | No wait may be lost, and no situation's worker may write into the other situation |
 | NEW-10 | One version turns out to hold two problems, and is split | The old version stays as it was; the split is new versions |
 | NEW-11 | Meera asks for erasure while a wait is open, and her address repeats across 40 versions | It must be gone everywhere, and the history must still read |
@@ -454,6 +454,24 @@ These are **Proposals**. No source holds them. I found them while reading what t
 | NEW-20 | The same stories run for two or three different kinds of business | Swaraj asked for different kinds of business in the simulation |
 | NEW-21 | A simulated owner starts a business from nothing: sign-in, onboarding, configuration, then the first customer's message | Comes after everything else is built, with the part that creates a business |
 | NEW-22 | A simulated owner logs out and back in while work is open | Comes with sign-in. Open work must not depend on who is signed in |
+
+These came from the storage conversation of 5 December 2026. Swaraj brought the first two; the rest were walked in the same conversation to test the designs.
+
+| ID | Story | Why it matters |
+|---|---|---|
+| NEW-23 | The owner asks "what happened with that t-shirt refund?" and does not remember the customer | A search across every person's situations: kind first, then words and meaning together, then open or closed, recent or old, and linked to a newer open situation |
+| NEW-24 | Kabir, an employee with 20 open situations, asks "how many of my open situations have Sunil on them?"; Sunil, a logistics contact, is on 8 and Farah on the other 12 | A count across three kinds of person; no one kind of person may be built in as the thing everything is found by |
+| NEW-25 | Meera writes on WhatsApp about a refund for order 8830, and in the same second an email about order 8830 arrives from an address not yet linked to her | The two new situations must find each other before either worker decides, so a new number must be written at once |
+| NEW-26 | The owner sees a list as of change 1,042, refreshes, and the refresh reaches a reader that holds only up to 1,040 | The list must never move backwards in time |
+| NEW-27 | Wei writes to Bloom from Singapore, and Bloom's shared stores live in India | Each message makes a few round trips across the region; the reply must stay fast enough |
+| NEW-28 | On a sale day, Bloom's business knowledge gets 2,000 searches a second | One line cannot carry it; readers must be added before the peak |
+| NEW-29 | Bloom's owner first sets Tend up while travelling in London | The shared stores must still be created in the business's own region, because an object never moves |
+| NEW-30 | In the same millisecond, Kabir adds Sunil to Meera's refund and the owner removes Farah from it | Both changes must survive; with one writer the second sees the first |
+| NEW-31 | The carrier's system answers "delivered, 3 December" while Meera's situation's current understanding says "no reply yet" | The sentences must never contradict the typed fields, so they never state status or waits |
+| NEW-32 | A bug writes nonsense into Meera's records on 1 December; on 5 December the records are rewound to 30 November; Priya's erasure was confirmed on 1 December | The rewind brings Priya's data back, so her erasure must run again |
+| NEW-33 | The owner searches every message for "torn" while Kabir's count runs | The slow word search must not hold up the count |
+| NEW-34 | Kabir is added to Meera's situation, and asks his count a second later | The person who added him sees it at once; Kabir's own file takes it in within about a second |
+| NEW-35 | Meera's old phone number passes to a stranger | One write in the address entry sends every later message to the new owner |
 
 ## Sources not itemised
 
