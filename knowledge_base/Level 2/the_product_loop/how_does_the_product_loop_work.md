@@ -105,7 +105,7 @@ The conversation manager contains the intake step, the situation worker and the 
 **The package before it** (memory and knowledge):
 - who the sender is, and their role;
 - the sender's recent messages, both ways;
-- the sender's open situations, as summaries of typed fields, each with the waits and questions it holds on this person;
+- the sender's open situations, as summaries of typed fields, each with the waits and questions it holds on this person, and each one's **current understanding**: two to five sentences on what that situation is (decided 5 December; see the worker's understanding step);
 - the business's events, words, places and products whose name or alias is in the arrival, with dates, sources and who may be told them;
 - facts the business configured that the arrival's words point to (hours, return window, store addresses);
 - any situation of the sender's that a number in the arrival points to;
@@ -123,7 +123,8 @@ The sender's own records are the boundary for records shown. The business's own 
 5. whether the arrival answers a question Tend asked, and which;
 6. whether it refers to earlier work or a past purchase;
 7. for each business ask, the item Tend holds that answers it, if one does;
-8. for each business ask, **where it fits**: a presented open situation; a new situation of a named kind; "needs the wider look"; or "cannot tell between" named situations.
+8. for each business ask, **where it fits**: a presented open situation; a new situation of a named kind; "needs the wider look"; or "cannot tell between" named situations;
+9. for each business ask that fits a new situation, two to five sentences on what that situation is. They become the new situation's first current understanding, so no extra AI call is needed (decided 5 December).
 
 Asks of one problem share a fit; asks of different problems get different fits (split early, decided). A greeting inside a business message ("hi, where is my parcel?") is not an ask.
 
@@ -199,7 +200,7 @@ Level 1: "re-enter the normal process of understanding, gathering, deciding and 
   - a free-text result;
   - a document.
 - **Is passed** for:
-  - a new situation, whose arrival's understanding artifact is its first understanding;
+  - a new situation, whose arrival's understanding artifact is its first understanding (its section 9 is the first current understanding);
   - typed results, which code saves as claims;
   - an arrival that brings nothing to place, such as a status question.
 - **Package before it:** the new content, word for word, flagged as outside text, with its understanding artifact; the full record's asks and their states; the questions and waits it may answer.
@@ -207,7 +208,8 @@ Level 1: "re-enter the normal process of understanding, gathering, deciding and 
   - what the new content adds;
   - which asks and waits it answers;
   - what is now known, unknown or in conflict;
-  - whether routing looks wrong.
+  - whether routing looks wrong;
+  - the situation's **current understanding**, rewritten: two to five sentences on what this one situation is. It says what the problem is and what has happened in substance. It never states status or waits, which come only from typed fields, so the sentences cannot contradict them. Swaraj, 5 December: "It won't be one single sentence, it would be the understanding, so it would be 2, 3, 4, 5 sentences, but it won't be a paragraph that blends several topics... this understanding will be shared by the conversation manager as well." Each situation has one meaning vector, made from its current understanding and replaced when it changes. A worker still never sees another situation's free text, so it never sees another situation's current understanding.
 - **Endings:**
   - nothing new → rest;
   - routing looks wrong → the worker proposes a correction (the existing re-route, split or link), and the run goes on or rests.

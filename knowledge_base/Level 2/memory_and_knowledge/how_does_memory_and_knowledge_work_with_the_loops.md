@@ -224,7 +224,7 @@ Code checks that each section is there, that every ID was presented, that every 
 
 | Looks up | At | By |
 |---|---|---|
-| the sender's open situations, as summaries built only from typed fields (kind, status, last movement, numbers and dates, what each waits for, and the questions each has asked this person) | understanding | person ID; status |
+| the sender's open situations, as summaries built only from typed fields (kind, status, last movement, numbers and dates, what each waits for, and the questions each has asked this person), plus each one's current understanding [changed, Swaraj, 5 December 2026] | understanding | person ID; status |
 | the sender's recent messages, both ways | understanding | person ID |
 | situations carrying a number found in the arrival in the business's configured number form, if they are the sender's own | understanding | the number |
 | meanings of the business's listed words found in the arrival | understanding | exact word or listed spelling |
@@ -278,6 +278,8 @@ Every fixed lookup is exact. None judges meaning. A test of a fixed part is exac
 - Learned knowledge: in each business's own database, as typed, scoped, versioned knowledge items with their sources and status.
 - A meaning index: holds only references and number-vectors; the record itself stays the source of truth.
 - Situations and their versions, conversations and messages: in each business's database; large message content and traces in object storage.
+
+**[Changed, Swaraj, 5 December 2026]** Where things live is now decided at Level 3 as classes, each one a Durable Object running Tend's own code: one object per situation, per person file, per address, per conversation; and, per business, a register, a business index, message text by year, business knowledge and configuration (the architecture's decisions 43 to 47). The meaning index holds one vector per situation, made from the situation's **current understanding**: two to five sentences on what the situation is, rewritten by the situation worker's understanding step. Swaraj: "we will have one meaning vector per situation, and as the situations move we will have to discard the previous vector and update it with the new one." What a step must have never lags for the person asking: whatever a person did, or was told, is in their own file before their next message is read.
 
 **[Swaraj, 28 October] Skills** live in object storage, versioned, for product skills and business skills alike. They do not ship with the code, "because they are also evolving all the time, and we don't want mismatch between different durable object and workers with the version of code they are running."
 
