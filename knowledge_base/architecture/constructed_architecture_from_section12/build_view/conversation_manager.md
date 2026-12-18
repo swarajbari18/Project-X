@@ -74,7 +74,7 @@ It writes what an arrival means, never what Tend concludes about a situation. Th
   - A **typed arrival with an exact reference** is placed by code where its reference points, and skips understanding and routing: an outside system's answer to a wait, a claim sent from another situation, an update for a central situation, an incident event. One whose reference points to a completed situation goes through the arrival loop like any arrival. <!-- B7; AC-1; A14; B10; IB-22; decided 2026-10-22: the status-check answer; IB-16; IB-17; PL-19 -->
 - **Understanding the arrival** (one AI call writes a structured answer; the wider look, when needed, chooses among what was shown). Before it, memory and knowledge's package holds:
   - the sender's recent messages;
-  - the sender's open situations, as summaries of typed fields, with the waits and questions each holds on this person;
+  - the sender's open situations, as summaries of typed fields, with the waits and questions each holds on this person, and each one's **current understanding**: two to five sentences on what that situation is (decision 46); <!-- decided by the owner, 2026-12-05: data as classes -->
   - the business's events, words, places and products whose name or alias is in the arrival, with their dates, sources and who may be told them;
   - facts the business configured that the arrival's words point to, read from the configuration's own store;
   - any situation of the sender's that a number in the arrival points to;
@@ -89,7 +89,8 @@ It writes what an arrival means, never what Tend concludes about a situation. Th
   5. whether it answers a question Tend asked;
   6. whether it refers to earlier work or a past purchase;
   7. the item Tend holds that answers each business ask, if one does;
-  8. where each business ask fits: a presented open situation; a new situation of a named kind; "needs the wider look"; or "cannot tell between" named situations. <!-- PL-3; C7; C8; N21; N29 -->
+  8. where each business ask fits: a presented open situation; a new situation of a named kind; "needs the wider look"; or "cannot tell between" named situations;
+  9. for each ask that fits a new situation: two to five sentences on what that situation is, which become its first current understanding. Like every current understanding, they say what the problem is and what has happened, never its status or waits. <!-- PL-3; C7; C8; N21; N29; decided by the owner, 2026-12-05: data as classes -->
 - **The wider look.** Memory and knowledge narrows the sender's own situations, open and finished, by the values understanding resolved: exact values first, description only inside them (agreed on 2026-10-03). It returns a small set and the total. An empty set needs no second pass: the ask is new work. Otherwise understanding chooses among the set. <!-- PL-4; N37 -->
 - **Chooses the ending, by fixed code, from the artifact:**
   - **reply** (no ask is about the business);

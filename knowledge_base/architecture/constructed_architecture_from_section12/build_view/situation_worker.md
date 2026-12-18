@@ -185,9 +185,9 @@ Every run passes through the same stages, in order. Fixed code decides, from wha
    - It runs one run per situation at a time, and finishes what was cut short, from the newest saved version.
 2. **Understanding the situation** (AI, one structured answer).
    - **Runs** when the version holds something not yet placed.
-   - **Passed** for a new situation (its arrival's understanding artifact is its first understanding), for typed results (code saves them as claims), and for an arrival with nothing to place (a status question).
+   - **Passed** for a new situation (its arrival's understanding artifact is its first understanding, and the artifact's new-situation section is its first current understanding), for typed results (code saves them as claims), and for an arrival with nothing to place (a status question).
    - **Package first:** the new content, word for word, flagged as outside text, with its understanding artifact; the business's events and words found in it; what memory and knowledge presented earlier in this situation.
-   - **The AI writes:** what the content adds; which asks and waits it answers; what is now known, unknown or in conflict; whether routing looks wrong.
+   - **The AI writes:** what the content adds; which asks and waits it answers; what is now known, unknown or in conflict; whether routing looks wrong. It also rewrites the situation's **current understanding**: two to five sentences on what this one situation is. They say what the problem is and what has happened in substance, and never its status or waits, which come only from typed fields (decision 46). The current understanding is for Tend's steps to use; another situation's worker never sees it. <!-- decided by the owner, 2026-12-05: data as classes -->
    - **Endings:** nothing new → the run rests. Routing looks wrong → the worker proposes a correction (re-route, split, link), and the run goes on or rests. <!-- C10; IB-23; PL-11 -->
 3. **Gathering** (AI, plan, do and check; explore steps).
    - **Runs** when an unknown that matters to an open ask is open, or when deciding sent it back for a named need.

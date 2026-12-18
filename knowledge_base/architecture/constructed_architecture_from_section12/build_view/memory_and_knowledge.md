@@ -92,6 +92,9 @@ A situation worker sees one situation. The conversation manager handles one send
 - **Learned items**: lessons, business words, business events, learned subjects, proposed settings, each with its origin, scope, version, standing and allowed influence. <!-- N16 -->
 - **Skills and procedures**, in object storage, versioned. The business owns its own; the product team owns the product's. <!-- N26 -->
 - **Its indexes**: the keyword and meaning indexes it searches. An index is a key for finding; the record it points to is the value that is cited. <!-- N23 -->
+- **The business index**: its copies for searching across the whole business: each situation's typed facts, the people on each situation, each person's name, the waits (the business-wide list of the book of waits), and every code and name. Its indexer is the one writer. Since 2026-12-05 (decisions 43 to 47). <!-- decided by the owner, 2026-12-05: data as classes -->
+- **Message text**: copies of every message and document passage, with a word index, one store per year once the text grows large. The indexer writes it, through the business index's code. <!-- decided by the owner, 2026-12-05: data as classes -->
+- **Business knowledge**: what the business knows that is no one person's record: its events and their dates, its words, procedures, skills and tools. <!-- decided by the owner, 2026-12-05: data as classes -->
 - **Its record of what it presented**: each package, as references. <!-- N32 -->
 - **Its record of experience**: what it presented, what was used, and what it learned.
 - **The instruction templates** that put together Tend's instructions for each step. Improvement may edit these, within set limits. <!-- R2 -->
@@ -127,7 +130,7 @@ Each business's knowledge stays in that business's own storage. Nothing learned 
 
 **8. What starts it, what does it read, and what does it hand on?**
 - **Starts it:** each point in each loop, and each stage it observes; each version notice (for its link keeper, indexer and learner); each saved trace; a confirmed erasure; a daily timer for marking past items. <!-- N19; IB-18; IB-12; IB-19; N33 -->
-- **Reads:** what the loop hands over at a point (the arrival, the sender, the situation and its version, the written reasoning just produced); the situations' records and the registry; the links; its own learned items, skills, procedures and indexes; the business's tool list; the business's configuration, read-only. <!-- N19; N22 -->
+- **Reads:** what the loop hands over at a point (the arrival, the sender, the situation and its version, the written reasoning just produced); the situations' records, the sender's person file, and the Situation Registrar's business register; the links; its own learned items, skills, procedures and indexes; the business's tool list; the business's configuration, read-only. <!-- N19; N22 -->
 - **Hands on:** a package at each point; links; learned items; proposed settings, to the configurator. <!-- N20; A15; N13 -->
 
 **9. How does it work inside?**
@@ -135,7 +138,7 @@ Each business's knowledge stays in that business's own storage. Nothing learned 
 It has five pieces. <!-- N22; N23; N33 -->
 
 - **The arrival loop's fixed part**, for understanding the arrival and the wider look. It fetches by exact values only:
-  - the sender's open situations, as summaries made of typed fields (kind, status, last movement, numbers, what each waits for, and the questions each has asked this person);
+  - the sender's open situations, as summaries made of typed fields (kind, status, last movement, numbers, what each waits for, and the questions each has asked this person), each with its current understanding, read from the sender's person file (decision 46); <!-- decided by the owner, 2026-12-05: data as classes -->
   - the sender's recent messages;
   - situations holding a number the arrival names in the business's number form, if they are the sender's own;
   - meanings of the business's listed words found in the arrival;
@@ -181,7 +184,7 @@ It has five pieces. <!-- N22; N23; N33 -->
   6. **Add neighbouring context** where it matters, such as the version around a matched claim.
   7. **Search again if needed:** the AI part reads what came back, and may refine the need, up to a set number of rounds.
   8. **Hand back evidence**, each item with its source, never a generated answer.
-- **The background parts**, which never block a loop: the **link keeper** (fixed code: creates links from shared numbers and incident codes, once per key; keeps an outreach's central links; removes a link whose signal was wrong); the **indexer** (keeps the keyword and meaning indexes current, from version notices, documents and new learned items); the **link finder** (an AI: proposes relationships based on meaning, among a capped set of recent situations of the same kind; fixed rules keep each one unresolved until a signal); the **learner** (an AI proposes, fixed code reconciles: lessons, business words, business events, learned subjects, under the learning mode and integrity checks); the **cleaner** (fixed code: carries out confirmed erasures; marks items whose own dates have ended as past). <!-- N33; A15; N28; U7 -->
+- **The background parts**, which never block a loop: the **link keeper** (fixed code: creates links from shared numbers and incident codes, once per key; keeps an outreach's central links; removes a link whose signal was wrong); the **indexer** (keeps the keyword and meaning indexes current, from version notices, documents and new learned items: it writes the business index, the year's message text, and each situation's one meaning vector, made from its current understanding and replaced when that changes); the **link finder** (an AI: proposes relationships based on meaning, among a capped set of recent situations of the same kind; fixed rules keep each one unresolved until a signal); the **learner** (an AI proposes, fixed code reconciles: lessons, business words, business events, learned subjects, under the learning mode and integrity checks); the **cleaner** (fixed code: carries out confirmed erasures; marks items whose own dates have ended as past). <!-- N33; A15; N28; U7 -->
 
 One point, step by step:
 
@@ -300,7 +303,7 @@ The walks are in [how a situation moves](../behaviour_view/how_a_situation_moves
 - **The AI part fails.** The package carries the fixed part's items, and says the AI part did not answer. The step goes on: it loses help, not safety. Before understanding an arrival, a word understanding cannot resolve is marked unknown; if where an ask fits depends on it, the arrival is held and the sender asked. <!-- N31 -->
 - **Its own earlier advice turns out wrong.** At the next point it says so plainly, and notes an interpretation trap for the learner. <!-- N36 -->
 - **Nothing is found.** The package says so. Memory and knowledge never fills a gap. Missing knowledge never blocks a decision; the worker treats the gap as something to gather, or as "Tend cannot know this here". <!-- N31; D8; O10 -->
-- **An index lags a save.** Needed items come from typed fields written by the situation's own save, so they never lag. Only help items found by search can lag. <!-- R9-19 -->
+- **An index lags a save.** Needed items come from the sender's person file and the business register. Both take a version before the work that caused it ends, and a person's file takes every version Tend tells them about before it is sent (decision 45). So needed items never lag for the person asking. Only help items found by search, in the business index, can lag. <!-- R9-19; decided by the owner, 2026-12-05: data as classes -->
 - **A package is out of date.** The decision is checked against the newest version, and made again with a new package. No saved copy of a package may stand in for a fresh one. <!-- F7; N33 -->
 - **A link turns out wrong.** It is removed, and the removal is recorded with its author. <!-- A15 -->
 - **A lesson turns out wrong.** It moves to another state (stale, superseded, conflicting, retired, or unresolved). Tend stops presenting it, can restore the previous version, and can name the situations it influenced. <!-- N9; N10 -->
@@ -359,6 +362,20 @@ Nothing in this part is open. These are deferred: <!-- decided by the owner, 202
 - the values of its limits (results kept per search: 10; search rounds per point: 2; sends between one pair of situations: 3 per 24 hours; link finder: the last 30 days, at most 200; incident window: 7 days; the arrival loop's wait for a package: 10 seconds; a worker step waiting for a package goes to a person after 5 minutes) — **deferred to configuration**, with these product defaults.
 
 One thing stays **Provisional**: how a lesson could ever become more than advice — until a way to promote lessons is decided. <!-- Section 11: lesson promotion -->
+
+**How its stores are built (Level 3; Decided, 2026-12-05).** Each store is a Durable Object class running Tend's own code (decision 43). <!-- decided by the owner, 2026-12-05: data as classes -->
+
+| Store | One per | Its writer | How it is read |
+|---|---|---|---|
+| The business index | business | The indexer | Only by named questions, fixed operations with their inputs spelled out. The asker's boundary is applied inside the store's own code |
+| Message text | business; one per year once the text grows large | The indexer, through the business index's code | Word search, inside the asker's boundary |
+| Meaning vectors | one per situation, in Vectorize, Cloudflare's store for meaning vectors | The business index's code, the only code that writes them | Meaning search; a match names situations and never shows their sentences to a worker |
+| Business knowledge | business | Memory and knowledge | Only by named questions, through its reader path, with readers added by load. A file of its small, most-read part, stamped with a version number and kept in each step's memory, is built only if the simulation shows that readers fall short (decision 43) |
+
+- The business index and business knowledge build on one parent class, a store with readers (decision 44). Configuration, which is not memory and knowledge's, builds on it too, for the same tools. Every question goes through its reader path. Until measurement shows a store above 500 questions a second, that path leads straight to the one writer.
+- A change reaches the business index as a version of a situation. Its code reads which version it already holds, applies the change only if it is newer, and writes its tables, with nothing in between.
+- A code is found from any three-letter piece of it, through a trigram index on a small table of codes and names (decision 47).
+- A description is searched by words and by meaning at the same time, and the two orderings are combined by position, never by raw scores (Level 2). The method walked on 2026-12-05 scores each place as 1 ÷ its position. If word search places s-77 first and s-12 second, and meaning search places s-12 first and s-77 third, then s-12 scores 1/2 + 1/1 = 1.5 and s-77 scores 1/1 + 1/3 = 1.33, so s-12 comes first. This method is called reciprocal rank fusion; real systems add a constant, often 60, to each position. Its settings stay deferred to Level 3, chosen by evaluation.
 
 **17. Where did this come from?**
 
