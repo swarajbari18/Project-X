@@ -79,7 +79,7 @@ This file says what each part does. It does not say what software builds it; tha
 
 | Part | Its job | What it must never do |
 |---|---|---|
-| Situation Registrar | Keeps each problem's saved history as a list of versions, with the book of waits; sends every notice; keeps the registry of situations and people; writes what other parts decide about them | Decide or judge anything; rewrite an old version |
+| Situation Registrar | Keeps each problem's saved history as a list of versions, with the book of waits; sends every notice; keeps the business register, and each person's file and addresses; writes what other parts decide about them | Decide or judge anything; rewrite an old version |
 | Situation worker | Works one problem through the situation loop (understanding, gathering, weighing evidence, deciding, acting), and writes what Tend concludes | Send a message; set a situation to completed |
 | Conversation manager | Takes each arrival and understands it (its one AI stage); answers it, keeps it, or places it on the right problem by fixed code; decides whether a person should hear an update; sets completed | Decide the next step for the problem |
 | Communication layer | Shapes, checks, sends, and records each message; keeps the consent records | Decide what to say |
@@ -123,14 +123,14 @@ Older files call this part the situation record.
 **What it does.**
 - It keeps each problem as one record, with its whole history. Each version can be read on its own. <!-- A1 -->
 - It sends every notice, by a fixed table, and tries again until each is delivered.
-- It keeps the registry: every situation, every person, and who is in what.
+- It keeps the business register (every link, every situation and person ever created, and the situations carrying each number), and each person's file and addresses. <!-- decided by the owner, 2026-12-05: data as classes -->
 - It writes the links, splits and merges other parts decide.
 
 <!-- decided by the owner, 2026-11-04: the registrar -->
 
-**What it owns.** The versions of each situation, its outcome when it closes — one of the eight endings listed in [the situation file](../responsibility_view/the_situation.md) — and its state; the registry; the links; the notices not yet delivered. <!-- A1; A3; states: liveness; decided by the owner, 2026-11-04: the registrar -->
+**What it owns.** The versions of each situation, its outcome when it closes — one of the eight endings listed in [the situation file](../responsibility_view/the_situation.md) — and its state; the business register, with its links; the person files and address entries; the notices not yet delivered. <!-- A1; A3; states: liveness; decided by the owner, 2026-11-04: the registrar -->
 
-It also keeps the **book of waits**: every open wait that may outlast its run, across a business's situations. A wait that begins and ends inside one run is not written there; any wait that may outlast the run is. A wait is saved with its situation's version. The business-wide list is updated a moment later, and can be rebuilt from the situations. <!-- decided 2026-10-22: the book of waits; decided by the owner, 2026-11-04: the registrar -->
+It also keeps the **book of waits**: every open wait that may outlast its run, across a business's situations. A wait that begins and ends inside one run is not written there; any wait that may outlast the run is. A wait is saved with its situation's version. The business-wide list is a copy in memory and knowledge's business index, updated a moment later, and can be rebuilt from the situations. <!-- decided 2026-10-22: the book of waits; decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->
 
 **What it may decide.** Nothing. It refuses only what a fixed table can answer: a wrong shape, an out-of-date version, an author who may not make that change, or a missing partner such as a closure with no outcome. It never asks why. <!-- Section 8: two writers, one record; decided by the owner, 2026-11-04: the registrar -->
 
@@ -347,7 +347,7 @@ For example, Tend's refund for order 9912 is waiting for the payment provider. T
 - Which situations are linked. It decides this, and the Situation Registrar stores the links.
 - Learned items: lessons, business words, business events, learned subjects, and the candidates for settings it proposes. The business owns its knowledge.
 - Skills and procedures, versioned.
-- Its indexes, and its record of what it presented at each point.
+- Its indexes, including the business index and message text, and its record of what it presented at each point. <!-- decided by the owner, 2026-12-05: data as classes -->
 - Its own record of experience: what it presented, what was used, and what it learned.
 - The templates that put together Tend's instructions for each step. Improvement may edit these, within set limits.
 

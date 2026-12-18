@@ -23,7 +23,7 @@ A rule with no status word next to it is **Decided**: it has a source the projec
 ## The parts that do the work
 
 A **part** is a piece of Tend that does some of these jobs. One part can hold several responsibilities. There are ten parts; the intake step, listed below with them, is a step inside the conversation manager, not a part of its own. The parts are described in full in [the parts file](../boundary_view/the_parts.md).
-- The **Situation Registrar** keeps the saved history of each situation, as a list of versions. It sends every notice, keeps the registry of situations and people, and decides nothing. Older files call it the situation record. <!-- Section 7: the parts; decided by the owner, 2026-11-04: the registrar -->
+- The **Situation Registrar** keeps the saved history of each situation, as a list of versions. It sends every notice, keeps the business register and each person's file and addresses, and decides nothing. Older files call it the situation record. <!-- Section 7: the parts; decided by the owner, 2026-11-04: the registrar -->
 - The **conversation manager** reacts when something happens. It records each incoming message, decides whether a change is worth telling a person, and alone sets a situation to completed. It holds three smaller parts: the intake step, the situation worker, and the communication layer. <!-- Section 7: the parts; decided by the owner, 2026-10-10: what the conversation manager contains -->
 - The **intake step** is the fixed step inside the conversation manager that reads each new message as it arrives. <!-- Section 7: the parts -->
 - The **situation worker** reasons about one situation: it gathers what is needed, decides the next step, and writes what Tend concludes. <!-- Section 7: the parts -->
@@ -74,7 +74,7 @@ Told in full in [the situation file](the_situation.md).
 - **Outcome:** every problem has exactly one record. Every change is a new version; nothing is rewritten. <!-- A1 -->
 - **Takes in:** what arrives from any channel, any system, or time passing. <!-- B1 -->
 - **Passes on:** the newest version, which every part reads from; only the conversation manager and the situation worker write to it. <!-- Section 7: the parts never call each other -->
-- **Keeps:** the situation's versions, its state (running, waiting, blocked, or completed), the registry of situations and people, and the links memory and knowledge decides. <!-- A3; states: liveness -->
+- **Keeps:** the situation's versions, its state (running, waiting, blocked, or completed), the business register, the person files and address entries, and the links memory and knowledge decides. <!-- decided by the owner, 2026-12-05: data as classes --> <!-- A3; states: liveness -->
 - **Decides:**
   - The situation worker sets waiting or blocked.
   - Only the conversation manager sets completed, and only when no wait is open and the last message has gone out. <!-- decided by the owner, 2026-10-12 -->
