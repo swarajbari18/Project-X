@@ -125,4 +125,10 @@ Used in this folder's files from later on 2026-10-29, when the project owner ask
 
 | Code | Plain meaning | Source | Status |
 |---|---|---|---|
-| decided by the owner, 2026-11-04: the registrar | The part once called the situation record is the Situation Registrar. It sends every notice by a fixed table, keeps the registry of situations and people, writes what other parts decide, and never judges. Each situation's history lives in its own Durable Object. | The project owner's message of 2026-11-04; decisions 38 to 42 | Decided |
+| decided by the owner, 2026-11-04: the registrar | The part once called the situation record is the Situation Registrar. It sends every notice by a fixed table, keeps the registry of situations and people, writes what other parts decide, and never judges. Each situation's history lives in its own Durable Object. Changed 2026-12-05: the registry is replaced by the business register, person files and address entries; the business-wide copies for searching are memory and knowledge's business index (decision 43). | The project owner's message of 2026-11-04; decisions 38 to 42 | Decided |
+
+## Added 2026-12-05
+
+| Code | Plain meaning | Source | Status |
+|---|---|---|---|
+| decided by the owner, 2026-12-05: data as classes | Tend's data is a set of classes, each a Durable Object running Tend's own code, with one writer each: situation, address entry, person file, conversation manager, business register, business index, message text, business knowledge, configuration. A business-wide store grows by readers added by load, built as one writer first. A person's own file is written before the work that caused the change ends, and a new number's row in the register before the save that first records it counts as done. Each situation keeps a current understanding of two to five sentences, with one meaning vector. Codes are found by three-letter pieces. | The project owner's messages of 2026-12-05; decisions 43 to 47 | Decided |

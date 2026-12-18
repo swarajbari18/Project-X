@@ -26,7 +26,7 @@ A rule with no status word next to it is **Decided**: it has a source the projec
 ## Words used here
 
 The parts:
-- The **Situation Registrar** keeps the saved history of each situation, sends every notice, and keeps the registry of situations and people. It decides nothing. <!-- Section 7: the parts table; decided by the owner, 2026-11-04: the registrar -->
+- The **Situation Registrar** keeps the saved history of each situation, sends every notice, and keeps the business register and each person's file. It decides nothing. <!-- Section 7: the parts table; decided by the owner, 2026-11-04: the registrar -->
 - The **conversation manager** does four things: it takes in each arrival; it puts the arrival on the right situation; it decides whether a person should hear an update; and it alone sets a situation to completed. Its **intake step** is the fixed first step that reads each new arrival. An **arrival** is anything that comes in from outside: a person's message, an outside system's answer, a platform's news. <!-- Section 7: the parts table; decided 2026-10-22: the status-check answer -->
 - The **situation worker** works one situation through the **situation loop**: understanding what is new, gathering, weighing evidence, deciding, acting; and it writes what Tend concludes. <!-- Section 7: the parts table; PL-1 -->
 - The **communication layer** checks, sends, and records each message, and keeps the consent records. <!-- Section 7: the parts table; decided 2026-10-22: consent records -->
@@ -46,7 +46,7 @@ The other words:
 - **The AI** writes a **reasoning artifact** in the stages that reason; in deciding, it proposes a next step, called a **proposal**. **Fixed code** (code that always makes the same check) checks it. The AI never decides alone, and never decides to continue. <!-- Level 2 security: the spine; PL-1 -->
 - Tend's **product loop** is four loops made of **stages** (added 2026-10-29): the **arrival loop** (the conversation manager: intake, understanding the arrival, routing), the **situation loop** (the worker), the **update loop** (the update decision), and the **message loop** (the communication layer). A stage with nothing to do is passed; a stage's finding may end the loop. <!-- PL-1 -->
 - **Understanding the arrival** is the conversation manager's one AI stage. It writes an **understanding artifact** before anything acts on an arrival: each ask and whether it is about the business, what each refers to, what Tend already holds that answers it, and where each ask fits. **Routing** is the fixed code that carries it out. <!-- PL-3; PL-6 -->
-- A **wait** is a pause on a situation until one named thing happens. The **book of waits** lists every wait that may outlast its run, and what will end it; it is data kept by the Situation Registrar. A **time signal** is the alarm the worker sets for one wait's due time; it wakes only the worker. A **check-in** is the one regular wake each waiting situation gets, in case an earlier wake was lost. A **follow-up** is a message Tend has planned to send later, held as a wait. <!-- HC-3; decided 2026-10-22: the book of waits -->
+- A **wait** is a pause on a situation until one named thing happens. The **book of waits** lists every wait that may outlast its run, and what will end it. Each wait is saved with its situation's versions by the Situation Registrar; the business-wide list is a copy in memory and knowledge's business index (changed 2026-12-05). A **time signal** is the alarm the worker sets for one wait's due time; it wakes only the worker. A **check-in** is the one regular wake each waiting situation gets, in case an earlier wake was lost. A **follow-up** is a message Tend has planned to send later, held as a wait. <!-- HC-3; decided 2026-10-22: the book of waits -->
 - A **channel** is one way of reaching a person: WhatsApp, email, Telegram, or the website chat. <!-- L1 -->
 - **Evidence** is what an outside system said, with its source and time. <!-- IB-7 -->
 - "**Tend cannot know this here**" means no system and no person can answer a question. <!-- O10 -->
@@ -450,7 +450,7 @@ Traces for improving the product go only with the business's written permission.
 - **Goes to:** a link is made by memory and knowledge's link keeper, and the Situation Registrar stores it. A setting goes to the configurator. <!-- A15; IB-13 -->
 - **Carries:** the link's two situations, its reason and its type; or the candidate setting, with where it came from. <!-- A15; N5 -->
 - **Decides:** fixed rules decide the link. A link is made on a signal: a shared number or incident code from records, an employee's word, or a finding while gathering. The link keeper (memory and knowledge's fixed background part for links) makes it once per key. A relationship based on meaning alone, proposed by the link finder (memory and knowledge's AI background part that notices situations that sound alike), stays unresolved until a signal appears. The configurator checks a setting. <!-- A15; IB-13 -->
-- **Changes:** the link is saved in the registry; no situation changes, and no part is woken. Only the configuration tools apply a setting. <!-- A15; IB-13 -->
+- **Changes:** the link is saved in the business register; no situation changes, and no part is woken. Only the configuration tools apply a setting. <!-- A15; IB-13 -->
 - **If it fails:** a link whose signal turns out wrong is removed; an employee who may see both situations may remove any link; each removal is recorded with its author. A lesson never widens a grant. <!-- A15; Section 8 anti-patterns: a lesson widens a grant -->
 - **Comes back:** the link appears in each situation's next package, as context. What it means for each situation is that situation's worker's judgment. A link never carries a change.
 
@@ -462,7 +462,7 @@ When the conversation manager starts a new situation for new work after a closed
 - **Goes to:** a business setting or policy goes to configuration, the only part allowed to change them. A platform rule change goes to the channel's rule record, which the communication layer holds and the product team updates. <!-- Section 7: configuration; L1 -->
 - **Carries:** the new value.
 - **Decides:** what reaches open situations depends on the kind of change: <!-- Q3; decided 2026-10-09: platform-rule split -->
-  - a platform rule: the rule record's update announces itself. The conversation manager reads the book of waits, finds the situations with a step pending on that channel, and writes one version into each, such as "WhatsApp's rule changed to version 7". Each notice wakes its worker, which plans again. Every other situation meets the new rule at its next wake, and the send check stays the final gate. When many situations are affected, their wakes are released at a steady pace; <!-- closed item: who wakes situations after a platform change; decided 2026-10-22: platform rule wake; settled 2026-10-22: steady pace -->
+  - a platform rule: the rule record's update announces itself. The conversation manager reads the business-wide list of waits in the business index, finds the situations with a step pending on that channel, and writes one version into each, such as "WhatsApp's rule changed to version 7". Each notice wakes its worker, which plans again. Every other situation meets the new rule at its next wake, and the send check stays the final gate. When many situations are affected, their wakes are released at a steady pace; <!-- closed item: who wakes situations after a platform change; decided 2026-10-22: platform rule wake; settled 2026-10-22: steady pace -->
   - the refund setting: read the next time a refund is tried; <!-- decided by the owner, 2026-10-10: refund setting read at attempt -->
   - a business setting: read the next time it is used; open situations are not checked again;
   - a business policy: each open situation keeps the version it started with; the business owner gets an alert and chooses to keep it or move to the new one. Moving applies to the same situation; no linked situation opens; <!-- my call: a policy change moves the same situation -->
@@ -544,9 +544,9 @@ For example, Priya asks for a meeting. The central situation records it, and the
 - **Goes to:** the tool layer, which runs the erasure tool. <!-- IB-19 -->
 - **Carries:** whose data, and the reason.
 - **Decides:** the erasure tool's confirmation rule sends the request, through the communication layer, to the business owner or the configurator. Nothing is erased until their yes. <!-- U7; IB-19 -->
-- **Changes:** after the yes, memory and knowledge's cleaner (its background part for erasures) erases the person's data everywhere it lives, asking the Situation Registrar to carry it out in situations and the registry: <!-- U7; IB-19 -->
+- **Changes:** after the yes, memory and knowledge's cleaner (its background part for erasures) erases the person's data everywhere it lives, asking the Situation Registrar to carry it out in situations, person files, address entries and the business register: <!-- U7; IB-19 -->
   - the person record and their channel addresses;
-  - every index;
+  - every index, including the business index, message text and meaning vectors, and the copies of their situations, with each one's current understanding, in other people's person files;
   - learned items whose only source is them;
   - cached copies;
   - their data in situation versions and arrivals.
