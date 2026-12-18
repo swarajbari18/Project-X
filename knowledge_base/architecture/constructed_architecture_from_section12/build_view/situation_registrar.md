@@ -4,7 +4,9 @@ This file is for whoever builds the Situation Registrar. Older files call it the
 
 **Statuses.** A rule is **Decided** unless one of these words sits beside it: **Provisional** (a working choice with a condition for reopening it), or **deferred to configuration**, **deferred to Level 3**, or **deferred to implementation** (a value or a detail left, on purpose, to each business or market, to the stage that chooses the technology, or to whoever builds it; the rule around it is Decided). The project owner is the person designing Tend. On 2026-10-22 the project owner accepted every recommendation this design had made, and asked for the smaller questions inside them to be settled in the way that best fits; those points are Decided. A rule marked as "the design's reading" was worked out from its sources rather than found written down; it is Decided too. The earlier words **To confirm** and **Open** are no longer used. "The business owner" means the person who runs the business Tend serves. <!-- decided by the owner, 2026-10-22 -->
 
-**Words used here.** A **situation** is one operational problem, such as Meera's late parcel or the refund on order 9912. The **registry** is the list of every situation and person in a business. A **version** is one saved state of a situation, after a change. A **notice** is the short internal signal a new version sends; people never see it. The **conversation manager** takes in each message and alone sets a situation to completed; the **situation worker** reasons about one situation and writes what Tend concludes. A **run** is one pass of the worker over one situation. A **wait** is a pause until one named thing happens. The **book of waits** is the list of every open wait that may outlast its run, across all of a business's situations. An **arrival** is anything that comes in from outside: a message, an outside system's answer. A **claim** is one statement from one source, with a time. A **link** is a recorded connection between two situations. A **work item** is a task for one named person. A **held note** records that a message may belong to a situation; it changes nothing there. A **handoff** passes work from one person to another. The **reopened mark** shows that a closed situation was closed wrongly. <!-- A1; HC-1; Section 7: the parts table; S1; HC-3; decided 2026-10-22: the book of waits; decided 2026-10-22: the status-check answer; E1; A3; IA-14; B9; J8; A8 -->
+**Words used here.** A **situation** is one operational problem, such as Meera's late parcel or the refund on order 9912. A **version** is one saved state of a situation, after a change. A **notice** is the short internal signal a new version sends; people never see it. The **conversation manager** takes in each message and alone sets a situation to completed; the **situation worker** reasons about one situation and writes what Tend concludes. A **run** is one pass of the worker over one situation. A **wait** is a pause until one named thing happens. The **book of waits** is the list of every open wait that may outlast its run, across all of a business's situations. An **arrival** is anything that comes in from outside: a message, an outside system's answer. A **claim** is one statement from one source, with a time. A **link** is a recorded connection between two situations. A **work item** is a task for one named person. A **held note** records that a message may belong to a situation; it changes nothing there. A **handoff** passes work from one person to another. The **reopened mark** shows that a closed situation was closed wrongly. <!-- A1; HC-1; Section 7: the parts table; S1; HC-3; decided 2026-10-22: the book of waits; decided 2026-10-22: the status-check answer; E1; A3; IA-14; B9; J8; A8 -->
+
+**Words added 2026-12-05.** The **business register** is the registrar's small, exact list for one business: every link between situations, which situations carry each order or incident number, and every situation and person ever created. A **person file** holds one person's record, and a copy of each situation that person is on. An **address entry** says which person owns one phone number or email address. The **business index** is memory and knowledge's set of copies for searching across the whole business. A situation's **current understanding** is two to five sentences on what that situation is. A **line** is the queue of requests that one Durable Object answers one at a time. <!-- decided by the owner, 2026-12-05: data as classes -->
 
 **Words added 2026-10-29.** The **understanding artifact** (until later on 2026-10-29, the **reading**) is what understanding the arrival, the conversation manager's one AI stage, writes before anything acts on an arrival: each ask and whether it is about the business; what each refers to, with time words turned into dates; the sender's claims; what is unknown; what Tend already holds that answers it; and where each ask fits. It is an interpretation, saved with the arrival, never a conclusion. (The status label "the design's reading" is a different thing: a rule worked out from its sources.)
 
@@ -14,7 +16,7 @@ This file is for whoever builds the Situation Registrar. Older files call it the
 
 **1. What is this part for?**
 
-It keeps each operational problem as one record, with its whole history, as a list of versions. It tells the right parts of Tend about each new version. It keeps the list of every situation and every person in them. <!-- A1; decided by the owner, 2026-11-04: the registrar -->
+It keeps each operational problem as one record, with its whole history, as a list of versions. It tells the right parts of Tend about each new version. It keeps the business register, and each person's file and addresses. <!-- A1; decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->
 
 Every other part reads the newest version of a situation from here, and every write to a situation passes through it. It is the one shared place through which the conversation manager and the situation worker learn of each other's changes. <!-- Section 7: the parts never call each other; decided by the owner, 2026-11-04: the registrar -->
 
@@ -22,16 +24,16 @@ Think of a court's registrar. It keeps the official record, accepts filings, che
 
 **2. Why is it a separate part?**
 
-Many parts depend on it: the conversation manager and the situation worker write what they conclude through it, and memory and knowledge finds situations in it. So it belongs to none of them. It also gives one door for every write, so a version and its notices can be saved together. The boundary decision is in [the parts file](../boundary_view/the_parts.md). <!-- Section 8: two writers, one record; decided by the owner, 2026-11-04: the registrar -->
+Many parts depend on it: the conversation manager and the situation worker write what they conclude through it, and memory and knowledge reads its person files and its register. So it belongs to none of them. It also gives one door for every write, so a version and its notices can be saved together. The boundary decision is in [the parts file](../boundary_view/the_parts.md). <!-- Section 8: two writers, one record; decided by the owner, 2026-11-04: the registrar -->
 
 **3. What does it do?**
 - It holds the versions of each situation. Each version can be read on its own, without the ones before it. <!-- A1 -->
 - It holds each situation's outcome when it closes, and its state: running, waiting, blocked, or completed. <!-- states: liveness -->
 - **It sends every notice.** A fixed table says which parts hear about which kind of change. The notices are saved with the version, and it tries again until each is delivered. No writer has to know who is listening. <!-- decided by the owner, 2026-11-04: the registrar -->
-- **It keeps the book of waits:** every open wait that may outlast its run. A wait is saved with its situation's version. The business-wide list is updated a moment later, and it can be rebuilt from the situations. A wait that begins and ends inside one run is not written there. <!-- decided 2026-10-22: the book of waits; settled 2026-10-22: short waits; decided by the owner, 2026-11-04: the registrar -->
-- **It keeps the registry:** the list of every situation in the business, with its kind, its state, and its typed fields and numbers; the person records and their channel addresses; and which people are in which situations. This is how a situation is found without opening it. <!-- A3; A14; decided by the owner, 2026-11-04: the registrar -->
+- **It keeps the book of waits:** every open wait that may outlast its run. A wait is saved with its situation's version. The business-wide list is a copy, which memory and knowledge's indexer keeps in the business index a moment later; it can be rebuilt from the situations. A wait that begins and ends inside one run is not written there. <!-- decided 2026-10-22: the book of waits; settled 2026-10-22: short waits; decided by the owner, 2026-11-04: the registrar -->
+- **It keeps the business register, the person files and the address entries.** The register holds every link between situations, the situations that carry each order or incident number, and every situation and person ever created. Each person file holds the person's record, and a copy of each situation the person is on, with its current understanding. Each address entry says which person owns one phone number or email address. So a person's situations, and the situations holding a number, are found without opening every situation. The typed facts, people, names, waits and codes used for searching across the whole business are copies in memory and knowledge's business index. <!-- A3; A14; decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->
 - **It writes what others decide about situations:** the links memory and knowledge makes; the splits, merges and reroutes the situation worker decides; the reopened mark. A link never changes a situation's versions. <!-- A15; B4; A8; decided by the owner, 2026-11-04: the registrar -->
-- **It carries out a confirmed erasure** in the situations and the registry, when memory and knowledge's cleaner asks it to. <!-- U7; IB-19; decided by the owner, 2026-11-04: the registrar -->
+- **It carries out a confirmed erasure** in the situations, the person files, the address entries and the register, when memory and knowledge's cleaner asks it to. <!-- U7; IB-19; decided by the owner, 2026-11-04: the registrar -->
 - It checks the form of every write, and refuses what a fixed table rules out (question 6). <!-- S4; decided by the owner, 2026-11-04: the registrar -->
 
 **4. What does it never do?**
@@ -44,7 +46,7 @@ Many parts depend on it: the conversation manager and the situation worker write
 
 **5. What does it own and write?**
 
-It owns the versions, the book of waits, the registry, the links and the record of notices. It chooses none of their content. Each kind of change has one author, and every write passes through this door. The author is recorded on every version: <!-- Section 7 writer table: who writes what; decided 2026-10-22: the book of waits; decided by the owner, 2026-11-04: the registrar -->
+It owns the versions, each situation's waits, the business register with its links, the person files, the address entries, and the record of notices. It chooses none of their content. Each kind of change has one author, and every write passes through this door. The author is recorded on every version: <!-- Section 7 writer table: who writes what; decided 2026-10-22: the book of waits; decided by the owner, 2026-11-04: the registrar -->
 
 | Change | Its author |
 |---|---|
@@ -105,7 +107,8 @@ A write starts it: from the conversation manager, the situation worker, or memor
 - The newest version: the situation worker, the conversation manager, the communication layer, memory and knowledge, the owner view, and the tool layer (the saved starts, before a step that cannot be undone).
 - The book of waits: the intake step, to match an arrival to the wait it ends; the owner view, to show what each situation is waiting for; the status-check service, to read a wait it must serve; the conversation manager after a platform rule change; and the situation worker after a restart, to set every time signal again.
 - **Anything that must be exact asks the situation itself.** The intake step matching an outside system's answer to its wait, and the status-check service woken by a wait's notice, both go to the situation that the answer or the notice names. The business-wide list may be a moment behind, so it is for finding and showing, never for an exact check.
-- The registry: memory and knowledge and the conversation manager, to find a person's situations, and a situation holding a number.
+- A person's file: memory and knowledge, to give the conversation manager the sender's situations, each with its current understanding; the communication layer's send check, to see which version a person has taken in.
+- The business register: the situation worker, through memory and knowledge, to find other situations sharing a number; memory and knowledge's cleaner, to reach every place a person's data lives; and any rebuild, through its list of everything ever created.
 
 <!-- Section 7: how the two parts work together; decided 2026-10-22: the book of waits; IB-8: the record check; N22; decided by the owner, 2026-11-04: the registrar -->
 
@@ -130,7 +133,8 @@ A writer never hears about its own write. <!-- decided by the owner, 2026-11-04:
 2. It checks the form (question 6). If a newer version exists, it refuses, and the writer checks its step against the newest version. Two runs never change the same situation at the same time. <!-- S2; S1; decided by the owner, 2026-11-04: the registrar -->
 3. It saves the new version, any change to that situation's waits, and the notices the table names, all together. <!-- HC-1; decided by the owner, 2026-11-04: the registrar -->
 4. It delivers each notice, and tries again until each is delivered. A second delivery changes nothing. <!-- decided by the owner, 2026-11-04: the registrar -->
-5. A moment later, it updates the registry and the business-wide list of waits. Nothing decides on those copies alone; a decision reads the situation itself. A part woken by a notice reads from the situation it names, so it can never look too early. <!-- decided by the owner, 2026-11-04: the registrar -->
+5. Two more writes land, each also saved in step 3 as a notice so that a failure in between is retried. A number the version records for the first time goes into the business register before the save counts as done. The version goes into the person file of whoever caused it before the work that caused the save ends. Before Tend tells anyone about the version, it is in that person's file too; every other person on the situation takes it in by notice. <!-- decided by the owner, 2026-12-05: data as classes -->
+6. A moment later, memory and knowledge's indexer, woken by its notice, updates the business index (with the business-wide list of waits), the year's message text, and the situation's meaning vector. Nothing decides on those copies alone; a decision reads the situation itself. A part woken by a notice reads from the situation it names, so it can never look too early. <!-- decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->
 
 ```text
 writer ──▶ write, built on version N
@@ -139,8 +143,11 @@ writer ──▶ write, built on version N
               ▼
            saved together: version N+1, its waits, its notices
               │
+              ├──▶ before the work ends: a new number into the register;
+              │      the version into the person file of whoever caused it
               ├──▶ each notice delivered; tried again until it is
-              └──▶ a moment later: the registry and the list of waits catch up
+              └──▶ a moment later: the indexer updates the business index,
+                     the list of waits, message text and the meaning vector
 ```
 
 **10. How does it behave in each kind of situation?**
@@ -175,7 +182,7 @@ Every walk passes through it. The clearest is Priya's reply. She replies two min
 - A notice can arrive twice. The second does nothing. <!-- decided by the owner, 2026-11-04: the registrar -->
 - When work is interrupted by a crash, a restart, or an update, each situation is rebuilt from its newest saved version and continues. It does not start over. <!-- H6 -->
 - While a situation cannot be reached, no step is taken that cannot be saved. Arrivals are held where they came in until they can be saved; nothing is sent; no decision is made. When it is back, every time signal is set again from the book of waits. <!-- closed item: part outage not written; settled 2026-10-22: part outages -->
-- If the registry falls behind, it catches up. If it is lost, it is rebuilt from the situations. People and links are its own truth, and do not rebuild this way, so they are protected like versions. <!-- decided by the owner, 2026-11-04: the registrar -->
+- If the copies in a person file fall behind, they catch up by notice, and they can be rebuilt from the situations. The person's record inside it, the address entries, the links, and the list of everything ever created are truth, and do not rebuild this way, so they are protected like versions. The register's list of everything ever created is how every object a business has is found again, because Cloudflare lists objects only through its account management interface, by number, with every business's objects mixed together. <!-- decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->
 
 **13. Which rules must always hold here?**
 
@@ -187,6 +194,8 @@ Every walk passes through it. The clearest is Priya's reply. She replies two min
 | It never judges | A write refused because a step looked unwise; a notice routed by what a message means |
 | A failure is never a fifth state | A situation marked "failed" instead of waiting, blocked, running, or completed |
 | The book of waits always catches up with the situations | A wait in a situation's version that the list still does not show after it should have caught up |
+| Whatever a person did, or was told, is in their file before their next question | Meera's second message, a second after her first, starts a second situation |
+| A number is in the register before the save that first records it counts as done | Two situations about order 8830, started in the same second, never see each other |
 
 <!-- HC-1; Section 7 writer table: who writes what; M1; decided 2026-10-22: the book of waits; decided by the owner, 2026-11-04: the registrar -->
 
@@ -201,7 +210,10 @@ Every version, with who wrote it, why, and when. From the versions alone, a pers
 - A writer does not hear about its own write. A failure looks like: the conversation manager woken by its own save.
 - A write the table rules out is refused, with its reason. A failure looks like: the worker managing to write "completed".
 - After a restart, each situation continues from its newest version. A failure looks like: a situation back at its first version, or a step repeated.
-- A registry and a list of waits rebuilt from the situations match the live ones. A failure looks like: a wait the list does not show, or a person's situation missing from a search.
+- Person files and the register's number rows, rebuilt from the situations, match the live ones. A failure looks like: a person's situation missing from their file.
+- A person's second message, sent a second after the first, finds the situation the first started. A failure looks like: two situations for one problem.
+- Two situations that record the same new number in the same second each find the other. A failure looks like: two workers acting alone on one order.
+- Tend never tells a person about a version their file has not taken in. A failure looks like: a person's reply that cannot find what they were just told.
 
 <!-- HC-1; S1; H6; decided by the owner, 2026-11-04: the registrar -->
 
@@ -211,13 +223,15 @@ Nothing in its rules is open. Two details are left to the plans (deferred to imp
 
 **17. Where did this come from?**
 
-[The parts file](../boundary_view/the_parts.md) (the boundary decision), [the records file](../state_view/the_records.md) (every record and its author), [the rules that always hold](../constraint_view/the_rules_that_always_hold.md), [the decisions file](../decision_view/the_decisions.md) (decisions 6, every change a new version; 12, one situation per problem; 22, the book of waits; and 38 to 41, this part as it now stands), and [the situation file](../responsibility_view/the_situation.md).
+[The parts file](../boundary_view/the_parts.md) (the boundary decision), [the records file](../state_view/the_records.md) (every record and its author), [the rules that always hold](../constraint_view/the_rules_that_always_hold.md), [the decisions file](../decision_view/the_decisions.md) (decisions 6, every change a new version; 12, one situation per problem; 22, the book of waits; 38 to 41, this part as it stood on 2026-11-04; and 43 to 45, where its data lives now), and [the situation file](../responsibility_view/the_situation.md).
 
-**How it is built (Level 3; Decided, 2026-11-04).** Each kind of data has its own home, so slow work on one never holds up another.
+**How it is built (Level 3; Decided, 2026-11-04; changed 2026-12-05).** Each kind of data is a class with its own home, so slow work on one never holds up another. Each class is a Durable Object class running Tend's own code, and each has one writer (decision 43).
 
-| Data | Home |
-|---|---|
-| Versions, state, outcome, reopened mark, a situation's waits, its notices not yet delivered | One Durable Object per situation, separate from the situation worker's |
-| The registry, person records, links, the business-wide list of waits | One D1 database per business |
+| Data | Home | Truth or copy |
+|---|---|---|
+| Versions, state, outcome, reopened mark, a situation's waits, its notices not yet delivered | One Durable Object per situation, separate from the situation worker's | Truth |
+| Which person owns a phone number or email address | One address entry per address | Truth |
+| A person's record; a copy of each situation the person is on, with its current understanding | One person file per person | The record is truth; the situations are copies, fresh for that person (decision 45) |
+| Links between situations; every situation and person ever created; the situations that carry each number | One business register per business | Links and the list are truth; the number rows are a copy written at once (decision 45) |
 
-A Durable Object does one thing at a time, so one situation's writes form a line, and no situation waits for another. This object never calls an AI, so a slow AI call in the worker never holds up a save. Each business's configuration and learned knowledge have their own D1 databases, in their own parts. <!-- decided by the owner, 2026-11-04: the registrar -->
+A Durable Object does one thing at a time, so one situation's writes form a line, and no situation waits for another. This object never calls an AI, so a slow AI call in the worker never holds up a save. The business index, message text and business knowledge belong to memory and knowledge, and configuration to its own tools (decision 43). <!-- decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->

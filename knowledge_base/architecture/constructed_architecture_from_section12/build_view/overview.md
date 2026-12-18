@@ -20,7 +20,7 @@ A rule with no status word next to it is **Decided**: it has a source the projec
 
 **Words used here.** **Tend** is the software this design describes. A **situation** is one operational problem, such as Meera's late parcel. **The AI** suggests a step; **fixed code** — code that always makes the same check — decides whether that step may run. A **version** is one saved state of a situation; a new version sends a short internal **notice**. A **wait** is a pause until one named thing happens; the **book of waits** lists every wait that may outlast its run, and is kept by the Situation Registrar. An **arrival** is anything that comes in from outside, saved as a new version. The **trusted permission store** is the one saved list of what the business allows. The **configurator** is the person who sets the business up: the business owner, or someone the business owner names. The **escalation path** is the business's own list of who to turn to next. A **walk** is one worked example of a kind of situation. <!-- A1; Level 2 security: the spine; HC-1; HC-3; decided 2026-10-22: the book of waits; AC-4; G7; J5 -->
 
-**Words added 2026-11-04.** The **registry** is the Situation Registrar's list of every situation and person in a business.
+**Words added 2026-11-04, changed 2026-12-05.** The **business register** is the Situation Registrar's list of every link between situations, every situation and person ever created, and the situations that carry each number. A **person file** holds one person's record, and a copy of each situation they are on. The **business index** is memory and knowledge's set of copies for searching across the whole business. <!-- decided by the owner, 2026-12-05: data as classes -->
 
 **Words added 2026-10-29.**
 - Tend's **product loop** is four loops, each made of **stages** a capable person would recognise:
@@ -52,6 +52,8 @@ This file adds no rule of its own. Every rule here already appears in one of the
 <!-- C7; C8; C10; N34; N37; B10; PL-1; PL-2; PL-5; PL-6; PL-17 -->
 
 **Updated 2026-11-04.** The part once called the situation record is now the **Situation Registrar**. It sends every notice, by a fixed table. It keeps the registry of situations and people. It writes links, splits and merges that other parts decide. It never judges. So "writes" below names the **author** of a change: every write to a situation passes through the registrar. <!-- decided by the owner, 2026-11-04: the registrar -->
+
+**Updated 2026-12-05: Tend's data as classes.** There is no longer one registry. The Situation Registrar keeps the **business register** (every link between situations, every situation and person ever created, and the situations that carry each order or incident number), one **person file** per person (the record, and a copy of each situation the person is on, with its current understanding), and one **address entry** per phone number or email address. Memory and knowledge keeps the **business index**, its copies for searching across the whole business. Each is a Durable Object running Tend's own code. Decisions 43 to 47 record this. <!-- decided by the owner, 2026-12-05: data as classes -->
 
 ## 1. The problem every part exists to solve
 
