@@ -23,7 +23,7 @@ Part 8 lists what changed in the architecture files.
 - **Configurator:** the person who sets the business up. **Cleaner:** the piece of memory and knowledge that carries out an erasure.
 
 **Cloudflare words.**
-- **D1** is Cloudflare's SQL database. It does one thing at a time.
+- **D1** is Cloudflare's SQL database. It does one thing at a time. A D1 database is itself a Durable Object running Cloudflare's query code.
 - A **Durable Object** is a small Cloudflare program with its own private SQLite database. It also does one thing at a time.
 - A **thread** is one line of work, so "one thread" means everything else waits in line.
 - A **transaction** is a group of saves that all happen, or none do.
@@ -76,7 +76,7 @@ These claims are Swaraj's, from his message of 4 November 2026. He asked for the
 
 | Claim | Assistant's verdict | Why |
 |---|---|---|
-| One database per business | **Right** | Cloudflare says D1 is designed for this. The design chose it too, and rejected a shared store with a field naming the business (decision 15) |
+| One database per business | **Right** | Each business has its own stores; the design rejected a shared store with a field naming the business (decision 15). Since 5 December 2026 those stores are Durable Objects running Tend's own code, not D1 databases |
 | We can raise compute on one busy database | **False** | D1 and Durable Objects have no such dial. One is one thread, always. You scale by having more of them |
 | A database per business removes the bottleneck | **Half** | It protects businesses from each other. It does not protect a busy business from itself |
 | It gives us data sovereignty | **Half** | It makes the data one business's own unit. It does not fix where the data lives. Cloudflare offers the EU, FedRAMP and the US, and not India |
@@ -113,7 +113,7 @@ Swaraj said that if this link is missing, earlier work was poor. He is right.
 
 That is a defect in the views the assistant built in October, and it should be fixed. The assistant's first map of this component said the link had "no clear home". That was true of those two files, and it under-read the rest. The rule was always there.
 
-**Where it goes now:** in this component's registry. That follows from ruling 5, and from "kept beside the situations".
+**Where it goes now (changed 5 December 2026):** each situation's own versions name its people. Each person's file, kept by this component, holds a copy of each situation the person is on. Memory and knowledge's business index holds a copy for searching across the business (the architecture's decision 43).
 
 ---
 
@@ -123,9 +123,10 @@ That is a defect in the views the assistant built in October, and it should be f
 - every version of every situation, with who wrote it, why, and when;
 - each situation's state (running, waiting, blocked, completed), and its outcome when closed;
 - the reopened mark;
-- the book of waits;
+- each situation's waits, which are the truth of the book of waits; since 5 December 2026 the book's business-wide list is a copy in memory and knowledge's business index;
 - the notices: who gets each, and trying again until delivered;
-- the registry: the list of situations, the people in them, and their typed fields and numbers;
+- the business register: every link between situations, every situation and person ever created, and the situations that carry each order or incident number (5 December 2026);
+- one person file per person (the record, and a copy of each situation the person is on, with its current understanding), and one address entry per phone number or email address (5 December 2026);
 - links between situations, and the writing of splits, merges and reroutes;
 - carrying out a confirmed erasure across all of the above.
 
@@ -180,28 +181,27 @@ The right column comes from the design's own tables of who hands what to whom. T
 
 ---
 
-## 6. Where the data lives (Decided, Swaraj, 4 November 2026)
+## 6. Where the data lives (Decided, Swaraj, 4 November 2026; changed 5 December 2026)
 
-The full reasoning, numbers and sources are in `research_insights.md`, at the root of the repository. Lesson 1 teaches this from the ground up.
+The full reasoning, numbers and sources are decisions 41 and 43 to 47 in the architecture's decisions file, and Parts 1 and 3 of `research_insights.md`, at the root of the repository. Lesson 1 teaches the arithmetic of lines; lesson 12 teaches the classes.
 
-**The fact underneath.** One D1 does one thing at a time, and it is built on one Durable Object. So the question is how much of Tend one thread should carry.
+**The fact underneath.** Every store on Cloudflare, a D1 database included, is a Durable Object with one line, which does one thing at a time. So the questions are how much of Tend one line should carry, and whose code sits next to the data.
 
 **The decision:**
 - **One Durable Object per situation holds its truth,** meaning the saved record that counts: versions, state, its waits, and notices not yet sent, all saved in one transaction.
-- **One D1 per business holds the registry:** situations, people, typed fields, the book's shared list, and links.
-- **A separate D1 per business for configuration, and another for learned knowledge,** so neither can make the other queue.
+- **Every other store is also a class of Durable Objects running Tend's own code, with one writer each.** This component writes one person file per person, one address entry per phone number or email, and one business register per business. Memory and knowledge writes the business index, message text and business knowledge. Configuration has its own object, written only by its own fixed tools.
 - **R2 for large files, and Basin for reports across businesses.**
 
-**The rule behind it:** one truth for each fact. The save to the truth waits. Everything derived from it does not.
+**The rule behind it:** one truth for each fact. The save to the truth waits. Everything derived from it follows a moment later, except two writes: a person's own file is written before the work that caused the change ends, and a new number's row in the register before the save that first records it counts as done.
 
 **What this gains:**
-- no save in one situation ever waits for a save in another, so an owner's campaign to 50,000 people runs in 50,000 separate lines. On one D1, by my arithmetic, that campaign takes about 8 minutes of the only thread, and customers would meet waits and "overloaded" errors unless it were slowed down;
+- no save in one situation ever waits for a save in another, so an owner's campaign to 50,000 people runs in 50,000 separate lines. On one shared line, by the arithmetic of 4 November, that campaign takes about 8 minutes of the only thread, and customers would meet waits and "overloaded" errors unless it were slowed down;
 - reading the newest version, Tend's most frequent read, is local;
 - no 10 GB wall on a situation's history;
 - lost notices are solved, because the version and its pending notices commit together, and the object's own alarm retries them.
 
 **What this gives up:**
-- the book's shared list is a moment behind, instead of saved in the same save. The design's decision 22 says the two are saved together, so this softens it. I went through every part that reads the book, and found no harm, for four reasons:
+- the book's business-wide list, now a copy in memory and knowledge's business index, is a moment behind, instead of saved in the same save. The design's decision 22 says the two are saved together, so this softens it. I went through every part that reads the book, and found no harm, for four reasons:
   - an outside system's answer names the wait it answers;
   - the owner's screen already shows when it was last updated;
   - the send check is still the last check before any message goes out;
@@ -225,8 +225,8 @@ The factory's rule: a plan describes one module, which is a piece of code small 
 |---|---|---|---|
 | 1 | Versions | Save, read, the version check, states, outcomes, the writer table, shape checks, things saved together | SR-01 to SR-05, Priya's race |
 | 2 | Notices | Saved with the version; the routing table; delivery; trying again; duplicates do nothing | SR-06, the lost notice |
-| 3 | The book of waits | Waits with their saves; the shared list; lookups; the rebuild check | The timer race, a restart |
-| 4 | The registry and people | The list of situations; person to situations; typed fields; the lookups memory and knowledge needs | "hi" writes nothing; two messages a second apart |
+| 3 | The book of waits | Waits with their saves; the notice from which memory and knowledge keeps the business-wide list; lookups; the rebuild check | The timer race, a restart |
+| 4 | The register and people | The business register; person files and address entries; whatever a person did or was told, in their file before their next message; the lookups memory and knowledge needs | "hi" writes nothing; two messages a second apart; order 8830 from two channels in the same second |
 | 5 | Corrections and links | Links, split, merge, reroute, reopen, one event across many situations | The flood, a wrong link, a merge with two waits |
 | 6 | Erasure and ageing | A confirmed erasure through every version; the erasure's record; hot, warm and cold; a business's export | Priya's erasure |
 | 7 | The full replay | Every story, scripted; the campaign under load; every failure injected; in the simulation environment | Every non-None row of the story registry |

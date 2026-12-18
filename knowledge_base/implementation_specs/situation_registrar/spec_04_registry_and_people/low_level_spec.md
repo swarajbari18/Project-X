@@ -1,11 +1,11 @@
-# Plan 4: The registry and people
+# Plan 4: The register and people
 
 **Component:** the Situation Registrar.
 **Status:** not written. The lessons come first, and then Swaraj and the planning agent write this together. Nothing below is decided unless it says so.
 
 ## What this plan is for
 
-Keep the business's list of situations, the person records and their channel addresses, the links from people to situations, and the typed fields and numbers. Serve the exact lookups memory and knowledge and the conversation manager need.
+Keep the business register (every link between situations, every situation and person ever created, and the situations that carry each order or incident number), one person file per person, and one address entry per phone number or email address. Make whatever a person did, or was told, visible to their next message. Serve the exact lookups memory and knowledge and the conversation manager need. Since 5 December 2026 (the architecture's decisions 43 and 45), the copies for searching across the business belong to memory and knowledge's business index, not to this plan.
 
 ## What Swaraj learns first
 
@@ -13,24 +13,26 @@ Each of these gets taught before this plan is written. The list is a **Proposal*
 
 - Tables that point to each other: foreign keys, and one-to-many and many-to-many
 - Designing a table around its queries
-- Tenant isolation: one database per business, and how code reaches the right one
-- D1's read replicas, and read-your-own-writes
+- Tenant isolation: every business has its own stores, each a Durable Object of Tend's own code (decision 43), and how code reaches only its own business's stores (still open)
+- What a store is made of: a Durable Object as a class with its own line, code next to its data, and why two objects can never share one store
+- Writes to two objects that cannot share a transaction: the second write saved with the first as a notice, and retried
+- Fresh for the asker: a person's own file, and the send check
 
 ## Questions to settle in the planning conversation
 
 - `getByName` never fails on a wrong name: it gives a new, empty object (lesson 6, measured). So who may choose a situation's name, and how does a wrong one get refused? The caller must never choose it.
-- What belongs in the registry, and what stays in the object?
-- How does a second message see a situation the first just created?
-- Is a person record this component's own truth?
+- Which people count as "on a situation" for person files? A proposal: the people Tend talks to about it, not everyone watching it.
+- Does a person's own search also run inside their file, or only in memory and knowledge's business index?
+- How does a second message see a situation the first just created? (Decision 45 answers it; this plan carries it as rules and tests.)
 
 ## How we will know it works
 
-'hi' writes nothing; two messages a second apart; a customer with 10,000 situations; a wrong shop's ID returns nothing.
+'hi' writes nothing; two messages a second apart; order 8830 from two channels in the same second; a person's file holds every version Tend told them about; a customer with 10,000 situations; a wrong shop's ID returns nothing.
 The story IDs are in `story_registry.md`, at the root of the repository.
 
 ## What it adds to the simulation and the whiteboard
 
-The registry as a table, and what a lookup returned.
+The business register and each person file as tables, and what a lookup returned.
 
 ## What this plan will not do
 

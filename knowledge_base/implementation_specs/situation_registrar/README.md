@@ -11,7 +11,7 @@
 | 1 | [Versions](spec_01_versions/low_level_spec.md) | Not written | [record](spec_01_versions/record.md) |
 | 2 | [Notices](spec_02_notices/low_level_spec.md) | Not written | [record](spec_02_notices/record.md) |
 | 3 | [The book of waits](spec_03_book_of_waits/low_level_spec.md) | Not written | [record](spec_03_book_of_waits/record.md) |
-| 4 | [The registry and people](spec_04_registry_and_people/low_level_spec.md) | Not written | [record](spec_04_registry_and_people/record.md) |
+| 4 | [The register and people](spec_04_registry_and_people/low_level_spec.md) | Not written | [record](spec_04_registry_and_people/record.md) |
 | 5 | [Corrections and links](spec_05_corrections_and_links/low_level_spec.md) | Not written | [record](spec_05_corrections_and_links/record.md) |
 | 6 | [Erasure and ageing](spec_06_erasure_and_ageing/low_level_spec.md) | Not written | [record](spec_06_erasure_and_ageing/record.md) |
 | 7 | [The full replay](spec_07_full_replay/low_level_spec.md) | Not written | [record](spec_07_full_replay/record.md) |

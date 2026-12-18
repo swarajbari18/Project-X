@@ -5,7 +5,7 @@
 
 ## What this plan is for
 
-Save each wait with its version. Copy it to the business's shared list. Serve the lookups each part needs. Prove a list rebuilt from the situations matches the live one.
+Save each wait with its version. Send the notice from which memory and knowledge's indexer keeps the business-wide list in the business index (the architecture's decision 43, 5 December 2026). Serve the exact lookups each part needs from the situation itself. Prove a list rebuilt from the situations matches the live one.
 
 ## What Swaraj learns first
 

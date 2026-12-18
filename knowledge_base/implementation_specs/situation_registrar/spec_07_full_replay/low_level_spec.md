@@ -18,7 +18,7 @@ Each of these gets taught before this plan is written. The list is a **Proposal*
 ## Questions to settle in the planning conversation
 
 - What results would make us change the design?
-- Which guessed numbers must be replaced with measured ones?
+- Which guessed numbers must be replaced with measured ones? Those of 5 December 2026: about 1 millisecond of line time per search, so about 1,000 questions a second for one store; 500 a second as one reader's safe rate; a reader about one network trip behind its writer; minutes to start a large new reader; two or three round trips of 50 to 80 milliseconds for a message from Singapore to stores in India, plus one for each question to business knowledge unless a reader is near her; a few milliseconds for a person's own file write. Each store's own measurements decide when it gets readers (the architecture's decision 44). Business knowledge's reads per message, and how long each holds its line, decide whether its small, most-read part is ever also published as a file kept in each step's memory (decision 43).
 
 ## How we will know it works
 
