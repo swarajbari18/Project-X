@@ -287,7 +287,7 @@ These are Level 3 choices, recorded in September because the build needs them. T
 **Compute.**
 - **The front door is a Worker, one per business** (changed 4 November 2026). It holds no state of its own and accepts thousands of arrivals at once.
 - **The conversation manager is a Durable Object, one per person** (Swaraj, 4 November 2026: "the conversation manager would be a durable object"; one per person is the design's reading). It runs that person's arrival loop, one at a time. Where the update loop runs is not settled, because a situation can involve several people.
-- **The Situation Registrar is a Durable Object, one per situation, separate from the worker's** (4 November 2026). It holds the situation's versions, waits and undelivered notices, and sends the notices. It never calls an AI, so a slow AI call never holds up a save.
+- **Each situation is one Durable Object, separate from the worker's, and the Situation Registrar is its one writer** (4 November 2026). The object holds the situation's versions, waits and undelivered notices, and the registrar sends the notices. The registrar never calls an AI, so a slow AI call never holds up a save.
 - **The situation worker is a Durable Object, one per situation, all of one class.** It handles one event at a time, so no two runs touch one situation together. Its alarms serve check-ins, timeouts and deadlines. Its own small database holds only working state and logs. It runs the situation loop.
 - **Arrivals during a run wait in line.** An arrival that lands while a run is working queues inside the Durable Object. The next step reads the newest version and reassesses.
 - **No direct calls between the two loops.** The conversation manager never calls the situation worker; the Situation Registrar's notice of a new version wakes it.
@@ -297,11 +297,15 @@ These are Level 3 choices, recorded in September because the build needs them. T
 
 | Data | Where | Why |
 |---|---|---|
-| Configuration: grants, policies, channels, roles | its own D1 per business | strongly consistent, small; a permission check must never queue behind a heavy read |
-| Learned knowledge | its own D1 per business | typed, versioned, found by scope first; heavy reads stay off other threads |
+| Configuration: grants, policies, channels, roles, members | one Durable Object per business, running Tend's own code (5 December 2026) | written only by configuration's own fixed tools; small; a permission check must never queue behind a heavy read |
+| Business knowledge, including learned knowledge | one Durable Object per business, one writer plus readers added by load; a file of its small, most-read part, kept in each step's memory, only if the simulation shows that readers fall short (5 December 2026) | typed, versioned, found by scope first; read before every step that reasons |
 | Situation versions, state, waits, undelivered notices | one Durable Object per situation (4 November 2026) | the truth, saved in one transaction; no situation waits for another |
-| The situation registry, person records, links, the business-wide list of waits | one D1 per business | answers questions across situations; a moment behind, and rebuildable, except people and links |
-| Conversations; message metadata | each business's D1 | indexed by person and by situation |
+| Which person owns each phone number or email address | one address entry per address, a Durable Object (5 December 2026) | truth; a person is created once per address, with no shared line |
+| A person's record, and a copy of each situation they are on with its current understanding | one person file per person, a Durable Object (5 December 2026) | the record is truth; the copies are fresh for that person: whatever they did, or were told, is there before their next message |
+| Links; every situation and person ever created; the situations carrying each order or incident number | one business register per business, a Durable Object (5 December 2026) | small and exact; a new number's row is written before the save that records it counts as done; the list of everything ever created makes every copy rebuildable |
+| Copies for searching across the business: typed facts, people on each situation, names, the business-wide list of waits, codes and names | one business index per business, a Durable Object with one writer plus readers added by load (5 December 2026) | answers named questions with the asker's boundary applied inside; a moment behind, and rebuildable |
+| Conversations: a person's line of arrivals and message history | that person's conversation manager, a Durable Object | one person's messages one at a time |
+| Message text for word search | message text stores, a Durable Object per business, one per year once large (5 December 2026) | copies; a slow word search never holds the index's line; no store passes 10 GB |
 | Message content; attachments | R2 object storage | large, cheap to keep |
 | Working state and logs of a run | the situation worker's own Durable Object | not authoritative; rebuilt from the Situation Registrar after a crash |
 | Traces | R2, written in batches through a queue | very many, written once |
@@ -310,12 +314,12 @@ These are Level 3 choices, recorded in September because the build needs them. T
 | Cache: context slices, sessions, summaries | KV | fast, short-lived, rebuildable |
 | Cross-business analytics | Basin: events into R2 through Pipelines, read with Basin SQL (4 November 2026) | reports across millions of rows never touch live tables; D1's limits do not fit this |
 | The list of all businesses | not designed | nothing yet creates a business; see the gap register |
-| Meaning index | a scoped, per-business vector index (Vectorize is the candidate) | holds references only; a hit is a candidate, never an authority |
+| Meaning index | Vectorize: one meaning vector per situation, made from its current understanding and replaced when that changes; written only by the business index's code (5 December 2026) | holds references only; a hit is a candidate, never an authority |
 
 **Growth.**
-- **Volume.** About 200 MB a month for a small business. D1's 10 GB limit cannot be raised, which is one reason versions moved out of D1 on 4 November 2026.
-- **Archival in tiers.** Hot for the first 90 days; warm from day 90 to day 365, with content moved to R2; after a year, cold in R2, with a pointer left in D1.
-- **Backup.** D1 point-in-time recovery, plus exports to R2.
+- **Volume.** About 200 MB a month for a small business. Each Durable Object, like each D1 database, holds at most 10 GB, which is one reason versions moved out of D1 on 4 November 2026, and why message text is split by year.
+- **Archival in tiers.** Hot for the first 90 days; warm from day 90 to day 365, with content moved to R2; after a year, cold in R2, with a pointer left in the business index.
+- **Backup.** Durable Objects' point-in-time recovery, which restores an object to any point in the past 30 days, plus exports to R2. A restore to a moment before a confirmed erasure brings the erased data back, so that erasure must run again (the gap register, 5 December 2026).
 
 **Concurrency, settled in September.**
 1. Events for one situation are handled in arrival order.

@@ -176,7 +176,7 @@ Swaraj read the build view and the views around the Situation Registrar, and fou
 7. The main branch carries the simulation. Beta and production branches come later.
 8. Stories confirm the build; they do not inspire it. They are kept in a registry.
 9. Each business has its own database, and there is no shop column.
-10. Each situation's saved history lives in its own Durable Object. Each business has one D1 for its registry, one for configuration, and one for learned knowledge.
+10. Each situation's saved history lives in its own Durable Object. Each business's other data is a set of classes, each a Durable Object running Tend's own code: the business register, person files and address entries, kept by the Situation Registrar; the business index, message text and business knowledge, kept by memory and knowledge; and configuration (5 December 2026).
 11. The first component is called the Situation Registrar.
 12. Low-level specs live in `knowledge_base/implementation_specs/`, with one folder per spec, holding `low_level_spec.md`. Piece choreography lives in `implementation_pieces.md` where written (workbench spec 01). Per-spec `record.md` beside the law file is **not required** (Decided, 3 December 2026 — see Stage 5).
 13. In a simulation, every human is an agent. Each business starts empty, and the world around it is seeded. Only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
@@ -601,13 +601,15 @@ Here is why that matters to a plan.
 - The front door is a Cloudflare **Worker** (a small program Cloudflare runs on demand), one per business. This is not the same thing as Tend's situation worker.
 - The conversation manager is a **Durable Object**, one per person (Swaraj, 4 November 2026; one per person is the design's reading).
 - The situation worker is a **Durable Object** (a small Cloudflare program with its own storage), one per situation.
-- Situation versions live in one **Durable Object** per situation, a second one beside the situation worker's. Each business's own **D1** database (Cloudflare's SQL database) holds its registry. This changed on 4 November 2026, as described below.
+- Situation versions live in one **Durable Object** per situation, a second one beside the situation worker's. Each business's other data lives in Durable Objects of Tend's own classes, each with one writer. This changed on 4 November and again on 5 December 2026, as described below.
 - Message content and traces live in Cloudflare's file storage. Its product name is **R2**, which has nothing to do with rule R2 above.
 - Short-lived copies of data, kept for speed, live in **KV** (a fast store that looks things up by key).
 - Some background work runs through **queues**.
 - The code is TypeScript.
 
 **Changed (Decided, Swaraj, 4 November 2026): where a situation's versions live.** They now live in the situation's own Durable Object, not in the business's D1. Swaraj: "One durable object per situation, excellent idea." One D1 runs one query at a time, so a busy business's saves would wait in line behind each other. The business's D1 keeps the registry: the list of situations, people, links, and the shared list of waits. Configuration and learned knowledge each get their own D1. The harness study still says the old thing, and needs updating. The reasons are in `research_insights.md`.
+
+**Changed (Decided, Swaraj, 5 December 2026): where the data that crosses situations lives.** It now lives in Durable Objects running Tend's own code, one class for each kind of data, not in D1. A D1 database is itself a Durable Object running Cloudflare's query code, so both have one line, the same 10 GB cap and the same 30-day rewind; the question was whose code sits next to the data. Tend's own code applies each asker's boundary inside the store, reads and decides and writes with nothing in between, and answers a question of several steps in one trip. Swaraj: "If I were to run everything on my laptop... I would make the data in classes and subclasses... It is similar to just developing an app for a laptop, which just happens to run in a cloud." The classes, the readers added by load, and the writes that must not lag are decisions 43 to 47 in the architecture's decisions file. The facts and sources are in `research_insights.md`, Part 3.
 
 **Why TypeScript (Decided, Swaraj, 1 November 2026).** Tend's code runs inside V8, the JavaScript engine in Chrome. TypeScript becomes JavaScript, so it runs there directly. Python needs a separate program to run it (an interpreter), and that program must itself be compiled to run in V8. Three reasons decided it:
 - TypeScript's tests can run inside the real Cloudflare environment, which the gate needs. No official way was found to do this for Python.
@@ -1353,7 +1355,7 @@ Some sources could not be opened during the first pass. They were marked unverif
 7. The main branch carries the simulation.
 8. Stories confirm the build, and do not inspire it. They are kept in a registry.
 9. Each business has its own database, and there is no shop column.
-10. Each situation's saved history lives in its own Durable Object; each business has a D1 each for its registry, configuration, and learned knowledge.
+10. Each situation's saved history lives in its own Durable Object; each business's other data is a set of classes, each a Durable Object running Tend's own code (5 December 2026).
 11. The first component is called the Situation Registrar.
 12. Low-level specs live in `knowledge_base/implementation_specs/`, each with its own final record.
 13. In a simulation, every human is an agent, and only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
