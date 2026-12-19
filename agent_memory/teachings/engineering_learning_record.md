@@ -75,6 +75,19 @@ This is Swaraj's record of what he has been taught, where, and how it has been u
 | A picture stored as dots (raster) versus as drawing steps (vector, SVG); the byte arithmetic | Lesson 11, sections 1–4 | Not yet | — | — |
 | SVG written into the page, so CSS can move one named part; `<img>` cannot be reached | Lesson 11, section 5 | Not yet | — | — |
 | Layout, paint, composite: why `transform` and `opacity` animate cheaply | Lesson 11, section 6 | Not yet | — | — |
+| A D1 database is a Durable Object running Cloudflare's query code; the choice is whose code sits next to the data | Lesson 12, section 1 | **Explain:** he said it himself in the Learn chat, 5 December: "d1 is build on do and has the pain of one query at a time", and later used it to challenge D1 for every business-wide store | Architecture decision 43 | — |
+| One line per object, and the one exception: code waiting on something outside lets the next request in | Lesson 12, section 2 | Not yet | — | — |
+| The boundary inside the store; read, decide, write with nothing in between; several steps in one trip | Lesson 12, section 3 | Not yet | Architecture decision 43 | — |
+| One name, one object: why two objects can never share a store | Lesson 12, section 4 | Not yet | — | — |
+| Readers added by load: numbered changes, in-order apply, "at least change N", start-up file, fingerprint | Lesson 12, section 5 | **Partly:** he proposed read copies chosen by load, not by region, on 5 December; the mechanism was built from that goal | Architecture decision 44 | — |
+| Fresh for the asker: your own changes, what you were told, and the send check | Lesson 12, section 6 | Not yet | Architecture decision 45 | — |
+| Where an object lives: its first request, a location hint, never moving | Lesson 12, section 7 | Not yet | — | — |
+| Data as classes; on many machines, a copy (projection) cannot be avoided; truth against copy | Lesson 12, section 8 | **Explain, partly:** he framed Tend's data as classes and subclasses, "an app for a laptop, which just happens to run in a cloud" | Architecture decision 43 | — |
+| A join over who is on which situation, instead of a graph database | Lesson 12, section 9 | **Explain, partly:** he said Tend has graph data but needs no graph database, and that no interactor may be rigid | — | — |
+| Word index, trigram, meaning vector, combining two ranked lists by position | Lesson 12, section 10 | **Decide:** he chose trigram with an unbuilt fallback, and one meaning vector per situation from its current understanding | Architecture decisions 46 and 47 | — |
+| A 30-day rewind is not a 30-day lifetime; a rewind can undo an erasure | Lesson 12, section 11 | Not yet | — | — |
+| Where one object runs out: one line for questions, one line for changes, one place, 10 GB, one slow question, a person file's line; the cures: readers, batches, a split by key, a queue for copies | Lesson 12, section 12 | Not yet | Architecture decision 44; plan 7's outline | — |
+| YAGNI and "if it can be done today" as two questions for each piece: build what is certain today; wait on a named measurement when the need is uncertain | Lesson 12, section 12 | **Decide:** on 5 December he chose option B: business knowledge's file waits for measurement | Architecture decision 43 | — |
 
 ---
 
@@ -88,6 +101,9 @@ This is Swaraj's record of what he has been taught, where, and how it has been u
 - **Tests a claim against production experience.** Running WebSockets on Kubernetes made the claim that an object sleeps sound wrong. That doubt was right on every fact, and testing it exposed a real bug in the lesson's page.
 - **Says exactly where the confusion starts.** "You lost me at bindings" came with seven precise questions, and answering them exposed mistakes in the lesson.
 - **He catches contradictions.** He saw that lesson 3 banned AI from tests, while naming a simulated story with real AI as a test.
+- **He finds where parts meet (5 December 2026).** He saw that the registrar's own needs were met while its meeting with memory and knowledge was not: "The requirements of the interaction between registrar and memory and knowledge were not met."
+- **He reduces a product to its parts (5 December 2026).** From "D1 is built on durable objects" he asked what D1 adds, and kept asking until the answer reversed the storage decision.
+- **He brings stories that test a design.** The owner's t-shirt refund and Kabir's count, brought on 5 December, broke a summary-only index and shaped the final classes.
 
 ---
 
@@ -120,6 +136,21 @@ Each of these came up in his own words on 4 November 2026.
 | `getByName` could be called on the class | It belongs to the door. The class is the blueprint for one object | Lesson 6, section 11 |
 | `newestVersion() { }` is a call | It is a method being defined. A class body has no `def` | Lesson 6, section 11 |
 
+These came up on 5 December 2026, in the storage conversation.
+
+| What he thought | What is true | Where it was corrected |
+|---|---|---|
+| Cloudflare is always running, so Durable Objects keep their data like a running program | An object sleeps and its working memory is wiped; only what it saved survives | Lesson 12, section 2 |
+| One Durable Object per business removes D1's limit | It is the same single line as one D1 | Lesson 12, sections 1 and 2 |
+| One Durable Object can hold several SQLite files | One object holds one SQLite database | Lesson 12, section 4 |
+| Two objects can share one store ID, or one SQLite file can be copied into many objects | Each object's name is unique and its storage private; readers are built by Tend's own code | Lesson 12, sections 4 and 5 |
+| A Worker could open an object's SQLite through a store ID | Storage is reachable only inside its object | Lesson 12, section 4 |
+| Any SQLite extension can be installed | Objects support a subset, which includes word search | Lesson 12, section 4 |
+| A Durable Object holds 10 GB and D1 only 500 MB | That compares two plans; on the paid plan both hold 10 GB | Lesson 12, section 1 |
+| Memory and knowledge does not care about the person | It must, whenever it searches records about people | The storage conversation, reply 2 |
+| An object for a user in Singapore runs in Singapore | It is set up near its first request and never moves | Lesson 12, section 7 |
+| D1 and Durable Objects keep only 30 days of data | 30 days is how far back a restore reaches | Lesson 12, section 11 |
+
 **Watch for:** the word "worker" means three things, and this causes confusion (lesson 1, section 1).
 
 ---
@@ -143,3 +174,7 @@ Recorded so they are not repeated.
 - **A jargon-heavy first explanation.** "One thread" and "transaction" were used before they were taught. Swaraj said so, and asked for a lesson from the ground up.
 - **Wrote the lessons in the wrong folder (4 November, corrected 11 November 2026).** The teacher put every lesson and this record in `knowledge_base/product design and engineering learning/`, and the factory file said that was their home. That folder is for product-design study and for building product engineering, which designs every component of Tend. Swaraj: "The teachings and memory does not go in there. It goes into the agent memory." They now live in `agent_memory/teachings/`.
 - **Tools before foundations (10 November 2026).** The teacher explained Vite, esbuild and modules while Swaraj could not yet read the language they serve. Swaraj: "I don't even understand how to read TypeScript. I don't even understand TypeScript itself." So the rung shown for every TypeScript concept above stays at "Not yet", whatever lesson 4 taught. He must be able to read TypeScript before he reviews plan 1's code.
+- **Compared products by their labels (5 December 2026).** The teacher defended D1 for the business-wide stores with two reasons: "A Durable Object answers only the methods we write for it", and "Nothing here needs code next to the data." Swaraj: "The reasons you are making are not making sense," and "you are strictly rigid on the idea of a D1 database." Reduced to its parts, D1 is a Durable Object running Cloudflare's code; the first reason was the point, and the second was false. The rule now: reduce each product to its parts before comparing.
+- **Got a fact backwards (5 December 2026).** The teacher said a business-wide meaning search might lose a person's matches once cut down to them. Vectorize filters first, then ranks.
+- **Proposed against a decision without saying so (5 December 2026).** The teacher put business knowledge in a Durable Object, silently contradicting the 4 November decision, then withdrew it. A proposal that contradicts a decision must say so.
+- **Gave a wrong reason (5 December 2026).** The teacher said a person's conversation manager would make the registrar's writes wait behind its AI calls. While an object waits on a call across the network, other requests may run; the real reason was one writer per object.

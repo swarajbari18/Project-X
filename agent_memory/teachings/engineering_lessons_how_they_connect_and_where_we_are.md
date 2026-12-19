@@ -21,6 +21,7 @@ The status in part 4 is a snapshot of this date. The live records are the plan f
 | 9 | Worker `fetch`, `request` / `env` / `ctx`, and AsyncLocalStorage per request chain | `engineering_lesson_09_worker_fetch_and_async_local_storage.md` |
 | 10 | Story id, recording key, sortable mints, tier 2 ephemeral keys | `engineering_lesson_10_recording_keys_and_sortable_ids.md` |
 | 11 | How a picture is stored (dots versus drawing steps), and how a logo can move cheaply | `engineering_lesson_11_how_pictures_are_stored.md` |
+| 12 | Whose code sits next to the data: Tend's stores as classes of Durable Objects, readers added by load, fresh for the asker | `engineering_lesson_12_whose_code_sits_next_to_the_data.md` |
 
 ---
 
@@ -88,7 +89,7 @@ The lessons look like separate topics. They keep teaching the same six ideas.
 | 2. Versions | 1, 2, 3, 4 | The version check, primary keys, test tables, shape checks |
 | 3. Notices | 1, 7 | One transaction; a repeat does nothing; a loss repairs itself |
 | 4. The book of waits | 1, 2 | The shared list is derived, and it needs the right index |
-| 5. The registry and people | 2, 6 | Indexes for each question; who may choose a name |
+| 5. The register and people | 2, 6, 12 | Indexes for each question; who may choose a name; whatever a person did or was told is in their own file first (lesson 12) |
 | 6. Corrections and links | 1, 3 | Several objects means no single transaction |
 | 7. Erasure and ageing | 1, 3 | Visiting every object; proving nothing was missed |
 | 8. The full replay | All | Everything, under load, with failures on purpose |

@@ -4,6 +4,8 @@
 
 **Corrected on 4 November 2026.** The example query used `state != 'completed'`; lesson 2, section 6, explains why `IN (...)` is more exact.
 
+**Changed on 5 December 2026.** The design that sections 8 and 9 teach, a registry D1 and D1s for configuration and learned knowledge, was replaced by Durable Objects of Tend's own classes: the business register, a person file per person and an address entry per address, kept by the registrar; the business index, message text and business knowledge, kept by memory and knowledge; and configuration. Lesson 12 teaches why. The arithmetic of lines in sections 4, 7 and 8 still holds.
+
 **Why this is on the list now.** Swaraj asked: "I am extremely weak at it, so you have to explain to me like a recent or a first year college student, right, who wants in 15 minutes read and directly reach to a senior software engineering." Every plan for this component rests on this lesson.
 
 **How to read the labels.**
@@ -226,6 +228,8 @@ So one D1 can survive a campaign, if the campaign is slowed down.
 
 ## 8. The same day, under the new design
 
+*Since 5 December 2026, the separate D1s this section counts are replaced by Durable Objects of Tend's own classes (lesson 12). This section records the design as it was taught.*
+
 Now each kind of data has its own thread. Here is the same message, split up (my guesses again). A copied row is one situation's details, copied into the registry. I guess that takes 0.3 ms inside a batch of 100.
 
 | Thread | What it does per message | Time | Ceiling | Safe figure |
@@ -275,6 +279,8 @@ This is why a save must name the version it was built on, even with one thread p
 ---
 
 ## 9. The registry and the shared list of waits
+
+*Since 5 December 2026, the registry is replaced by the business register, person files and the business index, and the shared list of waits is a copy in the business index (lesson 12). This section records the design as it was taught.*
 
 **The registry** answers "which situation?" questions, and a situation's own object cannot answer those.
 
@@ -379,7 +385,7 @@ SELECT * FROM events WHERE trace_id = 't-771' ORDER BY seq;
 
 ## Learning work
 
-**Explain it back.** Meera's message is being saved in her situation's own object. At the same moment, the registry D1 is busy with a 30 ms batch from the campaign. Does her save wait? Which of her other trips wait, and why?
+**Explain it back.** (This exercise uses the design of 4 November.) Meera's message is being saved in her situation's own object. At the same moment, the registry D1 is busy with a 30 ms batch from the campaign. Does her save wait? Which of her other trips wait, and why?
 
 **Spot it outside Tend.** A shop's billing counters work like threads. One counter is one line. Why does a supermarket add counters on Diwali instead of asking the cashier to scan faster? And what would be the supermarket's version of the 50% rule?
 
