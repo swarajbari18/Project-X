@@ -29,9 +29,12 @@
 - [Stack: TypeScript decided](project_stack_typescript_decided.md) — 1 Nov 2026: TS backend; frameworks at implementation; front end from HTML/CSS/TS; landing page is Astro
 - [KB write audit sequence](feedback_kb_write_audit_sequence.md) — readability subagents + own reread, own technical audit, re-audit, then fidelity vs the conversation
 - [Agent memory lives here](feedback_agent_memory_visible.md) — only in agent_memory/ at the repo root, never under ~/.claude; on GitHub on purpose, so never a secret in it
-- [Situation Registrar rulings](project_situation_record_rulings.md) — 4 Nov: name, one Durable Object per situation, sends all notices, plans in knowledge_base/plans/; lessons 1 to 8 taught; views updated; no code yet; plan 1 is next; nothing creates a business
+- [Situation Registrar rulings](project_situation_record_rulings.md) — 4 Nov: name, one Durable Object per situation, sends all notices; 5 Dec: every store a Durable Object class of Tend's own code (decisions 43 to 47), readers by load, fresh for the asker; specs in implementation_specs/situation_registrar/; no code yet; nothing creates a business
 - [Product names](feedback_product_names.md) — names say what a thing is in product terms, even if long; never make him decode a technical name
 - [Level 3 before open items](feedback_level_3_before_open_items.md) — compare options and recommend; never leave open pins without a decision matrix
+- [Judge a part by its neighbours](feedback_judge_a_part_by_its_neighbours.md) — a part's Level 3 and plan include every neighbour's needs (how often, how fresh, what if late); flag meeting points early; 5 Dec 2026
+- [Stories are tests, not the basis](feedback_stories_are_tests_not_the_basis.md) — requirements first, several options, walk stories through each as tests, refine, then matrix; stated 28 Oct, 4 Nov, 5 Dec 2026
+- [Reason from platform primitives](feedback_reason_from_platform_primitives.md) — reduce products to their parts (D1 is a Durable Object running Cloudflare's code); design data like a laptop app's classes; vendor guides are options, not the frame; 5 Dec 2026
 - [Whiteboard: product names live in code](feedback_whiteboard_product_names_in_code.md) — WB14 is not UI-friendly labels over code names; variables and classes in source use product-purpose names; the screen shows what was logged
 - [AI scope is set by code](feedback_ai_scope_set_by_code.md) — the AI reasons inside a scope code sets; it never engineers its context or sees store IDs
 - [No Playwright](feedback_no_playwright.md) — never use or install it; browser automation only in a sandbox, after asking; what was removed on 4 Nov, and what remains
