@@ -25,6 +25,7 @@ The architecture does not already exist in the knowledge base waiting to be extr
 | [`how_tend_finds_the_right_situation.md`](how_tend_finds_the_right_situation.md) | Agreed memory and interaction picture (2026-10-03): who is speaking, which summaries are shown, one full situation record after the choice, what may be sent, what learning must not change |
 | [`section_11_stabilization.md`](section_11_stabilization.md) | Section 11 record (2026-10-12): the checks, the results, the verdict (Stabilized), and what is left |
 | [`section_11_decision_records.md`](section_11_decision_records.md) | The decisions the design rests on (14), the rules that must always hold, how the 16 Level 1 rules are kept, what could force a change, and when to reopen each decision |
+| [`shared_language_model_allowance/`](shared_language_model_allowance/level_1_problem.md) | Level 1 problem, Level 2 organisation and Level 3 mechanism for sharing one language-model allowance across Tend: a send-time counter hands each caller a delay, and each caller waits it out and calls the provider itself. [`high_level_architecture.md`](shared_language_model_allowance/high_level_architecture.md) is the high-level architecture built from them: the parts, the rules, the sequence and state diagrams, failures, open items and build order |
 
 Future files (not yet written):
 - `logical_architecture.md` — stabilized canonical model, written in Section 12 after a Stabilized declaration

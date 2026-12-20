@@ -27,3 +27,4 @@ Swaraj decided on 4 November 2026 that locked implementation law lives in the kn
 |--------|------------|
 | `workbench/` | Developer tooling; spec 01 bench + whiteboard; not part of Tend |
 | `situation_registrar/` | First Tend component specs (when written) |
+| `shared_language_model_allowance/` | Tend: how every caller shares one provider allowance; spec 01 send times and saved steps |

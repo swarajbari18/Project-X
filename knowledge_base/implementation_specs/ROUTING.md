@@ -2,6 +2,7 @@
 
 | If you are… | Read first | Grep anchor |
 |-------------|------------|-------------|
+| Implementing shared language-model allowance | `shared_language_model_allowance/spec_01_send_times_and_saved_steps/low_level_spec.md` | `## How one request moves under light load`, `## Neighbours` |
 | Implementing workbench | `workbench/spec_01_bench_and_whiteboard/low_level_spec.md` | `## Rules`, `PR`, `DL`, module spec tables |
 | Picking the next workbench piece | `workbench/spec_01_bench_and_whiteboard/implementation_pieces.md` | `Piece dependency order` |
 | Tend product behaviour (not workbench law) | `knowledge_base/architecture/` | `section_6`, `build_view` |

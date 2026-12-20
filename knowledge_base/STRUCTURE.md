@@ -14,7 +14,12 @@ knowledge_base/
 │   ├── README.md
 │   ├── construction_record.md
 │   ├── section_6_responsibility_model.md
-│   └── section_7_boundary_model.md
+│   ├── section_7_boundary_model.md
+│   └── shared_language_model_allowance/
+│       ├── level_1_problem.md
+│       ├── level_2_organisation.md
+│       ├── level_3_mechanism.md
+│       └── high_level_architecture.md
 ├── implementation_specs/
 │   ├── README.md
 │   ├── workbench/
@@ -476,6 +481,9 @@ These documents should remain technology-neutral. Technology choices belong to L
 - `how_the_owner_feels_research.md`: whether a business owner values the feeling of coordination happening for him, and under what conditions.
 - `name_tend_audit.md`: the research on the placeholder name "Tend", waiting for the naming step.
 - `logo_graphics_and_animation.md`: picture files, animation and the notebook sketch, waiting for the logo step.
+- `landing_page.md`: the words of Tend's landing page, in order, from the top bar to the last question. The built page shows exactly these words.
+- `logo_criteria.md`: locked requirements for Tend's mark (combination symbol + plain Tend; calm at rest; SVG master rules).
+- `logo_candidates/`: fresh-track mark candidates (SVG masters, raster previews, `preview.html`). Not the shipping master until blind compare.
 
 Pieces of content (the source of agreed facts, the landing page, the Product Hunt page, the launch video, the stories) are added here one file each, only when each is built in conversation and agreed.
 
