@@ -9,3 +9,5 @@
 /Things to look at/*.pdf
 node_modules/
 .wrangler/
+knowledge_base/content
+landing_page_reader_tests
