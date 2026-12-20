@@ -127,7 +127,7 @@ Taking arrivals and working a situation change for different reasons. A new chan
 - the next step, and what should be said;
 - waits that may outlast their run, each with its entry in the book of waits, including a wait a tool declares when it hands work to the status-check service. The worker's fixed code saves that wait at once, in the same version as the step that was started, before the AI is told, and records which tool declared it; <!-- construction record, entry 21: writer question; decided 2026-10-22: the wait a tool declares; settled 2026-10-22: one version for a step and its wait -->
 - what an outside system's answer means, using the fixed code of the tool that declared the wait; <!-- decided 2026-10-22: the status-check answer -->
-- outcomes, and the record that the work is resolved, including asks the conversation manager answered from what Tend holds; <!-- PL-10 -->
+- outcomes, and the record that the work is resolved; asks the conversation manager already answered from what Tend holds are marked on the version by the conversation manager, and do not wait for this worker to record them; <!-- PL-10 -->
 - work for a person;
 - a claim it decides to send to another situation, which its fixed code hands to intake. <!-- IB-16 -->
 
@@ -158,10 +158,10 @@ It grows with the number of open situations; each runs on its own. Within one si
 
 **8. What starts it, what does it read, and what does it hand on?**
 - **Starts it:**
-  - a notice of a new version: an arrival, an outside system's answer, or a platform rule change on a channel it is about to use;
+  - a notice of a new version that needs this worker: a routed arrival, an outside system's answer, or a platform rule change on a channel it is about to use — not an arrival the conversation manager already answered from what Tend holds;
   - a time signal it set for one of its waits, or the check-in.
 
-  After a restart, it sets every time signal again from the book of waits. <!-- IB-1; IB-2; decided by the owner, 2026-10-17; decided 2026-10-22: the status-check answer; decided 2026-10-22: platform rule wake; decided 2026-10-22: the book of waits -->
+  After a restart, it sets every time signal again from the book of waits. <!-- IB-1; IB-2; PL-10; decided by the owner, 2026-10-17; decided 2026-10-22: the status-check answer; decided 2026-10-22: platform rule wake; decided 2026-10-22: the book of waits -->
 - **Reads:**
   - the newest version of the situation;
   - memory and knowledge's package before understanding the situation, gathering and deciding, when each runs;

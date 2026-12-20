@@ -116,7 +116,8 @@ A write starts it: from the conversation manager, the situation worker, or memor
 
 | When this is saved | Its author | The notice goes to |
 |---|---|---|
-| An arrival on a situation | Conversation manager | Situation worker; memory and knowledge |
+| An arrival on a situation that needs the worker (routed or new work) | Conversation manager | Situation worker; memory and knowledge |
+| An arrival placed and marked answered by the conversation manager from what Tend holds | Conversation manager | Memory and knowledge only — not the situation worker |
 | An arrival that is an opt-in or opt-out | Conversation manager | Also the communication layer's consent code |
 | A version after a platform rule change | Conversation manager | Situation worker; memory and knowledge |
 | Completed | Conversation manager | Situation worker, so it removes the check-in; memory and knowledge |

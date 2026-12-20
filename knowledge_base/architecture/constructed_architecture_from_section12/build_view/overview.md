@@ -158,7 +158,7 @@ The fifteen kinds of situation in section 5 are not separate paths. They are tes
  Later, in the background: each run's trace ──▶ MEMORY AND KNOWLEDGE, IMPROVEMENT; the observer runs alongside every part
 ```
 
-The diagram's lines are the hand-offs in the table below. The situation worker and the communication layer belong to the conversation manager as a grouping of responsibilities, though each runs on its own; they are drawn apart to show their hand-offs. The book of waits is data kept by the Situation Registrar; the worker is the author of each wait. The conversation manager reads the book — at the intake step, to match an arrival to the wait it ends, and after a platform rule change, to find the situations it affects. The status-check service reads it, to find each wait it serves. The owner view reads it, to show what each situation is waiting for. After a restart, the worker reads it, to set every time signal again. <!-- decided by the owner, 2026-10-10: what the conversation manager contains; decided 2026-10-22: the book of waits -->
+The diagram's lines are the hand-offs in the table below. The communication layer belongs to the conversation manager, though it runs on its own; the situation worker is a separate part. Both are drawn apart to show their hand-offs. The book of waits is data kept by the Situation Registrar; the worker is the author of each wait. The conversation manager reads the book — at the intake step, to match an arrival to the wait it ends, and after a platform rule change, to find the situations it affects. The status-check service reads it, to find each wait it serves. The owner view reads it, to show what each situation is waiting for. After a restart, the worker reads it, to set every time signal again. <!-- decided by the owner, 2026-10-10: what the conversation manager contains; decided 2026-10-22: the book of waits -->
 
 | From | To | What passes |
 |---|---|---|
@@ -206,7 +206,7 @@ The diagram's lines are the hand-offs in the table below. The situation worker a
 |---|---|---|
 | Situation Registrar | Keeps each problem's saved history as a list of versions, sends every notice, and keeps the list of situations and people. It decides nothing | [the Situation Registrar](situation_registrar.md) |
 | Situation worker | Decides the next step for one problem, and writes what Tend concludes | [situation worker](situation_worker.md) |
-| Conversation manager | Takes each arrival, puts it on the right problem, decides whether a person should hear an update, and sets completed. It contains the intake step, the situation worker, and the communication layer. | [conversation manager](conversation_manager.md) |
+| Conversation manager | Takes each arrival, puts it on the right problem, decides whether a person should hear an update, and sets completed. It holds the intake step, its arrival and update loops, and the communication layer. The situation worker is a separate part. | [conversation manager](conversation_manager.md) |
 | Communication layer | Shapes, checks, sends, and records each message; keeps the consent records | [communication layer](communication_layer.md) |
 | Tool layer | The only way Tend calls an outside system | [tool layer](tool_layer.md) |
 | Status-check service | Waits on an outside system while the work goes on | [status-check service](status_check_service.md) |

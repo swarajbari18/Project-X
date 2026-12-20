@@ -41,7 +41,7 @@ Not a part: the **observer**, a regular check that runs alongside the parts and 
 
 The other words:
 - A **situation** is one problem, such as Meera's late parcel. Each change to it is a new **version**. A new version sends a short internal **signal**, called a notice; people never see it. <!-- A1; HC-1 -->
-- A **wake** is a signal that sends the situation worker back to one situation: a saved version's notice, a time signal, or the check-in.
+- A **wake** is a signal that sends the situation worker back to one situation: a saved version's notice that the registrar's notice table names for the worker, a time signal, or the check-in. An arrival answered from what Tend holds is saved, but that notice does not wake the worker to reason.
 - A **run** is one pass of the situation worker over one situation.
 - **The AI** writes a **reasoning artifact** in the stages that reason; in deciding, it proposes a next step, called a **proposal**. **Fixed code** (code that always makes the same check) checks it. The AI never decides alone, and never decides to continue. <!-- Level 2 security: the spine; PL-1 -->
 - Tend's **product loop** is four loops made of **stages** (added 2026-10-29): the **arrival loop** (the conversation manager: intake, understanding the arrival, routing), the **situation loop** (the worker), the **update loop** (the update decision), and the **message loop** (the communication layer). A stage with nothing to do is passed; a stage's finding may end the loop. <!-- PL-1 -->
@@ -109,11 +109,11 @@ Each row is one hand-off: who passes what to whom. This is the common route; the
 |---|---|---|
 | A person or system | Conversation manager | An arrival |
 | Conversation manager | Situation Registrar | A new version, with what came in |
-| Situation Registrar | Situation worker | A notice |
+| Situation Registrar | Situation worker | A notice, when the ending needs the worker (routed or other new work) — not when the arrival was answered from what Tend holds |
 | A time signal the worker set | Situation worker | A due time or a check-in |
 | Conversation manager, situation worker, communication layer | Memory and knowledge | At each point, what the loop holds: the arrival, the situation and version, the reasoning artifact just produced; and what each stage that is fixed code did, for it to observe |
 | Memory and knowledge | Conversation manager, situation worker, communication layer | A package before each stage that reasons |
-| Situation Registrar | Memory and knowledge | Each version's notice, for links, indexes and learning |
+| Situation Registrar | Memory and knowledge | Each version's notice, for links, indexes and learning — including an answered-from-holds placement, which memory hears and the situation worker does not |
 | Situation worker | Tool layer | A read from gathering's information plan, or a checked call from acting |
 | Tool layer | Trusted permission store | A read at the moment of the check; only configuration writes this store |
 | Tool layer | Outside system | One call |
@@ -134,7 +134,7 @@ Each row is one hand-off: who passes what to whom. This is the common route; the
 
 <!-- IB-15; IB-18; Section 7: how the two parts work together; Section 8: which change starts which part; AC-4; M4; IB-12; decided 2026-10-22: the wait a tool declares; decided 2026-10-22: the service calls through the tool layer; decided 2026-10-22: the status-check answer -->
 
-The intake step and the situation worker never call each other. One writes a version; its notice wakes the other. A part may still ask another for a read or a step — the loop waits for memory and knowledge's package, or the worker asks the tool layer — but nothing changes a situation until it is saved. The conversation manager asking the communication layer to send is such a step: what to say is already saved by the worker, and the update decision is recorded. <!-- Section 7: the parts never call each other -->
+The intake step and the situation worker never call each other. One writes a version; when the ending needs the worker, that version's notice wakes it. When the ending was answered from what Tend holds, the person is told at once and the situation worker is not woken to reason; memory and knowledge still hears so its copies can catch up. A part may still ask another for a read or a step — the loop waits for memory and knowledge's package, or the worker asks the tool layer — but nothing changes a situation until it is saved. The conversation manager asking the communication layer to send is such a step: what to say is already saved by the worker, and the update decision is recorded. <!-- Section 7: the parts never call each other; PL-10 -->
 
 Every change goes to one part first. The other parts react to the version that part writes. They never write about the same change at the same time. <!-- IA-1 -->
 
@@ -154,14 +154,14 @@ Every change goes to one part first. The other parts react to the version that p
 - **Decides:** fixed code chooses the ending from the artifact. <!-- Section 8: routing outcomes; PL-5 -->
   - **Not about the business:** no situation. The conversation manager replies, saying nothing about the business (interaction 27).
   - **Nothing to do** (a thank-you that answers nothing): no situation; the message is kept in the person's message history. <!-- C9 -->
-  - **Answered from what Tend holds** (a current claim in the sender's own situation, with no open conflict, or a fact the business configured): routing places it, marked, and the conversation manager tells the person at once. <!-- PL-10 -->
+  - **Answered from what Tend holds** (a current claim in the sender's own situation, with no open conflict, or a fact the business configured): routing places it, marked, and the conversation manager tells the person at once. That placement does not wake the situation worker to reason. <!-- PL-10 -->
   - **Hold and ask** (it cannot tell which situation is meant): a held note, and a question to the sender. It never guesses. <!-- B3 -->
   - **Routed:** routing, which is fixed code, attaches the message to the situation it fits; starts a new situation; or starts one situation per separate problem at once, and never attaches silently. <!-- PL-6 -->
-- **Changes:** routing writes the message, with its understanding artifact, as a new version. For a new situation, it writes the first version, with what came in and the artifact. <!-- IB-6; C8 -->
+- **Changes:** routing writes the message, with its understanding artifact, as a new version when the ending places or starts work on a situation. For a new situation, it writes the first version, with what came in and the artifact. <!-- IB-6; C8 -->
 - **If it fails:**
   - if the conversation manager is down, the message is held, and nothing is sent; <!-- Section 7: failure and unavailability -->
   - if understanding cannot run, or routing's check fails twice, the message goes to the person the business named for arrivals Tend could not place. <!-- settled 2026-10-22: memory unreachable; PL-6 -->
-- **Comes back:** a notice that wakes the situation worker for that situation, when a version was written. <!-- IB-2 -->
+- **Comes back:** when the ending was routed or otherwise needs the worker, a notice that wakes the situation worker for that situation. When the ending was "answered from what Tend holds", the person is told at once and the situation worker is not woken to reason; memory and knowledge still hears so its copies can catch up. <!-- IB-2; PL-10 -->
 
 Which business the message belongs to, and who sent it, is fixed once, at intake, from what can be checked. It is never taken from the message's text. A sign-in proves a person; a channel bound to a member proves only the channel, so routine words from it are recorded as claims. <!-- AC-1; decided 2026-10-22: identity and permission -->
 

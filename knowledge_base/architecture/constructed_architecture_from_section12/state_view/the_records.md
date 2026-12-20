@@ -30,7 +30,7 @@ A rule with no status word next to it is **Decided**: it has a source the projec
 - A **claim** is one fact Tend has been told, with its source and time. <!-- E1 -->
 - A **wait** is a pause until one named thing happens. A **work item** is a task for one named person. The **escalation path** is the business's own list of who to turn to next. <!-- HC-3; IA-14; J5 -->
 - The parts, one line each: <!-- Section 7: the parts table -->
-  - the **conversation manager** takes in each arrival, decides whether a person should hear an update, and sets a situation to completed. It contains the situation worker and the communication layer, listed separately below.
+  - the **conversation manager** takes in each arrival, decides whether a person should hear an update, and sets a situation to completed. It holds the intake step, its arrival and update loops, and the communication layer, listed separately below. The situation worker is a separate part.
   - the **situation worker** reasons about one situation and writes what Tend concludes;
   - the **communication layer** sends messages, through the tool layer, and keeps the consent records;
   - the **tool layer** makes every call to an outside system;

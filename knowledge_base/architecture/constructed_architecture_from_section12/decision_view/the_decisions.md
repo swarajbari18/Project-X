@@ -295,7 +295,7 @@ Some earlier lines — in the business's time answers and in an older rule list 
 
 These seven were answered by the project owner on 2026-10-22, each by accepting the recommended option. The full comparison of every option is in [the seven blocking questions](../checking/blocking_questions.md). Each decision below gives its short form. <!-- decided by the owner, 2026-10-22 -->
 
-They share one idea. When something happens, the part closest to it **declares** it; the one writer named for that kind of change in [the records file](../state_view/the_records.md) **saves** it; and the save's notice **wakes** the next step. A change never reaches another part by a direct call: it is saved, and the save's notice wakes the next step. A part may still ask another for a read or a step — the loop waits for memory and knowledge's package, or the worker asks the tool layer — but what it learns changes a situation only when it is saved. <!-- decided by the owner, 2026-10-22 -->
+They share one idea. When something happens, the part closest to it **declares** it; the one writer named for that kind of change in [the records file](../state_view/the_records.md) **saves** it; and the save's notice **wakes** the next step named by the registrar's notice table. A change never reaches another part by a direct call: it is saved, and that notice table says who hears. An arrival answered from what Tend holds is saved and marked, and does not wake the situation worker to reason. A part may still ask another for a read or a step — the loop waits for memory and knowledge's package, or the worker asks the tool layer — but what it learns changes a situation only when it is saved. <!-- decided by the owner, 2026-10-22; PL-10 -->
 
 ## 19. A tool declares the wait it hands off; the worker's fixed code saves it
 
@@ -632,7 +632,7 @@ The project owner read the memory and knowledge tests and still saw no understan
     - a general question gets a short answer, unless the business switched this off for customers;
     - a thank-you that answers nothing gets no reply, unless the business set a courtesy reply.
   - **What such a reply may say:** nothing about the business. It may repeat a question already asked; the send check enforces this.
-  - **An arrival Tend can already answer** (a current claim in the sender's own situation, with no open conflict, or a configured fact read from its own store) is placed, marked, and answered at once; the worker records it afterwards. Answering from a configured fact extends the 5 September ruling, and is a call, not yet confirmed.
+  - **An arrival Tend can already answer** (a current claim in the sender's own situation, with no open conflict, or a configured fact read from its own store) is placed, marked, and answered at once. That save does not wake the situation worker to reason; the mark is the record that those asks were answered. Answering from a configured fact extends the 5 September ruling, and is a call, not yet confirmed.
   - **The send check's "saved decision"** includes the reply decision.
 
   <!-- PL-7; PL-8; PL-9; PL-10 -->
@@ -703,11 +703,11 @@ The project owner made these after reading the build view: "Maybe we should call
 - **The trade-off and the cost:** the business index is a moment behind. A merge and an erasure must visit several objects. The project owner accepted this: "It's fine if merges and erasures have to visit several objects."
 - **Reopen if:** measurement in the simulation shows the guessed numbers were badly wrong, or the registry falling behind causes a real wrong result. The second was met on 2026-12-05: a person's second message could start a duplicate situation (decisions 43 and 45).
 
-## 42. The front door is a Worker; the conversation manager is a Durable Object (Level 3)
+## 42. The front door is a program on Cloudflare Workers; the conversation manager is a Durable Object (Level 3)
 
-- **The problem:** a business runs one arrival at a time per person, and a Worker has no line to do that with.
-- **The evidence:** the project owner, 2026-11-04: "The worker is the front door, and the conversation manager would be a durable object." The September reasoning still holds: a Worker takes 10,000 messages at once, and one Durable Object for a whole business would make them all queue. One per person does not.
-- **The choice (the design's reading of his words):** a Worker per business is the front door, and accepts every arrival. One Durable Object per person runs that person's arrival loop, one at a time.
+- **The problem:** a business runs one arrival at a time per person, and a Cloudflare Worker program has no line to do that with.
+- **The evidence:** the project owner, 2026-11-04: "The front door program (a Cloudflare Worker) is the front door, and the conversation manager would be a durable object." The September reasoning still holds: a Cloudflare Worker program takes 10,000 messages at once, and one Durable Object for a whole business would make them all queue. One per person does not.
+- **The choice (the design's reading of his words):** a front door program per business (a Cloudflare Worker) is the front door, and accepts every arrival. One Durable Object per person runs that person's arrival loop, one at a time.
 - **Not settled:** where the update loop runs, since a situation can involve several people. To settle in the conversation manager's plan.
 - **Reopen if:** one person's line becomes a real bottleneck.
 

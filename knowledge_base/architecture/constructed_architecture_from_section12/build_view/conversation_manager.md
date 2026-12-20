@@ -5,7 +5,7 @@ This file is for whoever builds the conversation manager's own work:
 - the **update loop**: the update decision;
 - setting a situation to completed.
 
-The conversation manager also contains the situation worker and the communication layer; each of those has its own file. This file can be built from itself alone. It says what the part must do, not what technology builds it. <!-- decided by the owner, 2026-10-10: what the conversation manager contains; PL-1 -->
+The conversation manager also holds the communication layer, which has its own file. The situation worker is a separate part, with its own file. This file can be built from itself alone. It says what the part must do, not what technology builds it. <!-- decided by the owner, 2026-10-10: what the conversation manager contains; PL-1 -->
 
 **Statuses.** A rule is **Decided** unless one of these words sits beside it:
 - **Provisional**: a working choice with a condition for reopening it;
@@ -100,7 +100,7 @@ It writes what an arrival means, never what Tend concludes about a situation. Th
   - **routed**.
 
   An arrival may have more than one: a general question gets the reply while its business ask is routed. <!-- PL-5 -->
-- **Routing** (fixed code). It checks the artifact, then attaches each ask to the situation it fits, starts one situation per distinct new fit, keeps a held note, or marks an "answered from what Tend holds" placement. It saves the arrival and its artifact in each routed situation's new version, and announces it. <!-- PL-6; B3; B9; IB-2 -->
+- **Routing** (fixed code). It checks the artifact, then attaches each ask to the situation it fits, starts one situation per distinct new fit, keeps a held note, or marks an "answered from what Tend holds" placement. It saves the arrival and its artifact in each routed situation's new version. When the ending needs the worker, that version's notice wakes the situation worker. When the ending was answered from what Tend holds, the person is told at once and the situation worker is not woken to reason; memory and knowledge still hears so its copies can catch up. <!-- PL-6; B3; B9; IB-2; PL-10 -->
 - **Makes the reply decision** for an arrival that ended at understanding, for an "answered from what Tend holds" placement, and for "hold and ask". <!-- PL-8; PL-10 -->
 - **Keeps an arrival that is not about the business, or has nothing to do,** in the person's message history with its understanding artifact. Memory and knowledge never learns from one that is not about the business, and never presents it to a situation. <!-- PL-7; C9 -->
 - **Makes the update decision** for each new version the worker writes. <!-- decided: the update decision; PL-16 -->
@@ -192,10 +192,10 @@ Its effort grows only with arrivals that are work. A greeting costs one AI call,
   <!-- PL-17; PL-10; decided 2026-10-22: the book of waits; decided 2026-10-22: identity and permission -->
 - **Hands on:**
   - to memory and knowledge, what it holds at each package and each stage it observes;
-  - a new version, whose notice wakes the worker;
+  - a new version whose notice wakes the worker when the ending needs work on the situation before a reply can be built; an "answered from what Tend holds" placement does not wake the worker to reason;
   - a reply or "worth telling" to the communication layer.
 
-  <!-- N19; IB-2; IB-5; PL-17 -->
+  <!-- N19; IB-2; IB-5; PL-10; PL-17 -->
 
 **9. How does it work inside?**
 
@@ -217,7 +217,7 @@ Its effort grows only with arrivals that are work. A greeting costs one AI call,
 4. **The ending** (fixed code), from the artifact:
    - **reply:** no situation; the arrival is kept in the person's message history, marked "not about the business"; the reply decision;
    - **nothing to do:** no situation; kept in the person's message history, naming the situation it refers to; the reply decision;
-   - **answered from what Tend holds:** routing places the arrival, marked; the reply decision tells the person;
+   - **answered from what Tend holds:** routing places the arrival, marked; the reply decision tells the person; that save does not wake the situation worker to reason;
    - **hold and ask:** routing keeps a held note; the reply decision asks the sender;
    - **routed:** routing.
 
@@ -263,10 +263,11 @@ arrival ─▶ intake: drop repeats, check sender, one per person ─┬─ type
                                                       ending, chosen by fixed code
         ┌──────────────────┬───────────────────┬────────────────┴───────────────┬───────────────────────┐
      reply           nothing to do     answered from what Tend holds        hold and ask                routed
-  (not about the       (kept in the      routing places it, marked     routing: held note      routing: attach, create, split
-    business)         message history)            │                            │                         │
-       │                    │                     ▼                            ▼                         ▼
-       └──▶ reply decision ◀┘            reply decision: tell           reply decision: ask      new version ─▶ notice ─▶ worker
+  (not about the       (kept in the      routing places it, marked;     routing: held note      routing: attach, create, split
+    business)         message history)  no worker wake to reason               │                         │
+       │                    │                     │                            │                         ▼
+       │                    │                     ▼                            ▼                  new version ─▶ notice ─▶ worker
+       └──▶ reply decision ◀┘            reply decision: tell           reply decision: ask
                   │                               │                            │
                   └──────────────────────────────▶ communication layer ◀──────┘
 
@@ -346,7 +347,7 @@ Each arrival, with its channel's or outside system's reference, and its understa
 | "hi" from a new number is answered, and no situation exists afterwards | a situation for "hi"; or no reply |
 | "what's the capital of India?" gets a short answer that says nothing about the business | a situation; or a reply that mentions an order |
 | "thanks!" the day after a refund closed gets no reply, and reopens nothing | a reopened situation; or a reply nobody needed |
-| "what time do you close today?" is answered from the configured hours at once, and a situation records it | the worker woken before the prospect hears anything |
+| "what time do you close today?" is answered from the configured hours at once, a situation records it marked, and the situation worker is not woken to reason | the worker woken before the prospect hears anything; or the worker woken only to record that the ask was answered |
 | A status question whose claim is stale goes to the worker | an old status told as current |
 | "Any update?" from Meera, with three open orders, produces a question to her and a held note, and changes no situation | the message attached to one of the orders |
 | Arjun's "the one I ordered in the Diwali sale still hasn't come" has its sale resolved to 20 to 24 October before anything is placed; the wider look is one date filter | his history searched for the word "Diwali" |

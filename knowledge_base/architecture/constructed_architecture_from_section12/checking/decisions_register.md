@@ -259,7 +259,7 @@ Also settled that day, from the Level 2 answers and the design:
 | 39 | It writes what other parts decide: the business register, person files, address entries, links, splits, merges (changed 2026-12-05) | The same |
 | 40 | It never judges; it refuses only what a table rules out | The same |
 | 41 | Each situation's history lives in its own Durable Object; what crosses situations lives in the classes of decision 43 (changed 2026-12-05) | The same |
-| 42 | The front door is a Worker; the conversation manager is a Durable Object per person (the design's reading) | The same |
+| 42 | The front door is a program on Cloudflare Workers; the conversation manager is a Durable Object per person (the design's reading) | The same |
 
 ## 9. The decisions of 2026-12-05: Tend's data as classes
 

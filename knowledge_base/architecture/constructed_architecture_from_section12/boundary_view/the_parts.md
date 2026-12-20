@@ -94,7 +94,7 @@ This file says what each part does. It does not say what software builds it; tha
 
 The last column is the short version of "What lies outside it" in each part below.
 
-The conversation manager holds three things: the intake step, the situation worker, and the communication layer.
+The conversation manager holds the intake step, its arrival and update loops, and the communication layer. The situation worker is a separate part, outside the conversation manager.
 - The situation worker and the communication layer are parts of their own, with their own jobs and rules, so they are counted among the ten.
 - The **intake step** is the fixed step inside the conversation manager that reads each new arrival first. It is not counted among the ten.
 
@@ -190,7 +190,7 @@ Deciding the next step and sending a message are separate jobs. So the part that
 
 ## 3. The conversation manager
 
-**What it is.** The part that reacts when something happens — a new arrival, a change, or a timer — and decides whether people should hear an update. It contains the intake step, the situation worker, and the communication layer. <!-- Section 7: the parts table; decided by the owner, 2026-10-10: what the conversation manager contains -->
+**What it is.** The part that reacts when something happens — a new arrival, a change, or a timer — and decides whether people should hear an update. It holds the intake step, its arrival and update loops, and the communication layer. The situation worker is a separate part. <!-- Section 7: the parts table; decided by the owner, 2026-10-10: what the conversation manager contains -->
 
 **What it does.** Its two loops (since 2026-10-29):
 - **The arrival loop:**

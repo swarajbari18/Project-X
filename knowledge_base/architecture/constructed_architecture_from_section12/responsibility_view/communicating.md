@@ -70,7 +70,7 @@ The next step is chosen in the decision. Whether to tell the person is a differe
 
 <!-- PL-9 -->
 
-**An answer from what Tend holds** (added 2026-10-29; the project owner's ruling of 2026-09-05). When every business ask in an arrival is answered by a current claim in the sender's own situation, with no open conflict on its field, or by a fact the business configured, the conversation manager tells the person at once. The worker records the asks as answered afterwards. Answering from a configured fact extends the ruling, and is a call, not yet confirmed. <!-- PL-10 -->
+**An answer from what Tend holds** (added 2026-10-29; the project owner's ruling of 2026-09-05). When every business ask in an arrival is answered by a current claim in the sender's own situation, with no open conflict on its field, or by a fact the business configured, the conversation manager tells the person at once. The arrival is placed and marked; that save does not wake the situation worker to reason. The mark is the record that those asks were answered. Answering from a configured fact extends the ruling, and is a call, not yet confirmed. <!-- PL-10 -->
 
 The worker and the conversation manager never call each other. The worker saves a new version of the situation. The Situation Registrar sends a short notice that a new version exists. The conversation manager reads the new version. <!-- Level 2 communication: the ticket picture -->
 

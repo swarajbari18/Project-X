@@ -44,7 +44,7 @@ Words used in the diagrams:
 - A **version** is one saved state of a situation, after a change. An old version is never changed. <!-- HC-1 -->
 - A **notice** is a short internal signal that a new version exists. People never see it. <!-- Section 7: the change channel -->
 - A **wait** is a pause on a situation until one named thing happens. The **book of waits** lists every wait that may outlast its run, and what will end it; it is data kept by the Situation Registrar. A **time signal** is the alarm the worker sets for one wait's due time. <!-- HC-3; decided 2026-10-22: the book of waits -->
-- A **wake** is a signal that sends the situation worker back to one situation: a saved version's notice, a time signal, or the check-in. A **check-in** is the one regular wake each waiting situation gets, in case an earlier wake was lost. <!-- Level 2 time: the only regular wake -->
+- A **wake** is a signal that sends the situation worker back to one situation: a saved version's notice that the registrar's notice table names for the worker, a time signal, or the check-in. An arrival answered from what Tend holds is saved, but that notice does not wake the worker to reason. A **check-in** is the one regular wake each waiting situation gets, in case an earlier wake was lost. <!-- Level 2 time: the only regular wake; PL-10 -->
 - **The AI** writes a reasoning artifact in the stages that reason, and in deciding proposes the next step. **Fixed code** checks it, and chooses which stage runs next. The AI never decides alone, and never decides to continue. <!-- Level 2 security: the spine; PL-1 -->
 - Tend's **product loop** (added 2026-10-29) is four loops made of **stages**: the **arrival loop** (intake, understanding the arrival, routing), the **situation loop** (understanding the situation, gathering, weighing evidence, deciding, acting), the **update loop** and the **message loop**. A stage with nothing to do is passed; a stage's finding may end the loop. The Level 2 page is [how Tend's product loop works](../../../Level%202/the_product_loop/how_does_the_product_loop_work.md). <!-- PL-1 -->
 - The **permission check** answers Allow, Deny, or "a person must approve first". <!-- T2 -->
@@ -93,19 +93,19 @@ The update loop and the message loop
 
 <!-- IB-2; IB-6; N19; C7; C8; N37; S2; T2; IB-7; IB-5; Section 8: the send check; PL-3; PL-5; PL-6; PL-11; PL-12; PL-13; PL-14; PL-15; PL-16; PL-17 -->
 
-**If the carrier's claim had been current** (say, 40 minutes old), understanding the arrival would have found her answer already held. The arrival is placed on her situation, marked, and the conversation manager tells her at once. The worker only records the ask as answered afterwards. **If she had written "hi"**, understanding would have found nothing about the business, and the conversation manager would have answered without starting any situation. <!-- PL-7; PL-10 -->
+**If the carrier's claim had been current** (say, 40 minutes old), understanding the arrival would have found her answer already held. The arrival is placed on her situation, marked, and the conversation manager tells her at once. That save does not wake the situation worker to reason: the mark is the record that the ask was answered. **If she had written "hi"**, understanding would have found nothing about the business, and the conversation manager would have answered without starting any situation. <!-- PL-7; PL-10 -->
 
 The same loop in words:
 1. **A change arrives:** a message, a timer, a person's answer, or an outside system's news. A typed arrival with an exact reference (an outside system's answer that the status-check service was waiting for, a claim another situation's worker sent) is placed by code where it points. A time signal goes straight to the situation worker. <!-- B1; IB-1; IB-2; decided 2026-10-22: the status-check answer; PL-19 -->
 2. **An arrival with words is understood first.** Memory and knowledge gives the conversation manager what the arrival's words mean in this business, and understanding the arrival writes its understanding artifact. Fixed code then picks the ending:
    - not about the business: answered, no situation;
    - nothing to do: kept;
-   - answered from what Tend holds: placed, and told at once;
+   - answered from what Tend holds: placed, told at once, situation worker not woken to reason;
    - hold and ask;
    - routed: routing places it on its situation and saves it with its artifact as a new version.
 
    It draws no conclusion about a situation. <!-- C7; C8; PL-3; PL-5; PL-6 -->
-3. **The new version's notice wakes the situation worker.** It reads the newest version first. <!-- IB-4 -->
+3. **When the ending needs the worker, the new version's notice wakes the situation worker.** It reads the newest version first. An "answered from what Tend holds" placement does not take this step. <!-- IB-4; PL-10 -->
 4. **The situation loop runs its stages,** each only when it has something to do. Before each stage that reasons, memory and knowledge hands over its package.
    - understanding the situation, when something new must be placed;
    - gathering, when something that matters is unknown;
@@ -129,7 +129,7 @@ The same loop in words:
 
 Every step is recorded, and the business owner's screens are built from those records. <!-- O7; O2 -->
 
-A change to a situation never reaches another part by a direct call. It is saved as a new version, and that version's notice wakes the next part. A part may still ask another for a read or a step: the loop waits for memory and knowledge's package before each stage that reasons, or the worker asks the tool layer to make a call. Nothing changes the situation until it is saved. The conversation manager asking the communication layer to send is such a step: what to say is already saved by the worker, and the update decision is recorded. <!-- Section 7: the parts never call each other -->
+A change to a situation never reaches another part by a direct call. It is saved as a new version, and that version's notice wakes the next part named by the registrar's notice table. An arrival answered from what Tend holds still places and marks the version, but does not wake the situation worker to reason; memory and knowledge still hears. A part may still ask another for a read or a step: the loop waits for memory and knowledge's package before each stage that reasons, or the worker asks the tool layer to make a call. Nothing changes the situation until it is saved. The conversation manager asking the communication layer to send is such a step: what to say is already saved by the worker, and the update decision is recorded. <!-- Section 7: the parts never call each other; PL-10 -->
 
 ## The life of a situation
 
