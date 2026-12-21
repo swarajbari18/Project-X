@@ -1,0 +1,321 @@
+# Situation Registrar — versions and notices — implementation pieces
+
+**Purpose.** This file is **Stage 3 choreography** for the rolling Spec in this folder only. It does **not** change law. Law lives in `low_level_spec.md`. The implementing agent uses this file plus `/code` to build **one piece at a time**, run the gate for that piece, and stop for a human checkpoint.
+
+**Cut (locked with create request):** four pieces along the Spec folder map — (1) shapes + `write_checks`, (2) `situation_save`, (3) `save_path_freshness`, (4) `notice_delivery` + full `accept_situation_write` chain. One Spec; verify-sized pieces; integration tax accepted at each seam (fixture tip/store → committed save → freshness doubles → live deliver + outer door).
+
+**Method:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3.
+
+---
+
+## What “piece N done” means (authoritative)
+
+These rules bind humans, `/code`, and `/goal`:
+
+1. **Done for piece N** is **only** the subsection **“Piece N — …”** under [Per-piece definitions](#per-piece-definitions) below (**Gate / machine**, **You see**, **Blocks piece N**, and **Not in scope**).
+2. The [Build order](#build-order) table and **Rule families (orientation)** name which law you will eventually touch. They are **not** the definition of done for a single piece.
+3. A **`/goal` objective** must **paste** the **Gate / machine** and **You see** bullets for that piece (or a tight paraphrase). Do **not** use the rule-family range alone as the completion checklist.
+4. **`UpdateGoal complete`** (when using `/goal`) is allowed only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
+5. Finishing piece N does **not** allow starting piece N+1 until Swaraj says so or a new `/code` invocation names N+1.
+
+---
+
+## Implementation method (Stage 3 — binds `/code`)
+
+**Spec-complete modules, test-ready-first.** Choreography schedules work; **`low_level_spec.md` is law.**
+
+1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **Not in scope** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**. Named algorithm paths and **Rejected:** lines in module specs are required code (see `/code` skill § **Mechanism law vs outcome tests**).
+2. **Tests — ready:** A Spec Exact row is **test-ready** when **Exact yet? = Yes**. For each **ready** row this piece owns: write the gate test → gate must **fail** → implement until **green**. Outcome-only ready rows do not excuse omitting named paths or shipping a **Rejected** strategy.
+3. **Tests — deferred:** When a row needs a later piece or remains an open-item Deferral (OI2–OI5), record in this component’s `gate_test_deferrals.tsv` (`test_id`, `deferred_until_piece_N` or `open_item`, `reason`). **Never** invent Then values for open items. When ready, remove deferral row, add manifest row, test-first.
+4. **Open items OI2–OI5:** Block faithful Then where named (backoff numbers, full enums, deeper optional-hearer Exact families, display strings). Modules and locked Exact still ship.
+5. **Anti-cheat:** Trivial assertions, invented test IDs, skipping module specs, or shipping a Rejected algorithm shape to get green are failures. Expectations come from **Spec or Swaraj lock**.
+6. **Mid-module mechanism audit (hard wait):** After each law module or named algorithm (check pipeline, TX co-save, pending-row build, freshness remolds, outbox drain, alarm ≠ wait signal, Rejected strategies), run a read-only mechanism audit before the next module. End-of-piece gate green does not replace this.
+
+**Gate runs on the laptop** for this Spec (`npm run registrar-gate`), not on a build server unless Swaraj later locks otherwise.
+
+---
+
+## Law, choreography, and where to read
+
+| Need | Read |
+|------|------|
+| Rules, module specs, Exact tests, open items | `low_level_spec.md` (same folder) |
+| Piece order, gate commands, human checkpoint | **This file** |
+| Factory method | `knowledge_base/software_factory_with_coding_agents.md` — Stage 3 |
+| Implement skill | `knowledge_base/skills/implement-spec-piece/SKILL.md` or `/code` |
+| One Spec vs pieces | `agent_memory/feedback_one_spec_many_implementation_pieces.md` |
+
+Do **not** use workbench folder law or `ROUTING.md` workbench trees for this Spec’s product paths.
+
+---
+
+## How to invoke
+
+### `/code` (default)
+
+```text
+/code
+Implement Situation Registrar versions+notices Spec piece [N] only.
+Law: knowledge_base/implementation_specs/situation_registrar/low_level_spec.md
+Pieces: knowledge_base/implementation_specs/situation_registrar/implementation_pieces.md
+```
+
+If the piece number is missing, **stop** and ask which piece (1–4).
+
+### Briefing first (recommended for a fresh chat)
+
+Use root `consultation_prompt_template.md` / `implementation_prompt_template.md` with the law and pieces paths above. Briefing only — no product edits until Swaraj says go.
+
+**One `/code` or one focused chat = one piece**, unless Swaraj names two pieces explicitly.
+
+---
+
+## Build order
+
+| Order | Piece | What it is (product words) | Rule families (orientation only) | **Done (= § below)** |
+|------:|------|----------------------------|----------------------------------|----------------------|
+| 1 | Write checks and shapes | Runtime shapes, refuse contract, check pipeline before any save | R12–R15, R34, R35–R50, R72–R77, R6; EX check/shape rows | [Piece 1](#piece-1--write-checks-and-shapes) |
+| 2 | Situation save | Same-transaction version + waits + pending notices (acting + freshness destinations) | R2, R16, R20–R30, R51–R56, R4–R5 build-side | [Piece 2](#piece-2--situation-save) |
+| 3 | Save-path freshness | Causer person file; first-time register; save-done after required freshness | R7–R8, R17, R19, R57–R63, R9–R11 orientation | [Piece 3](#piece-3--save-path-freshness) |
+| 4 | Notice delivery and outer door | Deliver / retry / second-copy; full `accept_situation_write` chain; Level A/B points | R1, R3, R18, R32, R37, R64–R86; remaining e2e Exact | [Piece 4](#piece-4--notice-delivery-and-outer-door) |
+
+**Cut rationale:** Four Spec folders + high Mechanism Exact density; one piece would exceed verify size and mid-module audit capacity. Integration tax is the four seams above — accepted.
+
+**Prerequisite:** Piece N assumes pieces `1 … N−1` are at their checkpoints (machine gate green for each).
+
+---
+
+## Per-piece checkpoint (agent + human)
+
+For **piece N**:
+
+1. **Read** — `low_level_spec.md`: Words; Structure; module law for paths you touch; Exact rows this piece owns; open items; this file’s piece §.
+2. **Test-ready-first** — For each **ready** Exact ID in the piece §: write or extend gate tests; gate must fail before product code for that ID. For **deferred** IDs, record deferral; do not invent **Then** values.
+3. **Implement modules** — All module paths for this piece per law. Prefer one ready test → code → green before the next. Mid-module mechanism audit after each named algorithm.
+4. **Run gate** — Exact commands from **Gate / machine** for piece N.
+5. **Human sees** — **You see** for piece N.
+6. **Stop** — Report; wait for Swaraj before N+1.
+
+---
+
+## Gate command by piece
+
+This Spec has no workbench gate. Piece 1 **creates** the local entry; later pieces grow what it runs.
+
+| Pieces | Command (from repository root) | Notes |
+|--------|-------------------------------|--------|
+| **1** | `npm run registrar-gate` | Create this script in piece 1 if missing. Minimum: TypeScript check for shapes + `write_checks` + Exact tests this piece owns (Vitest or equivalent). |
+| **2** | `npm run registrar-gate` | Same entry; also Exact tests piece 2 owns (`situation_save` with fixture tip/store). |
+| **3** | `npm run registrar-gate` | Also Exact tests piece 3 owns (freshness with fixture committed situation + person/register doubles). |
+| **4** | `npm run registrar-gate` | Full Spec gate for all Exact yet? = Yes rows that are not deferred open items; include deliver + full outer door. |
+
+Manifest / deferral files for this component live beside the gate tests (path chosen in piece 1 briefing; document in the piece 1 report). Use `gate_test_manifest.tsv` (ready IDs) and `gate_test_deferrals.tsv` (deferred / open IDs) — same discipline as workbench, adapted to this component.
+
+---
+
+## Locked Exact IDs — ownership
+
+From **Exact** in `low_level_spec.md` (**Exact yet? = Yes** unless noted). Do not add other IDs without Spec or conversation lock.
+
+| Piece | Owns (ready when that piece runs) |
+|------:|-----------------------------------|
+| **1** | EX-R6, EX-R12 (outer door may be stub that only runs checks), EX-R13, EX-R14, EX-R15, EX-R34, EX-R35, EX-R36, EX-R38, EX-R39, EX-R40, EX-R41, EX-R42, EX-R43, EX-R44, EX-R45, EX-R46, EX-R47, EX-R48, EX-R49, EX-R50, EX-R72, EX-R73, EX-R74, EX-R75 (version row shape as type/contract — append Exact in piece 2), EX-R76 (uniqueness contract — insert Exact in piece 2), EX-R77 |
+| **2** | EX-R2, EX-R4 (pending build: MK only, not worker), EX-R5 (pending build: worker + MK), EX-R16, EX-R20, EX-R21, EX-R22, EX-R23, EX-R24, EX-R25, EX-R26, EX-R27, EX-R28, EX-R29, EX-R30, EX-R51, EX-R52, EX-R53, EX-R54, EX-R55, EX-R56; EX-R75 / EX-R76 round-trip on append/insert |
+| **3** | EX-R7, EX-R8, EX-R9, EX-R10, EX-R11, EX-R17, EX-R19, EX-R33, EX-R57, EX-R58, EX-R59, EX-R60, EX-R61, EX-R62, EX-R63 |
+| **4** | EX-R1, EX-R3, EX-R18, EX-R31, EX-R32, EX-R37, EX-R64, EX-R65, EX-R66, EX-R67, EX-R68, EX-R69, EX-R70, EX-R78, EX-R79, EX-R81, EX-R82, EX-R83, EX-R84, EX-R85, EX-R86 |
+
+**Deferred open (never invent Then):** EX-R71 (OI2); full-enum half of EX-R80 (OI3); OI4 deeper optional-hearer Exact families; OI5 display strings. EX-R80 Outcome partitioning rows (author_not_allowed / parts_missing examples) stay with piece 1 Exact ownership via EX-R46 / EX-R47.
+
+---
+
+## Test readiness and deferrals (summary)
+
+| Test ID | Readiness | Notes |
+|---------|-----------|--------|
+| Piece 1 owned IDs above | **Ready in piece 1** | Tip/store fixture or in-memory repository door |
+| Piece 2 owned IDs above | **Ready in piece 2** | Needs piece 1 checks; tip fixture after checks pass |
+| Piece 3 owned IDs above | **Ready in piece 3** | Needs committed situation + pending freshness rows from piece 2; person-file / register doubles |
+| Piece 4 owned IDs above | **Ready in piece 4** | Needs pending acting rows; hearer doubles; full outer door |
+| EX-R71, OI3/OI4/OI5 | **Deferred open** | Track in deferrals; do not fake production Then |
+
+Cross-piece: IDs listed under a later piece are **Deferred → that piece** while earlier pieces run (record in `gate_test_deferrals.tsv`).
+
+---
+
+## Open items mapped to pieces (do not invent)
+
+| Pin | Topic | Usually blocks |
+|-----|--------|----------------|
+| **OI2** | Retry backoff numbers | Faithful numeric Then for EX-R71 / arm delay; arm-if-remain Exact (EX-R66) still ships in piece 4 |
+| **OI3** | Full change_kind enum / partner map cells | Full freeze Exact; partitioning + Spec examples Exact still ship in piece 1 |
+| **OI4** | Deeper consent / status-check / owner-alert / link / first-time-register Exact families | Beyond hearer-named / meeting-point Exact already locked |
+| **OI5** | Refusal display strings | Faithful display Then; `reason_kind` Exact still ships |
+
+---
+
+## Component root (placement)
+
+Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_freshness`, `notice_delivery`, plus outer door `accept_situation_write` on the situation Durable Object. Absolute repository parent path for those folders is **not** locked in the Spec. Piece 1 briefing **states** the parent path chosen (or existing), then implements under it. Do not invent a versions-vs-notices top map.
+
+---
+
+## Per-piece definitions
+
+### Piece 1 — Write checks and shapes
+
+**Rule families (orientation):** R6, R12–R15, R34–R50, R72–R77. Save / freshness / delivery Exact are **not** piece 1 done.
+
+**Law to read:** Words used here; Structure (outer door may be stub); Module specification — `write_checks/`; Data shapes; Author, partner, and state tables; Error meanings; Exact Group 1–3 rows this piece owns; open items OI3 / OI5.
+
+**Repo paths:** `{component_root}/write_checks/` — files per Spec (`run_write_checks`, `check_write_shape`, `check_writer_allowed`, `check_parts_saved_together`, `check_idempotency_replay`, `check_state_move_allowed`, `check_base_version`). Shared shape/create doors as Spec names. Tip/situation-store **Repository door** (fixture or real) outside the four-folder map. Gate script `registrar-gate` + harness.
+
+**Spec modules (required this piece):** Entire `write_checks/` folder. Handwritten runtime shape; no Zod; plain-function pipeline; Rejected Strategies/Adapter/factory/mega-function/per-check SQLite.
+
+**Test readiness:**
+
+- **Ready now:** EX-R6, EX-R12 (checks-only stub OK), EX-R13, EX-R14, EX-R15, EX-R34, EX-R35, EX-R36, EX-R38, EX-R39, EX-R40, EX-R41, EX-R42, EX-R43, EX-R44, EX-R45, EX-R46, EX-R47, EX-R48, EX-R49, EX-R50, EX-R72, EX-R73, EX-R74, EX-R77; shape half of EX-R75 / EX-R76 as contract tests if split — else defer round-trip to piece 2
+- **Deferred open:** OI3 full enum cells; OI5 display strings
+- **Deferred → pieces 2–4:** All Exact IDs owned by pieces 2–4 (see ownership table)
+
+**Gate / machine:**
+
+- `npm run registrar-gate` from repository root (create if missing).
+- Every **Ready now** ID for piece 1 green; flip check for at least one Mechanism Exact (prefer EX-R41 or EX-R43).
+- Mid-module mechanism audits PASS for check order, idempotency short-circuit, base race refuse, Rejected checker designs, handwritten shape.
+
+**You see:**
+
+- `write_checks` folder exists with Spec file responsibilities.
+- Stale built-on refuses `built_on_old_version` with nothing saved.
+- Same completed `idempotency_key` returns existing version without save.
+- Gate entry `registrar-gate` runs and exits 0 for this piece’s scope.
+
+**Golden / Visual:** none for this piece.
+
+**Not in scope:** `situation_save` product append; person-file / register writes; notice deliver; full `accept_situation_write` chain beyond checks stub.
+
+**Blocks piece 1 “done”:** none for modules; OI3 / OI5 block only full-enum / display Then.
+
+**/goal paste:** Situation Registrar piece 1 only — write_checks + shapes modules + piece 1 Exact IDs green under `npm run registrar-gate`; stop before piece 2.
+
+---
+
+### Piece 2 — Situation save
+
+**Rule families (orientation):** R2, R4–R5 (build), R16, R20–R30, R51–R56. Delivery and freshness perform are **not** piece 2 done.
+
+**Law to read:** Module specification — `situation_save/`; PA4 / PA17; Pending notice / version / wait shapes; Exact rows this piece owns; hearer table for pending-row build.
+
+**Repo paths:** `{component_root}/situation_save/` — `run_situation_save`, `append_version_row`, `write_wait_rows_for_this_save`, `build_and_write_pending_notice_rows`. Situation Durable Object SQLite ownership as Spec.
+
+**Spec modules (required this piece):** Entire `situation_save/` folder. One transaction; append-only; one pending-notice table with acting hearers + freshness destinations; omit writer as acting hearer; Rejected save-then-notice-outside-TX / writer broadcast / deliver-here / person-register-write-here.
+
+**Test readiness:**
+
+- **Ready now:** EX-R2, EX-R4, EX-R5, EX-R16, EX-R20, EX-R21, EX-R22, EX-R23, EX-R24, EX-R25, EX-R26, EX-R27, EX-R28, EX-R29, EX-R30, EX-R51, EX-R52, EX-R53, EX-R54, EX-R55, EX-R56; EX-R75 / EX-R76 round-trip
+- **Integration:** Checked write from piece 1 pipeline (or fixture checked write that matches Spec)
+- **Deferred → pieces 3–4:** Freshness perform Exact; deliver Exact; full outer-door Exact
+
+**Gate / machine:**
+
+- `npm run registrar-gate` includes piece 1 + piece 2 Exact IDs.
+- Mid-module mechanism audits PASS for TX order, append-only, pending-row build (H-table + freshness destinations), Rejected outside-TX notices.
+
+**You see:**
+
+- Commit lands version + waits + pending rows together; crash-before-commit leaves nothing; crash-after-commit leaves pending.
+- Answered-from-holds pending rows name memory only; needs-work names worker + memory.
+- Causer person-file / register freshness **rows** exist when required; perform is piece 3.
+
+**Golden / Visual:** none.
+
+**Not in scope:** `write_version_into_person_file` / register perform; `notice_delivery` drain; arming delivery-retry alarms.
+
+**Blocks piece 2 “done”:** piece 1 not at checkpoint.
+
+**/goal paste:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; stop before piece 3.
+
+---
+
+### Piece 3 — Save-path freshness
+
+**Rule families (orientation):** R7–R11, R17, R19, R33, R57–R63. Acting-hearer delivery is **not** piece 3 done.
+
+**Law to read:** Module specification — `save_path_freshness/`; decision 45 / PA9–PA10 / PA16; Exact rows this piece owns; N10 / N11.
+
+**Repo paths:** `{component_root}/save_path_freshness/` — `run_save_path_freshness`, `write_version_into_person_file`, `write_new_number_into_register`. Person-file and register Durable Object doors (real or doubles that obey Spec no-op / fail shapes).
+
+**Spec modules (required this piece):** Entire `save_path_freshness/` folder. Causer before work ends; first-time number before save-done; Rejected queue-wait / lag-merge / distributed TX / wait on index for save-done; told-before-send reuses person-file write; causer-only on save path.
+
+**Test readiness:**
+
+- **Ready now:** EX-R7, EX-R8, EX-R9, EX-R10, EX-R11, EX-R17, EX-R19, EX-R33, EX-R57, EX-R58, EX-R59, EX-R60, EX-R61, EX-R62, EX-R63
+- **Integration:** Committed situation + pending freshness rows from piece 2 (or fixture commit that matches Spec)
+- **Deferred → piece 4:** Deliver Exact; leftover freshness drain via `notice_delivery` (EX-R61 deliver half may use piece 3 no-op + piece 4 drain)
+- **Deferred open:** OI4 deeper first-time-register Exact families beyond EX-R8 / EX-R57
+
+**Gate / machine:**
+
+- `npm run registrar-gate` includes pieces 1–3 Exact IDs.
+- Mid-module mechanism audits PASS for remold bans, save-done vs delivery split, retry-from-pending, told-before-send reuse.
+
+**You see:**
+
+- After commit, causer person file holds the version before save-done.
+- First-time order number blocks save-done until register lands; already-recorded number does not block.
+- Writer success can return while acting-hearer notices remain undelivered.
+
+**Golden / Visual:** none.
+
+**Not in scope:** `deliver_one_pending_notice` for worker/memory; full outer-door e2e; Level B door catalog Exact.
+
+**Blocks piece 3 “done”:** pieces 1–2 not at checkpoint.
+
+**/goal paste:** Situation Registrar piece 3 only — save_path_freshness modules + piece 3 Exact IDs green; stop before piece 4.
+
+---
+
+### Piece 4 — Notice delivery and outer door
+
+**Rule families (orientation):** R1, R3, R18, R31–R32, R37, R64–R86. Completes the Spec path.
+
+**Law to read:** Module specification — `notice_delivery/`; Structure outer door / Writer success; Logging and review; Exact Group 1 / 4 rows this piece owns; open OI2.
+
+**Repo paths:** `{component_root}/notice_delivery/` — `run_deliver_pending_notices`, `deliver_one_pending_notice`, `mark_notice_delivered`, `arm_retry_alarm`. Situation Durable Object `accept_situation_write` chaining all four folders. Hearer doubles (worker, memory, …) that support second-copy no-op.
+
+**Spec modules (required this piece):** Entire `notice_delivery/` folder; outer door `accept_situation_write` as Spec Public contracts; Level A/B emit points for this Spec. At-least-once drain; alarm ≠ wait time-signal; Rejected exactly-once network / queue-required-day-one / re-judge hearer at deliver / separate Spec owns delivery.
+
+**Test readiness:**
+
+- **Ready now:** EX-R1, EX-R3, EX-R18, EX-R31, EX-R32, EX-R37, EX-R64, EX-R65, EX-R66, EX-R67, EX-R68, EX-R69, EX-R70, EX-R78, EX-R79, EX-R81, EX-R82, EX-R83, EX-R84, EX-R85, EX-R86
+- **Deferred open:** EX-R71 (OI2); OI3 / OI4 / OI5 as Spec open items
+- **Integration:** Pieces 1–3 at checkpoint; end-to-end accept-write for needs-work, race, answered-from-holds, crash-after-commit
+
+**Gate / machine:**
+
+- `npm run registrar-gate` green for all Exact yet? = Yes rows in this Spec except deferred-open EX-R71 / OI3–OI5.
+- Mid-module mechanism audits PASS for outbox drain, second-copy no-op, alarm vs wait signal, outer-door chain, Rejected strategies, B-door enumeration.
+
+**You see:**
+
+- Full `accept_situation_write` chains checks → save → freshness → start of delivery.
+- Crash after commit still drains via alarm/restart; second deliver changes nothing.
+- Writer success after required freshness while delivery may still run.
+
+**Golden / Visual:** none for this Spec piece (no screen law). Golden narrative story string may wait until Swaraj locks a named walkthrough Exact.
+
+**Not in scope:** Locking OI2 backoff numbers; full change_kind enum freeze; deeper OI4 Exact families; display-string Exact.
+
+**Blocks piece 4 “done”:** pieces 1–3 not at checkpoint; OI2 does not block modules or EX-R66.
+
+**/goal paste:** Situation Registrar piece 4 only — notice_delivery + outer door + remaining Exact yet? = Yes IDs green under `npm run registrar-gate`; stop; no invent of OI2–OI5 Thens.
+
+---
+
+## What this choreography will not do
+
+1. Change Spec Exact Then values or reopen Structure / Phase D.
+2. Split this Spec into more Spec folders (versions vs notices).
+3. Treat outcome-only Exact green as enough when a named algorithm or Rejected path is missing.
+4. Start piece N+1 inside the same `/code` without Swaraj naming it.
+5. Invent production backoff numbers, full enums, or display strings for open items.
