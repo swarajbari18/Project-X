@@ -152,7 +152,7 @@ You reason and edit. Subagents **must not** create, edit, or delete product code
 
 **Why this exists:** AGENTS.md reply-reflection audits messages to Swaraj, not code-vs-law after each edit. “After code exists → run gate only” previously trained hollow green. Piece 7 RS8 shift miss is the example.
 
-**Does not contradict** `feedback_subagent_usage.md`: that note forbids web research by subagents and defines reply reflection. Module mechanism audit is **code vs law**, read-only, no web — allowed and required here.
+**Fits** `feedback_subagent_usage.md` mode 2 (claim / law audit): code vs law, read-only, no web. Correlating web research remains forbidden for subagents; reply reflection (mode 1) does not replace this gate.
 
 **Wait rule (first edit):** On a large piece, run **explore** (or equivalent reads) **before the first product edit**. Do not edit while an explore or mechanism-audit Task is in flight. When a Task returns, synthesize yourself; do not paste subagent reports to Swaraj.
 

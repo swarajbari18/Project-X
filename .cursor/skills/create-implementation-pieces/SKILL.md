@@ -2,9 +2,8 @@
 name: create-implementation-pieces
 description: >-
   Derive or refresh implementation_pieces.md from a low_level_spec.md:
-  build order, per-piece checkpoints, gate commands, locked tests, open items.
-  Use when Swaraj asks to create implementation choreography, piece file from
-  spec, or split a low-level spec for Stage 3 /code. Does not change law.
+  cut by verify size, session capacity, and integration tax; build order,
+  checkpoints, gate commands, Exact ownership, open items. Does not change law.
 disable-model-invocation: true
 ---
 
@@ -12,12 +11,12 @@ disable-model-invocation: true
 
 Canonical copy: `knowledge_base/skills/create-implementation-pieces/SKILL.md` — keep in sync when editing.
 
-You **author choreography**, not law. Output is `implementation_pieces.md` beside the spec. **Never** edit rule text in `low_level_spec.md` unless Swaraj locks a change in conversation.
+You **author choreography**, not law. Output is `implementation_pieces.md` beside the Spec. **Never** edit Spec Exact or module law unless Swaraj locks a change and asks write.
 
 Read and follow the full skill at:
 
 `knowledge_base/skills/create-implementation-pieces/SKILL.md`
 
-Reference output shape:
+Reference output **shape** (not piece count):
 
 `knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md`
