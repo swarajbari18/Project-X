@@ -37,17 +37,18 @@
 **Words about building**
 - **Component** — one piece of Tend that is built and learned as a unit. The build view is the part of the knowledge base that describes Tend one piece at a time, one file per piece. It calls these pieces **parts**: the Situation Registrar, the situation worker, the conversation manager, and so on. Swaraj calls them components, and so does this file.
 - **Slice** — one path through several components, from start to end. Example: Meera writes "hi", Tend works out what she means, and replies; no situation is created.
-- **Module** — a piece of code inside a component, small enough to plan in one conversation.
+- **Module** — a named unit of code inside a component (a folder, a door to a store, a set of files that share one job). Modules are described in the Spec’s how-it-works walk. A module is **not** a reason to open a second Spec file, and “small enough for one conversation” is **not** the definition of a module.
+- **Implementation piece** — one verify-sized build slice under a Spec, listed in `implementation_pieces.md`. Stage 3 implements **one Spec** a piece at a time so Swaraj can review each chunk. Consultation and implementation prompt templates (repo root) are built for this loop. Pieces are the small unit; the Spec is not.
 - **The teacher** — the assistant when it teaches. It decides nothing about Tend.
 - **The planning agent** — the assistant when it plans with Swaraj, as a peer.
 - **The implementing agent** — the coding agent that **implements** an approved low-level spec: **spec-complete modules** per piece; **test-ready-first** for rows with locked Given/When/Then. It owns **implementation planning** inside each piece (patterns, class layout, naming per module specs). It does not invent product rules or silent **Then** values.
-- **The low-level spec** — the natural-language law for one bounded build (often one spec file per major product area): what it must do, how folders and modules are shaped, and the exact tests that say it is done. It contains no product code. One Tend component or product area may have several spec files.
+- **The low-level spec** — the natural-language **law** for one component (or one major product area), stored as `low_level_spec.md`: what it must do, how folders and modules are shaped, and the exact tests that say it is done. It contains no product code. Prefer **one rolling Spec file** for that component or area; grow the same file as the conversation locks more law. Do **not** split one product path (for example situation versions and their co-saved notices) into separate Spec files so each file stays “small.” The verify-sized cut is **implementation pieces**, not Spec files. A second Spec folder is only for a truly separate product area with its own Stage 2 conversation — never for “Versions vs Notices” style slices of one registrar path.
 - **The plan** (historical word) — same document class as **low-level spec** in older conversations and Registrar folders; stored as `low_level_spec.md` under `knowledge_base/implementation_specs/`.
 - **The simulation** — a deployed copy of Tend where agents and scripts play everyone: customers, employees, owners, and outside systems.
 - **The whiteboard** — the screen where Swaraj watches Tend's parts light up, clicks on them, and steps through a run one state at a time. This is the name used here; Swaraj has not named it.
 - **The run store** — one small SQLite database per run, holding every event of that run in order. The whiteboard reads it.
 - **Story registry** — the list of every story Tend is tested against, in `story_registry.md`.
-- **Implementation (of the spec)** — turning locked tests and module law into test files and code, piece by piece. The implementing agent writes code and tests; Swaraj understands it in review.
+- **Implementation (of the spec)** — turning locked tests and module law into test files and code, **one implementation piece at a time**. The implementing agent writes code and tests; Swaraj understands it in review.
 - **Locked value** — an input or an expected result written in the low-level spec before any code exists, after Stage 2’s design walk (purpose → responsibilities → how it works → Exact). The implementing agent may not change it. An **Exact** row is a test contract with locked **Given**, **When**, and **Then** (or a locked invariant/frame when exact words are impossible).
 - **Test family** — the group of tests one rule gets: the allowed case, the forbidden case, the edges, and so on.
 - **Manifest** — a list with one line per test, `test ID | input | expected`, made from the test files and compared with the spec.
@@ -178,7 +179,7 @@ Swaraj read the build view and the views around the Situation Registrar, and fou
 9. Each business has its own database, and there is no shop column.
 10. Each situation's saved history lives in its own Durable Object. Each business's other data is a set of classes, each a Durable Object running Tend's own code: the business register, person files and address entries, kept by the Situation Registrar; the business index, message text and business knowledge, kept by memory and knowledge; and configuration (5 December 2026).
 11. The first component is called the Situation Registrar.
-12. Low-level specs live in `knowledge_base/implementation_specs/`, with one folder per spec, holding `low_level_spec.md`. Piece choreography lives in `implementation_pieces.md` where written (workbench spec 01). Per-spec `record.md` beside the law file is **not required** (Decided, 3 December 2026 — see Stage 5).
+12. Low-level specs live in `knowledge_base/implementation_specs/`, with one folder per Spec, holding `low_level_spec.md`. Prefer one Spec (one folder) per component or major product area; verify-sized cuts live in `implementation_pieces.md`, not in more Spec folders (corrected 9 December 2026). Piece choreography lives in `implementation_pieces.md` where written (workbench spec 01). Per-spec `record.md` beside the law file is **not required** (Decided, 3 December 2026 — see Stage 5).
 13. In a simulation, every human is an agent. Each business starts empty, and the world around it is seeded. Only product builders can see it and step in. Sign-in and onboarding come after everything else is built.
 14. While developing locally, debug information goes to a SQLite or JSON file and a local screen, not the terminal.
 15. Simulation uses real AI models. Swaraj: "simulation, I want AI models." A story is checked on what must always be true, not on exact words.
@@ -198,7 +199,7 @@ The details are in "Where it runs, and how Swaraj sees it". Swaraj's rulings on 
 | Stage | Who does it | What comes out |
 |---|---|---|
 | 1. Learn | The teacher teaches. Swaraj learns and asks. | Swaraj understands every concept the component touches |
-| 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level spec in natural language: purpose → responsibilities → how it works → then locked Exact tests (`low_level_spec.md`; see Stage 2 Spec authoring order) |
+| 2. Spec | Swaraj decides. The planning agent works with him as a peer. | A low-level Spec in natural language, built in a conversation loop (architecture carry, neighbours, per-file design with negative preparation / security / compliance / KB audits, then Exact) — see Stage 2 |
 | 3. Implement | The implementing agent | Spec-complete modules per piece; test-ready-first for ready rows; one spec piece per goal |
 | 4. Review | Machines run the gate. Swaraj does the study. | Code accepted or blocked; what Swaraj learned and found |
 | 5. Record | The teacher writes. Swaraj checks. | Teachings and `engineering_learning_record.md` in `agent_memory/teachings/` |
@@ -251,7 +252,9 @@ The build view does not finish each part before starting the next.
 - That slice touches seven parts, "only the minimum of each": the Situation Registrar, configuration, the conversation manager's intake step (the first step of its arrival loop), memory and knowledge's fixed parts, the situation worker, the tool layer, and the communication layer.
 - After that, each new slice adds one kind of situation. It brings in a new part only when that kind needs it.
 
-**How much of a component gets built (Decided, 4 November 2026).** All of it. The slice is the first end-to-end check, and it no longer limits how much of a component is built. Swaraj: "We are not building some sort of a demo." A component takes several plans, one per module.
+**How much of a component gets built (Decided, 4 November 2026).** All of it. The slice is the first end-to-end check, and it no longer limits how much of a component is built. Swaraj: "We are not building some sort of a demo."
+
+**How that complete build is cut (corrected 9 December 2026 — closes a factory misread).** Older factory wording said “a component takes several plans, one per module.” That line was **misread** as “open many Spec files (Versions, Notices, …).” The Decided intent, matched by workbench Spec 01 and the root consultation / implementation prompt templates, is: **one Spec law file** (rolling) for the component or major area; **several implementation pieces** under that Spec so each build is small enough to verify. Modules are code units named inside the Spec, not a second Spec each. Do not invent a Spec boundary where the product has one save path.
 
 **A warning about the first slice (fact, checked on 4 November 2026).** The "hi" test creates no situation, so it writes nothing to the Situation Registrar. The record needs other stories to prove it. It has no AI in it, so scripted writers can test it completely before any other part exists.
 
@@ -354,41 +357,194 @@ What this supports, and what it doesn't:
 
 ## Stage 2 — Low-level spec
 
-Swaraj writes each spec with the planning agent, as a peer, after the component's lessons: "with that sharpened axe, I make the plan." The spec is natural language. It contains no product code. In the repository it is stored as `low_level_spec.md` (older conversations said "plan").
+Swaraj writes each Spec with the planning agent, as a peer, after the component's lessons: "with that sharpened axe, I make the plan." The Spec is natural language. It contains no product code. In the repository it is stored as `low_level_spec.md` (older conversations said "plan").
 
-### Spec authoring order (Decided, 2 December 2026)
+**The conversation is the main curve (Decided procedure restored 9 December 2026).** Stage 2 is not a short checklist an agent runs once. It is a **repeated conversation loop**: learn what the next file forces → design that file with neighbours, negative preparation, security, and compliance → turn that design into Spec **rules** → audit against the knowledge base → then the next file. The Spec file only **records** what the conversation already holds. The planning agent does **not** author the Spec alone or paste finished Spec text for approval. Constitution: `conversation with swaraj.md` (**Planning work** and **The conversation holds the plan**). Memory: `agent_memory/feedback_iterate_without_writing_code.md`, `agent_memory/feedback_plan_made_from_conversation_never_pasted_back.md`, `agent_memory/feedback_plan_file_is_for_the_coding_agent.md`, `agent_memory/feedback_stage2_spec_conversation_procedure.md`.
+
+**One Spec, many pieces — not many Specs (Decided correction, 9 December 2026).** Prefer **one rolling Spec** for the component or major product area. After that Spec holds enough law, Stage 3 cuts **implementation pieces** (`implementation_pieces.md`) that Swaraj can verify one by one. Splitting one product path into many Spec folders so each file looks small is a **communication failure**. Root `consultation_prompt_template.md` and `implementation_prompt_template.md` assume this shape. Memory: `agent_memory/feedback_one_spec_many_implementation_pieces.md`.
+
+### Required reads for every Stage 2 Spec conversation
+
+Before substantive Stage 2 replies, the lead agent reads these in full (chunk to EOF). Auditors for Spec drafts read the same set when the angle is constitution/memory or Spec cohesion.
+
+| Read | Why |
+|---|---|
+| `conversation with swaraj.md` (incl. **Planning work**) | How the Spec conversation must feel and what file-level work means |
+| `AGENTS.md` | Project law; Stage 2 memory routing |
+| `agent_memory/feedback_stage2_spec_conversation_procedure.md` | This Stage’s operating procedure (index of the loop) |
+| `agent_memory/feedback_iterate_without_writing_code.md` | Iterate in conversation; he is not a reviewer of prepared wording |
+| `agent_memory/feedback_plan_made_from_conversation_never_pasted_back.md` | Conversation builds; write only when he says; no paste-back of the Spec |
+| `agent_memory/feedback_plan_file_is_for_the_coding_agent.md` | Spec = rules only; no history or undecided notes in the law file |
+| `agent_memory/feedback_files_requirements_not_history.md` | Present-tense requirements in Spec and factory |
+| `agent_memory/feedback_he_has_read_nothing.md` | Everything he needs is in the chat window |
+| `agent_memory/feedback_teach_from_first_principles.md` | Teach when a file forces the question |
+| `agent_memory/feedback_explain_method_and_mechanism.md` | Mechanism, not metaphors or results alone |
+| `agent_memory/feedback_consultant_not_assistant.md` | Verdict from evidence; challenge when valid |
+| `agent_memory/feedback_level_3_before_open_items.md` | No bare open pins; Level 3 in the same message |
+| `agent_memory/feedback_judge_a_part_by_its_neighbours.md` | Neighbours before / during every store and notice design |
+| `agent_memory/feedback_stories_are_tests_not_the_basis.md` | Stories walk and test options; they do not invent the design |
+| `agent_memory/feedback_research_not_experiments.md` | Research from the knowledge base; no experiment code |
+| `agent_memory/feedback_web_research_method.md` | When outside research is needed: map subjects, find real sources, then research |
+| `agent_memory/feedback_reason_from_platform_primitives.md` | Reduce stack products to parts before comparing |
+| `agent_memory/feedback_if_it_can_be_done_today.md` | Do not push certain needs to tomorrow |
+| `agent_memory/feedback_product_engineering_not_software.md` | Product engineering for backend too |
+| `agent_memory/feedback_product_names.md` | Names say what the thing is |
+| `agent_memory/feedback_spec_authoring_design_before_exact.md` | Exact after design; Stage 3 stays test-ready-first |
+| `agent_memory/feedback_one_spec_many_implementation_pieces.md` | Spec vs pieces |
+| `agent_memory/feedback_kb_write_audit_sequence.md` | When writing Spec / KB files: readability → technical → fidelity |
+| `agent_memory/feedback_section12_output_shape.md` | Architecture unity audits after architecture-affecting writes |
+| `agent_memory/feedback_subagent_usage.md` | Four subagent modes (reflection, claim/law audit, partitioned extract, crawl-only) |
+| `agent_memory/feedback_stage2_phase_e_orchestration.md` | Phase E slices + Wave 1/2 extract; no easy/hard Exact batches |
+| `stage2_phase_e_subagent_handoff_template.md` | Handoff paste for Phase E extract / family_exact Tasks |
+| `agent_memory/feedback_call_dynamic_tool_task_arguments.md` | How to invoke Task (fields inside `arguments`) |
+| `agent_memory/feedback_open_labels_check_the_record.md` | Decided means decided; recall, do not revisit |
+| `agent_memory/feedback_recall_not_revisit.md` | Past decisions: give the record and stop |
+| `agent_memory/feedback_stay_on_purpose.md` | Raise side work only when the current Spec step needs it |
+
+Knowledge-base law the conversation must stay one with (read the slices that the component touches; for the Situation Registrar, the constructed architecture set plus interactions):
+
+| Path | Audit against |
+|---|---|
+| `knowledge_base/architecture/constructed_architecture_from_section12/` (build, boundary, interaction, behaviour, responsibility, state, constraint, decision views) | Part responsibilities, writers, notices, states |
+| `knowledge_base/architecture/shared_language_model_allowance/high_level_architecture.md` (and related Level 1–3 allowance files when in scope) | Unity with high-level architecture |
+| `knowledge_base/Level 2/` slices the component touches | Conceptual product rules |
+| `knowledge_base/Level 2/compliance_and_security/` (all seven files) | Security and compliance research already in the repo |
+| This factory’s **Security in the factory** (six questions, 17 branches, isolation and agent-security audits) | Security block on every module / file |
+| `knowledge_base/STRUCTURE.md` | Routing; do not search at random |
+| Worked example of finished Spec density | `knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/low_level_spec.md` (folder tables + **Module specification** per file) |
+
+### Where Stage 2 starts when architecture already exists
+
+Constructed architecture and Level 2 already hold **purpose**, **responsibilities**, **how parts interact**, and many **failure pictures** that become test families. Stage 2 **carries those into the conversation**; it does not pretend they are blank and re-author a thin purpose draft as the first job.
+
+Architecture responsibilities are **not enough alone**. They become numbered Spec rules and Exact rows only after the **file-level design conversation**. One-to-one “responsibility → Allowed/Forbidden Exact” without that walk wastes module law (workbench hollow-module class of failure).
+
+### Spec conversation procedure (the loop) — Decided, 9 December 2026
+
+This procedure **is** Stage 2. The Dec 2 line “purpose → responsibilities → how it works → Exact” remains the **outer order** (do not invent Exact before design). Inside “how it works,” the **inner loop** below is mandatory. Skipping neighbours, negative preparation, security, compliance, or knowledge-base audits is a Stage 2 failure even if Exact tables look full.
+
+**Outer order (do not invert Exact before design):**
+
+1. Carry purpose (product words) from architecture / prior lock — challenge only gaps.
+2. Carry responsibilities — same.
+3. **How it works** = architecture interaction + neighbours + Spec agenda + **Structure lock** (folder map, then folder interaction, then file lists — below) + **per-file loop** (below) until Spec agenda items for this slice are talked through.
+4. **Then** derive test families and **Exact** / open items from that finished design.
+5. Swaraj says **write** → `low_level_spec.md` records the conversation. Implementation pieces are Stage 3.
+
+**Phase A — Architecture interaction and neighbours (before inventing folders).**
+
+- Walk how this Spec’s data and notices sit in the **whole product**: interaction view, build views of this part and its neighbours, product loop when needed.
+- For every store or notice this Spec owns or co-saves, list each neighbouring part: the question they ask, how often, how fresh, what if late or the store is down (`feedback_judge_a_part_by_its_neighbours.md`).
+- Flag meeting points early (person-file freshness, register numbers, notice hearers, waits). Stand-ins/mocks for unbuilt neighbours go in the Spec as rules when needed.
+- Walk stories as **tests of options**, not as the source of design (`feedback_stories_are_tests_not_the_basis.md`).
+- Use **sequence diagrams** (and numbered actor steps when diagrams do not render) for the complete-product path.
+
+**Phase B — Spec agenda (conversation topics; Spec sections when written).**
+
+Talk through, then record as rules (registrar / workbench Specs use this shape):
+
+| Agenda item | What the conversation must settle |
+|---|---|
+| Purpose / non-goals (YAGNI) | What this Spec is for; what it will not build |
+| Responsibilities | What it owns; what it never decides |
+| Rules | Numbered must / must-not / conditions |
+| Structure | **Structure lock** first (folders + interactions), then **each file** + file interactions — see Phase C below |
+| Public contracts | From the file walk, not instead of it |
+| Data shapes | Fields, types, uniqueness, pointers |
+| Error meanings | Refusal vs error vs question back; exact words when locked |
+| State changes | Allowed moves; who may trigger |
+| Who may call whom | Import / call graph; forbidden shortcuts |
+| Patterns + Rejected | Problem → chosen pattern → rejected alternative |
+| Doing things only once | Idempotency; duplicate notices / retries |
+| How data is found | Indexes / structures when cost or behaviour changes |
+| Security (six questions) | See **Security in the factory**; research from compliance folder |
+| Compliance | Duties from `Level 2/compliance_and_security/` that this Spec touches |
+| Logging and review | Level A / B points this Spec must emit |
+| Exact / open items | After design; Exact tiers below |
+| Stack appendix | Only this changes if technology changes |
+
+**Phase C — Structure lock, then per-folder / per-file loop.**
+
+**Hard ban.** Do **not** open Phase C on “first folder Given.” Folders must exist in conversation (and usually in the Spec) before any per-file Given.
+
+A **folder** is a **subcomponent**: a grouping of responsibilities that **naturally change together** (one product reason). If two jobs change for different reasons, they do not share a folder.
+
+**Diagrams (mandatory in conversation).** Whenever the conversation locks or walks **folder structure**, **file structure**, or **types / classes / functions** inside a file, the agent shows **how the parts interact** with **sequence diagrams** (preferred) and/or component diagrams. Also give the same path as **numbered steps naming the actor every time** (Swaraj may not see Mermaid in chat preview). Skipping the interaction picture is a Stage 2 failure for that Structure step.
+
+**C0 — Structure lock (before any file Given):**
+
+1. Lock the **folder map** (subcomponent names + change-together reason for each). Level 3 if more than one plausible map.
+2. Walk **how folders interact** to make the component work — sequence / component diagrams + numbered steps. Lock that picture.
+3. For **each folder**, lock the **file list** and walk **how those files call each other** — again with sequence diagrams + numbered steps.
+4. Only then enter **C1** for a file.
+
+**Folder Given** = what is already true when anything in this folder runs.  
+**File Given** = what is already true when this file’s code runs.  
+Do not blur them.
+
+**C1 — Per-file loop** (repeat for each file after C0 for that folder’s files exists):
+
+1. **File Given** — what is already true when this file’s code runs. Change the Given; ask what must break.
+2. **Learn in the Spec chat** — teach the fundamentals that **this file forces** (patterns, data structures, runtime, security door). Labels after recognition. Do not separate “teaching mode” from “Spec mode” so sharply that he never names files (`feedback_teach_from_first_principles.md`).
+3. **Neighbours for this file** — who reads/writes the same data or hears its notices; freshness; late/down.
+4. **Design the file** in natural language: product job; class vs plain functions and why; data structures and algorithms and why; time, scale, compute; named algorithm paths; **Rejected** strategies; pattern as product check. If the file has more than one type or function that call each other, show their interaction with a **sequence diagram** + numbered steps.
+5. **Negative preparation** — what this file must never do; what it refuses; what happens if called twice, if a neighbour is late, if the store is down, if an old isolate still runs after deploy; non-goals for this file (YAGNI + “if it can be done today”).
+6. **Security for this file** — answer the **six questions** (below / **Security in the factory**) in plain words for this file’s surface. Use the 17 branches. Pull research from `knowledge_base/Level 2/compliance_and_security/` and from this factory’s security section; do not invent a private security theory. When Level 3 stack or door choices appear, reduce products to primitives (`feedback_reason_from_platform_primitives.md`).
+7. **Compliance for this file** — which compliance duties from the knowledge base apply (erasure, retention, consent, cross-shop isolation, audit trails). Name the source. If the Spec would break a Decided duty, stop and fix in conversation.
+8. **Knowledge-base audits for this step** (run in conversation / with read-only subagents; report findings in a few lines, do not paste subagent reports):
+   - **Architecture cohesion** — matches constructed views (writers, notices, states, PL rules).
+   - **High-level architecture unity** — does not contradict `shared_language_model_allowance` / product arc when that surface is in scope.
+   - **Interaction / neighbour audit** — meeting points still hold.
+   - **Security audit** — six questions + isolation / agent-security checklists when the file touches those branches.
+   - **Compliance audit** — against the compliance folder findings that apply.
+   - **Spec cohesion** — does not reopen frozen locks; does not invent Spec seams.
+   - **Vocabulary / teaching** — terms defined in-window; problem before pattern names.
+9. **Level 3** in the same message for any still-open mechanism pin (`feedback_level_3_before_open_items.md`).
+10. **Record in conversation** — that design becomes Spec rules (module specification density like workbench: Pattern, Rejected, product job, shape, calls, does not, security, on failure).
+11. **Call chain** — how this file calls the next; public contracts are extracts from this walk; keep the interaction diagram in sync.
+12. Next file / next folder — same loop (C0 file-list for a new folder before that folder’s C1).
+
+**Phase D — Cross-file interaction pass.** After the files of a folder (or Spec slice) exist in conversation, walk one end-to-end path across them (e.g. check → save version + waits + notice rows → deliver). Fix gaps; re-run neighbour and architecture audits.
+
+**Phase E — Exact.** Only after Phases A–D for the slice: number rules, families, sweep, Exact tiers, open items. Method: **Extracting tests from the plan** below.
+
+**Phase E when the Spec is large (orchestration, 11 December 2026).** One lead turn often cannot extract every rule and Exact every family without dropping Mechanism Exact or inventing fake priority. Then:
+
+1. Partition by Spec **section / folder / cross-folder seam** (**slices**). Never partition by “easy Exact” vs “hard Exact.”
+2. **Wave 1:** mode-3 partitioned-extract subagents (`feedback_subagent_usage.md`) with `stage2_phase_e_subagent_handoff_template.md` return `DRAFT-{slice}-{n}` candidates. Lead merges and assigns global **R1…Rn**. Swaraj locks the R list.
+3. **Wave 2:** same template, family/Exact-proposal mode, by R-range. Lead merges; Deferral only with a named open item. Swaraj locks Exact; Spec write only when he says write.
+4. Lead owns global R IDs, Exact conversation, and Spec write. Swaraj locks Exact groups. Subagents do not edit Spec, do not set Exact yet? = Yes, do not invent open-item values.
+5. Operating index: `agent_memory/feedback_stage2_phase_e_orchestration.md`.
+
+**Anti-pattern:** calling an “easy batch” of Exact and deferring named algorithms because they feel hard.
+
+**Phase F — Write.** Only when Swaraj agrees the conversation holds it. Few-line report after write; never paste the whole Spec. On write, follow `feedback_kb_write_audit_sequence.md`.
+
+### Spec authoring vs Stage 3 (do not collapse)
 
 **Two different “test-first” ideas must not be collapsed.**
 
 | Layer | Who | Order |
 |---|---|---|
-| **Spec authoring (this Stage)** | Swaraj + planning agent in conversation | Purpose → responsibilities → how it works (file walk, module specs, algorithms, Rejected paths, patterns, YAGNI) → **then** derive test families and **Exact** rows / open items. **Exact** means a locked Given/When/Then contract (or locked invariant/frame when exact words are impossible). |
-| **Implementation (Stage 3)** | Implementing agent | For each **ready** Exact row (**Exact yet? = Yes**, or Swaraj locked Given/When/Then in conversation): write the gate test → red → code → green (**test-ready-first**) |
+| **Spec authoring (this Stage)** | Swaraj + planning agent in conversation | Outer order + **inner per-file loop** above → **then** Exact. |
+| **Implementation (Stage 3)** | Implementing agent | For each **ready** Exact row: gate test → red → code → green (**test-ready-first**); pieces under one Spec |
 
-Test-driven development (Beck) applies to **Stage 3**: the coding agent must not invent both the input and the expected result while coding. It does **not** mean Swaraj authors a thin test table first and invents logic later. Doing that left incomplete rules and incomplete Exact rows; implementing agents greened outcomes and left hollow modules (workbench piece 7–8 class of failure).
+Test-driven development (Beck) applies to **Stage 3** only. It does **not** mean thin Exact tables before the file loop.
 
-**Architecture responsibilities** (for example under `knowledge_base/architecture/`) stay as Level 2 requirements: what a component must own. They become numbered rules and tests. They are **not** enough alone. One-to-one “responsibility → Allowed/Forbidden Exact” without the design conversation wastes the file walk, Rejected strategies, and module law. Those must land in the spec as module specs and the right **kind** of test (see Exact tiers below).
-
-**Authoring sequence in the conversation (then the file records it):**
-
-1. **Purpose** — what this bounded build is for in product words.
-2. **Responsibilities** — what this component (or slice) must own; reuse constructed-architecture walks where they apply.
-3. **How it works** — end-to-end path; per-folder Given; file-level call chain; module specs; named algorithm paths and **Rejected:** strategies; design patterns as product checks; YAGNI; screen words and part-14 pictures when the piece owns screens.
-4. **Derive tests** — only after step 3 is talked through: number rules, give each a family, sweep gaps, lock **Exact** rows (Given/When/Then) or open items, place the locked test tables where the implementing agent will find them (often near the top of the rule sections or in a dedicated tests section — layout is product choice; completeness is not).
-5. Swaraj says **write** → the file records the conversation. Nothing enters the file that was not talked through.
-
-**Exact tiers when deriving (avoid carpet Exact — blanketing every wire field or pixel as an Exact row):**
+**Exact tiers when deriving (avoid carpet Exact):**
 
 1. **Outcome Exact** — stable Given/When/Then the gate can assert.
-2. **Mechanism Exact** — when the rule’s **Check** column is **Gate** (machines must prove the rule; not eye alone) and the rule names algorithm paths or Rejected strategies, lock a Then that proves the path, not only the final outcome.
-3. **Visual structural Exact / invariants** — when screens are law: required regions, forbidden stub shells, interactions named in screen words / part-14 tries. Not exhaustive pixel Exact (see also “When the AI writes the output” for invariant/frame).
-4. **Deferral** — set **Exact yet?** to **No** only with a recorded open item and reason; **module law** (named files, call chain, algorithms, Rejected paths) for that piece still ships. Deferral is not permission to skip painters or named paths.
+2. **Mechanism Exact** — when Check = Gate and the rule names algorithm paths or Rejected strategies, lock a Then that proves the path.
+3. **Visual structural Exact / invariants** — when screens are law.
+4. **Deferral** — Exact yet? = No only with a recorded open item; module law for that piece still ships.
 
 **Anti-pattern:** finishing a rough design, then freezing hundreds of wire or DOM Exact values. Wrong geometry becomes law; a fat manifest looks complete while look and mechanism stay prose.
 
+**Anti-pattern (9 December 2026):** treating Stage 2 as “draft purpose → one question → stop,” or as “agent writes Spec.” That drops the file loop, neighbours, negative preparation, security, compliance, and knowledge-base audits.
+
 ### The core idea: tests are written in the spec, not invented by the agent
 
-This subsection is **Stage 2 after the design walk** (see **Spec authoring order** above): purpose → responsibilities → how it works, **then** lock Exact Given/When/Then in the spec. Stage 3 is test-ready-first (gate test before code). Neither stage means inventing thin Exact tables before the file-level walk.
+This subsection is **Stage 2 after the design walk** (outer order + per-file loop above): **then** lock Exact Given/When/Then in the Spec. Stage 3 is test-ready-first (gate test before code). Neither stage means inventing thin Exact tables before the file-level walk.
 
 > **A test is not something the agent invents while coding. A test is a contract in the spec, restated in code.**
 
@@ -407,7 +563,7 @@ This answers three questions:
 
 ### Extracting tests from the plan
 
-Use this method **only after** the authoring sequence’s “how it works” step is done in conversation (or while closing gaps the sweep finds — each fix returns to design, then to Exact). This method comes from the first pass's research on test design. It is a procedure, not a talent.
+Use this method **only after** Stage 2 Phases A–D (architecture/neighbours, Spec agenda, per-file loop including negative preparation / security / compliance / KB audits, and cross-file interaction) are done in conversation (or while closing gaps the sweep finds — each fix returns to design, then to Exact). This method comes from the first pass's research on test design. It is a procedure, not a talent.
 
 **Step 1 — Number the rules.** Read the plan one sentence at a time. A sentence is a rule if it contains:
 - a must or a must-not: must, cannot, always, never;
@@ -626,7 +782,9 @@ The implementing agent turns the low-level spec into tests and code, **one piece
 
 Use the Cursor **`/code`** project skill when implementing from `knowledge_base/implementation_specs/`.
 
-Where **`implementation_pieces.md`** exists (workbench spec 01 today), it schedules **test-ready-first** and **spec-complete modules** for each piece. **Law** stays in `low_level_spec.md`; choreography does not replace it.
+Where **`implementation_pieces.md`** exists, it schedules **test-ready-first** and **spec-complete modules** for each piece. **Law** stays in `low_level_spec.md`; choreography does not replace it.
+
+**Authoring the pieces file.** How to cut and write `implementation_pieces.md` is `knowledge_base/skills/create-implementation-pieces/SKILL.md` (verify size for Swaraj, implementer session capacity, integration tax; one piece is legal when the Spec fits one faithful session; required choreography sections). Do not invent many Spec files to shrink a conversation.
 
 **Changed (Decided, 1 December 2026).** Swaraj: implement **all module law** for the piece; use **test-driven order only for test-ready rows**; defer cross-piece tests with an explicit manifest line, not by skipping modules; allow the agent to **propose** expected values when Swaraj locks them in conversation (same bar as spec lock). Anti-cheat targets **self-graded green** and **hollow implementations**, not “agent typed the number after approval.”
 
@@ -1467,6 +1625,10 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
+- **2026-12-11.** Stage 3 — reference for authoring `implementation_pieces.md`: `knowledge_base/skills/create-implementation-pieces/SKILL.md` (cut by verify size, session capacity, integration tax; one piece legal when Spec fits). Skill evolved; factory points only, no duplicate cut essay.
+- **2026-12-10.** Stage 2 Phase C corrected: **Structure lock (C0)** before any file Given — folder map (subcomponent = change-together) → folder interaction diagrams → per-folder file lists + file interaction diagrams → then per-file loop (C1). Mandatory **sequence diagrams** (+ numbered actor steps) for folder, file, and in-file type/function interaction. Hard ban: jump to “first folder Given.” Constitution Planning work + Stage 2 handoff template + `feedback_stage2_spec_conversation_procedure.md` aligned. Trigger: shared language-model allowance Spec thread.
+- **2026-12-09 (night).** Stage 2 procedure restored: conversation loop is the main curve; architecture carry + neighbours + Spec agenda; **per-file loop** (Given, teach-when-forced, design, **negative preparation**, security six questions, compliance from KB, knowledge-base audits at each step); Exact after design; required memory/KB read table. Memory: `feedback_stage2_spec_conversation_procedure.md`. Constitution Planning work aligned.
+- **2026-12-09.** Closed Spec-vs-pieces misread: glossary no longer defines module as “small enough to plan in one conversation” or licenses many Spec files per product path; **implementation piece** named; road line “several plans, one per module” corrected to **one rolling Spec + many implementation pieces**. Law: Swaraj, consultation chat. Memory: `feedback_one_spec_many_implementation_pieces.md`.
 - **2026-12-03.** Stage 5 — per-spec `record.md` beside `low_level_spec.md` is **not** required; law + `implementation_pieces.md`; Stage 4 accept in consultant chat; teachings in `agent_memory/teachings/` only. `feedback_stage5_no_per_spec_record.md`.
 - **2026-12-02 (night).** Stage 2 — **Spec authoring order** Decided: purpose → responsibilities → how it works → then Exact tiers; Beck TDD is Stage 3 only; architecture responsibilities insufficient alone; carpet Exact anti-pattern. Cross-links: constitution Planning work; `feedback_spec_authoring_design_before_exact.md`; create-implementation-pieces / implement-spec-piece / AGENTS memory routing.
 - **2026-12-02 (evening).** After workbench piece 8 Visual miss: Stage 4 — mandatory **Visual code audit** when a piece owns screens (product HTML/CSS/renderers vs screen law + part-14 `screen_tries`); eye checklist for Swaraj; logic-first implement allowed; mechanism-only Accept of look forbidden. Cross-links: `feedback_review_visual_code_vs_screen_law.md`; root `consultation_prompt_template.md`.
