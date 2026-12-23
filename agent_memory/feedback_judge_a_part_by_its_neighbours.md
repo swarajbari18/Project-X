@@ -19,4 +19,6 @@ Swaraj, 5 December 2026, after a Cursor learning chat on the Situation Registrar
 - Flag a meeting point the moment it appears; do not wait for Swaraj to find it.
 - Bring facts already in the knowledge base (decisions, research, lesson arithmetic) into the conversation when they bear on the question, instead of re-deriving them.
 
-Related: [[feedback-research-not-experiments]], [[feedback-level-3-before-open-items]], [[feedback-consultant-not-assistant]], [[project-situation-record-rulings]].
+Related: [[feedback-stage2-spec-conversation-procedure]], [[feedback-research-not-experiments]], [[feedback-level-3-before-open-items]], [[feedback-consultant-not-assistant]], [[project-situation-record-rulings]].
+
+**Stage 2:** neighbours are Phase A and step 3 of every per-file loop in factory Stage 2 — not optional orientation.

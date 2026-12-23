@@ -42,4 +42,6 @@ Swaraj, 28 November 2026: handoff authoring must use subagents to audit the lead
 - Root: [`handoff_writing_instructions.md`](../handoff_writing_instructions.md) — short ritual; update only when handoff *practice* changes repo-wide.
 - Here: workbench / Swaraj verbose handoff rules and audit checklist.
 
-Related: [[project-plan-1-conversation]], [[project-workbench-compile-time-dev-log]], [[feedback-plan-file-is-for-the-coding-agent]], [[feedback-he-has-read-nothing]].
+**Stage 1 → Stage 2 Spec handoffs.** Use root [`stage2_spec_handoff_prompt_template.md`](../stage2_spec_handoff_prompt_template.md). First reply must start factory Stage 2 **Phase A** (architecture + neighbours), not thin “draft purpose.” Index: [[feedback-stage2-spec-conversation-procedure]].
+
+Related: [[project-plan-1-conversation]], [[project-workbench-compile-time-dev-log]], [[feedback-plan-file-is-for-the-coding-agent]], [[feedback-he-has-read-nothing]], [[feedback-stage2-spec-conversation-procedure]].
