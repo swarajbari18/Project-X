@@ -1,6 +1,6 @@
 ---
 name: project-stack-typescript-decided
-description: "1 Nov 2026: Swaraj decided TypeScript for Tend's backend; frameworks chosen at implementation time; front end starts from HTML/CSS/TS, a framework only if basics can't; usetend.in landing page is Astro"
+description: "1 Nov 2026: Swaraj decided TypeScript for Tend's backend; frameworks chosen at implementation time; front end starts from HTML/CSS/TS, a framework only if basics can't; the usetend.in landing page is rebuilt in plain HTML and CSS, Astro dropped on 7 Dec 2026"
 metadata:
   node_type: memory
   type: project
@@ -14,7 +14,7 @@ Decided (his words):
 - TypeScript for the backend.
 - "We'll decide about the frameworks later when we start implementing stuff." So the assistant's calls (Hono for HTTP, plain Durable Object class instead of the Agents SDK) are NOT decided.
 - Front end: "HTML, CSS plus TypeScript ... if we can build something from basics, the best, otherwise we can use whatever framework we can." He wants React-style data/screen sync without React if possible.
-- His landing page usetend.in already uses Astro (Cloudflare-friendly). He found Astro slow and clunky locally.
+- The usetend.in landing page was built with Astro, which he found slow and clunky locally. On 7 Dec 2026 he dropped it: "I would like to drop Astro and just focus on plain HTML CSS." The Cloudflare Turnstile check on the early-access form stays. See [[project-landing-page-content]].
 - He corrected the assistant's claim that the owner view barely needs reactivity: some UI parts are pre-built, and "the memory and the graph layer will be built on time using tools". He then clarified: for example, the owner asks "what happened to Priya, show me her journey tree". Some part of Tend compiles graph data on demand (something like a graph query), and predefined, templated UI elements draw it.
   - The assistant's reading: this fits the design. The journey is recomputed on demand, the owner view is built from the records, there is a straight-line/map switch, and "the way to ask" is a capability the design left for later.
   - The assistant's call: the AI picks a view from a fixed menu and fixed code runs a pre-written query. The AI never writes the query.

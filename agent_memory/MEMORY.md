@@ -1,5 +1,9 @@
 - [Iterate without writing code](feedback_iterate_without_writing_code.md) — Swaraj Bari's main principle; he is not a reviewer, so talk a change through and never show him prepared wording; the coding agent translates, never engineers
-- [Spec authoring: design before Exact](feedback_spec_authoring_design_before_exact.md) — Stage 2 purpose→responsibilities→how it works→then Exact; Stage 3 still test-ready-first; 2 Dec 2026
+- [Stage 2 Spec conversation procedure](feedback_stage2_spec_conversation_procedure.md) — conversation loop: neighbours, Structure lock (folders + diagrams) before file Given, per-file design, then Exact; Phase E slices; 11 Dec 2026
+- [Stage 2 Phase E orchestration](feedback_stage2_phase_e_orchestration.md) — Spec-section slices; Wave 1/2 extract; lead owns R IDs + Exact conversation; Swaraj locks Exact; no easy/hard Exact batches; 11 Dec 2026
+- [Phase E subagent handoff template](../stage2_phase_e_subagent_handoff_template.md) — extract / family_exact Task paste skeleton; 11 Dec 2026
+- [Spec authoring: design before Exact](feedback_spec_authoring_design_before_exact.md) — Exact after design; outer order only — full Stage 2 is the per-file loop; Stage 3 still test-ready-first
+- [One Spec, many implementation pieces](feedback_one_spec_many_implementation_pieces.md) — rolling Spec law file; verify cuts are pieces not Spec folders; factory misread closed 9 Dec 2026
 - [Stage 5: no per-spec record.md](feedback_stage5_no_per_spec_record.md) — teachings only in agent_memory/teachings; law in low_level_spec; accept in Stage 4 chat; 3 Dec 2026
 - [Plan file is for the coding agent](feedback_plan_file_is_for_the_coding_agent.md) — rules only: no history, no who-said-what labels, no undecided or conflict notes; delete overridden lines; write looks and motion fully in words
 - [Files are requirements, not history](feedback_files_requirements_not_history.md) — present-tense rules in plan, AGENTS, constitution, and memory; git holds change history
@@ -11,11 +15,12 @@
 - [Visual: browser world feedback](feedback_visual_browser_world_feedback.md) — Cursor IDE browser; try-vs-product match/miss (not existence inventory); world vs subagent vs own thinking (2 Dec 2026)
 - [Implement: mid-module mechanism audit](feedback_implement_mid_module_mechanism_audit.md) — /code hard-wait after each law module; AGENTS reply-reflection ≠ edit-loop audit; why audits were skipped (2 Dec 2026)
 - [Consultation prompt template](../consultation_prompt_template.md) — start every piece consultant chat from this paste; attach listed law/skills/memory; do not leave context gathering to chance
+- [Stage 2 Spec handoff template](../stage2_spec_handoff_prompt_template.md) — Stage 1→Stage 2 Spec paste skeleton; Phase A first reply; 9 Dec 2026
 - [Stay on purpose](feedback_stay_on_purpose.md) — raise a task only when the current work needs it; no side tasks, no re-listing parked items
 - [Teach from first principles](feedback_teach_from_first_principles.md) — new CS learner, zero assumed vocabulary; define terms, use walkthroughs; no compressed glossary tables; reread every reply before sending
 - [Work environment execution preference](work-env-execution-preference.md) — execute end to end and verify live; don't gate on the spec baseline
 - [Work environment Phase A state](work-env-phase-a-state.md) — scripts, start time, report location, go-live verification
-- [Subagent usage](feedback_subagent_usage.md) — always-on reflection before substantive replies; angles include constitution+memory compliance and vocabulary/fundamentals gate on the Swaraj-facing draft; plan audit ≠ reply audit; 28 Nov 2026
+- [Subagent usage](feedback_subagent_usage.md) — four modes: reply reflection, claim/law audit, partitioned repo extract, crawl-only fetch; lead synthesizes; 11 Dec 2026
 - [CallDynamicTool Task arguments](feedback_call_dynamic_tool_task_arguments.md) — reflection subagents need description and prompt inside CallDynamicTool `arguments`, not beside namespace/toolName; else prompt undefined
 - [Section 12 output shape](feedback_section12_output_shape.md) — all method views + build view (file per component); human + agent layers; constitution and architecture-folder audits after every write
 - [Ask before acting](feedback_ask_before_acting.md) — do only what was asked; ask before optional extras; does not cancel skill-mandated mid-module mechanism audits on `/code`
@@ -26,10 +31,14 @@
 - [Understanding before action](feedback_understanding_before_action.md) — establish what the arrival means before routing or acting; a lucky right result is a FAIL
 - [Loops from product stages](feedback_loops_from_product_stages.md) — stages are independent loop components with exits; routing is code; names must say what a thing does
 - [Factory rewritten learning-first](project_factory_learning_first.md) — 1 Nov 2026: learn→plan→translate→review per component; he reads code; proposals await his yes
-- [Stack: TypeScript decided](project_stack_typescript_decided.md) — 1 Nov 2026: TS backend; frameworks at implementation; front end from HTML/CSS/TS; landing page is Astro
+- [Stack: TypeScript decided](project_stack_typescript_decided.md) — 1 Nov 2026: TS backend; frameworks at implementation; front end from HTML/CSS/TS; landing page in plain HTML/CSS, Astro dropped 7 Dec
+- [Landing page content](project_landing_page_content.md) — words written 8 Dec 2026 after six reader-test rounds; his audience and order-of-work decisions; choices made without him; next: logo SVG, then the HTML/CSS page
+- [Logo work](project_logo_work.md) — Tend locked; criteria locked; reader tests A–C, no shape passed (set in place closest); human designer recommended, stand-in mark meanwhile
 - [KB write audit sequence](feedback_kb_write_audit_sequence.md) — readability subagents + own reread, own technical audit, re-audit, then fidelity vs the conversation
 - [Agent memory lives here](feedback_agent_memory_visible.md) — only in agent_memory/ at the repo root, never under ~/.claude; on GitHub on purpose, so never a secret in it
+- [Shared language-model allowance Stage 2](project_shared_language_model_allowance_stage2.md) — Spec 01 Exact + implementation_pieces Option C (3 pieces); Stage 3 next; 11 Dec 2026
 - [Situation Registrar rulings](project_situation_record_rulings.md) — 4 Nov: name, one Durable Object per situation, sends all notices; 5 Dec: every store a Durable Object class of Tend's own code (decisions 43 to 47), readers by load, fresh for the asker; specs in implementation_specs/situation_registrar/; no code yet; nothing creates a business
+- [Situation Registrar Phase D walks](project_situation_registrar_phase_d_walks.md) — versions+notices Spec: four core cross-file walks; further hearer paths for Exact/revisit, not more core Phase D; 11 Dec 2026
 - [Product names](feedback_product_names.md) — names say what a thing is in product terms, even if long; never make him decode a technical name
 - [Level 3 before open items](feedback_level_3_before_open_items.md) — compare options and recommend; never leave open pins without a decision matrix
 - [Judge a part by its neighbours](feedback_judge_a_part_by_its_neighbours.md) — a part's Level 3 and plan include every neighbour's needs (how often, how fresh, what if late); flag meeting points early; 5 Dec 2026
@@ -52,6 +61,6 @@
 - [Plan made from the conversation, never pasted back](feedback_plan_made_from_conversation_never_pasted_back.md) — build it step by step in the chat, write when he says so, then report in a few lines; never paste the written file into the chat
 - [Cross-channel, not one app](feedback_cross_channel_not_one_app.md) — the product spans WhatsApp, Telegram, email, SMS, web chat; a tool he names is an example, never the scope; never market it as a WhatsApp app
 - [Marketer: clarity from the buyer's words](feedback_marketer_clarity_from_buyer_words.md) — customer-facing content is built from buyers' own words and concrete scenes, never from architecture/vision abstractions; verbose is fine if clear
-- [Web research method](feedback_web_research_method.md) — every time: map subjects and angles, find where good sources live (most search results are written to rank, not to be true), then research; done by the assistant itself
+- [Web research method](feedback_web_research_method.md) — map → find real sources → research; lead correlates; crawl-only subagents may fetch; repo/Spec extract is not web research; 11 Dec 2026
 - [Value proposition before naming](project_value_proposition_before_naming.md) — order: product and value, then content (landing page, pitch deck), then name, then logo; framework built with him block by block; TEND trademark finding held
 - [Subagent effort check](project_subagent_effort_check.md) — Haiku xhigh line removed 30 Nov; read the next subagent log's effort; xhigh there means subagents copy the main session
