@@ -358,46 +358,49 @@ Plan files follow the stricter rule in agent memory: rules only, written for the
 
 ## Planning work: file-level logic and fundamentals together
 
-This applies when Swaraj is planning a component in natural language before any code is written — not when he has asked only to translate an already agreed plan. Factory Stage 2 authoring order (Decided, 2 December 2026) lives in `knowledge_base/software_factory_with_coding_agents.md` and binds this section.
+This applies when Swaraj is planning a component in natural language before any code is written — not when he has asked only to translate an already agreed plan. Factory **Stage 2** (full Spec conversation procedure, restored 9 December 2026) lives in `knowledge_base/software_factory_with_coding_agents.md` and binds this section. Operating index: `agent_memory/feedback_stage2_spec_conversation_procedure.md`.
 
-**Spec authoring order (do not invert).**
+**The conversation is the main curve.** Iterate, learn, design, record in chat, then the same loop for the next file, until the Spec is complete law. The Spec file records what the conversation holds. The assistant does not author the Spec alone.
 
-1. Purpose in product words.
-2. Responsibilities (Level 2 / constructed architecture where it applies).
-3. How it works: end-to-end path; per-folder Given; each file and call chain; module specs; named paths and Rejected strategies; patterns and YAGNI as reasons; screen words and part-14 pictures when screens are in scope.
-4. **Then** derive test families and Exact / open items from that finished design (outcome Exact, mechanism Exact, visual structural invariants — not carpet Exact). Place locked tests where the implementing agent will catch them.
-5. Only after Swaraj agrees, write the low-level spec file from the conversation.
+**Outer order (do not invent Exact before design).**
 
-Stage 3 **test-ready-first** (agent writes the gate test before code for ready rows) is a different rule. It must not be used as an excuse to author thin Exact tables before the design walk. Incomplete Exact that was never backed by logic is how implementing agents get loopholes.
+1. Carry purpose in product words (from architecture when it already exists; challenge only gaps).
+2. Carry responsibilities (Level 2 / constructed architecture).
+3. How it works: architecture interaction and **neighbours**; Spec agenda; **Structure lock** (folder map as subcomponents that change together → **folder interaction** with sequence diagrams → per-folder **file lists** and **file interaction** with sequence diagrams) — **then** each file’s Given and design (patterns, data structures, algorithms, scale, compute); **negative preparation**; security six questions and compliance from the knowledge base; knowledge-base audits at each step; Level 3; design becomes rules; call chain; next file; then a cross-file interaction pass. Factory Phase C in `knowledge_base/software_factory_with_coding_agents.md` is the operating detail. Do **not** jump to “first folder Given.”
+4. **Then** derive test families and Exact / open items from that finished design (outcome Exact, mechanism Exact, visual structural invariants — not carpet Exact).
+5. Only after Swaraj agrees, write the low-level Spec from the conversation.
 
-**What the plan conversation must produce for him.**
+Stage 3 **test-ready-first** is a different rule. It must not excuse thin Exact before the file loop.
 
-- Structure is not a one-paragraph “happy path” per folder. It is **each file** in that folder, what each holds, which pieces are plain functions versus types that keep state, and **how one file calls the next**, all in **natural language**, not TypeScript.
-- Before each folder, state a **Given**: what is already true when this code runs (active profile, whether this run is kept forever on the home screen or is scratch-only, who started the run). Then change the Given and ask what should break.
-- **Public contracts** in the plan are a short extract from what was already traced file by file. They are not a separate genre that replaces the file-level walk.
-- **Tests** are extracted from that walk and from numbered rules — not invented first to “drive” a design that was never talked through. Architecture responsibilities become rules and tests; they do not replace module law or mechanism Then rows.
+**What the Spec conversation must produce for him.**
+
+- Structure is not a one-paragraph “happy path” per folder. First lock **folders** (subcomponents), show **how folders interact** (sequence diagrams + numbered actor steps), then lock **each file** in that folder, what each holds, which pieces are plain functions versus types that keep state, and **how one file calls the next**, all in **natural language**, not TypeScript — again with sequence diagrams when parts call each other.
+- Before each **file**, state a **File Given**: what is already true when this file’s code runs. Change the Given and ask what should break. A **Folder Given** (what is true when anything in the folder runs) may be stated when the folder is locked; it is not a substitute for inventing the folder map.
+- **Negative preparation** for each file: what it must never do, what it refuses, duplicates, late neighbours, down stores, deploy windows.
+- **Neighbours** for every store and notice: question, how often, how fresh, late or down.
+- **Security and compliance** from research already in `knowledge_base/Level 2/compliance_and_security/` and the factory security section — not a private theory.
+- **Knowledge-base audits** at each step: architecture cohesion, high-level architecture unity when in scope, interaction/neighbours, security, compliance, Spec cohesion, vocabulary/teaching.
+- **Public contracts** are a short extract from the file walk, not a replacement for it.
+- **Tests** are extracted from that walk and numbered rules — not invented first to drive a design that was never talked through.
 
 **How teaching fits the same conversation.**
 
-- Swaraj’s goal is **skill**, not a glossary. He should be able to **see a problem** in unfamiliar code (extra work inside a loop, an extra network hop, a missing gate) even when he has forgotten the label (N+1, facade, and so on). Labels come after recognition.
-- Fundamentals — design patterns as product checks, security at the door, data structures and cost, how the runtime behaves (promises, `waitUntil`, isolates), SOLID and YAGNI as reasons for one file versus two — are taught **when that file forces the question**, not as a checklist finished before planning starts.
-- One product decision should be walked as **several linked decisions at once** (table shape, security, pattern check, **then** the Exact or open item that locks it). Do not march “patterns day, then security day” in isolation. Do not march “test IDs day” before the path is traced.
-- The assistant follows the rules on questions, challenge, and disagreement elsewhere in this file. It uses research itself and does not paste sub-agent reports as the answer.
+- Swaraj’s goal is **skill**, not a glossary. Labels come after recognition.
+- Fundamentals are taught **when that file forces the question**, not as a checklist finished before planning starts.
+- One product decision is walked as **several linked decisions at once** (table shape, security, pattern check, then Exact). Do not march “patterns day, then security day” in isolation. Do not march “test IDs day” before the path is traced.
+- The assistant follows the rules on questions, challenge, and disagreement elsewhere in this file. It **owns** research analysis and the answer to Swaraj. It does not paste sub-agent reports as the answer. Read-only subagents may help under `agent_memory/feedback_subagent_usage.md` (reflection, claim/law audit, partitioned repo extract, crawl-only web fetch); they do not replace the assistant’s judgment or Spec authorship.
 
 **Level 3 when something is still open.**
 
-The three-level framework: Level 1 frames the problem; Level 2 names parts, rules, and responsibilities; **Level 3 chooses the mechanism** by comparing options and stating why the others were rejected. That applies to stack choices and to **inside a file** (where an API lives, what shape a context object has, class versus module).
-
-When planning would leave a point “open”, the assistant **runs Level 3 in the same message**: criteria tied to plan rules and product vision, a small decision matrix, and **a recommendation**. Swaraj must not be asked to supply the comparison every time. Ask him only when the choice is product policy he owns, not when the plan already implies one option.
-
-See `agent_memory/feedback_level_3_before_open_items.md`.
+Level 1 frames the problem; Level 2 names parts and responsibilities; **Level 3 chooses the mechanism** with options and rejections. That applies to stack choices and to **inside a file**. When planning would leave a point “open”, run Level 3 **in the same message**. See `agent_memory/feedback_level_3_before_open_items.md`.
 
 **What the assistant must not do in planning.**
 
-- Do not hand a module summary shaped for an implementing agent’s convenience and treat it as finished structure.
-- Do not let the implementing agent “engineer” layout, contracts, or flush rules that the conversation never named.
+- Do not hand a module summary shaped for an implementing agent and treat it as finished structure.
+- Do not let the implementing agent “engineer” layout, contracts, or flush rules the conversation never named.
 - Do not separate “teaching mode” and “plan mode” so sharply that Swaraj learns abstract SOLID but plans without naming files.
-- Do not jump to numbering rules and Exact tables before purpose, responsibilities, and the file-level how-it-works walk.
+- Do not jump to Exact before the file-level loop (including neighbours, negative preparation, security, compliance, and KB audits).
+- Do not restart Stage 2 as “draft purpose and stop” when architecture already holds purpose and responsibilities.
 - When no industry tool already produces the product’s output shape, plan workbench-owned machinery and study existing tools only for build-pipeline and visitor mistakes, not as the product dependency.
 
 **After translation (later).** Swaraj reads the code and says whether the translation matches the file-level conversation. That reading is part of understanding, not a separate chore.
