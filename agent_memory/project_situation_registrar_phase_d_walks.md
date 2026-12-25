@@ -28,6 +28,8 @@ metadata:
 
 **Phase E.** Wave 1 numbered rules **R1–R86** locked and written. Exact Groups 1–4 (**EX-R1–EX-R86**) locked and written. Open items remaining: OI2 backoff numbers; OI3 full enums/partner map; OI4 deeper optional-hearer Exact families; OI5 display strings.
 
+**Spec hygiene locks (11 Dec 2026).** Change-kind → hearer map; write fields `causer_person_id` and `numbers_first_recorded`; register append / N11 honest promise. Product companion: `same_order_number_not_same_person.md`. Not a redesign of commit-then-freshness.
+
 **Stage 3.** `implementation_pieces.md` beside the Spec: four pieces (write_checks+shapes → situation_save → save_path_freshness → notice_delivery+outer door); gate `npm run registrar-gate`.
 
 **How to apply.** On Phase E or a later Spec thread, extract Exact families from hearer table + module law for the bullets above if not already locked; do not reopen Phase D core count without a new gap.

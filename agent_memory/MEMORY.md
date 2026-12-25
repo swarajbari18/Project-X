@@ -36,9 +36,10 @@
 - [Logo work](project_logo_work.md) — Tend locked; criteria locked; reader tests A–C, no shape passed (set in place closest); human designer recommended, stand-in mark meanwhile
 - [KB write audit sequence](feedback_kb_write_audit_sequence.md) — readability subagents + own reread, own technical audit, re-audit, then fidelity vs the conversation
 - [Agent memory lives here](feedback_agent_memory_visible.md) — only in agent_memory/ at the repo root, never under ~/.claude; on GitHub on purpose, so never a secret in it
-- [Shared language-model allowance Stage 2](project_shared_language_model_allowance_stage2.md) — Spec 01 Exact + implementation_pieces Option C (3 pieces); Stage 3 next; 11 Dec 2026
+- [Shared language-model allowance Stage 2](project_shared_language_model_allowance_stage2.md) — Spec 01 CLEAN TO BUILD (h/l deferred); consultation → `/code` piece 1; 11 Dec 2026
 - [Situation Registrar rulings](project_situation_record_rulings.md) — 4 Nov: name, one Durable Object per situation, sends all notices; 5 Dec: every store a Durable Object class of Tend's own code (decisions 43 to 47), readers by load, fresh for the asker; specs in implementation_specs/situation_registrar/; no code yet; nothing creates a business
 - [Situation Registrar Phase D walks](project_situation_registrar_phase_d_walks.md) — versions+notices Spec: four core cross-file walks; further hearer paths for Exact/revisit, not more core Phase D; 11 Dec 2026
+- [Same order number ≠ same person](project_same_order_number_not_same_person.md) — registrar lists situations under a number; identity/visibility outside Spec; Fix 1–3 locked; law file beside Spec; 11 Dec 2026
 - [Product names](feedback_product_names.md) — names say what a thing is in product terms, even if long; never make him decode a technical name
 - [Level 3 before open items](feedback_level_3_before_open_items.md) — compare options and recommend; never leave open pins without a decision matrix
 - [Judge a part by its neighbours](feedback_judge_a_part_by_its_neighbours.md) — a part's Level 3 and plan include every neighbour's needs (how often, how fresh, what if late); flag meeting points early; 5 Dec 2026
@@ -50,6 +51,7 @@
 - [Method and mechanism](feedback_explain_method_and_mechanism.md) — say what was done and how, with the real mechanism tied to what he knows; no results alone, no metaphors alone
 - [Delete teaching code](feedback_delete_teaching_code.md) — code written only to teach is deleted once its result is written down; it must not stay for agents to find
 - [No force push](feedback_no_force_push.md) — never rewrite commits already on GitHub or suggest a force push; if history must change, use a new branch
+- [Piece start: branch, environment stage, Wrangler scope](feedback_piece_start_branch_environment_and_wrangler_scope.md) — feature branch / Cursor worktree; local→sim→beta→prod; do not invent config-via-Wrangler Exact; templates must attach; 11 Dec 2026
 - [If it can be done today](feedback_if_it_can_be_done_today.md) — what "no demos" means: never shift tomorrow what the product will certainly need; "later" must name a written plan
 - [Product engineering, not software engineering](feedback_product_engineering_not_software.md) — everything, backend included, follows product engineering; he has said it at least four times
 - [He has read nothing](feedback_he_has_read_nothing.md) — base status: remembers nothing; explain from zero; show everything in the conversation window, never a file to open
