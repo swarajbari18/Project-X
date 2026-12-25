@@ -4,6 +4,10 @@
 
 **Cut (locked in conversation):** three pieces aligned to the three Spec folders — (1) `send_time_counter`, (2) `gateway_worker`, (3) `ask_the_model`. One Spec; verify-sized pieces; integration tax accepted at piece 2 (fixture/stub counter) and piece 3 (live booking + Wait 2 + transports).
 
+**Spec readiness (11 Dec 2026):** Spec 01 is **CLEAN TO BUILD** for residual deferrals only (open **h** / R99 production margin until measured; open **l** simulation live). Ask/continue, three-way wake, `not_ready`, `fail_kind`, and alarm re-point = **earliest remaining due (minimum, never max)** are Spec law. Do not reopen those in `/code`.
+
+**Drift trap — alarm re-point:** After any wake (including early skip), set the one caller alarm to the **minimum** remaining due among rows that still need a wake. A formula that uses `max(this_row_send_time, other_due)` is **Rejected** — it can skip an earlier row. Exact **R114** owns this. Mid-module audit on piece 3 must fail that Rejected shape.
+
 **Method:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3.
 
 ---
@@ -27,7 +31,7 @@ These rules bind humans, `/code`, and `/goal`:
 1. **Modules (always for this piece):** Implement every module folder and product job the law file assigns to piece N, unless **Not in scope** under that piece’s § explicitly defers it. Deferred **tests** do not defer required **module code**. Named algorithm paths and **Rejected:** lines in module specs are required code (see `/code` skill § **Mechanism law vs outcome tests**).
 2. **Tests — ready:** A Spec Exact row is **test-ready** when **Exact yet? = Yes**. For each **ready** row this piece owns: write the gate test → gate must **fail** → implement until **green**. Outcome-only ready rows do not excuse omitting named paths or shipping a **Rejected** strategy.
 3. **Tests — deferred:** When a row needs a later piece or **Exact yet? = No**, record in this component’s `gate_test_deferrals.tsv` (`test_id`, `deferred_until_piece_N`, `reason`). **Never** invent Then values for open items. When ready, remove deferral row, add manifest row, test-first.
-4. **Open item h / schema shape:** Production safety-margin number and physical SQLite shape stay Exact yet? = No. Fixture margins only. Modules still ship.
+4. **Open item h:** Production safety-margin number stays Exact yet? = No until measured (R99). Fixture margins only. Schema is Exact (N rows). Modules still ship.
 5. **Anti-cheat:** Trivial assertions, invented test IDs, skipping module specs, or shipping a Rejected algorithm shape to get green are failures. Expectations come from **Spec or Swaraj lock**.
 6. **Mid-module mechanism audit (hard wait):** After each law module or named algorithm (book formula, ring UPDATE, pause rule C, Wait 2 paths, envelope pass-through, map_provider_errors), run a read-only mechanism audit before the next module. End-of-piece gate green does not replace this.
 
@@ -73,7 +77,7 @@ Use root `consultation_prompt_template.md` / `implementation_prompt_template.md`
 |------:|------|----------------------------|----------------------------------|----------------------|
 | 1 | Send-time counter | Durable Object class: N slots, book formula, ring UPDATE, output gate, limits read | R82–R100; also R4, R20, R21, R35, R39 | [Piece 1](#piece-1--send-time-counter) |
 | 2 | Gateway worker | One Worker: allow-list, open counter by name, pause rule C, budgets, shared envelope emit | R64–R81; envelope/call-graph rows owned here | [Piece 2](#piece-2--gateway-worker) |
-| 3 | Ask-the-model | Shared import: invoke, Wait 2, transports, error map; end-to-end booking + cloud call | R41–R63; multi-allowance + Wait 2 seam rows | [Piece 3](#piece-3--ask-the-model) |
+| 3 | Ask-the-model | Shared import: ask + continue, Wait 2, after-reply cloud work, transports, error map | R41–R63, R101–R113; multi-allowance + Wait 2 seam rows | [Piece 3](#piece-3--ask-the-model) |
 
 **Prerequisite:** Piece N assumes pieces `1 … N−1` are at their checkpoints (machine gate green for each).
 
@@ -112,11 +116,11 @@ From **Exact tests** in `low_level_spec.md` (**Exact yet? = Yes** only unless no
 
 | Piece | Owns (ready when that piece runs) |
 |------:|-----------------------------------|
-| **1** | R4, R20, R21, R35, R39, R82-a, R82-b, R83, R84-a, R84-b, R84-c, R85, R86-a, R86-b, R86-c, R87, R88-a, R88-b, R89-a, R89-b, R90, R91, R92, R93, R94-a, R94-b, R94-c, R95-a, R95-b, R95-c, R96-a, R96-b, R97, R98, R100-a |
+| **1** | R4, R20, R21, R35, R39, R82-a, R82-b, R83, R84-a, R84-b, R84-c, R85, R86-a, R86-b, R86-c, R87, R88-a, R88-b, R89-a, R89-b, R90, R91, R92, R93, R94-a, R94-b, R94-c, R95-a, R95-b, R95-c, R96-a, R96-b, R97, R98, R100-a, R100-b |
 | **2** | R2-a, R2-b, R3, R8, R11, R18, R19, R28-b, R29, R30, R31, R32-a, R32-b, R34-a, R34-b, R36, R38, R40, R64, R65, R66, R67-a, R67-b, R67-c, R68, R69-a, R69-b, R70-a, R70-b, R70-c, R71-a, R71-b, R73, R74-a, R74-b, R74-c, R74-d, R75-a, R75-b, R76, R77, R78-a, R78-b, R79, R80, R81 |
-| **3** | R1, R5, R6-a, R6-b, R7, R9, R10, R12, R13, R14, R15-a, R15-b, R16, R17, R22, R23-a, R23-b, R24, R25, R26, R27, R28-a, R33, R37, R41, R42, R43, R44, R45, R46, R47, R48, R49, R50, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60, R61, R62, R63, R72 |
+| **3** | R1, R5, R6-a, R6-b, R7, R9, R10, R12, R13, R14, R15-a, R15-b, R16, R17, R22, R23-a, R23-b, R24, R25, R26, R27, R28-a, R33, R37, R41, R42, R43, R44, R45, R46, R47, R48, R49, R50, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60, R61, R62, R63, R72, R101, R102, R103, R104, R105, R106, R107, R108, R109, R110, R111, R112, R113, R114, R115-a, R115-b, R116 |
 
-**Exact yet? = No (never invent Then):** R99 (open item **h** — production safety-margin number); R100-b (physical SQLite shape). Ring product rule remains Exact via R87 / R100-a in piece 1.
+**Exact yet? = No (never invent Then):** R99 (open item **h** — production safety-margin number until measured). Schema is Exact: N rows (R100-b).
 
 ---
 
@@ -124,10 +128,10 @@ From **Exact tests** in `low_level_spec.md` (**Exact yet? = Yes** only unless no
 
 | Test ID | Readiness | Notes |
 |---------|-----------|--------|
-| Piece 1 owned IDs above | **Ready in piece 1** | Counter unit / DO harness; fixture margin only |
+| Piece 1 owned IDs above | **Ready in piece 1** | Counter unit / DO harness; fixture margin only; N-row schema Exact |
 | Piece 2 owned IDs above | **Ready in piece 2** | May use piece 1 counter or a fixture double that obeys book envelope |
-| Piece 3 owned IDs above | **Ready in piece 3** | Needs gateway binding (piece 2) + counter (piece 1) |
-| R99, R100-b | **Deferred open** | Exact yet? = No — track in deferrals; do not fake production Then |
+| Piece 3 owned IDs above | **Ready in piece 3** | Needs gateway binding (piece 2) + counter (piece 1); ask/continue Exact |
+| R99 | **Deferred open** | Exact yet? = No — track in deferrals; do not fake production margin Then |
 
 Cross-piece: IDs listed under a later piece are **Deferred → that piece** while earlier pieces run (record in `gate_test_deferrals.tsv`).
 
@@ -137,11 +141,8 @@ Cross-piece: IDs listed under a later piece are **Deferred → that piece** whil
 
 | Pin | Topic | Usually blocks |
 |-----|--------|----------------|
-| **h** | Production safety-margin numeric | Faithful production Then (R99); modules and fixture Exact still ship |
-| **schema shape** (R100-b) | N rows vs blob vs cursor | Physical schema Exact only; ring UPDATE still Exact (R87, R100-a) |
-| **b** | Alarm sharing (caller neighbour) | Not required for Spec 01 folder modules |
-| **d / e** | Non-429 / wake depth beyond R62 | Locked R62 mappings Exact in piece 3; deeper cases stay open |
-| **i / j / k** | Remaining HLD pins as needed | Do not invent Thens |
+| **h** | Production safety-margin numeric until measured | Faithful production Then (R99); modules and fixture Exact still ship |
+| **l** | Simulation-stage live measurements | Not required for piece modules; paper scenes stay in Spec |
 
 ---
 
@@ -157,36 +158,37 @@ Law locks **three folder names**: `send_time_counter`, `gateway_worker`, `ask_th
 
 **Rule families (orientation):** R82–R100; also R4, R20, R21, R35, R39 (counter-side Exact). Full multi-allowance and gateway tables are **not** piece 1 done.
 
-**Law to read:** Words used here; **send_time_counter: mechanism**; **send_time_counter: files**; module law per file; Rejected append-log / SQL-only formula; Exact rows this piece owns; open item **h** and R100-b.
+**Law to read:** Words used here; **send_time_counter: mechanism**; **send_time_counter: files**; module law per file; Rejected append-log / SQL-only formula / one-blob; Exact rows this piece owns; open item **h** (R99 only).
 
 **Repo paths:** `{component_root}/send_time_counter/` — files per Spec file table (`book_one_send_time`, `last_n_send_times`, `read_allowance_limits`, DO orchestration / index). Gate script `allowance-gate` + test harness for this folder.
 
-**Spec modules (required this piece):** Entire `send_time_counter` folder per Spec module law. Book formula pure function; fixed-N ring UPDATE; output gate; limits fail closed; N-resize pad 0 / keep newest.
+**Spec modules (required this piece):** Entire `send_time_counter` folder per Spec module law. Book formula pure function; fixed-N ring UPDATE on **N rows**; output gate; limits fail closed; N-resize pad 0 / keep newest.
 
 **Test readiness:**
 
-- **Ready now:** R4, R20, R21, R35, R39, R82-a, R82-b, R83, R84-a, R84-b, R84-c, R85, R86-a, R86-b, R86-c, R87, R88-a, R88-b, R89-a, R89-b, R90, R91, R92, R93, R94-a, R94-b, R94-c, R95-a, R95-b, R95-c, R96-a, R96-b, R97, R98, R100-a
-- **Deferred open:** R99, R100-b
+- **Ready now:** R4, R20, R21, R35, R39, R82-a, R82-b, R83, R84-a, R84-b, R84-c, R85, R86-a, R86-b, R86-c, R87, R88-a, R88-b, R89-a, R89-b, R90, R91, R92, R93, R94-a, R94-b, R94-c, R95-a, R95-b, R95-c, R96-a, R96-b, R97, R98, R100-a, R100-b
+- **Deferred open:** R99
 - **Deferred → piece 2 / 3:** All Exact IDs owned by pieces 2–3 (see ownership table)
 
 **Gate / machine:**
 
 - `npm run allowance-gate` from repository root (create if missing).
 - Every **Ready now** ID for piece 1 green; flip check available for at least one mechanism Exact (prefer R86-* or R87).
-- Mid-module mechanism audits PASS for book formula, ring UPDATE, output gate, N-resize, Rejected append-log.
+- Mid-module mechanism audits PASS for book formula, ring UPDATE, N-row schema, output gate, N-resize, Rejected append-log / one-blob.
 
 **You see:**
 
 - `send_time_counter` folder exists with Spec file responsibilities.
 - Quiet counter returns delay 0 for a quiet burst of N (fixture).
 - Save-fail yields no ok timing triple.
+- Store uses N rows `(slot_index, send_time_ms)`.
 - Gate entry `allowance-gate` runs and exits 0 for this piece’s scope.
 
 **Golden / Visual:** none for this piece.
 
-**Not in scope:** `gateway_worker` product code; `ask_the_model` product code; production margin number; physical schema Exact lock beyond UPDATE-not-append.
+**Not in scope:** `gateway_worker` product code; `ask_the_model` product code; production margin number.
 
-**Blocks piece 1 “done”:** none for modules; open **h** / R100-b block only production Then / schema-shape Then.
+**Blocks piece 1 “done”:** none for modules; open **h** blocks only production margin Then.
 
 **/goal paste:** Spec 01 piece 1 only — send_time_counter modules + piece 1 Exact IDs green under `npm run allowance-gate`; stop before piece 2.
 
@@ -222,7 +224,7 @@ Law locks **three folder names**: `send_time_counter`, `gateway_worker`, `ask_th
 
 **Golden / Visual:** none.
 
-**Not in scope:** ask_the_model invoke / Wait 2 / transports; provider calls from gateway.
+**Not in scope:** ask_the_model ask/continue / Wait 2 / transports; provider calls from gateway.
 
 **Blocks piece 2 “done”:** piece 1 not at checkpoint.
 
@@ -232,34 +234,35 @@ Law locks **three folder names**: `send_time_counter`, `gateway_worker`, `ask_th
 
 ### Piece 3 — Ask-the-model
 
-**Rule families (orientation):** R41–R63; multi-allowance / who-writes / Wait 2 window Exact that need the shared import.
+**Rule families (orientation):** R41–R63; R101–R116; multi-allowance / who-writes / Wait 2 window Exact that need the shared import.
 
-**Law to read:** **ask_the_model: mechanism**; **ask_the_model: files**; Option C folder; Path 1 / Path 2; Cross-folder contracts (Wait 2 uses send_time + margin); Exact rows this piece owns; open **d/e** depth beyond R62.
+**Law to read:** **ask_the_model: mechanism**; **ask_the_model: files**; ask/continue paths; Cross-folder contracts (window from send_time + margin; kill refuse-sends); Exact rows this piece owns; open **h** / **l** only as deferrals.
 
-**Repo paths:** `{component_root}/ask_the_model/` — files per Spec (invoke, gateway client, hold_wait, profiles, conversation, settings, transports, map_provider_errors, index). Caller fixture with service binding to gateway for integration Exact.
+**Repo paths:** `{component_root}/ask_the_model/` — files per Spec (`ask`, `continue`, gateway client, hold_wait, `run_provider_after_reply`, profiles, conversation, settings, transports, map_provider_errors, index). Caller fixture with service binding to gateway for integration Exact.
 
-**Spec modules (required this piece):** Entire `ask_the_model` folder. Public `invoke` only; Wait 2; sending before call; map_provider_errors; sequential due rows; thin gateway client (R72).
+**Spec modules (required this piece):** Entire `ask_the_model` folder. Public `ask` + `continue`; every book writes a row; after-reply cloud work; sending before call; caps 20/16; 120 s limit; kill refuse-sends; map_provider_errors; serial due rows; thin gateway client (R72).
 
 **Test readiness:**
 
-- **Ready now:** R1, R5, R6-a, R6-b, R7, R9, R10, R12, R13, R14, R15-a, R15-b, R16, R17, R22, R23-a, R23-b, R24, R25, R26, R27, R28-a, R33, R37, R41–R63, R72
-- **Deferred open:** R99, R100-b (still open; do not invent)
-- **Not blocking modules:** open **b**, **d/e** beyond locked R62, **i/j/k**
+- **Ready now:** R1, R5, R6-a, R6-b, R7, R9, R10, R12, R13, R14, R15-a, R15-b, R16, R17, R22, R23-a, R23-b, R24, R25, R26, R27, R28-a, R33, R37, R41–R63, R72, R101–R113, R114, R115-a, R115-b, R116
+- **Deferred open:** R99 only
+- **Not blocking modules:** open **l** (simulation live measure)
 
 **Gate / machine:**
 
-- `npm run allowance-gate` green for all Exact yet? = Yes rows in Spec 01 except deferred-open R99 / R100-b.
-- Mid-module mechanism audits PASS for Wait 2 timely/late paths, sending-before-call, map_provider_errors, Rejected permission-only / LangChain / fat wait+wire.
+- `npm run allowance-gate` green for all Exact yet? = Yes rows in Spec 01 except deferred-open R99.
+- Mid-module mechanism audits PASS for ask/continue, Wait 2 early/inside/late wake, alarm re-point **minimum** earliest remaining due (Rejected: max-with-later-due), not_ready continue, fail_kind park, after-reply scheduling, sending-before-call, double-send guards, map_provider_errors, Rejected invoke-returns-answer / delay-0-no-row / permission-only / LangChain / early-send.
 
 **You see:**
 
-- Step calls only `invoke`; delay 0 skips saved step; delay > 0 uses waiting + alarm with gateway send_time + margin.
-- Timely wake sends on that booking; late window books again.
+- Step calls `ask` then `continue`; ask returns no model answer; every successful book writes a row (delay 0 → sending).
+- Delay > 0 uses waiting + alarm with gateway send_time + margin; after-reply cloud work on every provider path.
+- Early wake does not send; inside wake sends; late wake books again under cap 20; continue on waiting/sending returns not_ready; outstanding cap 16.
 - End-to-end: two allowances do not share one counter line (R1 / R7 with real gateway + counters).
 
 **Golden / Visual:** none for this Spec piece (no screen law).
 
-**Not in scope:** Locking open item **h**; deeper non-429 cases beyond R62; caller situation-product logic beyond neighbour contracts named in Exact.
+**Not in scope:** Locking open item **h** production margin number; simulation live measure (**l**); caller situation-product logic beyond neighbour contracts named in Exact.
 
 **Blocks piece 3 “done”:** pieces 1 and 2 not at checkpoint; open **h** does not block modules or fixture Exact.
 
