@@ -1,30 +1,37 @@
 ---
 name: project-landing-page-content
-description: "Landing page words at knowledge_base/content/landing_page.md (version 6 plus 8 Dec country-line removal); Swaraj's audience and order-of-work decisions; choices made without him; remaining size misreading; next is the logo SVG, then the plain HTML/CSS page"
+description: "Landing page words at knowledge_base/content/landing_page.md (voice C, 11 Dec 2026); Swaraj's audience, voice, price and founder-story decisions; choices made without him; next is the benefit-first pass, then the logo SVG and the plain HTML/CSS page"
 metadata:
   node_type: memory
   type: project
   originSessionId: c6ce1114-9566-4b22-ba4a-859a6109d357
-  modified: 2026-12-08T07:19:00.000Z
+  modified: 2026-12-11T16:26:44.549Z
 ---
 
-The landing page words are `knowledge_base/content/landing_page.md`, based on version 6 from six simulated-reader rounds, with one later lock on 8 Dec 2026: the page does not name first launch countries.
+The landing page words are `knowledge_base/content/landing_page.md` (git-ignored, like `landing_page_reader_tests/`). The live text is version C3 from the 11 Dec 2026 voice round (`landing_page_reader_tests/page_versions/voice_C3.md`, record in `landing_page_reader_tests/voice_round/`).
 
-His decisions in that conversation, in his words:
-- Audience: "all trades, all countries, and almost all sizes", from one person to a corporate; not anyone's personal life.
-- "It's not only for customers": anyone who deals with the business, "maybe an agent, an AI agent".
+His decisions, in his words where he gave them:
+- Audience: "all trades, all countries, and almost all sizes", from one person to a corporate; not anyone's personal life. "It's not only for customers": anyone who deals with the business.
 - Tend decides how to move a situation, never how to resolve it: "we never make decision on refund".
-- First launch order ("the evolved markets alongside India") is **internal only**. The page must not name India, the UAE or Singapore as first countries, and must not tell readers outside that list to wait for their country. Fit is channels (and languages supported at launch), not geography.
-- Channels: email, WhatsApp, Telegram, and Slack "for the employee communication"; website chat from the 12 October decision.
-- Order of work: the content, then "the svg of the logo", then the rebuilt page in plain HTML and CSS without Astro, keeping the Cloudflare Turnstile check on the form.
-- By approving the version-3 proposal, he left off the page: AI agents until a story in `story_registry.md` walks one through (then one question-and-answer line covers them); research requests; internal stories and unwritten proposal stories.
+- First launch countries are internal only; the page never names India, the UAE or Singapore as first countries. Fit is channels, not geography. Founder "in India" stays.
+- Channels: email, WhatsApp, Telegram, Slack for staff, website chat.
+- **Voice C (11 Dec 2026):** "it" describes the product; Swaraj speaks as "I" in a top note, the hard facts, the price line, joining, and "Who's building it". Chosen from a blind three-version reader test (A "it" only was last for 7 of 8 readers; B "I" everywhere blurred who does the work).
+- **Price:** only "Every business gets a 14-day free trial", plus seeing the price before paying. No "no free plan", no repeated "costs nothing".
+- **No "not built / not launched" lines** anywhere on the page.
+- **No "Tend is software" line.** "No one cares… we are a product page, not a résumé." Control ("your rules decide what it does") stays as a benefit; the FAQ "Will people know they're writing to software?" stays.
+- **No chatbot comparison:** naming chatbots is "a red signal for people who've been burned by chatbots".
+- **"You'll hear from me first, and try it first"** on the Join section, only until launch.
+- **Founder story (option 2):** one line at the top in the owner's favour; the full story (an order from a small business, two weeks, tracking said only "in shipping", no answer on any channel, reply after three days, two months in all, the owner "simply too busy") in "Who's building it", told from the owner's side.
+- He is not a copy expert: copy choices are decided by reader tests, with him choosing among tested options.
 
-Choices made without him (each his to overrule), after the content-chapter closeout on 8 Dec 2026: his name in the founder line; replies to Tend's emails reach the founder; the promise if Tend closes (told in advance, time to copy records, then deletion); messages say they come from software by default; Tend does not listen to voice messages and tells the right person one arrived; the six "not decided yet" items. **Reversed the same day:** naming India, the UAE and Singapore as first countries on the page. Country on the early-access form is optional and for planning only; readiness email is gated on channels, not country. Founder "in India" stays (builder location, not eligibility).
+Reader findings to respect: lines that tell the owner what their customers feel read as blame ("that reply is what matters most" failed 7 of 12); "room to breathe" failed 6 of 12; "It works for a business… not for one person's own life" is what made the personal-use reader leave, so it stays.
 
-The misreading that remains: a few readers take the page as for small businesses. One cause is the top size example, "a retailer with a thousand staff", which reads as a ceiling to companies larger than that. The recommended fix is a larger top example, tested on readers above and below a thousand staff, when the page's words are next touched.
+Choices made without him (his to overrule): his name and story on the page; replies to Tend's emails reach him; the promise if Tend closes; messages say they come from software by default; voice messages not listened to; the "Not settled yet" list (renamed from "Not decided yet", same items); the softened wording of the voice round (for example "When it isn't sure, it asks", "Two things always wait for a person, whatever the settings say", "it doesn't share that customer's details").
 
-The test record is `landing_page_reader_tests/` at the repository root: page versions, personas, answer keys and marker instructions, every round's answers, the blind sorts, and the scripts. Historical test pages still contain the old first-countries line; the live source of truth is `landing_page.md`.
+Still open: "Your people still make the decisions. Tend does the running around." reads cold to about half the readers; the story's "the reply was the thing that mattered most" drew "sermon" from three readers; "Tend is meant for large companies too…" reads cold; the "Not settled yet" items (accounting/other software, price, data location) are what stop most fitting readers from joining — a product question, not a wording one. "Tend's first customer is me" (the page's own channels run on Tend) is agreed in spirit but not on the page: it is only true once Tend runs.
 
-**Why:** the next steps (the logo, then the page) start from these decisions; re-asking any of them wastes his time.
+Next: the benefit-first pass over the whole page (see [[feedback-product-page-benefits-not-implementation]]), then the logo SVG, then the plain HTML/CSS page keeping the Cloudflare Turnstile check.
 
-**How to apply:** treat the page words as agreed. Change a line only for a stated reason, and test the change on readers first. Restate these decisions whole rather than reopening them. Related: [[project-stack-typescript-decided]], [[project-value-proposition-before-naming]], [[feedback-marketer-clarity-from-buyer-words]].
+**Why:** the next steps start from these decisions; re-asking any of them wastes his time.
+
+**How to apply:** treat the page words as agreed. Change a line only for a stated reason, and test the change on readers (with a control when the method changes). Restate these decisions whole rather than reopening them. Related: [[project-value-proposition-before-naming]], [[feedback-marketer-clarity-from-buyer-words]].

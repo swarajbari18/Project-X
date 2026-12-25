@@ -32,7 +32,8 @@
 - [Loops from product stages](feedback_loops_from_product_stages.md) — stages are independent loop components with exits; routing is code; names must say what a thing does
 - [Factory rewritten learning-first](project_factory_learning_first.md) — 1 Nov 2026: learn→plan→translate→review per component; he reads code; proposals await his yes
 - [Stack: TypeScript decided](project_stack_typescript_decided.md) — 1 Nov 2026: TS backend; frameworks at implementation; front end from HTML/CSS/TS; landing page in plain HTML/CSS, Astro dropped 7 Dec
-- [Landing page content](project_landing_page_content.md) — words written 8 Dec 2026 after six reader-test rounds; his audience and order-of-work decisions; choices made without him; next: logo SVG, then the HTML/CSS page
+- [Landing page content](project_landing_page_content.md) — voice C written 11 Dec 2026 after voice + control reader tests; price = 14-day free trial; founder story; open lines; next: benefit-first pass, logo SVG, HTML/CSS page
+- [Product page: benefits, not implementation](feedback_product_page_benefits_not_implementation.md) — landing page is a product page, not a résumé; benefit to the reader, never how it's built; no defensive labels
 - [Logo work](project_logo_work.md) — Tend locked; criteria locked; reader tests A–C, no shape passed (set in place closest); human designer recommended, stand-in mark meanwhile
 - [KB write audit sequence](feedback_kb_write_audit_sequence.md) — readability subagents + own reread, own technical audit, re-audit, then fidelity vs the conversation
 - [Agent memory lives here](feedback_agent_memory_visible.md) — only in agent_memory/ at the repo root, never under ~/.claude; on GitHub on purpose, so never a secret in it

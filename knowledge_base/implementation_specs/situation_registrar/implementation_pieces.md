@@ -160,17 +160,21 @@ Spec Fix 1–3 are locked in `low_level_spec.md`. Companion: `same_order_number_
 | Gate | Rule |
 |------|------|
 | **Piece 1 may start** | Shapes + `write_checks` + Fix 2 field contracts (`causer_person_id`, `numbers_first_recorded`). No critical Spec hole blocks piece 1. |
+| **Piece 1 done bar** | Piece 1 Stage 4 Accept (gate floor + mechanism) is enough to leave piece 1. Tracking / optional hygiene below does **not** reopen piece 1 as failed. |
 | **Before piece 2** | Close **author × hearer orphans**: kinds listed as author-allowed (or partner examples) that lack a change-kind → hearer-map row — e.g. `update_worth_telling`, erasure carry-out, and partner-only names such as `handoff` / `reply_with_wait_cancel` / `step_started_unknown` without a clear map home. Lock each as either a map row, or present-tense “out of this Spec path until named / OI3,” or remove from author examples until then. Do **not** invent hearer wakes. Do **not** reopen Phase D core. |
+| **During piece 2 (tracking hygiene)** | If `situation_registrar/tests/gate/gate_test_deferrals.tsv` lists EX-R1 as deferred until piece 2, set it to **piece 4** (Locked Exact ownership). Do not invent Then. |
+| **Optional hygiene (state-move tip From)** | Module algorithm / EX-R48 prose name tip × proposed; locked R48 and the move table are destination × author. Tip From does not change decisions unless Spec locks tip-dependent cells. Same Spec touch-up as orphans, or later: clarify table/Exact as destination × author, **or** add tip-dependent Exact. Unused tip From does **not** block piece 2 done. |
+| **Optional hygiene (contract create helpers)** | Write refuse/fault path must stay return values with `reason_kind`. Shape/version/pending **contract** create helpers that throw on bad fixture input may stay; tidy only if those files are already open. |
 | **Optional hygiene (same Spec touch-up as orphans, or later)** | Public contracts: add `write_new_number_into_register` door. Align `code_index.md` CM-CONTAINS with Spec (worker outside conversation manager). Soften architecture build Q15 “find each other” to match Spec N11. Piece 3 “You see”: already-recorded means **this** situation already listed — not skip append when number exists elsewhere (Spec EX-R8(b) wins). |
 | **Never invent** | OI2–OI5 Then values; deny/verify / contact-merge into this Spec; versions-vs-notices Spec split. |
 
-Consultant / briefing prompts for piece 1 and piece 2 **must** carry this section so the implement path does not skip the pre–piece-2 orphan lock.
+Consultant / briefing prompts for piece 1 and piece 2 **must** carry this section so the implement path does not skip the pre–piece-2 orphan lock or the piece-2 tracking hygiene.
 
 ---
 
 ## Component root (placement)
 
-Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_freshness`, `notice_delivery`, plus outer door `accept_situation_write` on the situation Durable Object. Absolute repository parent path for those folders is **not** locked in the Spec. Piece 1 briefing **states** the parent path chosen (or existing), then implements under it. Do not invent a versions-vs-notices top map.
+Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_freshness`, `notice_delivery`, plus outer door `accept_situation_write` on the situation Durable Object. Absolute repository parent path: **`situation_registrar/`** at the repository root (locked in the piece 1 session). Gate harness: `situation_registrar/tests/gate/` with `gate_test_manifest.tsv` and `gate_test_deferrals.tsv`; root script `npm run registrar-gate`. Do not invent a versions-vs-notices top map.
 
 ---
 
@@ -246,9 +250,9 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Not in scope:** `write_version_into_person_file` / register perform; `notice_delivery` drain; arming delivery-retry alarms.
 
-**Blocks piece 2 “done”:** piece 1 not at checkpoint; author × hearer orphans not locked (Post-audit build gates).
+**Blocks piece 2 “done”:** piece 1 not at checkpoint; author × hearer orphans not locked (Post-audit build gates). Tracking hygiene (EX-R1 deferral → piece 4) belongs in this piece’s gate files when still wrong; optional tip-From / contract-throw hygiene does not block done.
 
-**/goal paste:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; orphans already locked; stop before piece 3.
+**/goal paste:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; orphans already locked; EX-R1 deferral points at piece 4; stop before piece 3.
 
 ---
 
