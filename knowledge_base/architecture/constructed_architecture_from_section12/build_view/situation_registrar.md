@@ -130,11 +130,11 @@ A write starts it: from the conversation manager, the situation worker, or memor
 A writer never hears about its own write. <!-- decided by the owner, 2026-11-04: the registrar -->
 
 **9. How does it work inside?**
-1. A part sends a write, naming the version it was built on, and who wrote it and why.
+1. A part sends a write, naming the version it was built on, who wrote it and why, who caused it, and any order or incident numbers this version first records for this situation.
 2. It checks the form (question 6). If a newer version exists, it refuses, and the writer checks its step against the newest version. Two runs never change the same situation at the same time. <!-- S2; S1; decided by the owner, 2026-11-04: the registrar -->
 3. It saves the new version, any change to that situation's waits, and the notices the table names, all together. <!-- HC-1; decided by the owner, 2026-11-04: the registrar -->
-4. It delivers each notice, and tries again until each is delivered. A second delivery changes nothing. <!-- decided by the owner, 2026-11-04: the registrar -->
-5. Two more writes land, each also saved in step 3 as a notice so that a failure in between is retried. A number the version records for the first time goes into the business register before the save counts as done. The version goes into the person file of whoever caused it before the work that caused the save ends. Before Tend tells anyone about the version, it is in that person's file too; every other person on the situation takes it in by notice. <!-- decided by the owner, 2026-12-05: data as classes -->
+4. Two more writes land, each also saved in step 3 as a notice so that a failure in between is retried. A number the version first records for this situation lists **this situation's id** under that number in the business register before the save counts as done (append even if other situations already share the number). The version goes into the person file of whoever caused it before the work that caused the save ends. Before Tend tells anyone about the version, it is in that person's file too; every other person on the situation takes it in by notice. Writer success waits for these required freshness writes; it does not wait for every acting hearer to finish. <!-- decided by the owner, 2026-12-05: data as classes; Spec Fix 3 -->
+5. It delivers each notice, and tries again until each is delivered. A second delivery changes nothing. <!-- decided by the owner, 2026-11-04: the registrar -->
 6. A moment later, memory and knowledge's indexer, woken by its notice, updates the business index (with the business-wide list of waits), the year's message text, and the situation's meaning vector. Nothing decides on those copies alone; a decision reads the situation itself. A part woken by a notice reads from the situation it names, so it can never look too early. <!-- decided by the owner, 2026-11-04: the registrar; decided by the owner, 2026-12-05: data as classes -->
 
 ```text
@@ -144,8 +144,8 @@ writer ──▶ write, built on version N
               ▼
            saved together: version N+1, its waits, its notices
               │
-              ├──▶ before the work ends: a new number into the register;
-              │      the version into the person file of whoever caused it
+              ├──▶ before the save counts as done: this situation under any new number
+              │      in the register; the version into the causer's person file
               ├──▶ each notice delivered; tried again until it is
               └──▶ a moment later: the indexer updates the business index,
                      the list of waits, message text and the meaning vector
@@ -196,7 +196,7 @@ Every walk passes through it. The clearest is Priya's reply. She replies two min
 | A failure is never a fifth state | A situation marked "failed" instead of waiting, blocked, running, or completed |
 | The book of waits always catches up with the situations | A wait in a situation's version that the list still does not show after it should have caught up |
 | Whatever a person did, or was told, is in their file before their next question | Meera's second message, a second after her first, starts a second situation |
-| A number is in the register before the save that first records it counts as done | Two situations about order 8830, started in the same second, never see each other |
+| When a version first records a number for this situation, this situation's id is listed under that number before the save counts as done | A situation that first recorded order 8830 is missing from the register after that save counted as done |
 
 <!-- HC-1; Section 7 writer table: who writes what; M1; decided 2026-10-22: the book of waits; decided by the owner, 2026-11-04: the registrar -->
 

@@ -264,7 +264,7 @@ Top-level folders under the Situation Registrar component for this Spec. Folders
 |---|---|
 | Product job | Record who must hear this version, before delivery — acting hearers and freshness destinations. |
 | Shape | Plain function; same transaction. |
-| Algorithm | Insert pending rows into **one** pending-notice table: (1) acting hearers from the fixed hearer table and typed fields on the write; (2) freshness destinations — causer person file on every save; business register when this version first records an order or incident number. Omit the writer as an acting hearer. |
+| Algorithm | Insert pending rows into **one** pending-notice table: (1) acting hearers from the change-kind → hearer map (and typed marks on the write); (2) freshness destinations — causer person file on every save (`causer_person_id`); business register when `numbers_first_recorded` is non-empty. Omit the writer as an acting hearer. |
 | Does not | Send the notice; mark delivered; call hearers’ code; invent a second pending-freshness table. |
 | On failure | Abort the transaction. |
 
@@ -274,7 +274,7 @@ Top-level folders under the Situation Registrar component for this Spec. Folders
 
 **Folder Given.** `situation_save` has committed: version N+1, wait rows, and pending notice rows exist on the situation store. Person file and business register are separate Durable Objects. They cannot share one transaction with the situation store. <!-- SPF-GIVEN; decision 45 -->
 
-**Problem this folder prevents.** Meera’s second message one second later must find the situation her first message started (causer person file fresh). Two same-second opens of one order number must find each other in the register before each save counts as done. Remolding this to “wait for a business-wide queue or index” is forbidden. Lag-and-merge of duplicates is forbidden.
+**Problem this folder prevents.** Meera’s second message one second later must find the situation her first message started (causer person file fresh). When this version first records an order or incident number for this situation, this situation’s id is listed under that number in the register before this save counts as done. Two situations may correctly share one number. Remolding this to “wait for a business-wide queue or index” is forbidden. Lag-and-merge of duplicates is forbidden. Merging speakers or situations because they share a number is not this folder’s job.
 
 **Scope.** Meeting points on this save path only: causer person file before work ends; new number into the register before the save counts as done. Told-before-send reuses the person-file write on the send path. Other people on the situation catch up by notice in `notice_delivery/`. Full register-and-people module law is out of scope. Business index and meaning vectors stay “a moment later.”
 
@@ -328,10 +328,10 @@ Top-level folders under the Situation Registrar component for this Spec. Folders
 
 | Topic | Rule |
 |---|---|
-| Product job | Record a first-time order or incident number so same-second opens can find each other. |
+| Product job | List this situation under each order or incident number this version first records for it, before this save counts as done. |
 | Shape | Plain function; writes through the business-register Durable Object door. |
-| Algorithm | If this version first records the number, write the register row before save counts as done; if the number was already recorded, do not block. |
-| Does not | Own full register module APIs; update business index. |
+| Algorithm | For each entry in `numbers_first_recorded` on the checked write: ensure this situation’s id is listed under that number in the register before save counts as done — create the number’s bucket if needed; if the number already lists other situations, **append** this situation’s id. If this situation is already listed under that number from an earlier version, do not block. “Do not block” never means skip appending when this version first records the number for this situation. |
+| Does not | Own full register module APIs; update business index; decide who may be told about the number; merge situations or person ids. |
 | On failure | Leave pending; runner retries; save not done while a required first-time number write is missing. |
 
 ---
@@ -527,7 +527,7 @@ The conversation manager attaches or opens a situation. The registrar saves the 
 1. A writer calls `accept_situation_write` with a write that names the version it was built on, who wrote it, why, and an `idempotency_key`.
 2. The registrar checks form, author, partners, tip, same-key replay, state move, and base version. A completed same key returns existing-version success. A newer tip than built-on means refuse `built_on_old_version`; the writer must re-read and retry with a new key.
 3. The registrar saves **together:** version N+1, that situation’s wait changes for this save, and pending notice rows (hearer-table acting hearers plus freshness destinations).
-4. Before the work that caused the save ends, the causer’s person file holds that version. Before Tend tells a person about a version, that person’s file holds it. A new order or incident number enters the business register before the save counts as done. Those freshness writes are pending rows too and are retried until they land. Writer success returns after required freshness.
+4. Before the work that caused the save ends, the causer’s person file (`causer_person_id`) holds that version. Before Tend tells a person about a version, that person’s file holds it. Each entry in `numbers_first_recorded` lists this situation under that number in the business register before the save counts as done (append even if other situations already share the number). Those freshness writes are pending rows too and are retried until they land. Writer success returns after required freshness.
 5. Each notice is delivered; the registrar retries until delivered. A second delivery changes nothing. Crash after commit leaves pending rows for alarm or restart.
 6. A moment later, memory and knowledge’s indexer updates business-wide copies. Nothing decides on those copies alone when exact truth is required; exact work reads the situation the notice names.
 
@@ -563,9 +563,9 @@ Every store or notice this Spec owns is judged by what neighbouring parts need: 
 | N8 | Tool layer | What irreversible starts are already saved? | Around irreversible actions | Must see truth on the situation | Wrong read → double-effect risk; tool layer’s own notes also guard |
 | N9 | Front door / address lookup | Which person owns this phone or email? | Every inbound | Address entry is truth | Unknown → create once; lookup down → hold webhook work |
 | N10 | Person file meeting point | What situations does this person have open, and what were they told? | Next message, package, send check | Causer version in file before work ends; told-before-send | Remolding this to “wait for a queue” is forbidden; Meera’s second message a second later must find the first situation |
-| N11 | Business register meeting point | Which situations already carry this order or incident number? | When a version first records a number | Number row before the save counts as done | Same-second dual open of one order must still find each other |
+| N11 | Business register meeting point | Which situations already carry this order or incident number? | When a version first records a number | This situation’s id is listed under that number before this save counts as done | Until that write lands, a lookup by number can miss this situation; two situations may correctly share one number |
 
-<!-- N1–N11; decision 45; registrar Q8 readers -->
+<!-- N1–N11; decision 45; registrar Q8 readers; same_order_number_not_same_person -->
 
 ---
 
@@ -586,6 +586,25 @@ A fixed table names who hears which kind of change. Routing uses typed fields th
 | H9 | New version of a person’s situation in an outreach | Situation worker | Also intake, as an arrival for the central situation |
 | H10 | A link | Memory and knowledge | No part that acts; a link never carries a change |
 
+### Change kind → hearer rows
+
+`build_and_write_pending_notice_rows` builds acting-hearer rows only from this map plus typed marks on the write. Every allowed `change_kind` on this path has exactly one acting-hearer set. Full freeze of every future `change_kind` name stays an open Exact item; the rows below are law. <!-- H-MAP; Fix 1 -->
+
+| `change_kind` (and marks) | Hearer row | Acting hearers |
+|---|---|---|
+| `arrival_needs_work` (first version or routed / new work) | H1 | Situation worker; memory and knowledge |
+| `answered_from_holds` | H2 | Memory and knowledge only — never the situation worker |
+| `opt_in` or `opt_out` | H3 | H1 or H2 set for that arrival, **plus** communication consent |
+| `platform_rule_version` | H4 | Situation worker; memory and knowledge |
+| `completed` | H5 | Situation worker (remove check-in); memory and knowledge |
+| Worker conclusion kinds (`worker_understanding`, `plan`, `facts`, `conflicts`, `next_step`, `what_should_be_said`, `waits`, `outcomes`, `work_item`, `split_merge_reroute`, `reopened`, and other worker conclusion kinds in the author table) | H6 | Conversation manager update decision; memory and knowledge |
+| Worker save that includes an outside-system wait (typed mark on the write) | H7 | H6 set, **plus** status-check service |
+| Worker save marked owner-alert-shaped (typed mark on the write) | H8 | H6 set, **plus** owner view |
+| `outreach_person_situation_version` | H9 | H6 set, **plus** intake (arrival for the central situation) |
+| `link` or `unlink` | H10 | No acting hearer |
+
+Omit the writer as an acting hearer. Freshness destinations (causer person file; register when numbers are first recorded) are separate rows in the same pending-notice table — not chosen from this map.
+
 ---
 
 ## Product rules for versions and notices
@@ -601,7 +620,7 @@ A fixed table names who hears which kind of change. Routing uses typed fields th
 | PA7 | Notice wakes the situation worker only when the ending needs work (routed or other new work), and for other hearer-table rows that name the worker. |
 | PA8 | The registrar never judges business merit and never calls an AI on the save path. |
 | PA9 | Whatever a person did or was told is in their person file before their next question or before Tend tells them; this is not remolded into waiting for a business-wide queue. |
-| PA10 | A number first recorded on a version is in the business register before that save counts as done. |
+| PA10 | When a version first records an order or incident number for this situation, this situation’s id is listed under that number in the business register before that save counts as done (append even if the number already lists other situations). |
 | PA11 | Exact checks that a notice names go to the situation itself. Business-wide copies may lag and are for finding and showing, not for exact checks. |
 | PA12 | Each business has its own stores. No shop column. Only Tend’s own parts call the registrar; outside words pass intake or the tool layer first. |
 | PA13 | Neighbours beyond the arrival loop — status-check, owner view, tool layer, completed, platform-rule, consent, person file, register — are in scope for this Spec’s notice and freshness law. |
@@ -627,10 +646,12 @@ Runtime checks are handwritten. No Zod (or similar) in this Spec. A shape may us
 | `built_on_version` | Version the writer read. `0` means no version yet (first version only). |
 | `idempotency_key` | Unique string for this write intent. A retry with the same key after a successful save returns the same success without appending another version. |
 | `written_by` | Author part: `conversation_manager`, `situation_worker`, `memory_link_keeper`, or `memory_cleaner`. |
-| `change_kind` | Which kind of change this write is (see author and partner tables). |
+| `change_kind` | Which kind of change this write is (see author and partner tables; hearer map). |
+| `causer_person_id` | Which person caused this change. Required on every write on this path. Drives causer person-file freshness. |
+| `numbers_first_recorded` | List of order or incident numbers this version first records for this situation. Each entry has `number_kind` (`order` or `incident`) and `number` (the value). Empty list when this version records none. Drives register freshness. |
 | `why` | Short reason tag for the version row. |
 | `where_the_work_stands_after` | Optional proposed value of where the work stands after this version; required when the change moves state. |
-| `partners` | Object of partner fields required by `change_kind` (outcome, owner, wait add/cancel set, answered-from-holds mark, etc.). |
+| `partners` | Object of partner fields required by `change_kind` (outcome, owner, wait add/cancel set, answered-from-holds mark, outside-system wait mark, owner-alert-shaped mark, etc.). |
 | `payload` | Typed fields for this `change_kind` that must live on the version for it to be readable alone (e.g. arrival reference, understanding artifact reference). |
 
 No shop / business id in the body. Business is fixed by which Durable Object runs.
@@ -656,6 +677,8 @@ Minimum for “readable alone” (decision-relevant typed fields; not a full rep
 | `idempotency_key` | From the write. |
 | `written_by` | Author. |
 | `change_kind` | Kind. |
+| `causer_person_id` | From the write. |
+| `numbers_first_recorded` | From the write (may be empty). |
 | `why` | Reason tag. |
 | `when` | Time saved. |
 | `where_the_work_stands` | After this version. |
@@ -719,11 +742,11 @@ Throws are not used for the refuse kinds above.
 
 ### Author × change_kind (allow)
 
-| change_kind (examples) | Allowed `written_by` |
+| change_kind (examples; hearer map names these) | Allowed `written_by` |
 |---|---|
-| First version / arrival / answered_from_holds / update_worth_telling / platform_rule_version / completed | `conversation_manager` |
-| Worker understanding / plan / facts / conflicts / next_step / what_should_be_said / waits / outcomes / work_item / split_merge_reroute / reopened | `situation_worker` |
-| Link / unlink | `memory_link_keeper` |
+| `arrival_needs_work` / `answered_from_holds` / `opt_in` / `opt_out` / `update_worth_telling` / `platform_rule_version` / `completed` | `conversation_manager` |
+| `worker_understanding` / `plan` / `facts` / `conflicts` / `next_step` / `what_should_be_said` / `waits` / `outcomes` / `work_item` / `split_merge_reroute` / `reopened` / `outreach_person_situation_version` | `situation_worker` |
+| `link` / `unlink` | `memory_link_keeper` |
 | Erasure carry-out | `memory_cleaner` |
 
 Any other pair → refuse `author_not_allowed`. Exact may freeze the full enum of `change_kind` names; this table’s partitioning by author is law.
@@ -824,7 +847,7 @@ Present-tense must / must-not / when / order sentences. Exact rows below trace t
 | R5 | Needs-work (and other hearer rows that name the worker) wake the situation worker; memory and knowledge also hear on needs-work. |
 | R6 | The registrar never judges business merit and never calls an AI on the save path. |
 | R7 | Causer person file holds the version before that person’s work ends; told-before-send requires that person’s file before tell. |
-| R8 | A number first recorded on a version enters the business register before the save counts as done. |
+| R8 | When a version first records an order or incident number for this situation, this situation’s id is listed under that number in the business register before the save counts as done; append even if the number already lists other situations. |
 | R9 | Exact truth for a notice is read from the situation the notice names; business-wide copies may lag and are not sole decision truth. |
 | R10 | Each business has its own stores; no shop column; only Tend parts call the registrar. |
 | R11 | Ending A (not about the business): no situation version. |
@@ -836,9 +859,9 @@ Present-tense must / must-not / when / order sentences. Exact rows below trace t
 | R17 | Writer success returns after required freshness; delivery may continue or retry after. |
 | R18 | Crash after commit before deliver: pending remain; alarm/restart drains; second deliver no-op. |
 | R19 | Remolding person-file freshness into “wait for a business-wide queue” is forbidden. |
-| R20 | Notice routing uses typed writer fields only — never message meaning; a writer never hears its own write. |
-| R21 | H1 needs-work → situation worker + memory and knowledge. |
-| R22 | H2 answered-from-holds → memory and knowledge only. |
+| R20 | Notice routing uses the change-kind → hearer map and typed writer marks only — never message meaning; a writer never hears its own write. |
+| R21 | H1 / `arrival_needs_work` → situation worker + memory and knowledge. |
+| R22 | H2 / `answered_from_holds` → memory and knowledge only — never the situation worker. |
 | R23 | H3 opt-in/out → also communication consent. |
 | R24 | H4 platform-rule → worker + memory and knowledge. |
 | R25 | H5 completed → worker (remove check-in) + memory and knowledge. |
@@ -886,7 +909,7 @@ Present-tense must / must-not / when / order sentences. Exact rows below trace t
 | R52 | Crash before commit → nothing new; after commit → pending rows exist for retry. |
 | R53 | Append version N+1 only; never UPDATE an old version. |
 | R54 | Wait adds/cancels for this save in the same transaction; must not update business-wide waits copy or set wait time-signals here. |
-| R55 | Build pending rows: acting hearers from hearer table + freshness destinations; omit writer as acting hearer; no second pending-freshness table. |
+| R55 | Build pending rows: acting hearers from the change-kind → hearer map + freshness destinations (`causer_person_id` always; register when `numbers_first_recorded` non-empty); omit writer as acting hearer; no second pending-freshness table. |
 | R56 | This folder must not deliver, must not write person file/register, must not call AI, must not save-then-notice outside the transaction, must not have the writer broadcast to hearers. |
 
 ### E — `save_path_freshness`
@@ -918,7 +941,7 @@ Present-tense must / must-not / when / order sentences. Exact rows below trace t
 
 | ID | Rule |
 |---|---|
-| R72 | Write carries `shape_version`, `situation_id`, `built_on_version` (`0` = first only), `idempotency_key`, `written_by`, `change_kind`, `why`, `partners`, `payload`; optional `where_the_work_stands_after` when moving state; no shop id in body. |
+| R72 | Write carries `shape_version`, `situation_id`, `built_on_version` (`0` = first only), `idempotency_key`, `written_by`, `change_kind`, `causer_person_id`, `numbers_first_recorded` (list, may be empty), `why`, `partners`, `payload`; optional `where_the_work_stands_after` when moving state; no shop id in body. |
 | R73 | New code accepts current and previous `shape_version`; old code refuses newer (`shape_wrong` / `unknown_shape_version`). |
 | R74 | When Spec names a create door, product code must use it — no raw constructor bypass. |
 | R75 | Version row minimum fields as Spec; strictly increasing `version_number` per situation. |
@@ -954,11 +977,11 @@ Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) a
 | EX-R1 | R1 | both | Bloom; Ending C path; intake has not called the worker | Conversation manager calls `accept_situation_write` | Write enters only through the Situation Registrar; no direct intake↔worker call. Call chain: `accept_situation_write` → `write_checks` → `situation_save` → `save_path_freshness` → start of `notice_delivery`. |
 | EX-R2 | R2 | both | Tip newest = 5; checked write built on 5 with a wait add | `run_situation_save` commits | Version 6, that wait-row change, and pending notice rows for version 6 land together. Crash after commit still leaves those pending rows. Transaction order: append version → wait rows → pending notices → commit. Rejected: write notices outside the transaction; rewrite an old version. |
 | EX-R3 | R3 | both | Undelivered pending row for version 6 to memory and knowledge | Deliver once, then deliver the same row again | First success marks delivered; second delivery changes nothing. Drain: load undelivered → deliver one → mark on success; on failure leave pending and arm retry. Retry backoff numbers remain OI2. |
-| EX-R4 | R4 | both | Conversation manager write marked answered-from-holds; tip allows save | `accept_situation_write` succeeds through save | Pending acting hearer includes memory and knowledge only — not the situation worker. Rows built from hearer H2; delivery does not re-decide hearers. |
-| EX-R5 | R5 | both | Conversation manager needs-work write; tip allows save | `accept_situation_write` succeeds through save | Pending acting hearers include situation worker and memory and knowledge. Rows built from hearer H1. |
+| EX-R4 | R4 | both | Conversation manager write `change_kind` = `answered_from_holds`; tip allows save | `accept_situation_write` succeeds through save | Pending acting hearer includes memory and knowledge only — not the situation worker. Rows built from change-kind → hearer map H2; delivery does not re-decide hearers. |
+| EX-R5 | R5 | both | Conversation manager write `change_kind` = `arrival_needs_work`; tip allows save | `accept_situation_write` succeeds through save | Pending acting hearers include situation worker and memory and knowledge. Rows built from change-kind → hearer map H1. |
 | EX-R6 | R6 | both | Write that is form-valid, author-allowed, and base-fresh | `accept_situation_write` runs | No refuse for business merit; no AI invoked on the save path. |
 | EX-R7 | R7 | both | Meera is causer; version 6 committed with person-file freshness pending | `run_save_path_freshness` / causer person-file write; later told-before-send | Causer person file holds version 6 before work ends; told-before-send sees that version in that person’s file before tell. |
-| EX-R8 | R8 | both | Version first records order number `ORD-1001`; register has no prior row for it | `run_save_path_freshness` after commit | Register holds `ORD-1001` for the situation before save-done; writer success does not return while that required write is missing. Rejected: lag-and-merge duplicates; wait for business-wide queue/index. |
+| EX-R8 | R8 | both | Version first records order number `ORD-1001` in `numbers_first_recorded`; (a) register has no prior row; (b) register already lists situation S-other under `ORD-1001` | `run_save_path_freshness` after commit | (a) Register lists this situation under `ORD-1001` before save-done. (b) Register still appends this situation under `ORD-1001`; save-done does not skip the append. Writer success does not return while a required first-record write is missing. Rejected: lag-and-merge duplicates; wait for business-wide queue/index; skip append because the number already existed. |
 | EX-R9 | R9 | Outcome | Notice delivered for situation S version 6; business-wide copy still shows an older tip | A part that needs exact truth acts on that notice | Exact read is from situation S named by the notice — not from the lagging business-wide copy alone. |
 | EX-R10 | R10 | both | Bloom Durable Object binding; write body has no shop field | Tend author part calls `accept_situation_write` | Business isolation from object binding; no shop column as authority; outside words do not call the registrar directly. |
 | EX-R11 | R11 | Outcome | Non-business arrival; fixed code chooses Ending A | Conversation manager finishes that arrival path | No situation version written. |
@@ -966,7 +989,7 @@ Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) a
 | EX-R13 | R13 | both | Write that fails author (fixture: situation worker + completed) | `run_write_checks` | Refuse `author_not_allowed`; `situation_save` not called; nothing saved. Check order: shape → writer → parts → tip → idempotency → state → base; first refuse wins. |
 | EX-R14 | R14 | Outcome | Version 6 already committed under idempotency key `idem-meera-1` | `accept_situation_write` retries with the same key | `{ ok: true, version_number: 6 }`; no version 7; `situation_save` not called. |
 | EX-R15 | R15 | both | Tip newest = 6; write built on 5; new idempotency key | `accept_situation_write` | Refuse `built_on_old_version`; nothing saved; tip still 6. Writer must re-read and retry with a new key. |
-| EX-R16 | R16 | both | Needs-work write; causer Meera; no new number on this version | `build_and_write_pending_notice_rows` in the save transaction | One pending-notice table holds acting hearers plus causer person-file freshness; no register freshness row. No second pending-freshness table. |
+| EX-R16 | R16 | both | `change_kind` = `arrival_needs_work`; `causer_person_id` = Meera; `numbers_first_recorded` empty | `build_and_write_pending_notice_rows` in the save transaction | Acting hearers from H1 map (worker + memory and knowledge); causer person-file freshness row; no register freshness row. No second pending-freshness table. |
 | EX-R17 | R17 | Outcome | Situation commit done; required causer freshness landed; an acting-hearer pending row still undelivered | Writer receives the return from `accept_situation_write` | Success returned; undelivered acting-hearer row may still be pending for later delivery. |
 | EX-R18 | R18 | both | Version 6 committed with undelivered pending rows; process crashes before deliver | Object restarts or delivery-retry alarm runs deliver; same row delivered again | Pending rows still present after crash; drain delivers them; second delivery changes nothing; version 6 remains. Retry backoff numbers remain OI2. |
 | EX-R19 | R19 | Mechanism | Causer freshness for Meera’s first situation after her first message | Save-path freshness runs | Uses person-file write with pending + retry; must not wait on a business-wide queue/index or lag-and-merge. |
@@ -1043,7 +1066,7 @@ Fixture names (Bloom, Meera, tip version numbers, order ids, idempotency keys) a
 | EX-R69 | R69 | both | Pending row (S1, version 3, hearer = memory, notice_kind = K) (fixture) | `deliver_one_pending_notice` | Only memory is invoked with typed payload; no invented extra hearers. |
 | EX-R70 | R70 | Mechanism | Successful hearer apply for pending N | Mark path in `notice_delivery` | N marked delivered. Only this folder marks delivered; path does not append versions, run write_checks, call AI, set wait time-signals, or send customer channel messages. |
 | EX-R71 | R71 | Deferral | Undelivered remain; arm chooses delay | `arm_retry_alarm` | Backoff numbers are not locked — open item OI2. Arm-if-remain behavior is locked under EX-R66. |
-| EX-R72 | R72 | Outcome | Write carrying required fields; (a) moves state; (b) does not move state | Accept / shape path | Required fields present; no shop or business id in the body. (a) `where_the_work_stands_after` present; (b) may omit it. |
+| EX-R72 | R72 | Outcome | Write carrying required fields including `causer_person_id` and `numbers_first_recorded` (may be empty); (a) moves state; (b) does not move state | Accept / shape path | Required fields present including `causer_person_id` and `numbers_first_recorded`; no shop or business id in the body. (a) `where_the_work_stands_after` present; (b) may omit it. Missing `causer_person_id` → refuse `shape_wrong`; nothing saved. |
 | EX-R73 | R73 | Outcome | Fixture current shape_version = 2 and previous = 1; (a) new code receives 2 or 1; (b) old code understands only ≤1 and receives 2 | Shape check | (a) accepts for shape; (b) refuse with `reason_kind` `shape_wrong` or `unknown_shape_version`. |
 | EX-R74 | R74 | Mechanism | Spec names a create door for a shape | Product code constructs that value | Goes through the named create door; raw constructor bypass is forbidden. |
 | EX-R75 | R75 | Outcome | Situation S1 previously at version 4; successful next save | Read version row 5 | Minimum Spec version fields present; `version_number` = 5 > 4; version 4 is never UPDATEd. |

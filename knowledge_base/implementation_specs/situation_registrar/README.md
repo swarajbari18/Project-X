@@ -4,6 +4,8 @@
 
 **Start with** [starting_point.md](starting_point.md) for orientation, and the rolling Spec law in [low_level_spec.md](low_level_spec.md).
 
+**Same order number is not the same person:** [same_order_number_not_same_person.md](same_order_number_not_same_person.md) — who is speaking, what they may be told, and what the registrar promises for a number (lists situations; does not merge people).
+
 **It is built after the workbench.** The workbench specs live in `knowledge_base/implementation_specs/workbench/`.
 
 ## Rolling Spec (law)

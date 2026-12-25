@@ -153,6 +153,21 @@ Cross-piece: IDs listed under a later piece are **Deferred → that piece** whil
 
 ---
 
+## Post-audit build gates (11 Dec 2026)
+
+Spec Fix 1–3 are locked in `low_level_spec.md`. Companion: `same_order_number_not_same_person.md`. Same-number dual situations are often product-correct — not a registrar redesign hole. Commit-then-freshness stays.
+
+| Gate | Rule |
+|------|------|
+| **Piece 1 may start** | Shapes + `write_checks` + Fix 2 field contracts (`causer_person_id`, `numbers_first_recorded`). No critical Spec hole blocks piece 1. |
+| **Before piece 2** | Close **author × hearer orphans**: kinds listed as author-allowed (or partner examples) that lack a change-kind → hearer-map row — e.g. `update_worth_telling`, erasure carry-out, and partner-only names such as `handoff` / `reply_with_wait_cancel` / `step_started_unknown` without a clear map home. Lock each as either a map row, or present-tense “out of this Spec path until named / OI3,” or remove from author examples until then. Do **not** invent hearer wakes. Do **not** reopen Phase D core. |
+| **Optional hygiene (same Spec touch-up as orphans, or later)** | Public contracts: add `write_new_number_into_register` door. Align `code_index.md` CM-CONTAINS with Spec (worker outside conversation manager). Soften architecture build Q15 “find each other” to match Spec N11. Piece 3 “You see”: already-recorded means **this** situation already listed — not skip append when number exists elsewhere (Spec EX-R8(b) wins). |
+| **Never invent** | OI2–OI5 Then values; deny/verify / contact-merge into this Spec; versions-vs-notices Spec split. |
+
+Consultant / briefing prompts for piece 1 and piece 2 **must** carry this section so the implement path does not skip the pre–piece-2 orphan lock.
+
+---
+
 ## Component root (placement)
 
 Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_freshness`, `notice_delivery`, plus outer door `accept_situation_write` on the situation Durable Object. Absolute repository parent path for those folders is **not** locked in the Spec. Piece 1 briefing **states** the parent path chosen (or existing), then implements under it. Do not invent a versions-vs-notices top map.
@@ -165,7 +180,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Rule families (orientation):** R6, R12–R15, R34–R50, R72–R77. Save / freshness / delivery Exact are **not** piece 1 done.
 
-**Law to read:** Words used here; Structure (outer door may be stub); Module specification — `write_checks/`; Data shapes; Author, partner, and state tables; Error meanings; Exact Group 1–3 rows this piece owns; open items OI3 / OI5.
+**Law to read:** Words used here; Structure (outer door may be stub); Module specification — `write_checks/`; Data shapes (includes `causer_person_id`, `numbers_first_recorded`); Author, partner, and state tables; Change kind → hearer map (shapes/types only in piece 1 — pending-row build is piece 2); Error meanings; Exact Group 1–3 rows this piece owns; open items OI3 / OI5; companion `same_order_number_not_same_person.md`.
 
 **Repo paths:** `{component_root}/write_checks/` — files per Spec (`run_write_checks`, `check_write_shape`, `check_writer_allowed`, `check_parts_saved_together`, `check_idempotency_replay`, `check_state_move_allowed`, `check_base_version`). Shared shape/create doors as Spec names. Tip/situation-store **Repository door** (fixture or real) outside the four-folder map. Gate script `registrar-gate` + harness.
 
@@ -194,9 +209,9 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Not in scope:** `situation_save` product append; person-file / register writes; notice deliver; full `accept_situation_write` chain beyond checks stub.
 
-**Blocks piece 1 “done”:** none for modules; OI3 / OI5 block only full-enum / display Then.
+**Blocks piece 1 “done”:** none for modules; OI3 / OI5 block only full-enum / display Then. Author × hearer orphans do **not** block piece 1 (see [Post-audit build gates](#post-audit-build-gates-11-dec-2026)).
 
-**/goal paste:** Situation Registrar piece 1 only — write_checks + shapes modules + piece 1 Exact IDs green under `npm run registrar-gate`; stop before piece 2.
+**/goal paste:** Situation Registrar piece 1 only — write_checks + shapes modules + piece 1 Exact IDs green under `npm run registrar-gate`; stop before piece 2. Do not start piece 2 until author × hearer orphans are locked per Post-audit build gates.
 
 ---
 
@@ -204,7 +219,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Rule families (orientation):** R2, R4–R5 (build), R16, R20–R30, R51–R56. Delivery and freshness perform are **not** piece 2 done.
 
-**Law to read:** Module specification — `situation_save/`; PA4 / PA17; Pending notice / version / wait shapes; Exact rows this piece owns; hearer table for pending-row build.
+**Law to read:** Module specification — `situation_save/`; PA4 / PA17; Pending notice / version / wait shapes; Exact rows this piece owns; hearer table **and** change-kind → hearer map for pending-row build; [Post-audit build gates](#post-audit-build-gates-11-dec-2026) (orphans closed).
 
 **Repo paths:** `{component_root}/situation_save/` — `run_situation_save`, `append_version_row`, `write_wait_rows_for_this_save`, `build_and_write_pending_notice_rows`. Situation Durable Object SQLite ownership as Spec.
 
@@ -231,9 +246,9 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Not in scope:** `write_version_into_person_file` / register perform; `notice_delivery` drain; arming delivery-retry alarms.
 
-**Blocks piece 2 “done”:** piece 1 not at checkpoint.
+**Blocks piece 2 “done”:** piece 1 not at checkpoint; author × hearer orphans not locked (Post-audit build gates).
 
-**/goal paste:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; stop before piece 3.
+**/goal paste:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; orphans already locked; stop before piece 3.
 
 ---
 
@@ -262,7 +277,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 **You see:**
 
 - After commit, causer person file holds the version before save-done.
-- First-time order number blocks save-done until register lands; already-recorded number does not block.
+- First-time order number for **this** situation blocks save-done until this situation is listed under that number (append even if other situations already share the number). Do-not-block only when **this** situation is already listed — never skip append because the number exists elsewhere (EX-R8(b)).
 - Writer success can return while acting-hearer notices remain undelivered.
 
 **Golden / Visual:** none.
