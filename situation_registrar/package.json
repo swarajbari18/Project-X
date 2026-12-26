@@ -1,0 +1,16 @@
+{
+  "name": "@project-x/situation-registrar",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "gate": "npm run typecheck && npx tsx scripts/run_registrar_structure_and_manifest_checks.ts && vitest run --config vitest.config.ts && npx tsx scripts/run_registrar_gate_flip_checks.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "vitest": "~3.2.4"
+  }
+}
