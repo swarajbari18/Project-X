@@ -1,0 +1,22 @@
+# The hearer stand-in program’s own Worker file (test code) - not the
+# registrar’s wrangler.toml. It is product-independent: the program imports
+# nothing from situation_registrar, and the registrar reaches it only through
+# the HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN service binding by this name.
+name = "hearer-stand-in-program"
+main = "hearer_stand_in_program.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "HEARER_STAND_IN"
+class_name = "HearerStandInDurableObject"
+
+[[migrations]]
+tag = "v1-hearer-stand-in"
+new_sqlite_classes = [ "HearerStandInDurableObject" ]
+
+# The owner’s laptop port for the stand-in, set only here: the stand-in and the
+# alarm check that runs it read this one home for the port. A building agent’s
+# check passes 28791 instead and never uses 8787-8790 of the owner’s laptop.
+[dev]
+port = 8790

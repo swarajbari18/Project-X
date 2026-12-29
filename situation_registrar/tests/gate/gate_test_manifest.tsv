@@ -1,0 +1,118 @@
+EX-R41	A refuse or pass from run_write_checks.	Nothing is saved in write_checks; refuse reasons come from fixed tables only.
+EX-R42	A write that would fail both shape and author.	Order shape then parts then writer then tip then idempotency then person then state then base; first refuse wins; later checks do not run.
+EX-R45	(a) conversation manager + completed (b) situation worker + completed (c) situation worker + split_reroute (d) the old names split_merge_reroute and outreach_person_situation_version (e) link write (f) memory_cleaner erasure	(a) passes (b) refuses author_not_allowed with R45 (c) passes and wakes the H6 hearers (the conversation manager’s update decision; memory and knowledge) (d) refuses author_not_allowed with R45 (e) refuses author_not_allowed: link and unlink are not situation writes; the register door takes them (f) refuses.
+EX-R46	(a) completed with no outcome (b) work_item with the other situation and request.	(a) refuses parts_missing (b) parts check passes.
+EX-R47	(a) blocked tip, worker proposes completed (b) running tip, manager proposes completed.	(a) refuses state_move_not_allowed (b) allowed.
+EX-R48	Tip newest 6; (a) built_on 5 with a new key (b) built_on 99.	(a) refuses built_on_old_version and tip stays 6 (b) refuses base_version_missing; nothing saved.
+EX-R49	Tip 7; a new intent with a new key built on 6.	Not treated as already saved; base refuses built_on_old_version.
+EX-R81	A write with the required fields; (a) moves state (b) does not (c) carries causer_person_id; a body missing caused_by.	Required fields present including caused_by; no shop id; (a) where_the_work_stands_after present (b) may be omitted; (c) and a missing caused_by refuse shape_wrong; the version row records the shape number sent.
+EX-R82	Current shape 3 previous 2; old code understands at most 2; a body with every Write request field.	3 and 2 are accepted and the version row records the number sent; a body with causer_person_id refuses shape_wrong at both; old code refuses 3 with shape_wrong or unknown_shape_version.
+EX-R83	The Spec names create doors.	Every value goes through its create door; no raw constructor bypass.
+EX-R84	Version 4 exists; a new save lands.	The named fields are present; 5 > 4; version 4 is never UPDATEd.
+EX-R85	Pending row (S1, 6, worker, K, an empty from-situation) exists; another with the same five parts is inserted.	At most one row for that five-part key: situation, version, hearer, notice kind and from-situation.
+EX-R86	Any refuse or fault.	ok false, outcome refused or fault, reason_kind from the locked set; detail does not replace reason_kind.
+EX-R22	A pending-row insert fails mid-transaction.	Rolled back: no version, wait change or pending row; on success begin then append then waits then pending then commit.
+EX-R53	A checked write with a wait add; run_situation_save commits.	Version, wait change and pending rows land together in order begin then append then waits then pending then commit; a mid-transaction failure rolls back all.
+EX-R54	(a) Crash before commit (b) crash after commit.	(a) Tip unchanged, nothing new (b) version and pending rows still exist for retry.
+EX-R55	Tip 3 holds address 12 MG Road; a correction saves version 4.	Version 4 holds the new payload; version 3 still reads 12 MG Road; no UPDATE of an older row.
+EX-R58	A worker save with a wait add, a number and a link made by the tool.	One pending table holds the worker conclusion hearers, the person-file row, the number row, the created row and the link row; the writer has no acting-hearer row; no second table.
+EX-R59	A checked write on the save path.	It does not deliver, write store copies, call AI, write notices outside the transaction, or invoke hearers.
+EX-R21	Version 7 of s-50 belonging to Meera.	Exactly one person file holds it: Meera’s; no other file holds a copy.
+EX-R61	Version 8 committed; Meera is its person; 8830 first recorded; a link made.	Meera’s file holds 8; the register holds 8830 to s-50 and the created row and link row; then save-done; then toward delivery.
+EX-R62	Owed writes landed; a hearer row is still undelivered.	The writer gets save-done; delivery may still run.
+EX-R66	An owed row already applied.	It is applied again: no-op; the store holds one row.
+EX-R67	Send needs Meera’s file to hold version 9; it holds 8.	Told-before-send writes the file to 9 first; the message goes only after.
+EX-R68	After commit, freshness runs.	It waits for no business queue or index, merges no duplicates, and uses no one distributed transaction.
+EX-R69	Two situations record 8830 in the same second.	Both saves finish; the register lists both under 8830.
+EX-R33	A valid write; the writer calls accept_situation_write.	The chain runs checks then save then freshness then start of delivery; no other write door exists.
+EX-R87	A valid write; required writes landed; accept_situation_write completes.	ok true with outcome situation_write_save_done and version_number; the public doors match the In/Out table.
+EX-R1	A running registrar for Bloom; each of the four store classes writes a row through its own door; the registrar restarts.	Each row reads back from its own object, and no object reads another’s row; no D1 and no central store is used; the registrar is the only writer.
+EX-R6	Bloom’s and Bob’s doors with their own settings; a message forges a shop name; Bob’s id is sent with Bloom’s settings.	The shop comes only from the settings; the forged field refuses shape_wrong; Bob’s object refuses Bloom’s settings with object_name_is_not_this_shops; Bloom’s data reads unchanged.
+EX-R7	Register row for number 8830.	It is read: the row has no shop column; the business is the object that holds it.
+EX-R28	An object with saved tables wakes for a request.	It checks its own tables first; a request needing an unreadable table gets a typed failure, not a wrong answer.
+EX-R29	Person file holds version 7 for s-50; a write of version 6 arrives late.	The file still holds 7.
+EX-R30	The four data-holding classes.	Each created object goes through its class’s named create door; a raw name is refused id_shape_wrong; a class that holds no data has no create rule.
+EX-R35	Object bloom:s-42; a message names bloom:s-99 or bob:s-42.	Refuse object_name_is_not_this_shops or id_shape_wrong; nothing saved or read.
+EX-R37	Saved s-50 with versions, waits, a person file and a register number.	Each read door answers; when a store is down, a typed cannot-read, never an empty list.
+EX-R38	A save in progress.	A read at the same time shows the state before or after, never half.
+EX-R39	An unknown address; then the same address bound to Meera; then a lookup that is down.	Unknown answers no person; one bind makes Meera the owner once and a second bind with Kabir answers Meera; a down lookup answers a typed cannot read, never unknown.
+EX-R63	Meera’s file holds 7 for s-50.	Version 6 arrives late: the file still holds 7.
+EX-R84b	A situation with two saved versions, a wait and a stored belongs_to_person_id; the registrar is stopped and started again with the same saved state.	The newest version, its state, its waits and the stored person id read back from the situation’s own object; undelivered notice rows across a restart belong to piece 6.3.
+EX-R97	A store door and a hearer door, each settling only after a delay.	Each is called: the caller has not continued before the delay ends; the late answer is not treated as failed.
+EX-R101	situation_registrar/wrangler.toml	It is parsed: each of the four data classes is under new_sqlite_classes in one migration and none under new_classes; a class deployed without SQLite is never switched in place.
+EX-R6b	A caller that sends its own x-tend-private-door-settings header naming Bob; it calls Bloom’s laptop door.	The entry writes Bloom’s settings from env.TEND_SHOP/TEND_AUTHOR over the caller’s header and asks SITUATION_STORE for bloom:<situation_id>; the object sees Bloom’s settings, the caller’s header never reaches it, and the write is saved in bloom:<id> only.
+EX-R103	A request reaching the object with no settings header.	The entry refuses private_door_settings_missing with rule id R103 before any store is called; the object refuses the same with R103; nothing is saved.
+EX-R2	s-50 belongs to Meera; a later version names Kabir.	person_mismatch; s-50 still belongs to Meera.
+EX-R3	Meera has s-50 and later s-58 for one problem; s-58 closes as continues in s-50.	The closing version records the outcome and target; every open wait ends in it; one continues-in link row reads back; the pass-on read answers s-50.
+EX-R3b	s-58 closed as continues in s-50; it reopens.	The pass-on read answers s-58; the outcome is empty; its waits are its own again; s-50’s history is unchanged.
+EX-R4	Meera’s file holds s-50; memory and knowledge asks for her situations.	The answer comes from Meera’s file and holds only her situations; Kabir’s file is not read.
+EX-R5	s-60 is created with team “Bloom support” and no person; then the first person accepts.	It shows its team and “unassigned”; after the accept its person is that person and the file copy lands before save-done; a first version with neither refuses R5; a later team refuses R5.
+EX-R8	A link s-50–s-61 “opened for” made through the register door.	s-50’s version count is unchanged, no hearer wakes, and the row is readable.
+EX-R9	Links under “same order” and “opened for”; “same order” is removed.	“Same order” is marked removed; “opened for” stays; one row per pair and reason.
+EX-R10	Link row s-50–s-61 removed by an employee.	The row stays with removed_by, removed_at and the reason; it is not deleted.
+EX-R11	Number row 8830 → s-50 with source business_system; it is marked wrong.	The row stays, marked with who and when; a lookup by 8830 reports it marked.
+EX-R12	A contact types order 8830 on s-72.	s-72 is listed under 8830 with typed_only; no link is made; a business-system source for it does link.
+EX-R12b	Number row 8830 → s-50 typed_only; a business-system record arrives.	The source is raised with who raised it and when; a register read sees it; no pending hearer row; no version; no hearer invoked.
+EX-R13	s-50 and s-61 share a tied number; s-50 was opened for s-63.	The look is allowed for the tied number and the opened-for pair, refused for a situation with none, and the allowed answer holds no free text, payload or current understanding.
+EX-R14	An arrival for Meera and a wait on s-50.	The arrival is saved once; s-51 cannot end s-50’s wait; only s-50’s own worker ends it; a closing version ends its own waits.
+EX-R18	An approval needed from Kabir; a tool call opens a situation for Meera.	Kabir’s own situation opens; the handoff opens a new situation linked to both; the links are written with the save before save-done.
+EX-R19	s-50’s worker needs Kabir, request r-1; the tool runs twice with the same request id.	The same id of:s-50:r-1 is reached both times; no second situation; a request id of another shape refuses id_shape_wrong R19.
+EX-R20	s-50 open; s-61 opened for s-50; s-72 separate.	The count includes s-50 and s-72, not s-61; a completed s-72 is not counted and a reopened one is.
+EX-R21b	Unassigned situation s-60 for team “Bloom support”.	No person file is written; the created row marks it unassigned with its team; the read door lists it; on accept Kabir’s file gets a copy carrying the stored current understanding before save-done.
+EX-R24	An answered_from_holds save.	Memory and knowledge hears; the situation worker does not.
+EX-R25	A form-valid, author-allowed, base-fresh write.	No refuse for business merit; no AI is invoked.
+EX-R26	A change on a situation belonging to Meera.	Meera’s conversation manager update door receives it; Kabir’s receives nothing.
+EX-R26b	An unassigned s-60, then an accept naming Kabir, then a later manager version.	The accept has exactly one conversation manager row for Kabir; no row without a person; a manager row whose saved version has no person stays undelivered with that reason.
+EX-R27	A write whose caller sends a time of its own.	The saved time comes from Tend’s clock door; the caller’s value is not used.
+EX-R34	Bloom’s private door settings; a write arrives with a claimed author in the body.	The body’s differing author refuses author_not_allowed R34; the saved author is the settings’.
+EX-R43	Key K finished at version 6; key L saved at 7 with owed writes missing.	K returns 6 with no append; L appends nothing and finishes its owed writes first.
+EX-R46b	An opened-for write for s-50.	(a) The asking situation s-99 is not in Bloom’s register → opened_for_situation_unknown; (b) it names s-50 itself → opened_for_itself; nothing saved.
+EX-R46c	An opened-for write for s-50 with no reason, and one with reason “friend of a friend”.	(a) Refuses parts_missing with R46; (b) refuses link_reason_unknown with R9; nothing saved.
+EX-R46d	s-50 was opened for s-61 with reason “central”; version 1 saved.	A later write carrying the same opened-for fields saves and the stored opened-for is unchanged; a later write carrying another opened-for refuses opened_for_mismatch with R46, nothing saved.
+EX-R50	Open wait W1 on s-50.	(a) Cancel an unknown W2 → wait_unknown; (b) add with W1’s id → wait_id_reused; (c) add with no description → parts_missing; nothing saved.
+EX-R52	s-50 belongs to Meera; an unassigned s-60.	(a) omit the person → saves and records Meera; (b) name Kabir → person_mismatch; (c) accept Kabir for s-60 → belongs to Kabir and his file copy lands before save-done.
+EX-R56	Open wait W1, description “carrier answer”, due 17:00; the save cancels it.	W1 is ended, keeps its description and due time, and names the ending version.
+EX-R57	A step started with an unknown refund.	The wait the tool declared is a wait row in that same version.
+EX-R60	A save commits with owed rows; the stores are slow, then come back.	The owed rows stay and are retried until they land; a restart keeps them.
+EX-R64	A save committed; the register row is missing.	The writer retries with the same key: no append; the register row is written first; then save-done.
+EX-R65	A save committed; the register write fails.	The answer is situation_write_saved_not_finished with the version and the missing register row; never store_unavailable, never save-done; the row stays owed.
+EX-R105	One save of a version with a wait added, a number and a pending notice.	changes_saved holds an entry for every field written in every row; a new row’s entries carry no old; the same list object reaches run_situation_save’s and accept_situation_write’s answers.
+EX-R12c	A number entry with no source, and one with an empty source.	Refuses number_source_missing with rule R12 (the parts check owns it); the shape check leaves it to the parts check.
+EX-R12d	A number entry whose source is “my_guess”.	Refuses shape_wrong (the shape check owns the source’s type), never number_source_missing.
+EX-R15	Meera’s s-50 and Kabir’s s-61; news must cross.	Only the three paths exist: one event saved once then a version in each; a worker’s send through intake; a person’s situation to its central one. No link carries a change.
+EX-R44	Key K at version 6	A write with K and different content refuses idempotency_key_reused_with_different_content; nothing appended.
+EX-R51	A new situation	The manager writes version 1 running; the worker refuses author_not_allowed; version 1 proposing waiting, blocked or completed refuses; version 1 proposing no state saves running; on a later version the manager proposing running refuses.
+EX-R79a	An owed register row whose writer is missing, and an owed row whose own write lands.	The missing-writer row is never marked and the save is not done; the landed row is marked only after its write answered that it landed. Notice delivery’s half is EX-R79.
+EX-R16	s-50 and s-61, send budget 3; a fourth send from s-50 to s-61 in 24 hours is tried.	Refused send_budget_spent (R16); the refusal is stored in s-61’s SQLite as a refused_send_budget_spent send row; one send row per send from s-50 in 24 hours; a different pair is not affected; each send is saved on s-61’s own object and no call from s-50’s object writes s-61’s SQLite; the central update and the withdrawn and return arrivals add no send row.
+EX-R17	s-50 waits on s-61’s answer, request r-1; s-50 ends the wait early; later s-61 ends the asked situation.	A withdrawal arrival is stored for s-61 and a return arrival for s-50; neither is counted against the send budget; the alarm delivers both; after delivery s-61’s pending table holds one row for its worker with withdrawn_arrival from s-50, s-50’s holds the return from s-61, and both sends_between_situations tables stay empty.
+EX-R23	An undelivered notice for version 6 to memory.	It is delivered twice: the first success marks it delivered; the second changes nothing; the version stays.
+EX-R40	Business-wide index lags behind.	A part needs exact truth: it reads the situation the notice names, not the lagging copy.
+EX-R71	Undelivered rows P1 and P2; a stopped hearer, then a drain after it answers.	Each success is marked; failures stay pending with their try counted; path load → deliver one → count → mark → arm iff remain; zero undelivered means no deliver calls and no alarm; after the hearer answers the notice is applied with no new save.
+EX-R71b	A hearer that never answers.	After 10 seconds it counts as a failed try; the row stays pending; the next try follows the stored schedule. Changing the_longest_wait_for_a_hearer_to_answer_one_try in the registrar’s code changes when the try is given up; no configuration value does.
+EX-R72	Version 7 committed; notice N fails at its hearer (the mark fails).	Version 7 stays; N stays pending; the retry is armed; nothing rolls back.
+EX-R73	Undelivered rows remain.	Delivery drains: setAlarm is called on this object with a future time, and the object’s alarm() handler drains again; a Set in memory is not the alarm.
+EX-R74	Stored next-try time; the object restarts.	It wakes and re-arms from the stored time; its own schedule continues after Cloudflare’s automatic retries stop.
+EX-R75	(a) Undelivered remain; (b) all delivered.	(a) one alarm is armed; (b) no alarm is left.
+EX-R76	A hearer that answers after two seconds, and one that fails.	The writer’s answer is the same save-done as with fast hearers; the failure changes nothing in it; it does not wait for the hearer.
+EX-R77	A stand-in hearer that answers after a delay.	The writer’s answer arrives before the hearer’s answer; the late answer is not treated as failed.
+EX-R78	Pending row for memory, version 3.	Only memory is invoked, with the typed payload; no other hearer; the table is not rebuilt.
+EX-R79	A successful hearer apply (and a second row nobody was asked to write).	Notice delivery marks what it delivers; it appends no version, runs no checks, sets no wait due time, sends no customer message; the other row is untouched.
+EX-R80	A hearer that fails three times, then succeeds.	attempt_count is 3 before success and 4 after; a failed mark leaves the row pending; the retry gap is R80’s.
+EX-R80b	A hearer that keeps failing, and the random fraction fixed at 0.5, then 0.	The stored next-try gaps after k = 1, 2, 3 and 9 failures are 1 500, 3 000, 6 000 and 225 000 ms (at fraction 0: 1 000, 2 000, 4 000 and 150 000 ms); no gap exceeds 300 000 ms; the ninth and twentieth failures still arm exactly one alarm and the row is still pending, never dropped; after a restart the stored time is re-armed exactly.
+EX-R80c	A hearer that refuses twice.	read_undelivered_notice_rows lists the row with attempt_count 2, the last failure reason, the last try time and a next try time, and the same after a restart.
+EX-R31	The component’s modules.	A module outside a folder imports only that folder’s named door; a folder’s internal files are imported only inside it; the save chain, the four store folders, shapes, review_evidence, stop_switches and neighbour_stand_ins are the only top folders; each outside import resolves to the folder’s door in the Structure door table.
+EX-R32	A fixture caller that stitches two folder doors, and a fixture folder tree with a separate notices folder.	Both are refused; the real tree passes. The structure check also reads the law’s tables and refuses any difference, in either direction, between the law and the code for the change kinds in the author table, the change kinds in the hearer map, the reason kinds, and the owed notice kinds.
+EX-R89	A refusal, a delivery attempt, an owed write; Level A is read after a restart.	The refusal has its reason and rule id (the recorded rule_id equals the returned rule_id); the delivery status and owed write landing are there; an erasure of the situation removes them.
+EX-R90	(a) builder recording on; (b) beta build; (c) a refusal.	(a) Level B records, with the running stage, never a fixed local; (b) Level B is stripped; (c) the refusal line carries its rule id.
+EX-R90b	TEND_STAGE missing, then an unknown name, then “beta”, then “local”.	Level B recording is asked for: it records in none of the first three and in the last only; a fallback to local is refused.
+EX-R91	The two stop switches; stop saving is thrown; then pause notice delivery; then a third switch is tried.	Stop saving refuses a new write stopped while reads answer; pause keeps the pending rows and arms no new alarm while saves continue; there is no third switch door.
+EX-R92	A configurator throws stop saving for Bloom; a product-team member tries it for all alone, then with a second.	Bloom stops; the alone try is refused; the two-person try works; each use is recorded with who, when, switch and business.
+EX-R93	Saving stopped for Bloom; a write arrives; a read arrives; a save already past the switch finishes.	The write refuses stopped; the read answers; the earlier save finishes.
+EX-R94	Delivery paused; a save commits; the alarm fires.	The pending rows stay; no new alarm is armed; saving continues.
+EX-R36	A body that is not JSON, and a null body.	The route is called: a refusal with rule id R36 returns; no HTTP 500; nothing saved or half-read.
+EX-R70	Live person files and register number rows, and the register’s created rows.	Each created situation is read and its person-file copy and number rows are derived from its versions; the derived copies and rows match the live ones, including the current understanding from the highest version carrying payload.current_understanding; this is a check, not a replay.
+EX-R95	Writes stopped or the store unreachable.	An arrival comes in: it is held where it came in; nothing is lost. The refused write carries stopped R93 and leaves nothing half-saved; after unstop the same arrival saves.
+EX-R96	Product code.	It is searched for test switches (seed, set tip, fail next, fixed counters): none is in product code; the test-only behaviour lives in test code.
+EX-R98	A save whose notice has been delivered.	The save’s reply lists pending rows: the delivered hearer is not listed; a hearer appears only while its pending row is undelivered.
+EX-R99	Marks valued true, "false", 0, null, "" and a missing field.	The hearer map reads them: only true is present; the rest are absent.
+EX-R100	A write whose partners and payload hold nested objects.	The version saves, then the caller changes its nested objects: the stored version is unchanged, including its nested partners and payload (a deep copy).

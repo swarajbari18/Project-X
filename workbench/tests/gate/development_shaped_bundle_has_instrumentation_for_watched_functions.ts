@@ -28,9 +28,9 @@ export function assert_resolved_watch_plan_matches_expected_paths(
 export function assert_development_bundle_has_instrumentation_for_watched_functions(
   bundle_text: string,
 ): void {
-  if (!bundle_text.includes("record_dev_log_moment")) {
+  if (!bundle_text.includes("run_call_inside_its_frame")) {
     throw new Error(
-      "Development-shaped bundle must contain injected record_dev_log_moment calls.",
+      "Development-shaped bundle must contain the calls the mark step writes (run_call_inside_its_frame).",
     );
   }
   for (const function_name of EXPECTED_WATCHED_FUNCTION_NAMES) {

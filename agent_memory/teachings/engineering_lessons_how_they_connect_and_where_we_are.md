@@ -162,7 +162,6 @@ The factory's own file lists "The first real cycle" as **Open**: "the experiment
 - **The empty days in your commit graph.** Your call. I did not invent commits for days when no work happened.
 - **A pointer at the repository's root,** so other agents find `agent_memory/`. Your call.
 - **The copy of Playwright inside the ChatGPT app,** in `/usr/lib/chatgpt/`, needs your admin rights to remove. Your Assignment project's `package.json` also still names Playwright.
-- **`handoff_writing_instructions.md` names a `status_quo.md`** that does not exist anywhere in this repository.
 
 **What the assistant still owes.** A fresh-reader audit of lessons 3 to 8, this file, and the root files. Plan 1's agents must also follow your rule that the AI never sees store IDs.
 

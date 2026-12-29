@@ -16,6 +16,10 @@
  * layout in the browser (WB20).
  */
 
+import { number_after_the_last_dash_in_a_call_id } from "../dev_log_machinery/dev_log_runtime/assign_display_line_number_for_incoming_dev_log_rows";
+import type { DevLogPlaceRow } from "../dev_log_machinery/dev_log_runtime/types_for_dev_log_line_and_envelope";
+import { moment_kind_entry } from "../dev_log_machinery/moment_kinds/list_of_moment_kinds";
+
 export type DevLogLineForLayout = {
   call?: string;
   called_by?: string;
@@ -25,9 +29,17 @@ export type DevLogLineForLayout = {
   moment?: string;
   display_line_number?: number;
   logical_line_id?: string;
+  /** The program that made this line: a value number counts within one program (DL36). */
+  program?: string;
   outcome?: string | null;
   outcome_error_message?: string | null;
   payload?: Record<string, unknown> | null;
+  /** The new line shape: the fields of table 1.4. */
+  data?: Record<string, unknown> | null;
+  /** The place row of this line's build, when the store returned it. */
+  place_row?: DevLogPlaceRow | null;
+  /** Milliseconds since 1970, on the new line shape. */
+  time?: number;
 };
 
 /* ---------- the part-14 geometry (try_10_map_round_2 + try_11a_input_and_output_as_round_nodes) ---------- */
@@ -35,8 +47,8 @@ export type DevLogLineForLayout = {
 export const RUN_MAP_GEOMETRY = {
   column_width: 300,
   column_gap: 84,
-  row_step: 150,
-  box_height: 112,
+  row_step: 182,
+  box_height: 144,
   margin: 56,
   area_pad: 14,
   area_label: 28,
@@ -51,8 +63,8 @@ export const RUN_MAP_GEOMETRY = {
   area_name_room_when_zoomed_out: 20,
 } as const;
 
-/** More than this many calls in a row to the same function under one caller become one pile (screen §9.8). */
-const PILE_WHEN_MORE_THAN = 5;
+/** Calls of one function by one caller become one pile: even two of them (screen §9.8, 10.2-pile). */
+const PILE_WHEN_MORE_THAN = 1;
 
 /* ---------- which kind of part a part is (screen §7.16) ---------- */
 
@@ -86,7 +98,12 @@ export function describe_part_for_map_area(part: string): {
 
 /* ---------- reading calls and steps from the record ---------- */
 
-export type WalkStepKind = "went in" | "changed" | "came out" | "threw";
+/**
+ * What one step is, in the screen's words: the moment kind's own `words_for_the_screen` from the
+ * one list of moment kinds (DL41), such as "went in", "branch taken", "round" or "came out".
+ * An old saved run's `changed` line, which the list does not hold, keeps the word "changed".
+ */
+export type WalkStepKind = string;
 
 export type WalkStepFromRecord = {
   call_id: string;
@@ -108,18 +125,47 @@ export type ChangeSavedByCall = {
   step_index: number;
 };
 
+/**
+ * One stored moment of a call that is neither its going in, its coming out, a saved change nor a
+ * refusal: the kinds of table 1.4 drawn as one line each in the box (screen §7.5-6).
+ */
+export type RecordedMomentOfAKind = {
+  moment: string;
+  data: Record<string, unknown>;
+  /**
+   * The name of the line's place row: the field a field_changed line is about, the variable of a
+   * local_changed line (:351-352).
+   */
+  name: string;
+  /** The line of the moment's place row: its band in the card sits there (:1839). */
+  place_line: number;
+  /** The walk step this moment was recorded at; data before this step is not shown. */
+  step_index: number;
+};
+
 export type RecordedCall = {
   call_id: string;
   call_number: number;
   made_by_call_id: string;
   order_under_caller: number;
   part: string;
+  /** The program that made this call: its value numbers are counted within it (DL36). */
+  program: string;
   function_name: string;
   /** Empty until a recorded slot carries the class name. */
   class_name: string;
   where_line: string;
+  /** The file of the call's place, and its line: where the function is written. */
+  file_of_the_function: string;
+  place_line: number;
   changes: ChangeSavedByCall[];
   refusal: { rule: string; words: string } | null;
+  /** The other kinds' moments of this call, in display order, one line each in the box. */
+  moments_of_other_kinds: RecordedMomentOfAKind[];
+  /** The data of the line that opened the call (table 1.4: given, on, level). */
+  went_in_data: Record<string, unknown> | null;
+  /** The data of the line that closed the call (answer, left_by_error, on, saved). */
+  came_out_data: Record<string, unknown> | null;
   went_in_step_index: number;
   /** Step of "came out" or "threw"; null while the call is alive. */
   ended_step_index: number | null;
@@ -160,6 +206,14 @@ export function milliseconds_from_time_ordered_id(id: string | undefined): numbe
 }
 
 function function_name_of_went_in(line: DevLogLineForLayout): string {
+  const place_name = line.place_row?.function_name;
+  if (typeof place_name === "string" && place_name.trim()) {
+    return place_name;
+  }
+  const data_name = line.data?.name;
+  if (typeof data_name === "string" && data_name.trim()) {
+    return data_name;
+  }
   const name = line.payload?.name;
   if (typeof name === "string" && name.trim()) {
     return name;
@@ -167,13 +221,54 @@ function function_name_of_went_in(line: DevLogLineForLayout): string {
   return String(line.where ?? "");
 }
 
+function whether_a_moment_opens_a_call(moment: string): boolean {
+  return moment === "function_went_in" || moment === "outside_call_went_in";
+}
+
+function whether_a_moment_closes_a_call(moment: string): boolean {
+  return moment === "function_came_out" || moment === "outside_call_came_out";
+}
+
+/** The data of a line, on the new shape, or its old payload. */
+function data_or_payload(line: DevLogLineForLayout): Record<string, unknown> {
+  return (line.data ?? line.payload ?? {}) as Record<string, unknown>;
+}
+
+/**
+ * The words the owner reads for a refused mark's reason kind (DL12, screen §9.2): the law's own
+ * words where it gives them (an empty change entry, :381), else the reason kind itself.
+ */
+function words_for_the_owner_of_a_refusal_reason(reason_kind: string): string {
+  if (reason_kind === "change_entry_has_neither_old_nor_new") {
+    return "a saved change had no old or new value";
+  }
+  return reason_kind;
+}
+
 function display_order(a: DevLogLineForLayout, b: DevLogLineForLayout): number {
   return Number(a.display_line_number ?? 0) - Number(b.display_line_number ?? 0);
 }
 
+function compare_calls_by_position_then_number_after_the_last_dash(
+  a: RecordedCall,
+  b: RecordedCall,
+): number {
+  const by_position = a.order_under_caller - b.order_under_caller;
+  if (by_position !== 0) {
+    return by_position;
+  }
+  const by_number =
+    number_after_the_last_dash_in_a_call_id(a.call_id) -
+    number_after_the_last_dash_in_a_call_id(b.call_id);
+  if (by_number !== 0) {
+    return by_number;
+  }
+  return a.call_id < b.call_id ? -1 : a.call_id > b.call_id ? 1 : 0;
+}
+
 /**
  * One pass over the record: calls from `function_went_in` lines, their tree from
- * `called_by` + `position` (DL11), and one walk step per record (screen §10.2).
+ * `called_by` + `position` (DL11), and one walk step per recorded moment (screen §10.2).
  * Machinery lines (call 0, `run ended`) are never boxes.
  */
 export function read_recorded_run_from_dev_log_lines(
@@ -182,6 +277,8 @@ export function read_recorded_run_from_dev_log_lines(
   const ordered = [...lines].sort(display_order);
   const by_call_id = new Map<string, RecordedCall>();
   const steps: WalkStepFromRecord[] = [];
+  /** Calls whose ending is a bare `threw` moment, which a later moment may undo (§10.2, RS9). */
+  const ended_by_a_bare_threw = new Set<string>();
   let whether_run_ended = false;
   let run_outcome: string | null = null;
   let run_error_message: string | null = null;
@@ -191,82 +288,136 @@ export function read_recorded_run_from_dev_log_lines(
   for (const line of ordered) {
     const moment = String(line.moment ?? "");
     const call_id = String(line.call ?? "");
-    const at_ms = milliseconds_from_time_ordered_id(line.logical_line_id);
+    const at_ms =
+      typeof line.time === "number"
+        ? line.time
+        : milliseconds_from_time_ordered_id(line.logical_line_id);
     if (at_ms !== null && (last_record_at_ms === null || at_ms > last_record_at_ms)) {
       last_record_at_ms = at_ms;
     }
     if (is_run_ended_moment(moment)) {
       whether_run_ended = true;
-      run_outcome = line.outcome ? String(line.outcome) : run_outcome;
-      run_error_message = line.outcome_error_message
-        ? String(line.outcome_error_message)
-        : run_error_message;
+      const data = data_or_payload(line);
+      const outcome = line.outcome ?? data.outcome;
+      run_outcome = outcome ? String(outcome) : run_outcome;
+      const error_message = line.outcome_error_message ?? data.error_message;
+      run_error_message = error_message ? String(error_message) : run_error_message;
       run_ended_at_ms = at_ms ?? run_ended_at_ms;
       continue;
     }
     if (!call_id || call_id === "0") {
       continue;
     }
-    if (moment === "function_went_in") {
+    if (whether_a_moment_opens_a_call(moment)) {
       if (by_call_id.has(call_id)) {
         continue;
       }
-      const call_number = Number(call_id);
       by_call_id.set(call_id, {
         call_id,
-        call_number: Number.isFinite(call_number) ? call_number : 0,
+        // Numbered 1, 2, 3 in tree order once the tree is built; never taken from the call id.
+        call_number: 0,
         made_by_call_id:
           !line.called_by || line.called_by === "0" ? "" : String(line.called_by),
         order_under_caller: Number(line.position ?? 0),
         part: String(line.part ?? ""),
+        program: String(line.program ?? ""),
         function_name: function_name_of_went_in(line),
-        class_name: "",
-        where_line: String(line.where ?? ""),
+        class_name: String(line.place_row?.class_name ?? ""),
+        where_line: line.place_row
+          ? `${line.place_row.file}:${line.place_row.line}`
+          : String(line.where ?? ""),
+        file_of_the_function: String(line.place_row?.file ?? ""),
+        place_line: Number(line.place_row?.line ?? 0),
         changes: [],
         refusal: null,
+        moments_of_other_kinds: [],
+        went_in_data: data_or_payload(line),
+        came_out_data: null,
         went_in_step_index: steps.length,
         ended_step_index: null,
         whether_threw: false,
         children: [],
         depth: 0,
       });
-      steps.push({ call_id, call_number: Number(call_id), kind: "went in" });
+      steps.push({ call_id, call_number: 0, kind: "went in" });
       continue;
     }
     const call = by_call_id.get(call_id);
     if (!call) {
       continue;
     }
-    if (moment === "function_came_out" || moment === "threw") {
-      if (call.ended_step_index !== null) {
-        continue;
-      }
+    if (whether_a_moment_closes_a_call(moment)) {
+      /* The real came-out line is the call's ending, also when a bare `threw` moment came
+         before it: a throw the call caught inside itself never ended it. */
+      ended_by_a_bare_threw.delete(call_id);
       call.ended_step_index = steps.length;
-      call.whether_threw = moment === "threw";
-      steps.push({
-        call_id,
-        call_number: call.call_number,
-        kind: moment === "threw" ? "threw" : "came out",
-      });
+      call.came_out_data = data_or_payload(line);
+      // An error is also a came-out line that carries `left_by_error` (table 1.4).
+      call.whether_threw = call.came_out_data.left_by_error !== undefined;
+      // `refused` is a mark on this line, not a moment of its own (DL12): the answer was a
+      // refusal shaped { ok: false, outcome: "refused", reason_kind }, and make_this_line
+      // stored the reason kind as data.refused.
+      const refused_reason = (data_or_payload(line) as Record<string, unknown>).refused;
+      if (typeof refused_reason === "string" && refused_reason !== "") {
+        call.refusal = {
+          rule: refused_reason,
+          words: words_for_the_owner_of_a_refusal_reason(refused_reason),
+        };
+      }
+      steps.push({ call_id, call_number: 0, kind: "came out" });
       continue;
     }
     if (moment === "changed") {
+      const data = data_or_payload(line);
       call.changes.push({
-        field_name_in_product_words: String(
-          line.payload?.field_name_in_product_words ?? "",
-        ),
-        value_before: line.payload?.value_before,
-        value_after: line.payload?.value_after,
+        field_name_in_product_words: String(data.field_name_in_product_words ?? ""),
+        value_before: data.value_before,
+        value_after: data.value_after,
         step_index: steps.length,
       });
-      steps.push({ call_id, call_number: call.call_number, kind: "changed" });
+      steps.push({ call_id, call_number: 0, kind: "changed" });
       continue;
     }
     if (moment === "refused") {
+      // An old saved run's separate refused moment (before piece 10.2): RS9 keeps it readable,
+      // with the same mark it had. A new run never writes this moment (DL12).
+      const data = data_or_payload(line);
       call.refusal = {
-        rule: String(line.payload?.rule_id_or_plan_rule_name ?? ""),
-        words: String(line.payload?.refusal_message_in_product_words ?? ""),
+        rule: String(data.rule_id_or_plan_rule_name ?? ""),
+        words: String(data.refusal_message_in_product_words ?? ""),
       };
+      continue;
+    }
+    // Every other kind of table 1.4 that lands in this call is one walk step (screen §10.2),
+    // and is kept in display order for its one line in the box (§7.5-6). The list of kinds is
+    // the one list (DL41): a moment it does not hold (an old name) is not drawn as a new kind.
+    const kind_entry = moment_kind_entry(moment);
+    if (kind_entry && kind_entry.what_it_does_to_a_call === "neither") {
+      if (moment === "threw") {
+        /* An old saved run wrote `threw` instead of a came-out line with `left_by_error`
+           (RS9), so it ends the call until the record says otherwise: a `caught` moment of
+           the same call, or its real came-out line, shows the throw was caught inside. */
+        if (call.ended_step_index === null || ended_by_a_bare_threw.has(call_id)) {
+          call.ended_step_index = steps.length;
+          call.came_out_data = data_or_payload(line);
+          call.whether_threw = true;
+          ended_by_a_bare_threw.add(call_id);
+        }
+      } else if (moment === "caught" && ended_by_a_bare_threw.has(call_id)) {
+        // A throw this call caught inside itself never ended it: it is alive again.
+        call.ended_step_index = null;
+        call.came_out_data = null;
+        call.whether_threw = false;
+        ended_by_a_bare_threw.delete(call_id);
+      }
+      call.moments_of_other_kinds.push({
+        moment,
+        place_line: Number(line.place_row?.line ?? 0),
+        data: data_or_payload(line),
+        name: String(line.place_row?.name ?? ""),
+        step_index: steps.length,
+      });
+      steps.push({ call_id, call_number: 0, kind: kind_entry.words_for_the_screen });
     }
   }
 
@@ -280,9 +431,8 @@ export function read_recorded_run_from_dev_log_lines(
     }
     by_call_id.get(call.made_by_call_id)?.children.push(call);
   }
-  const by_order = (a: RecordedCall, b: RecordedCall) =>
-    a.order_under_caller - b.order_under_caller || a.call_number - b.call_number;
-  roots.sort((a, b) => a.call_number - b.call_number);
+  const by_order = compare_calls_by_position_then_number_after_the_last_dash;
+  roots.sort(by_order);
   const calls_in_tree_order: RecordedCall[] = [];
   const walk = (call: RecordedCall, depth: number) => {
     call.depth = depth;
@@ -294,6 +444,13 @@ export function read_recorded_run_from_dev_log_lines(
   };
   for (const root of roots) {
     walk(root, 0);
+  }
+  /* The number on the screen is the call's place in tree order: 1, 2, 3 (never the call id). */
+  calls_in_tree_order.forEach((call, index) => {
+    call.call_number = index + 1;
+  });
+  for (const step of steps) {
+    step.call_number = by_call_id.get(step.call_id)?.call_number ?? 0;
   }
 
   /* A call held back (its caller is not on record yet) has no box, so it has no steps either:
@@ -313,6 +470,9 @@ export function read_recorded_run_from_dev_log_lines(
       call.ended_step_index === null ? null : new_index_of_old.get(call.ended_step_index) ?? null;
     for (const change of call.changes) {
       change.step_index = new_index_of_old.get(change.step_index) ?? change.step_index;
+    }
+    for (const moment of call.moments_of_other_kinds) {
+      moment.step_index = new_index_of_old.get(moment.step_index) ?? moment.step_index;
     }
   }
 
@@ -345,8 +505,8 @@ function same_function(a: RecordedCall, b: RecordedCall): boolean {
   return a.function_name === b.function_name && a.part === b.part;
 }
 
-/** Turn the call tree into drawn boxes: more than 5 calls in a row to one function make one pile (screen §9.8). */
-function drawn_box_tree(roots: RecordedCall[]): DrawnBoxNode[] {
+/** Turn the call tree into drawn boxes: even two calls in a row to one function make one pile (screen §9.8, 10.2-pile). */
+function drawn_box_tree(roots: RecordedCall[], pile_when_more_than = PILE_WHEN_MORE_THAN): DrawnBoxNode[] {
   const build = (call: RecordedCall, depth: number): DrawnBoxNode => {
     const node: DrawnBoxNode = {
       box_id: call.call_id,
@@ -363,7 +523,7 @@ function drawn_box_tree(roots: RecordedCall[]): DrawnBoxNode[] {
       while (end < kids.length && same_function(kids[start]!, kids[end]!)) {
         end += 1;
       }
-      if (end - start > PILE_WHEN_MORE_THAN) {
+      if (end - start > pile_when_more_than) {
         /* One box stands for the whole run of calls (§9.8). Any call a member made still hangs
            under the pile, so nothing is left out (§9.4). */
         const members = kids.slice(start, end);
@@ -424,7 +584,8 @@ function boxes_in_tree_order(roots: DrawnBoxNode[]): DrawnBoxNode[] {
 /* ---------- the run page's map ---------- */
 
 export type MomentLineOnBox = {
-  label: "went in" | "changed" | "refused";
+  /** The kind's words for the screen (list_of_moment_kinds.ts): the small lighter label of the line. */
+  label: string;
   text: string;
   whether_refused: boolean;
   /** Steps before this one do not show this line (changed appears when it was saved). */
@@ -434,16 +595,21 @@ export type MomentLineOnBox = {
 /**
  * The last line of a box, where its answer is (§7.5, §9.1–3). "came out" with data waits for the
  * recorded slot of Option A; until then a call that came out shows no ending line.
+ * `program` is the program of the call: a mark in the text is looked up by it (DL36).
  */
 export type EndingLineOnBox =
-  | { kind: "error"; text: string }
-  | { kind: "never_came_out" }
-  | { kind: "came_out"; text: string };
+  | { kind: "error"; text: string; program: string }
+  | { kind: "never_came_out"; program: string }
+  | { kind: "came_out"; text: string; program: string };
 
 export type CardBlockOnRunMap = {
   heading: string;
   text: string;
   whether_error: boolean;
+  /** A changed block appears only from the step it was saved; absent when always shown. */
+  shown_from_step_index?: number | null;
+  /** A grouped new-kind block holds moments of different steps; each line appears from its step. */
+  line_steps?: Array<{ text: string; shown_from_step_index: number }>;
 };
 
 export type RunMapBox = {
@@ -453,6 +619,8 @@ export type RunMapBox = {
   class_name: string;
   function_name: string;
   part: string;
+  /** The program of the call this box stands for: its value numbers are counted within it (DL36). */
+  program: string;
   x: number;
   y: number;
   width: number;
@@ -479,6 +647,8 @@ export type RunMapBox = {
   card_full_name: string;
   card_where_words: string;
   card_blocks: CardBlockOnRunMap[];
+  /** The card's code, on the box whose call is the one whose card is shown; no other box has it. */
+  card_code?: CodeOfTheCardShown;
 };
 
 export type RunMapEdge = {
@@ -516,6 +686,8 @@ export type RunMapInputAndOutput = {
   output_peek_text: string;
   input_whole_text: string;
   output_whole_text: string;
+  /** The program of call 1, whose given and answer these texts are (DL36). */
+  program: string;
   /** Step at which call 1 comes out; null while it is alive. */
   first_call_ended_step_index: number | null;
   /** "Call 1 comes out at step 47." for the output card while walking (§10.13); null while alive. */
@@ -533,12 +705,213 @@ export type CallTreeLayoutModel = {
   steps: WalkStepOnMap[];
 };
 
-function one_line_json(value: unknown): string {
+/** A stored-value mark the copy wrote: the page resolves it to its text (DL36). */
+const STORED_VALUE_MARK_TEXT = /^\{"\$stored_value":\d+\}$/;
+
+/**
+ * JSON text with any exact stored-value mark left as the mark instead of being escaped inside
+ * a JSON string: a mark inside a copied object is never drawn escaped in the box or the card.
+ */
+function json_with_stored_value_marks_kept(value: unknown, space?: number): string {
+  const kept: string[] = [];
+  const protect = (one: unknown): unknown => {
+    if (typeof one === "string") {
+      if (STORED_VALUE_MARK_TEXT.test(one)) {
+        const token = `__WB_STORED_VALUE_MARK_${kept.length}__`;
+        kept.push(one);
+        return token;
+      }
+      return one;
+    }
+    if (Array.isArray(one)) {
+      return one.map(protect);
+    }
+    if (one && typeof one === "object") {
+      const copy: Record<string, unknown> = {};
+      for (const [key, field] of Object.entries(one as Record<string, unknown>)) {
+        copy[key] = protect(field);
+      }
+      return copy;
+    }
+    return one;
+  };
+  let text: string;
   try {
-    return JSON.stringify(value) ?? "";
+    text = JSON.stringify(protect(value), null, space) ?? "";
   } catch {
     return String(value);
   }
+  kept.forEach((mark, index) => {
+    text = text.replaceAll(`"__WB_STORED_VALUE_MARK_${index}__"`, mark);
+  });
+  return text;
+}
+
+function one_line_json(value: unknown): string {
+  try {
+    const text = json_with_stored_value_marks_kept(value);
+    return text === "" && value !== undefined ? String(value) : text;
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Card text is for reading: each copied object or list segment with nested data or more than
+ * one entry gets two-space indentation; the words and values themselves never change. Marks and
+ * quoted product text stay whole.
+ */
+function pretty_card_text(text: string): string {
+  if (STORED_VALUE_MARK_TEXT.test(text)) {
+    return text;
+  }
+  const marks: string[] = [];
+  const with_tokens = text.replace(/\{"\$stored_value":\d+\}/g, (mark) => {
+    const token = `__WB_STORED_VALUE_MARK_${marks.length}__`;
+    marks.push(mark);
+    return token;
+  });
+  const format_segment = (segment: string): string => {
+    let out = "";
+    let depth = 0;
+    let in_string = false;
+    let quote = "";
+    let escaped = false;
+    const indent = () => "  ".repeat(Math.max(0, depth));
+    for (let index = 0; index < segment.length; index += 1) {
+      const character = segment[index]!;
+      if (in_string) {
+        out += character;
+        if (escaped) {
+          escaped = false;
+        } else if (character === "\\") {
+          escaped = true;
+        } else if (character === quote) {
+          in_string = false;
+        }
+        continue;
+      }
+      if (character === '"' || character === "'") {
+        in_string = true;
+        quote = character;
+        out += character;
+        continue;
+      }
+      if (character === "{" || character === "[") {
+        out += character;
+        depth += 1;
+        const next = segment[index + 1] ?? "";
+        if (next !== "}" && next !== "]") {
+          out += `\n${indent()}`;
+        }
+        continue;
+      }
+      if (character === "}" || character === "]") {
+        depth -= 1;
+        const previous = segment[index - 1] ?? "";
+        if (previous !== "{" && previous !== "[") {
+          out += `\n${indent()}`;
+        }
+        out += character;
+        continue;
+      }
+      if (character === ",") {
+        out += `,\n${indent()}`;
+        continue;
+      }
+      out += character;
+    }
+    return out;
+  };
+  let out = "";
+  let index = 0;
+  let changed = false;
+  while (index < with_tokens.length) {
+    const character = with_tokens[index]!;
+    if (character === '"' || character === "'") {
+      const quote = character;
+      let end = index + 1;
+      let escaped = false;
+      while (end < with_tokens.length) {
+        const next = with_tokens[end]!;
+        if (escaped) {
+          escaped = false;
+        } else if (next === "\\") {
+          escaped = true;
+        } else if (next === quote) {
+          end += 1;
+          break;
+        }
+        end += 1;
+      }
+      out += with_tokens.slice(index, end);
+      index = end;
+      continue;
+    }
+    const marker_bracket =
+      character === "[" &&
+      /^\[(function\b|promise\b|hidden:|same object|could not|bytes:)/.test(with_tokens.slice(index));
+    if ((character === "{" || character === "[") && !marker_bracket) {
+      let depth = 0;
+      let end = index;
+      let in_string = false;
+      let quote = "";
+      let escaped = false;
+      let top_level_commas = 0;
+      let max_depth = 0;
+      for (; end < with_tokens.length; end += 1) {
+        const next = with_tokens[end]!;
+        if (in_string) {
+          if (escaped) {
+            escaped = false;
+          } else if (next === "\\") {
+            escaped = true;
+          } else if (next === quote) {
+            in_string = false;
+          }
+          continue;
+        }
+        if (next === '"' || next === "'") {
+          in_string = true;
+          quote = next;
+        } else if (next === "{" || next === "[") {
+          depth += 1;
+          max_depth = Math.max(max_depth, depth);
+        } else if (next === "}" || next === "]") {
+          depth -= 1;
+          if (depth === 0) {
+            end += 1;
+            break;
+          }
+        } else if (next === "," && depth === 1) {
+          top_level_commas += 1;
+        }
+      }
+      if (depth === 0) {
+        const segment = with_tokens.slice(index, end);
+        if (top_level_commas > 0 || max_depth > 1) {
+          out += format_segment(segment);
+          changed = true;
+        } else {
+          out += segment;
+        }
+        index = end;
+        continue;
+      }
+    }
+    out += character;
+    index += 1;
+  }
+  marks.forEach((mark, index) => {
+    out = out.replaceAll(`__WB_STORED_VALUE_MARK_${index}__`, mark);
+  });
+  return changed ? out : text;
+}
+
+function text_of_a_value_for_a_card(value: unknown): string {
+  return typeof value === "string"
+    ? pretty_card_text(value)
+    : json_with_stored_value_marks_kept(value, 2);
 }
 
 /** Screen §7.13: what a crossing arrow says. */
@@ -572,12 +945,65 @@ function who_made_it_words(node: DrawnBoxNode, by_call_id: Map<string, RecordedC
   return `call ${number_label_for(node)}, called by call ${caller?.call_number ?? head.made_by_call_id}`;
 }
 
+/** The data of a went-in line, as §7.5's "went in" line shows it. */
+function text_of_what_the_call_was_given(data: Record<string, unknown>): string {
+  const parts: string[] = [];
+  if (data.given !== undefined && text_of_a_data_value(data.given) !== "") {
+    parts.push(`given ${text_of_a_data_value(data.given)}`);
+  }
+  if (data.on !== undefined) {
+    parts.push(`on ${text_of_a_data_value(data.on)}`);
+  }
+  if (data.level !== undefined) {
+    parts.push(`level ${text_of_a_data_value(data.level)}`);
+  }
+  return parts.join(" · ");
+}
+
+/** The data of a came-out line, as §7.5's "came out" line shows it. */
+function text_of_what_the_call_answered(data: Record<string, unknown>): string {
+  const parts: string[] = [];
+  if (data.left_by_error !== undefined) {
+    parts.push(`left by error: ${text_of_a_data_value(data.left_by_error)}`);
+  }
+  if (data.answer !== undefined) {
+    parts.push(text_of_a_data_value(data.answer));
+  }
+  if (data.on !== undefined) {
+    parts.push(`on ${text_of_a_data_value(data.on)}`);
+  }
+  return parts.join(" · ");
+}
+
+/** One key to a line, for a card block (§11.9). Nested objects and lists are indented by two spaces. */
+function lines_of_data_for_a_card(data: Record<string, unknown>): string {
+  return Object.entries(data)
+    .map(([key, value]) => `${key}: ${text_of_a_value_for_a_card(value)}`)
+    .join("\n");
+}
+
 function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
   if (node.members.length > 1) {
     return [];
   }
   const call = node.head;
   const out: MomentLineOnBox[] = [];
+  if (call.went_in_data) {
+    out.push({
+      label: "went in",
+      text: text_of_what_the_call_was_given(call.went_in_data),
+      whether_refused: false,
+      shown_from_step_index: null,
+    });
+  }
+  for (const moment of call.moments_of_other_kinds) {
+    out.push({
+      label: words_for_the_screen_of_a_moment(moment.moment),
+      text: text_of_a_moment_of_another_kind(moment),
+      whether_refused: moment.data.refused !== undefined,
+      shown_from_step_index: moment.step_index,
+    });
+  }
   for (const change of call.changes) {
     out.push({
       label: "changed",
@@ -586,20 +1012,109 @@ function moments_for_box(node: DrawnBoxNode): MomentLineOnBox[] {
       shown_from_step_index: change.step_index,
     });
   }
+  for (const entry of saved_entries_in(call.came_out_data)) {
+    out.push({
+      label: "changed",
+      text: changed_line_words_of_a_saved_entry(entry),
+      whether_refused: false,
+      shown_from_step_index: call.ended_step_index,
+    });
+  }
   if (call.refusal) {
     out.push({
       label: "refused",
-      text: `${call.refusal.rule} · ${call.refusal.words}`,
+      text: refusal_line_words(call.refusal),
       whether_refused: true,
-      shown_from_step_index: null,
+      shown_from_step_index: call.ended_step_index,
     });
   }
   return out;
 }
 
+/** The small lighter label of a box line: the kind's own words from the one list of kinds (DL41). */
+function words_for_the_screen_of_a_moment(moment: string): string {
+  return moment_kind_entry(moment)?.words_for_the_screen ?? moment;
+}
+
+/** A data value as its line reads it: a copy is already text, anything else is written as JSON. */
+function text_of_a_data_value(value: unknown): string {
+  return typeof value === "string" ? value : one_line_json(value);
+}
+
+/**
+ * One moment's data, written for its one box line (screen §7.5-6). A field_changed line reads
+ * the field its place row names, the old value, an arrow and the new value, then the object's
+ * copy text, so the object's number (`Order #2`) is part of the line. Every other kind reads
+ * its data in the order table 1.4 lists it.
+ */
+function text_of_a_moment_of_another_kind(moment: RecordedMomentOfAKind): string {
+  const data = moment.data;
+  if (moment.moment === "field_changed") {
+    const field = moment.name || "field";
+    const before = data.old === undefined ? "" : text_of_a_data_value(data.old);
+    const after =
+      data.deleted === true ? "deleted" : data.new === undefined ? "" : text_of_a_data_value(data.new);
+    const change =
+      data.old === undefined && data.new === undefined && data.deleted !== true
+        ? field
+        : `${field}: ${before} → ${after}`;
+    return data.on === undefined ? change : `${change} · ${text_of_a_data_value(data.on)}`;
+  }
+  if (moment.moment === "local_changed") {
+    const name = moment.name || "local";
+    const before = data.old === undefined ? "" : `${text_of_a_data_value(data.old)} → `;
+    const line = `${name}: ${before}${text_of_a_data_value(data.new)}`;
+    return data.belongs_to === undefined
+      ? line
+      : `${line} · belongs to ${text_of_a_data_value(data.belongs_to)}`;
+  }
+  if (moment.moment === "getter_read") {
+    return [
+      `on ${text_of_a_data_value(data.on)}`,
+      data.left_by_error !== undefined
+        ? `left by error ${text_of_a_data_value(data.left_by_error)}`
+        : `answer ${text_of_a_data_value(data.answer)}`,
+    ].join(" · ");
+  }
+  if (moment.moment === "setter_write") {
+    const parts = [
+      `on ${text_of_a_data_value(data.on)}`,
+      `given ${text_of_a_data_value(data.given)}`,
+    ];
+    if (data.left_by_error !== undefined) {
+      parts.push(`left by error ${text_of_a_data_value(data.left_by_error)}`);
+    }
+    return parts.join(" · ");
+  }
+  if (moment.moment === "constructor_born") {
+    const parts = [`object ${text_of_a_data_value(data.object)}`];
+    if (data.given !== undefined && String(data.given) !== "") {
+      parts.push(`given ${text_of_a_data_value(data.given)}`);
+    }
+    if (data.made_through !== undefined) {
+      parts.push(`made through ${text_of_a_data_value(data.made_through)}`);
+    }
+    if (data.checked_by !== undefined) {
+      parts.push(`checked by ${text_of_a_data_value(data.checked_by)}`);
+    }
+    return parts.join(" · ");
+  }
+  return Object.entries(data)
+    .map(([key, value]) => `${key} ${text_of_a_data_value(value)}`)
+    .join(" · ");
+}
+
 /** The error's message is the one on the `run ended` line (DL18), when the run ended with an error. */
 function error_words_of_run(run: RecordedRun): string {
   return run.run_outcome === "error" && run.run_error_message ? run.run_error_message : "";
+}
+
+/** The error of one call: the came-out line's own error, or the run's message when it has none. */
+function error_text_of_a_threw_call(call: RecordedCall, run: RecordedRun): string {
+  const thrown = call.came_out_data?.left_by_error ?? call.came_out_data?.error;
+  return thrown !== undefined && thrown !== null && String(thrown) !== ""
+    ? String(thrown)
+    : error_words_of_run(run);
 }
 
 function ending_for_box(node: DrawnBoxNode, run: RecordedRun): EndingLineOnBox | null {
@@ -608,21 +1123,29 @@ function ending_for_box(node: DrawnBoxNode, run: RecordedRun): EndingLineOnBox |
   }
   const call = node.head;
   if (call.whether_threw) {
-    return { kind: "error", text: error_words_of_run(run) };
+    return { kind: "error", text: error_text_of_a_threw_call(call, run), program: call.program };
   }
-  if (call.ended_step_index === null && run.whether_run_ended) {
-    return { kind: "never_came_out" };
+  if (call.ended_step_index === null) {
+    return run.whether_run_ended ? { kind: "never_came_out", program: call.program } : null;
+  }
+  if (call.came_out_data) {
+    return { kind: "came_out", text: text_of_what_the_call_answered(call.came_out_data), program: call.program };
   }
   return null;
 }
 
 /**
- * What call 1 was given and gave back, whole (§7.28–29, §12). The record carries no data on its
- * `went in` and `came out` lines yet, so both are empty until those lines carry it. The run page and
- * compare both read it here, so both fill at once when it arrives.
+ * What call 1 was given and gave back, whole (§7.28–29, §12), read from its own lines.
  */
-function whole_input_and_output_of_run(_run: RecordedRun): { input: string; output: string } {
-  return { input: "", output: "" };
+function whole_input_and_output_of_run(run: RecordedRun): { input: string; output: string } {
+  const first = run.calls_in_tree_order[0];
+  return {
+    input: first?.went_in_data ? text_of_what_the_call_was_given(first.went_in_data) : "",
+    output:
+      first?.came_out_data && !first.whether_threw
+        ? text_of_what_the_call_answered(first.came_out_data)
+        : "",
+  };
 }
 
 /** The first line of a whole value, for the line under a node (§7.28). */
@@ -636,27 +1159,334 @@ function card_blocks_for_box(node: DrawnBoxNode, run: RecordedRun): CardBlockOnR
   }
   const call = node.head;
   const blocks: CardBlockOnRunMap[] = [];
+  if (call.went_in_data) {
+    blocks.push({
+      heading: "went in",
+      text: lines_of_data_for_a_card(call.went_in_data),
+      whether_error: false,
+    });
+  }
   for (const change of call.changes) {
     blocks.push({
       heading: "changed",
-      text: `${change.field_name_in_product_words}\n  from  ${one_line_json(change.value_before)}\n  to    ${one_line_json(change.value_after)}`,
+      text: `${change.field_name_in_product_words}\n  from  ${text_of_a_value_for_a_card(change.value_before)}\n  to    ${text_of_a_value_for_a_card(change.value_after)}`,
       whether_error: false,
+      shown_from_step_index: change.step_index,
+    });
+  }
+  for (const entry of saved_entries_in(call.came_out_data)) {
+    blocks.push({
+      heading: "changed",
+      text: changed_block_words_of_a_saved_entry(entry),
+      whether_error: false,
+      shown_from_step_index: call.ended_step_index,
     });
   }
   if (call.refusal) {
     blocks.push({
       heading: "refused",
-      text: `${call.refusal.rule}\n${call.refusal.words}`,
+      text:
+        call.refusal.rule === call.refusal.words
+          ? call.refusal.rule
+          : `${call.refusal.rule}\n${call.refusal.words}`,
+      whether_error: false,
+      shown_from_step_index: call.ended_step_index,
+    });
+  }
+  blocks.push(...card_blocks_of_the_new_kinds(call));
+  if (call.came_out_data && !call.whether_threw) {
+    blocks.push({
+      heading: "came out",
+      text: lines_of_data_for_a_card(call.came_out_data),
       whether_error: false,
     });
   }
   if (call.whether_threw) {
-    blocks.push({ heading: "error", text: error_words_of_run(run), whether_error: true });
+    blocks.push({ heading: "error", text: error_text_of_a_threw_call(call, run), whether_error: true });
   } else if (call.ended_step_index === null && run.whether_run_ended) {
     blocks.push({ heading: "came out", text: "never came out", whether_error: false });
   }
   return blocks;
 }
+
+/**
+ * One block for each new kind the call recorded, headed by the kind's `words_for_the_screen`
+ * and holding every moment of that kind, one line each with its data (:1839, screen 11.9): the
+ * two writes of one local are lines of ONE local changed block, never one block for each.
+ */
+function card_blocks_of_the_new_kinds(call: RecordedCall): CardBlockOnRunMap[] {
+  const moments_by_kind = new Map<string, RecordedMomentOfAKind[]>();
+  for (const moment of call.moments_of_other_kinds) {
+    moments_by_kind.set(moment.moment, [...(moments_by_kind.get(moment.moment) ?? []), moment]);
+  }
+  return [...moments_by_kind.entries()].map(([moment, moments]) => {
+    const line_texts = moments.map((one) => lines_of_data_for_a_card(one.data));
+    return {
+      heading: words_for_the_screen_of_a_moment(moment),
+      text: line_texts.join("\n"),
+      whether_error: false,
+      line_steps: moments.map((one, index) => ({
+        text: line_texts[index] ?? "",
+        shown_from_step_index: one.step_index,
+      })),
+    };
+  });
+}
+
+/* ---------- the code of one call's card (screen §11.10–12, WB21) ---------- */
+
+/** One numbered line of a card's code block: the line's number in the file, and its stored text. */
+export type CardCodeLine = { line_number: number; text: string };
+
+/** One marked line of a card's code block: the line it sits on, and the bold words at its end. */
+export type CardCodeBand = { line_number: number; words: string };
+
+/**
+ * The code of the call whose card is shown (the poll answer's `code_of_the_card_shown`, :1129):
+ * the build it was read from, the function's file and first and last line, every line of the
+ * function with its number and the stored text, and one band for each recorded moment of the
+ * call. When no code can be shown it holds the card's words instead (`words`), and no code block.
+ */
+export type CodeOfTheCardShown = {
+  build?: string;
+  file?: string;
+  function_first_line?: number;
+  function_last_line?: number;
+  lines?: CardCodeLine[];
+  bands?: CardCodeBand[];
+  /** The card's words when it draws no code block: the code was not kept, or only the present code can be shown. */
+  words?: string;
+};
+
+/** The code record of one build, as `CODE_RECORD_OF_ONE_BUILD` answers it (:776). */
+export type CodeRecordForTheCard = {
+  file_texts: Array<{ file: string; text: string }>;
+  functions: Array<{
+    file: string;
+    function_name: string;
+    class_name: string;
+    start_line: number;
+    end_line: number;
+  }>;
+  places?: DevLogPlaceRow[];
+};
+
+/** Screen 11.12 (:1840), word for word: a run saved before the workbench kept its code. */
+export const THE_CODE_WAS_NOT_KEPT_WORDS = "This attempt ran before the workbench kept its code.";
+
+/** Screen 11.12 (:1840): only the code as it is now can be shown. */
+export const THE_FILE_HAS_CHANGED_WORDS =
+  "The file has changed since this attempt, so only the code as it is now can be shown.";
+
+/**
+ * The fault a gate row switches on to prove its check: the card is the real one, with one law
+ * broken on purpose. Only a gate row calls the switch; a real poll never does.
+ */
+export type CardFaultForOneGateRow =
+  | "none"
+  | "read_the_file_as_it_is_now"
+  | "show_file_changed_or_empty_block";
+
+let card_fault_for_the_gate_row: CardFaultForOneGateRow = "none";
+
+export function switch_the_card_fault_for_one_gate_row(fault: CardFaultForOneGateRow): void {
+  card_fault_for_the_gate_row = fault;
+}
+
+/** The fields a saved mark names, one for each saved change entry. */
+function field_names_saved_in(data: Record<string, unknown> | null | undefined): string[] {
+  const saved = data?.saved;
+  if (saved === undefined || saved === null) {
+    return [];
+  }
+  const entries: unknown[] = Array.isArray(saved) ? saved : [saved];
+  const names: string[] = [];
+  for (const entry of entries) {
+    if (entry && typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      const named = ["field", "field_name_in_product_words", "field_name"].find(
+        (key) => typeof record[key] === "string" && String(record[key]),
+      );
+      names.push(named ? String(record[named]) : one_line_json(entry));
+    } else if (typeof entry === "string" && entry) {
+      names.push(entry);
+    }
+  }
+  return names;
+}
+
+/** The saved change entries of a came-out line, as the saved mark holds them (:381). */
+function saved_entries_in(
+  data: Record<string, unknown> | null | undefined,
+): Array<Record<string, unknown>> {
+  const saved = data?.saved;
+  if (saved === undefined || saved === null) {
+    return [];
+  }
+  const entries: unknown[] = Array.isArray(saved) ? saved : [saved];
+  return entries.filter(
+    (entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object",
+  );
+}
+
+/**
+ * "field: old → new", the field, what it was, an arrow, and what it became (screen §7.5). A new
+ * row has no old and a deleted row no new (:381), so that side of the arrow is empty.
+ */
+function changed_line_words_of_a_saved_entry(entry: Record<string, unknown>): string {
+  const before = entry.old === undefined ? "" : `${text_of_a_data_value(entry.old)} `;
+  const after = entry.new === undefined ? "" : ` ${text_of_a_data_value(entry.new)}`;
+  return `${String(entry.field ?? "")}: ${before}→${after}`;
+}
+
+/** The card's CHANGED block for one entry (screen §11.9): the field, then from and to what is there. */
+function changed_block_words_of_a_saved_entry(entry: Record<string, unknown>): string {
+  const lines = [String(entry.field ?? "")];
+  if (entry.old !== undefined) {
+    lines.push(`  from  ${text_of_a_value_for_a_card(entry.old)}`);
+  }
+  if (entry.new !== undefined) {
+    lines.push(`  to    ${text_of_a_value_for_a_card(entry.new)}`);
+  }
+  return lines.join("\n");
+}
+
+/** The box line of a refused mark: the reason kind, and the owner's words when they differ from it. */
+function refusal_line_words(refusal: { rule: string; words: string }): string {
+  return refusal.rule === refusal.words ? refusal.rule : `${refusal.rule} · ${refusal.words}`;
+}
+
+/**
+ * The bands of one call's card (screen 11.11, :1839): "◂ calls N" on the called call's
+ * `called_at_line`, "◂ came out" on this call's `left_from_line`, and "◂ changed <field>" on the
+ * place line of the call that saved. One band per line: a line that did several things says them
+ * in one band, as "◂ calls 8, and came out".
+ */
+function bands_of_the_card(
+  run: RecordedRun,
+  call: RecordedCall,
+  first_line: number,
+  last_line: number,
+): CardCodeBand[] {
+  const by_line = new Map<number, string[]>();
+  const add = (line: number, words: string): void => {
+    if (!Number.isFinite(line) || line < first_line || line > last_line) {
+      return;
+    }
+    by_line.set(line, [...(by_line.get(line) ?? []), words]);
+  };
+  const children_of_the_call = [...run.by_call_id.values()]
+    .filter((child) => child.made_by_call_id === call.call_id)
+    .sort((left, right) => left.order_under_caller - right.order_under_caller);
+  for (const child of children_of_the_call) {
+    const called_at = Number(child.went_in_data?.called_at_line ?? 0);
+    // The moment's own line when the mark says it, else the place row's line (:1129).
+    add(called_at || child.place_line, `◂ calls ${child.call_number}`);
+    for (const field of field_names_saved_in(child.came_out_data)) {
+      add(child.place_line, `◂ changed ${field}`);
+    }
+  }
+  const left_from = Number(call.came_out_data?.left_from_line ?? 0);
+  if (left_from) {
+    add(left_from, "◂ came out");
+  }
+  const saved_by_this_call = field_names_saved_in(call.came_out_data);
+  if (saved_by_this_call.length > 0) {
+    // The outside call that ran the save: the last call this one made.
+    const where_the_save_ran =
+      children_of_the_call[children_of_the_call.length - 1]?.place_line ?? call.place_line;
+    for (const field of saved_by_this_call) {
+      add(where_the_save_ran, `◂ changed ${field}`);
+    }
+  }
+  /* From piece 10.5 each new kind's moment has a band on its place row's line: "◂ changed
+     <field>" for a field change, "◂ <words_for_the_screen> <name>" for the others, such as
+     "◂ getter read total" (:1839). */
+  for (const moment of call.moments_of_other_kinds) {
+    const words =
+      moment.moment === "field_changed"
+        ? `◂ changed ${moment.name}`
+        : `◂ ${words_for_the_screen_of_a_moment(moment.moment)} ${moment.name}`;
+    add(moment.place_line, words);
+  }
+  return [...by_line.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([line_number, words]) => ({
+      line_number,
+      words: words
+        .map((one, index) => (index === 0 ? one : `, and ${one.replace(/^◂ /, "")}`))
+        .join(""),
+    }));
+}
+
+/**
+ * The code of one call's card, from the stored code record of the attempt's build: the function's
+ * file and lines, every line of it numbered with the STORED text, and one band per recorded
+ * moment of the call. The file as it is on disk is never read: the record is the code as it was
+ * when the attempt ran (WB21, screen 11.12). A run with no record says exactly that its code was
+ * not kept, and has no code block.
+ */
+export function build_code_of_the_card_shown(
+  run: RecordedRun,
+  call_id: string,
+  code_record: CodeRecordForTheCard | undefined,
+  options?: { build?: string },
+): CodeOfTheCardShown | undefined {
+  const call = run.by_call_id.get(call_id);
+  if (!call) {
+    return undefined;
+  }
+  const record_has_something =
+    Boolean(code_record) &&
+    ((code_record!.file_texts?.length ?? 0) > 0 || (code_record!.functions?.length ?? 0) > 0);
+  if (!record_has_something) {
+    if (card_fault_for_the_gate_row === "show_file_changed_or_empty_block") {
+      // The fault: a run with no record is drawn as one whose file changed, with an empty block.
+      return { words: THE_FILE_HAS_CHANGED_WORDS, lines: [] };
+    }
+    // Screen 11.12: no code record, so the card says so and draws no code block.
+    return { words: THE_CODE_WAS_NOT_KEPT_WORDS };
+  }
+  const function_rows = code_record!.functions;
+  const function_row =
+    function_rows.find(
+      (row) =>
+        row.function_name === call.function_name &&
+        row.class_name === call.class_name &&
+        (!call.file_of_the_function || row.file === call.file_of_the_function),
+    ) ??
+    function_rows.find(
+      (row) => row.function_name === call.function_name && row.class_name === call.class_name,
+    ) ??
+    function_rows.find((row) => row.function_name === call.function_name);
+  const file_text = function_row
+    ? code_record!.file_texts.find((one) => one.file === function_row.file)?.text
+    : undefined;
+  if (!function_row || file_text === undefined) {
+    // The record is there but not this function's code: only the code as it is now can be shown.
+    return { words: THE_FILE_HAS_CHANGED_WORDS };
+  }
+  /* The fault: the function's lines are taken from the place table the run carries (the file as
+     the run reads it now) instead of the stored function row of the build. */
+  const read_the_file_as_it_is_now =
+    card_fault_for_the_gate_row === "read_the_file_as_it_is_now" && call.place_line > 0;
+  const first_line = read_the_file_as_it_is_now ? call.place_line : function_row.start_line;
+  const last_line = read_the_file_as_it_is_now ? call.place_line : function_row.end_line;
+  return {
+    build: String(options?.build ?? ""),
+    file: function_row.file,
+    function_first_line: first_line,
+    function_last_line: last_line,
+    lines: file_text
+      .split("\n")
+      .slice(first_line - 1, last_line)
+      .map((text, index) => ({ line_number: first_line + index, text })),
+    bands: bands_of_the_card(run, call, first_line, last_line),
+  };
+}
+
+/** The code of one call, to hang on its box: the call, and the card built for it. */
+export type CardOfOneCallForLayout = { call_id: string; code: CodeOfTheCardShown };
 
 /** The call where the error happened: the first, in step order, to end with an error. */
 function call_where_error_started(calls: readonly RecordedCall[]): string | null {
@@ -681,12 +1511,21 @@ export function build_call_tree_layout_from_dev_log_lines(
 
 export function build_run_map_layout_from_recorded_run(
   run: RecordedRun,
-  options?: { whether_live?: boolean },
+  options?: {
+    whether_live?: boolean;
+    pile_when_more_than?: number;
+    whether_a_box_grows_for_its_name?: boolean;
+    /** The card of one call is shown: its code is built and hung on its box. */
+    card_of_one_call?: CardOfOneCallForLayout;
+    /** More than one card is shown (pinned and following): each call's code hangs on its box. */
+    cards_of_calls?: readonly CardOfOneCallForLayout[];
+  },
 ): CallTreeLayoutModel {
   const g = RUN_MAP_GEOMETRY;
   const whether_live = options?.whether_live === true;
+  const whether_a_box_grows_for_its_name = options?.whether_a_box_grows_for_its_name === true;
   const error_started_at = call_where_error_started(run.calls_in_tree_order);
-  const roots = drawn_box_tree(run.roots);
+  const roots = drawn_box_tree(run.roots, options?.pile_when_more_than ?? PILE_WHEN_MORE_THAN);
   const rows = assign_rows_by_the_placement_rule(roots);
   const ordered = boxes_in_tree_order(roots);
   let deepest = 0;
@@ -697,27 +1536,84 @@ export function build_run_map_layout_from_recorded_run(
      coming back makes a second area with the same name (§7.17). An area is drawn behind the boxes
      of its own part only (§7.14): when taking the next box would stretch the area's rectangle over
      a box of another part, that box starts a new area. Cells are columns (depth) and rows. */
-  const would_cover_another_part = (nodes: readonly DrawnBoxNode[], part: string) => {
-    const low_depth = Math.min(...nodes.map((n) => n.depth));
-    const high_depth = Math.max(...nodes.map((n) => n.depth));
-    const low_row = Math.min(...nodes.map((n) => n.row));
-    const high_row = Math.max(...nodes.map((n) => n.row));
-    return ordered.some(
-      (other) =>
-        other.head.part !== part &&
-        other.depth >= low_depth &&
-        other.depth <= high_depth &&
-        other.row >= low_row &&
-        other.row <= high_row,
-    );
+  /* The boxes grouped once by part, each part in depth order: a run of one part has no other
+     part to cover, so its test is nothing at all, and for another part only the boxes whose
+     depth is inside the rectangle are looked at (found by a binary search, never a walk over
+     every box). */
+  const boxes_by_part = new Map<string, DrawnBoxNode[]>();
+  for (const node of ordered) {
+    const boxes = boxes_by_part.get(node.head.part) ?? [];
+    boxes.push(node);
+    boxes_by_part.set(node.head.part, boxes);
+  }
+  for (const boxes of boxes_by_part.values()) {
+    boxes.sort((left, right) => left.depth - right.depth || left.row - right.row);
+  }
+  const would_cover_another_part = (cells: {
+    low_depth: number;
+    high_depth: number;
+    low_row: number;
+    high_row: number;
+    part: string;
+  }): boolean => {
+    for (const [part, boxes] of boxes_by_part) {
+      if (part === cells.part) {
+        continue;
+      }
+      let low = 0;
+      let high = boxes.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (boxes[middle]!.depth < cells.low_depth) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      for (let index = low; index < boxes.length && boxes[index]!.depth <= cells.high_depth; index += 1) {
+        const other = boxes[index]!;
+        if (other.row >= cells.low_row && other.row <= cells.high_row) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
-  const groups: Array<{ part: string; nodes: DrawnBoxNode[] }> = [];
+  const groups: Array<{
+    part: string;
+    nodes: DrawnBoxNode[];
+    low_depth: number;
+    high_depth: number;
+    low_row: number;
+    high_row: number;
+  }> = [];
   for (const node of ordered) {
     const last = groups[groups.length - 1];
-    if (last && last.part === node.head.part && !would_cover_another_part([...last.nodes, node], last.part)) {
+    /* The group's own box of cells is kept as it grows, never worked out again from every node. */
+    const cells = last
+      ? {
+          low_depth: Math.min(last.low_depth, node.depth),
+          high_depth: Math.max(last.high_depth, node.depth),
+          low_row: Math.min(last.low_row, node.row),
+          high_row: Math.max(last.high_row, node.row),
+          part: last.part,
+        }
+      : undefined;
+    if (last && last.part === node.head.part && cells && !would_cover_another_part(cells)) {
       last.nodes.push(node);
+      last.low_depth = cells.low_depth;
+      last.high_depth = cells.high_depth;
+      last.low_row = cells.low_row;
+      last.high_row = cells.high_row;
     } else {
-      groups.push({ part: node.head.part, nodes: [node] });
+      groups.push({
+        part: node.head.part,
+        nodes: [node],
+        low_depth: node.depth,
+        high_depth: node.depth,
+        low_row: node.row,
+        high_row: node.row,
+      });
     }
   }
 
@@ -730,8 +1626,6 @@ export function build_run_map_layout_from_recorded_run(
     .filter((row) => row > 0)
     .sort((a, b) => a - b);
   const room_above_one_area = g.area_label + g.area_name_room_when_zoomed_out;
-  const extra_above_row = (row: number) =>
-    room_above_one_area * area_start_rows.filter((start) => start <= row).length;
   /* The gap before a column widens when a crossing line arrives in that column, so the line is
      long enough for its words. Columns stay aligned down the whole map (§7.20). */
   const columns_a_crossing_arrives_in = new Set<number>();
@@ -744,25 +1638,62 @@ export function build_run_map_layout_from_recorded_run(
   }
   const gap_before_column = (depth: number) =>
     columns_a_crossing_arrives_in.has(depth) ? g.crossing_column_gap : g.column_gap;
-  const left_of_column = (depth: number) => {
-    let left = g.margin + g.node_space;
-    for (let column = 1; column <= depth; column += 1) {
-      left += g.column_width + gap_before_column(column);
-    }
-    return left;
+  /* Each column's left edge once: the columns are the same down the whole map, so a box's x is a
+     lookup, not a walk over every column before it. */
+  const left_by_column: number[] = [g.margin + g.node_space];
+  for (let column = 1; column <= deepest; column += 1) {
+    left_by_column[column] = left_by_column[column - 1]! + g.column_width + gap_before_column(column);
+  }
+  const x_of = (node: DrawnBoxNode) => left_by_column[node.depth]!;
+  /* Every box has the same width and height, tall enough for a name on three lines: a name wraps
+     and is never cut off, and no box grows for its own name (screen §7.4, MAP3). */
+  const height_a_box_needs_for_its_name = (name: string): number => {
+    // At the box's inner width, in the page's fixed-width type of 12.5px, a name takes this many lines.
+    const characters_per_line = Math.max(1, Math.floor((g.column_width - 16) / (12.5 * 0.62)));
+    const lines = Math.max(1, Math.ceil(name.length / characters_per_line));
+    // The box's other content (number row, margins, moments) keeps its room; the name's lines are added.
+    const room_for_the_rest_of_the_box = 96;
+    return room_for_the_rest_of_the_box + lines * Math.ceil(12.5 * 1.25);
   };
-  const x_of = (node: DrawnBoxNode) => left_of_column(node.depth);
-  const y_of = (node: DrawnBoxNode) =>
-    g.margin + g.area_label + node.row * g.row_step + extra_above_row(node.row);
+  const height_of_node = (node: DrawnBoxNode) =>
+    whether_a_box_grows_for_its_name
+      ? Math.max(g.box_height, height_a_box_needs_for_its_name(node.head.function_name))
+      : g.box_height;
+  const row_gap = g.row_step - g.box_height;
+  /* Each row's tallest box and top edge once: a box's y is a lookup, not a walk over every row
+     and every box before it. */
+  const tallest_by_row: number[] = Array.from({ length: rows }, () => g.box_height);
+  for (const node of ordered) {
+    tallest_by_row[node.row] = Math.max(tallest_by_row[node.row]!, height_of_node(node));
+  }
+  const top_by_row: number[] = [];
+  {
+    let top = g.margin + g.area_label;
+    let area_starts_met = 0;
+    let next_area_start = 0;
+    for (let row = 0; row < rows; row += 1) {
+      while (next_area_start < area_start_rows.length && area_start_rows[next_area_start]! <= row) {
+        area_starts_met += 1;
+        next_area_start += 1;
+      }
+      top_by_row[row] = top + room_above_one_area * area_starts_met;
+      top += tallest_by_row[row]! + row_gap;
+    }
+  }
+  const y_of = (node: DrawnBoxNode) => top_by_row[node.row] ?? g.margin + g.area_label;
 
   const world_width =
     ordered.length === 0
       ? 0
-      : left_of_column(deepest) + g.column_width + g.margin;
+      : left_by_column[deepest]! + g.column_width + g.margin;
+  let stacked_rows_height = 0;
+  for (let row = 0; row < rows; row += 1) {
+    stacked_rows_height += tallest_by_row[row]! + (row < rows - 1 ? row_gap : 0);
+  }
   const world_height =
     ordered.length === 0
       ? 0
-      : g.margin * 2 + g.area_label + rows * g.row_step + room_above_one_area * area_start_rows.length;
+      : g.margin * 2 + g.area_label + stacked_rows_height + room_above_one_area * area_start_rows.length;
 
   const parent_of = new Map<string, DrawnBoxNode>();
   for (const node of ordered) {
@@ -805,10 +1736,11 @@ export function build_run_map_layout_from_recorded_run(
       class_name: node.head.class_name,
       function_name: node.head.function_name,
       part: node.head.part,
+      program: node.head.program,
       x: x_of(node),
       y: y_of(node),
       width: g.column_width,
-      height: g.box_height,
+      height: height_of_node(node),
       whether_crossing: Boolean(parent && parent.head.part !== node.head.part),
       whether_pile: node.members.length > 1,
       pile_size: node.members.length,
@@ -827,6 +1759,18 @@ export function build_run_map_layout_from_recorded_run(
       card_blocks: card_blocks_for_box(node, run),
     };
   });
+  for (const card_of_one_call of [
+    ...(options?.card_of_one_call ? [options.card_of_one_call] : []),
+    ...(options?.cards_of_calls ?? []),
+  ]) {
+    // Only the box of each call whose card is shown carries its code (:1129).
+    const box_of_the_card = boxes.find((box) =>
+      box.member_call_ids.includes(card_of_one_call.call_id),
+    );
+    if (box_of_the_card) {
+      box_of_the_card.card_code = card_of_one_call.code;
+    }
+  }
 
   /* Lines: from the middle of the caller's right edge to the called box's left edge,
      level with its function name; a smooth curve that leaves and arrives level (§7.8–10). */
@@ -837,7 +1781,7 @@ export function build_run_map_layout_from_recorded_run(
       continue;
     }
     const x1 = x_of(parent) + g.column_width;
-    const y1 = y_of(parent) + g.box_height / 2;
+    const y1 = y_of(parent) + height_of_node(parent) / 2;
     const x2 = x_of(node) - 10;
     const y2 = y_of(node) + 32;
     const bend = (x2 - x1) / 2;
@@ -865,7 +1809,7 @@ export function build_run_map_layout_from_recorded_run(
       left = Math.min(left, x_of(node));
       top = Math.min(top, y_of(node));
       right = Math.max(right, x_of(node) + g.column_width);
-      bottom = Math.max(bottom, y_of(node) + g.box_height);
+      bottom = Math.max(bottom, y_of(node) + height_of_node(node));
     }
     const described = describe_part_for_map_area(group.part);
     return {
@@ -888,18 +1832,19 @@ export function build_run_map_layout_from_recorded_run(
     const first_y = y_of(first);
     const node_left = g.margin + 6;
     const input_y = first_y + 32;
-    const output_y = first_y + g.box_height + 96;
+    const output_y = first_y + height_of_node(first) + 96;
     const whole = whole_input_and_output_of_run(run);
     input_and_output = {
       node_left,
       input_top: input_y - 32,
       output_top: output_y - 32,
       input_arrow_d: `M ${node_left + 134} ${input_y} L ${first_x - 10} ${input_y}`,
-      output_arrow_d: `M ${first_x} ${first_y + g.box_height - 16} C ${first_x - 70} ${first_y + g.box_height - 16}, ${node_left + 190} ${output_y}, ${node_left + 136} ${output_y}`,
+      output_arrow_d: `M ${first_x} ${first_y + height_of_node(first) - 16} C ${first_x - 70} ${first_y + height_of_node(first) - 16}, ${node_left + 190} ${output_y}, ${node_left + 136} ${output_y}`,
       input_peek_text: peek_of(whole.input),
       output_peek_text: peek_of(whole.output),
       input_whole_text: whole.input,
       output_whole_text: whole.output,
+      program: first.head.program,
       first_call_ended_step_index: first.head.ended_step_index,
       output_comes_at_words:
         first.head.ended_step_index === null
@@ -1051,6 +1996,8 @@ export type CompareCardBlock = {
 export type CompareBoxForOneAttempt = {
   present: boolean;
   number_label: string;
+  /** The program of this attempt's call in the box: its value numbers are counted within it (DL36). */
+  program: string;
   /** For a pile: how many of its calls this attempt made, "called 4 times in a row" (§9.10). */
   pile_words: string;
   moments: CompareMomentLine[];
@@ -1063,6 +2010,8 @@ export type CompareBoxForOneAttempt = {
 
 /** The input or the output of one attempt in compare: whole, a line at a time, and whether it differs (§5.6–7). */
 export type CompareInputOrOutput = {
+  /** The program of this attempt's call 1, whose text this is (DL36). */
+  program: string;
   peek_text: string;
   lines: CompareCardLine[];
   whether_differs: boolean;
@@ -1132,10 +2081,16 @@ function mark_card_lines(
   });
 }
 
-function compare_input_or_output(mine: string, theirs: readonly string[], whether_to_mark: boolean): CompareInputOrOutput {
+function compare_input_or_output(
+  mine: string,
+  theirs: readonly string[],
+  whether_to_mark: boolean,
+  program: string,
+): CompareInputOrOutput {
   const their_lines = theirs.map((text) => text.split("\n"));
   const lines = mine === "" ? [] : mine.split("\n");
   return {
+    program,
     peek_text: peek_of(mine),
     lines: lines.map((text, index) => ({
       text,
@@ -1270,17 +2225,18 @@ export function build_compare_shared_layout_and_attempt_contents(
   }
   shared_layout.steps = [];
 
-  type BoxLines = { present: boolean; numbers: number[]; moments: MomentLineOnBox[]; ending: EndingLineOnBox | null; card_blocks: CardBlockOnRunMap[]; whether_threw: boolean; whether_refused: boolean };
+  type BoxLines = { present: boolean; program: string; numbers: number[]; moments: MomentLineOnBox[]; ending: EndingLineOnBox | null; card_blocks: CardBlockOnRunMap[]; whether_threw: boolean; whether_refused: boolean };
   const lines_for = (key: string, member_slot_ids: string[]): BoxLines => {
     const slots = slots_by_key.get(key);
     const run = runs.get(key)!;
     const here = member_slot_ids.map((id) => slots?.get(id)).filter((x): x is SlotCall => Boolean(x));
     if (here.length === 0) {
-      return { present: false, numbers: [], moments: [], ending: null, card_blocks: [], whether_threw: false, whether_refused: false };
+      return { present: false, program: "", numbers: [], moments: [], ending: null, card_blocks: [], whether_threw: false, whether_refused: false };
     }
     if (member_slot_ids.length > 1) {
       return {
         present: true,
+        program: here[0]!.call.program,
         numbers: here.map((h) => h.call.call_number),
         moments: [],
         ending: null,
@@ -1294,6 +2250,7 @@ export function build_compare_shared_layout_and_attempt_contents(
     const { moments, ending } = lines_of_call(call, run);
     return {
       present: true,
+      program: call.program,
       numbers: [call.call_number],
       moments,
       ending,
@@ -1342,6 +2299,7 @@ export function build_compare_shared_layout_and_attempt_contents(
         present: mine.present,
         number_label:
           numbers.length > 1 ? `${numbers[0]} to ${numbers[numbers.length - 1]}` : numbers.length === 1 ? String(numbers[0]) : "",
+        program: mine.program,
         pile_words: box.member_call_ids.length > 1 && numbers.length > 0 ? `called ${numbers.length} times in a row` : "",
         moments,
         ending: mine.ending,
@@ -1369,11 +2327,12 @@ export function build_compare_shared_layout_and_attempt_contents(
         : null;
     const whole = whole_input_and_output_of_run(runs.get(recording_key)!);
     const their_whole = others_of(recording_key).map((key) => whole_input_and_output_of_run(runs.get(key)!));
+    const program_of_call_one = runs.get(recording_key)!.roots[0]?.program ?? "";
     return {
       recording_key,
       boxes_by_shared_box_id,
-      input: compare_input_or_output(whole.input, their_whole.map((w) => w.input), whether_to_mark),
-      output: compare_input_or_output(whole.output, their_whole.map((w) => w.output), whether_to_mark),
+      input: compare_input_or_output(whole.input, their_whole.map((w) => w.input), whether_to_mark, program_of_call_one),
+      output: compare_input_or_output(whole.output, their_whole.map((w) => w.output), whether_to_mark, program_of_call_one),
       input_arrow_d: arrows?.input_arrow_d ?? null,
       output_arrow_d: arrows?.output_arrow_d ?? null,
     };

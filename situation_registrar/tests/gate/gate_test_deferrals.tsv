@@ -1,0 +1,18 @@
+# Tab-separated: test_id	deferred_until_piece	reason
+# Every Spec Exact id is either in gate_test_manifest.tsv or here; never both.
+# Deferral is not a pass: the gate test that proves the row is written before it is marked ready.
+EX-R88	deferred_until_piece_6.5	The full enum is OI3; its refusal half is tested with the other failures in 6.5.
+EX-R80_full_enum	open_item	OI3 full change_kind enum / partner map freeze — never invent Then. Partitioning examples ship via EX-R46/EX-R47.
+OI2	open_item	Retry backoff numbers — never invent Then.
+OI3	open_item	Full change_kind enum / partner map cells — never invent Then.
+OI4	open_item	Deeper optional-hearer Exact families — never invent Then.
+OI5	open_item	Refusal display strings — never invent Then; reason_kind remains contract.
+EX-R17_worker_reaction	situation_worker_part_not_built	The situation worker is not built; this Spec proves the arrival is stored for the destination, delivered to its worker door stand-in, and never counted.
+EX-R3_pass_on_half	conversation_manager_part_not_built	The conversation manager’s intake is not built; R3’s pass-on is its own Spec’s. This Spec proves the close, the link row, the read door and the reopen.
+EX-R3_send_what_it_holds_half	situation_worker_part_not_built	The situation worker is not built; R3’s send-what-it-holds is its own Spec’s. This Spec proves the close record it reads.
+EX-R18_open_half	conversation_manager_part_not_built	The conversation manager’s approval and handoff opening is not built; its own Spec owns opening. This Spec proves the opened-for save, the link rows, the id and the count.
+EX-R92_identity_half	configuration_surface_not_built	The owner, configurator and product-team identities are proved by the configuration surface, which is not built; it also carries an all-businesses throw to each business’s register. This Spec proves the registrar’s half: the matrix on what the private door settings name, that each register accepts an all-businesses throw only from the product team with a second, different product-team person, and every use recorded.
+EX-R94_resume_half	configuration_surface_not_built	The surface that lifts a pause and drains each situation is not built. This Spec proves the registrar’s half: no alarm is armed while paused, and a drain after the lift arms again.
+EX-R89_erasure_half	erasure_not_built	Erasure is out of this Spec; the erasure tool is a neighbour not built, with its plan in starting_point.md section 7. This Spec proves the rest of EX-R89: the refusal with its rule id, the delivery status and the owed-write landing read after a restart.
+EX-R95_front_door_half	front_door_part_not_built	The front door program and the conversation manager are not built; R95’s hold is their own Spec’s. This Spec proves the stopped refusal is typed, leaves nothing half-saved, and the same arrival saves after unstop.
+EX-R70_understanding_half	open_item	OI3 leaves the payload map open; the copy’s questions asked of this person have no derivation from version rows.

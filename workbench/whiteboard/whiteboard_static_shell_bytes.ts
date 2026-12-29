@@ -29,7 +29,13 @@ export const WHITEBOARD_INDEX_HTML = `<!DOCTYPE html>
 </html>
 `;
 
-export const WHITEBOARD_LAYOUT_CSS = `/* The whiteboard's one stylesheet (WB18, screen §1.6–7). Greys only: every state is a word plus a
+export function make_the_whiteboard_layout_css(options: {
+  whether_a_long_name_is_cut?: boolean;
+  whether_the_bar_clips_the_more_list?: boolean;
+  whether_the_code_block_traps_vertical_scroll?: boolean;
+  whether_the_tab_rail_shows_native_scrollbar?: boolean;
+} = {}): string {
+  let css = `/* The whiteboard's one stylesheet (WB18, screen §1.6–7). Greys only: every state is a word plus a
    border or a pattern, never a hue. Every block below is copied from the part-14 picture that shows
    its rule (screen part 14), value for value; each block names its picture and its screen rule.
    Where two pictures draw the same element differently, the picture part 14 names for that rule wins;
@@ -47,6 +53,9 @@ html,
 body {
   margin: 0;
   height: 100%;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -81,6 +90,8 @@ button {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  width: 100%;
+  max-width: 100vw;
   overflow: hidden;
 }
 
@@ -114,10 +125,69 @@ button {
   align-items: flex-end;
   gap: 6px;
   min-height: 38px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   padding: 7px 14px 0;
   font-size: 12px;
   background: #cfcfcf;
   border-bottom: 1px solid #999;
+  overflow: visible;
+}
+
+.opened-tabs-holder {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.opened-tabs-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.opened-tabs-group::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* A thin line-like thumb on the bar's bottom border: it takes no layout space, so Home,
+   tabs and the running group never move when the rail overflows. */
+.tabs-scroll-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #777;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: left center;
+  transition: opacity 120ms linear, transform 120ms linear;
+}
+
+.tabs-scroll-indicator.is-scrollable {
+  opacity: 1;
+}
+
+.tab-bar:hover .tabs-scroll-indicator,
+.opened-tabs-holder:hover .tabs-scroll-indicator {
+  transform: scaleY(2);
+}
+
+.home-tab {
+  flex: 0 0 auto;
 }
 
 .home-tab,
@@ -149,6 +219,7 @@ button {
   align-items: center;
   cursor: pointer;
   white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .tab-thing {
@@ -207,6 +278,7 @@ button {
   gap: 6px;
   position: relative;
   margin-left: auto;
+  flex: 0 0 auto;
   padding-bottom: 0;
   color: #777;
 }
@@ -727,7 +799,8 @@ button.day:hover {
 /* A run that did not finish: the word plus a heavier border. A running one: a dashed border plus the word (§3.26–27). */
 .attempt-tile.is-error,
 .attempt-tile.is-stopped,
-.attempt-tile.is-no-ending-record {
+.attempt-tile.is-no-ending-record,
+.attempt-tile.is-ending-not-known {
   border: 2.5px solid #111 !important;
 }
 
@@ -766,6 +839,15 @@ button.day:hover {
 .tile-how {
   font-size: 11px;
   color: #666;
+}
+
+.tile-alarm-run {
+  font-size: 11px;
+  color: #444;
+}
+
+.small-tile .tile-alarm-run {
+  font-size: 10px;
 }
 
 .older-tiles {
@@ -966,8 +1048,15 @@ button.day:hover {
   background-image: radial-gradient(#d0d0d0 1px, transparent 1px);
   background-size: 22px 22px;
   overscroll-behavior: contain;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: grab;
+}
+
+.map-world,
+.map-tools,
+.minimap,
+.follow-button {
+  touch-action: none;
 }
 
 .map-viewport.is-dragging {
@@ -1085,7 +1174,7 @@ button.day:hover {
   background: #fff;
   border: 1.5px solid #222;
   border-radius: 6px;
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
 }
 
@@ -1132,7 +1221,35 @@ button.day:hover {
 }
 
 .box-face {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+}
+
+.moments-clip {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.box-more-hint {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 4px;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: #333;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #bbb;
+  border-radius: 3px;
+}
+
+.map-box.is-overflowing .box-more-hint {
+  display: block;
 }
 
 .call-title {
@@ -1170,7 +1287,7 @@ button.day:hover {
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  ${options.whether_a_long_name_is_cut ? "white-space: nowrap; text-overflow: ellipsis; overflow: hidden;" : "overflow-wrap: anywhere;"}
 }
 
 .tag {
@@ -1210,12 +1327,20 @@ button.day:hover {
   display: flex;
   gap: 6px;
   align-items: baseline;
+  padding: 1px 0;
+  line-height: 1.35;
+}
+
+.moment + .moment {
+  border-top: 1px solid #eee;
 }
 
 .moment dt {
-  flex: 0 0 56px;
+  flex: 0 0 84px;
+  min-width: 56px;
   font-size: 10.5px;
   color: #666;
+  white-space: nowrap;
 }
 
 .moment dd {
@@ -1223,6 +1348,9 @@ button.day:hover {
   min-width: 0;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* In a box, each moment takes one line; data too long is cut with "…" (§7.6). */
@@ -1280,13 +1408,16 @@ button.day:hover {
   font-size: 13px;
 }
 
+/* Below 45% the name stays large enough to read once the person has zoomed in to 18% or
+   closer. The whole-run fit of a long run can go below 18%; past that the name scales with
+   the map so it stays inside the box and is never cut off. 14px / 0.18 = 77.78px on the map. */
 .map-world[data-level="far"] .function-name {
-  font-size: min(calc(12px * var(--inverse-scale)), 26px);
-  line-height: 1.15;
+  font-size: min(calc(14px * var(--inverse-scale)), 77.78px);
+  line-height: 1.2;
 }
 
 .map-world[data-level="far"] .call-number {
-  font-size: min(calc(10px * var(--inverse-scale)), 22px);
+  font-size: min(calc(12px * var(--inverse-scale)), 66.67px);
 }
 
 /* Zoomed out, the names of the parts grow so they stay readable, up to the same largest size as
@@ -1540,12 +1671,14 @@ button.day:hover {
 /* ---------- the two cards (screen §11; try_10 + try_06_to_09_shared_parts) ---------- */
 
 .hover-card,
-.pinned-card {
+.pinned-card,
+.following-card {
   position: absolute;
   z-index: 6;
   padding: 10px 12px 14px;
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   background: #fff;
   border: 1.5px solid #111;
   border-radius: 8px;
@@ -1566,6 +1699,30 @@ button.day:hover {
   border-width: 2px;
 }
 
+.following-card {
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: 470px;
+  border-width: 2px;
+}
+
+.map-viewport.has-pinned-card .following-card:not([hidden]) {
+  right: 490px;
+}
+
+.pinned-card.is-minimized,
+.following-card.is-minimized {
+  bottom: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.pinned-card.is-minimized .card-body,
+.following-card.is-minimized .card-body {
+  display: none;
+}
+
 .card-top {
   display: flex;
   align-items: center;
@@ -1573,7 +1730,10 @@ button.day:hover {
   margin-bottom: 6px;
 }
 
-.card-top .small-button:last-child {
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
 }
 
@@ -1604,6 +1764,14 @@ button.day:hover {
   margin: 2px 0 8px;
   font-size: 11px;
   color: #555;
+}
+
+.card-step-state {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 2px dashed #777;
+  border-radius: 4px;
 }
 
 .mini-heading {
@@ -1648,10 +1816,13 @@ button.day:hover {
 
 .card-code {
   padding: 6px 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11.5px;
   line-height: 1.5;
   overflow-x: auto;
-  overscroll-behavior: contain;
+  overflow-y: hidden;
+  overscroll-behavior: auto;
+  max-height: none;
   background: #fbfbfb;
   border: 1px solid #ccc;
   border-radius: 4px;
@@ -1675,6 +1846,24 @@ button.day:hover {
 .code-line.is-marked {
   font-weight: 700;
   background: #e2e2e2;
+}
+
+/* The bold words at the end of a marked line say what the line did (§11.11). */
+.code-band-words {
+  margin-left: 0.6em;
+  font-weight: 700;
+  color: #111;
+}
+
+.card-code .mini-heading {
+  margin: 0 8px 3px;
+}
+
+/* A card with no code block says its words instead: the code was not kept, or only the present code can be shown (§11.12). */
+.card-code-words {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #333;
 }
 
 /* ---------- a live run (screen §8; try_15_live_run_on_the_map.css, where part 8's words win) ---------- */
@@ -1983,3 +2172,20 @@ button.day:hover {
   white-space: nowrap;
 }
 `;
+  if (options.whether_the_bar_clips_the_more_list) {
+    css = css.replace(/(\.tab-bar\s*\{[^}]*?)overflow:\s*visible;/, "$1overflow: hidden;");
+  }
+  if (options.whether_the_code_block_traps_vertical_scroll) {
+    css = css.replace(
+      /(\.card-code\s*\{[^}]*?)overflow-x:\s*auto;\n\s*overflow-y:\s*hidden;\n\s*overscroll-behavior:\s*auto;/,
+      "$1overflow-x: auto;\n  overscroll-behavior: contain;",
+    );
+  }
+  if (options.whether_the_tab_rail_shows_native_scrollbar) {
+    css = css.replace(/(\.opened-tabs-group\s*\{[^}]*?)scrollbar-width:\s*none;/, "$1scrollbar-width: auto;");
+  }
+  return css;
+}
+
+/** The page's stylesheet as it ships: no options on. */
+export const WHITEBOARD_LAYOUT_CSS = make_the_whiteboard_layout_css();

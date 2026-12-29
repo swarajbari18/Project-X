@@ -1,0 +1,21 @@
+# Watched Situation Registrar consumer. Wrangler does not read this file.
+# The workbench compile pipeline uses it before a development-shaped bundle.
+component_name = "Situation Registrar"
+whether_instrumentation_runs = true
+
+# The private story door the workbench calls to run one registrar story live. The entry copy
+# gets an adapter export that extends its RegistrarStoryEntrypoint; the door itself is never
+# passed through the product-export wrap.
+story_door_file = "registrar_story_entrypoint_for_workbench.ts"
+
+# Spec DL26: tests/ holds the gate and story harnesses; they are copied as written, not instrumented.
+ignore_folders = ["tests"]
+
+# The health route opens no recording: no key, no line, no send (laptop live watch G).
+paths_never_watched = ["/health"]
+
+# `token` here is a lookup key made of a row's own ids joined by NUL characters, not a secret.
+names_that_are_not_secrets = ["token"]
+
+# A retry alarm that no story started is visible work; its trigger says whose delivery retry it is.
+alarm_trigger_words = "notice delivery retry"

@@ -27,12 +27,23 @@ import {
   take_newest_home_rows,
 } from "./render_home_rows_from_tick_payload";
 import {
+  remember_tab_to_bring_into_the_opened_group,
+  remember_that_the_looked_at_tab_must_be_shown,
   set_more_running_list_open,
+  the_opened_group_has_finished_bringing_the_remembered_tab,
   whether_more_running_list_is_open,
 } from "./render_top_bar_from_tick_payload";
-import { set_run_strip_action_fetch_for_whiteboard } from "./render_run_strip_from_tick_payload";
+import {
+  press_stop_for_run_on_the_strip,
+  set_run_strip_action_fetch_for_whiteboard,
+} from "./render_run_strip_from_tick_payload";
 import { register_immediate_whiteboard_poll_tick_runner, request_immediate_whiteboard_poll_tick } from "./request_immediate_whiteboard_poll_tick";
-import { read_last_run_slices, repaint_whiteboard_from_last_tick } from "./apply_poll_tick_json_to_screen";
+import {
+  clear_scratch_close_did_not_finish_words,
+  read_last_run_slices,
+  remember_that_scratch_close_did_not_finish,
+  repaint_whiteboard_from_last_tick,
+} from "./apply_poll_tick_json_to_screen";
 import { walk_finished_run } from "./handle_walk_and_map_keyboard";
 import {
   post_attempt_note_read_to_workbench_program,
@@ -165,7 +176,20 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
         event.stopPropagation();
         const tab = s.opened_tabs_in_bar.find((t) => t.tab_key === tab_key);
         if (tab?.tab_kind === "tier_2_scratch") {
-          void send_scratch_tab_close_to_workbench_program(tab_key, fetch_impl);
+          void send_scratch_tab_close_to_workbench_program(tab_key, fetch_impl).then((whether_delete_finished) => {
+            const reach = doc.getElementById("whiteboard-reachability");
+            if (!whether_delete_finished) {
+              remember_that_scratch_close_did_not_finish();
+              if (reach) {
+                reach.textContent = "The close did not finish.";
+              }
+              return;
+            }
+            clear_scratch_close_did_not_finish_words();
+            close_opened_tab_on_whiteboard_session(tab_key);
+            after_change(doc, fetch_impl);
+          });
+          return;
         }
         close_opened_tab_on_whiteboard_session(tab_key);
       } else if (act === "open") {
@@ -177,9 +201,18 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
         } else if (tab?.tab_kind === "compare") {
           show_compare_tab_on_whiteboard_session(tab_key);
         }
+        remember_tab_to_bring_into_the_opened_group(tab_key);
+        after_change(doc, fetch_impl);
+        the_opened_group_has_finished_bringing_the_remembered_tab();
+        return;
       } else if (act === "open-running") {
         set_more_running_list_open(false);
-        open_tier_1_attempt_as_run_tab_on_whiteboard_session(bar.dataset.recordingKey ?? "");
+        const recording_key = bar.dataset.recordingKey ?? "";
+        open_tier_1_attempt_as_run_tab_on_whiteboard_session(recording_key);
+        remember_tab_to_bring_into_the_opened_group(recording_key);
+        after_change(doc, fetch_impl);
+        the_opened_group_has_finished_bringing_the_remembered_tab();
+        return;
       } else if (act === "more") {
         set_more_running_list_open(!whether_more_running_list_is_open());
       }
@@ -242,6 +275,12 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
         show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, strip.previous_attempt_recording_key);
       } else if (act === "next-attempt" && strip.next_attempt_recording_key) {
         show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, strip.next_attempt_recording_key);
+      } else if (act === "open-late-alarm") {
+        // Clicking the alarm line opens the alarm's own kept run (:422).
+        const alarm_recording_key = strip_button.dataset.recordingKey ?? "";
+        if (alarm_recording_key) {
+          show_other_attempt_in_same_tab_on_whiteboard_session(strip.recording_key, alarm_recording_key);
+        }
       } else if (act === "walk-previous") {
         walk_finished_run(doc, "previous");
         return;
@@ -251,6 +290,12 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
       } else if (act === "walk-to-end") {
         walk_finished_run(doc, "to-end");
         return;
+      } else if (act === "stop") {
+        // The page's Stop (WR12): the strip reads "Stopping…" until the answer, then the run
+        // is polled again to show the stored ending.
+        void press_stop_for_run_on_the_strip(strip.recording_key, fetch_impl).then(() =>
+          request_immediate_whiteboard_poll_tick(doc, fetch_impl),
+        );
       } else if (act === "notes") {
         void open_notes(doc, fetch_impl);
         return;
@@ -289,6 +334,7 @@ function wire_page_clicks(doc: MinimalDocument, fetch_impl: ActionFetch): void {
 
   (globalThis as Dom).addEventListener?.("hashchange", () => {
     follow_address();
+    remember_that_the_looked_at_tab_must_be_shown();
     repaint_whiteboard_from_last_tick(doc);
     request_immediate_whiteboard_poll_tick(doc, fetch_impl);
   });
@@ -311,6 +357,7 @@ export async function boot_whiteboard_client_on_first_load(
   restore_opened_tabs_after_reload();
   follow_address();
   wire_page_clicks(doc, fetch_impl);
+  remember_that_the_looked_at_tab_must_be_shown();
   repaint_whiteboard_from_last_tick(doc);
   void run_one_poll_tick_against_workbench_program(doc, fetch_impl);
   const loop = start_poll_loop_against_workbench_program(doc, fetch_impl);

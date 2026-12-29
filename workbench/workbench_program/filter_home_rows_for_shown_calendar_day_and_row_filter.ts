@@ -1,7 +1,7 @@
 import {
   calendar_day_key_from_instant,
   calendar_month_key_from_day_key,
-  utc_calendar_day_key_for_today,
+  laptop_local_calendar_day_key_for_today,
   words_for_calendar_day_key,
   words_for_calendar_day_key_without_year,
   type HomeDayLineWhenVisibleOnPoll,
@@ -22,7 +22,7 @@ export const HOME_ROW_MOST_SMALL_TILES = 6;
 export type HomeAttemptTileForPage = {
   recording_key: string;
   attempt_number_for_thing: number;
-  /** "error", "stopped" or "no ending record"; null when it finished or is running (§3.27). */
+  /** "error", "stopped", "no ending record" or "ending not known"; null when it finished or is running (§3.27). */
   outcome_word: string | null;
   whether_running: boolean;
   whether_note_exists: boolean;
@@ -81,9 +81,6 @@ function thing_matches_filter(
   filter: HomeRowFilterOnWhiteboard,
 ): boolean {
   const kind = thing_kind_for_home_row(thing_name);
-  if (filter === "files") {
-    return kind === "file";
-  }
   if (filter === "other_tests") {
     return kind === "test";
   }
@@ -93,16 +90,92 @@ function thing_matches_filter(
   return true;
 }
 
+/**
+ * The fault a gate row switches on to prove its check: a tile drawn as the old code drew it,
+ * either calling an unknown ending finished or ending a run that has no ending line. Only a
+ * gate row calls this; a real poll never does.
+ */
+export type EndingWordFaultForOneGateRow =
+  | "none"
+  | "unknown_shows_finished"
+  | "no_ending_line_ends_the_run";
+
+let ending_word_fault_for_one_gate_row: EndingWordFaultForOneGateRow = "none";
+
+export function switch_the_ending_word_fault_for_one_gate_row(
+  fault: EndingWordFaultForOneGateRow,
+): void {
+  ending_word_fault_for_one_gate_row = fault;
+}
+
+/**
+ * The one word for an attempt's ending (DL18, screen §3.27 and §6.1). `running` while no
+ * `run ended` line has come. `finished`, `error` or `stopped` from that line's outcome.
+ * `no ending record` when nothing of the run was kept. Any other outcome is kept and ends the
+ * run, and shows `ending not known`: it is never called finished.
+ */
+export type EndingWordForAttempt =
+  | "running"
+  | "finished"
+  | "error"
+  | "stopped"
+  | "no ending record"
+  | "ending not known";
+
+export function ending_word_for_attempt_outcome(
+  outcome: string | null | undefined,
+): EndingWordForAttempt {
+  if (outcome === null || outcome === undefined) {
+    return "running";
+  }
+  if (outcome === "finished") {
+    return "finished";
+  }
+  if (outcome === "error") {
+    return "error";
+  }
+  if (outcome === "stopped") {
+    return "stopped";
+  }
+  if (outcome === "no_ending_record" || outcome === "no ending record") {
+    return "no ending record";
+  }
+  return "ending not known";
+}
+
 function tile_from_catalog_row(
   attempt: ForeverKeptAttemptRowFromCatalog,
+  whether_any_line_of_the_run_is_kept_by_recording_key: ReadonlyMap<string, boolean>,
 ): HomeAttemptTileForPage {
-  const outcome = attempt.outcome;
-  const whether_running = outcome === null;
-  let outcome_word: string | null = null;
-  if (outcome === "error" || outcome === "stopped") {
-    outcome_word = outcome;
-  } else if (outcome === "no_ending_record" || outcome === "no ending record") {
-    outcome_word = "no ending record";
+  let ending_word = ending_word_for_attempt_outcome(attempt.outcome);
+  if (
+    attempt.outcome !== null &&
+    ending_word !== "finished" &&
+    whether_any_line_of_the_run_is_kept_by_recording_key.get(attempt.recording_key) === false
+  ) {
+    // Both are needed (DL18): the component's door has answered (an outcome is set on the row)
+    // and the run store answered that it holds no line of this run. Nothing of the run was ever
+    // kept, so the ending is named as such instead of the outcome's word. A fresh attempt (no
+    // outcome, no line yet) stays running, a run with kept lines and no `run ended` line stays
+    // running after any restart, and an attempt already listed as finished stays so.
+    ending_word = "no ending record";
+  }
+  let whether_running = ending_word === "running";
+  let outcome_word: string | null =
+    ending_word === "running" || ending_word === "finished" ? null : ending_word;
+  if (
+    ending_word_fault_for_one_gate_row === "unknown_shows_finished" &&
+    ending_word === "ending not known"
+  ) {
+    // The fault: an unknown ending drawn as a finished one.
+    outcome_word = null;
+  } else if (
+    ending_word_fault_for_one_gate_row === "no_ending_line_ends_the_run" &&
+    ending_word === "running"
+  ) {
+    // The fault: a run with no ending line drawn as ended.
+    whether_running = false;
+    outcome_word = "finished";
   }
   return {
     recording_key: attempt.recording_key,
@@ -148,6 +221,7 @@ function row_for_thing(
   thing_name: string,
   all_of_thing: ForeverKeptAttemptRowFromCatalog[],
   shown: string,
+  whether_any_line_of_the_run_is_kept_by_recording_key: ReadonlyMap<string, boolean>,
 ): HomeRowBuiltForWhiteboard {
   const newest_first = all_of_thing
     .slice()
@@ -165,7 +239,12 @@ function row_for_thing(
   return {
     thing_kind: thing_kind_for_home_row(thing_name),
     thing_name,
-    attempts_on_shown_day: on_day.map(tile_from_catalog_row),
+    attempts_on_shown_day: on_day.map((attempt) =>
+      tile_from_catalog_row(
+        attempt,
+        whether_any_line_of_the_run_is_kept_by_recording_key,
+      ),
+    ),
     attempts_in_all_count: all_of_thing.length,
     later_pointer: later ? pointer_from(later) : null,
     earlier_pointer: earlier ? pointer_from(earlier) : null,
@@ -201,8 +280,9 @@ function compare_rows_newest_first(a: HomeRowBuiltForWhiteboard, b: HomeRowBuilt
 export function filter_home_rows_for_shown_calendar_day_and_row_filter(
   attempts: readonly ForeverKeptAttemptRowFromCatalog[],
   day_line: HomeDayLineWhenVisibleOnPoll,
+  whether_any_line_of_the_run_is_kept_by_recording_key: ReadonlyMap<string, boolean>,
 ): HomeDayLineScreenChrome {
-  const today = utc_calendar_day_key_for_today();
+  const today = laptop_local_calendar_day_key_for_today();
   const shown = day_line.calendar_day_key_being_shown;
   const whether_shown_day_is_today = shown === today;
   const words = words_for_calendar_day_key(shown);
@@ -228,7 +308,14 @@ export function filter_home_rows_for_shown_calendar_day_and_row_filter(
     } else if (!thing_matches_filter(thing_name, filter)) {
       continue;
     }
-    rows.push(row_for_thing(thing_name, list, shown));
+    rows.push(
+      row_for_thing(
+        thing_name,
+        list,
+        shown,
+        whether_any_line_of_the_run_is_kept_by_recording_key,
+      ),
+    );
   }
 
   // Rows with nothing on the shown day follow, by name.

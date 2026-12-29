@@ -9,7 +9,12 @@ knowledge_base/
 ├── README_FIRST.md
 ├── Product_Vision.md
 ├── implementation_specs/
-│   └── ROUTING.md
+│   ├── README.md
+│   ├── ROUTING.md
+│   ├── workbench/
+│   └── situation_registrar/
+├── archive/
+│   └── shared_language_model_allowance/ (archived DO NOT BUILD; see its ARCHIVED.md)
 ├── architecture/
 │   ├── README.md
 │   ├── construction_record.md
@@ -20,10 +25,6 @@ knowledge_base/
 │       ├── level_2_organisation.md
 │       ├── level_3_mechanism.md
 │       └── high_level_architecture.md
-├── implementation_specs/
-│   ├── README.md
-│   ├── workbench/
-│   └── situation_registrar/
 ├── three_level_framework/
 │   ├── 3_level_framework.md
 │   └── level2_method.md
@@ -265,10 +266,7 @@ knowledge_base/
     - **Level 3:** select the technology stack to implement the chosen concepts.
   - `level2_method.md` — the method we apply when working through a Level 2 category: establish the status quo first, mine the knowledge base before re-deriving, work with Swaraj's raw thought, and get an explicit readiness go before writing files.
   - A Level 3 method file will be added when we reach Level 3. Its contents are not yet known.
-- At the project root there are two **constitution files** alongside `conversation with swaraj.md`:
-  - `status_quo.md` — the method for establishing the standing state at the start of a chat (read the current knowledge base and reconstruct where things stand; it is a method, not a running snapshot).
-  - `handoff_prompt.md` — the method/template for writing handoffs at the end of a chat so continuity survives a new chat (it is a constitution, not a single handoff). Per-batch handoffs are written by applying it.
-- `STRUCTURE.md` describes how this knowledge base is organised.
+- `STRUCTURE.md` describes how this knowledge base is organised. Agent instructions, workflow, and handoff method are outside this product knowledge map, under `core/`.
 
 ### Level 1 — Problem framing
 
@@ -487,8 +485,9 @@ These documents should remain technology-neutral. Technology choices belong to L
 
 Pieces of content (the source of agreed facts, the landing page, the Product Hunt page, the launch video, the stories) are added here one file each, only when each is built in conversation and agreed.
 
-`content/engineering_journey/` holds the record of how Tend's architecture was reached, one folder per journey, written from the conversation so that Swaraj can tell the story later (his request of 5 December 2026). These files keep the questions, contradictions, mistakes and reversals on purpose. They are not law, and they are not customer-facing content: the design they led to lives in the architecture folder, which wins wherever the two differ.
+`content/engineering_journey/` holds the record of how Tend's architecture was reached, one folder per journey, written from the conversation so that Swaraj can tell the story later (his request of 5 December 2026). These files keep the questions, contradictions, mistakes and reversals on purpose. They are not law, and they are not customer-facing content: the design they led to lives in the architecture folder, which wins wherever the two differ. A new journey is one file that Swaraj tells himself: in the first person, in his own cadence, true to the saved conversations, built from fundamentals, with no analogies or metaphors, and with a sequence or component diagram wherever one helps.
 - `2026_12_05_tend_data_as_classes/`: how Tend's data became classes of Durable Objects running Tend's own code (the architecture's decisions 43 to 47). Four files: the story in order; every technical idea, explained from zero; every question asked, with its answer; and every mistake and reversal, with what it taught.
+- `2026_12_24_requests_to_the_ai_model_wait_and_take_turns/`: how Tend's requests to the AI model came to wait with their sender while businesses take turns, and what was wrong with the earlier design, the shared language-model allowance. One file. The architecture folder still describes that earlier design until the new one is designed and written.
 
 ### Research
 

@@ -5,13 +5,32 @@ compatibility_date = "2024-11-01"
 compatibility_flags = [ "nodejs_compat" ]
 
 [[durable_objects.bindings]]
-name = "DEV_LOG_COORDINATOR"
-class_name = "DevLogServiceCoordinator"
-
-[[durable_objects.bindings]]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
 
+# The code record of one build each, named by build id (DL38).
+[[durable_objects.bindings]]
+name = "CODE_RECORD_OF_ONE_BUILD"
+class_name = "CodeOfOneBuildDurableObject"
+
+# The alarm's join (DL42, :422), owned by the simulation log service beside the run store.
+[[durable_objects.bindings]]
+name = "LATE_ALARM_JOIN_STORE"
+class_name = "LateAlarmJoinStoreDurableObject"
+
 [[migrations]]
 tag = "v1-simulation"
-new_sqlite_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
+new_sqlite_classes = ["Tier1RunStoreDurableObject"]
+
+# The simulation deployed the coordinator before piece 10.2. It is deleted with its ledger.
+[[migrations]]
+tag = "v2-simulation-coordinator-removed"
+deleted_classes = ["DevLogServiceCoordinator"]
+
+[[migrations]]
+tag = "v3-simulation-code-record-of-one-build"
+new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
+
+[[migrations]]
+tag = "v4-simulation-late-alarm-join-store"
+new_sqlite_classes = ["LateAlarmJoinStoreDurableObject"]

@@ -13327,7 +13327,7 @@ So every architecture file has two layers.
 
 **The human layer** is the visible text.
 
-It follows the conversation constitution, the file `conversation with swaraj.md` at the root of the repository. Its rules that matter here:
+It follows the conversation constitution, `core/collaboration.md` at the repository root. Its rules that matter here:
 
 - it can be read as if the reader has never seen any of this before;
 - one sentence carries one idea;
@@ -13670,7 +13670,7 @@ The writer is too close to the text to see what it assumes.
 
 ### Audit 1: the conversation constitution
 
-The checking agent reads the new file against `conversation with swaraj.md`, at the root of the repository.
+The checking agent reads the new file against `core/collaboration.md`, at the repository root.
 
 It looks for sentences where:
 

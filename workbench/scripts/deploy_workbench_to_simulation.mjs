@@ -15,7 +15,8 @@ function run(label, args) {
   const result = spawnSync("npx", ["wrangler", ...args], {
     cwd: workbenchRoot,
     stdio: "inherit",
-    env: process.env,
+    // WORKBENCH_STAGE=simulation so the build step runs for this deploy (DL31, PR12, SD1).
+    env: { ...process.env, WORKBENCH_STAGE: "simulation" },
   });
   if (result.status !== 0) {
     console.error(

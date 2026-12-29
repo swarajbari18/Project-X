@@ -75,6 +75,16 @@ function escape_for_template_literal(raw: string): string {
 }
 const shellHtml = fs.readFileSync(shellHtmlPath, "utf8");
 const shellCss = fs.readFileSync(shellCssPath, "utf8");
+/*
+ * The page's one stylesheet is served from this file, with one product option the MAP3 check
+ * switches on: the old cutting rule for a long function name. With no options the CSS is the
+ * on-disk file, byte for byte.
+ */
+const escapedCss = escape_for_template_literal(shellCss);
+const escapedCssWithTheNameOption = escapedCss.replace(
+  /(\.function-name\s*\{[^}]*?)overflow-wrap:\s*anywhere;/,
+  `$1\${options.whether_a_long_name_is_cut ? "white-space: nowrap; text-overflow: ellipsis; overflow: hidden;" : "overflow-wrap: anywhere;"}`,
+);
 fs.writeFileSync(
   shellOutPath,
   `/** Static shell bytes served from the workbench program Worker (PR2).
@@ -84,7 +94,30 @@ fs.writeFileSync(
 
 export const WHITEBOARD_INDEX_HTML = \`${escape_for_template_literal(shellHtml)}\`;
 
-export const WHITEBOARD_LAYOUT_CSS = \`${escape_for_template_literal(shellCss)}\`;
+export function make_the_whiteboard_layout_css(options: {
+  whether_a_long_name_is_cut?: boolean;
+  whether_the_bar_clips_the_more_list?: boolean;
+  whether_the_code_block_traps_vertical_scroll?: boolean;
+  whether_the_tab_rail_shows_native_scrollbar?: boolean;
+} = {}): string {
+  let css = \`${escapedCssWithTheNameOption}\`;
+  if (options.whether_the_bar_clips_the_more_list) {
+    css = css.replace(/(\\.tab-bar\\s*\\{[^}]*?)overflow:\\s*visible;/, "$1overflow: hidden;");
+  }
+  if (options.whether_the_code_block_traps_vertical_scroll) {
+    css = css.replace(
+      /(\\.card-code\\s*\\{[^}]*?)overflow-x:\\s*auto;\\n\\s*overflow-y:\\s*hidden;\\n\\s*overscroll-behavior:\\s*auto;/,
+      "$1overflow-x: auto;\\n  overscroll-behavior: contain;",
+    );
+  }
+  if (options.whether_the_tab_rail_shows_native_scrollbar) {
+    css = css.replace(/(\\.opened-tabs-group\\s*\\{[^}]*?)scrollbar-width:\\s*none;/, "$1scrollbar-width: auto;");
+  }
+  return css;
+}
+
+/** The page's stylesheet as it ships: no options on. */
+export const WHITEBOARD_LAYOUT_CSS = make_the_whiteboard_layout_css();
 `,
   "utf8",
 );

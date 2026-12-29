@@ -419,12 +419,12 @@ The plans are listed in `knowledge_base/plans/situation_registrar/README.md`. Ea
 
 | ID | Story | Where it is written | This component |
 |---|---|---|---|
-| SR-01 | Meera at version 5; worker saves on 5 | `KB/software_factory_with_coding_agents.md:424` | Writes |
-| SR-02 | Worker read 5, the conversation manager saved 6, worker saves on 5 | `KB/software_factory_with_coding_agents.md:425` | Writes |
-| SR-03 | Worker re-reads 6 and saves again | `KB/software_factory_with_coding_agents.md:426` | Writes |
-| SR-04 | A save built on version 7, which does not exist | `KB/software_factory_with_coding_agents.md:427` | Writes |
-| SR-05 | A correction to Meera's address at version 3 | `KB/software_factory_with_coding_agents.md:428` | Writes |
-| SR-06 | Any save, nothing fails | `KB/software_factory_with_coding_agents.md:429` | Writes |
+| SR-01 | Meera at version 5; worker saves on 5 | `harness/archive/software_factory_with_coding_agents.md:619` | Writes |
+| SR-02 | Worker read 5, the conversation manager saved 6, worker saves on 5 | `harness/archive/software_factory_with_coding_agents.md:620` | Writes |
+| SR-03 | Worker re-reads 6 and saves again | `harness/archive/software_factory_with_coding_agents.md:621` | Writes |
+| SR-04 | A save built on version 7, which does not exist | `harness/archive/software_factory_with_coding_agents.md:622` | Writes |
+| SR-05 | A correction to Meera's address at version 3 | `harness/archive/software_factory_with_coding_agents.md:623` | Writes |
+| SR-06 | Any save, nothing fails | `harness/archive/software_factory_with_coding_agents.md:624` | Writes |
 
 ## Stories nobody has written yet
 

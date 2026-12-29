@@ -58,12 +58,15 @@ function outcome_class(tile: HomeTileForPage): string {
   if (tile.whether_running) {
     return "is-running";
   }
-  const word = tile.outcome_word ?? "finished";
+  const word = tile.outcome_word;
   if (word === "error") {
     return "is-error";
   }
   if (word === "stopped") {
     return "is-stopped";
+  }
+  if (word === "ending not known") {
+    return "is-ending-not-known";
   }
   if (word === "no ending record" || word === "no_ending_record") {
     return "is-no-ending-record";
@@ -76,10 +79,18 @@ function outcome_word_html(tile: HomeTileForPage): string {
     return `<span class="state-word">running</span>`;
   }
   const word = tile.outcome_word;
-  if (!word || word === "finished") {
+  if (!word) {
     return "";
   }
   return `<span class="state-word is-outlined">${escape_html(word === "no_ending_record" ? "no ending record" : word)}</span>`;
+}
+
+/** On an alarm's own kept run: which story attempt it is the alarm run of (screen §3). */
+function alarm_run_marker_html(tile: HomeTileForPage): string {
+  if (tile.alarm_run_of_attempt_number === null) {
+    return "";
+  }
+  return `<p class="tile-alarm-run">alarm run of attempt ${tile.alarm_run_of_attempt_number}</p>`;
 }
 
 /** The tiny picture, drawn by the program (§3.25; try_13_home_shared tiny_picture_svg). */
@@ -125,14 +136,14 @@ function latest_tile_html(tile: HomeTileForPage): string {
   const facts = `${clock_words(tile.started_at)} · ${tile.facts_after_time_words}`;
   return `<div class="${tile_classes(tile, "latest-tile")}" data-key="tile-${key}" data-home-act="open-attempt" data-recording-key="${key}">${choice_mark_html(tile.recording_key)}${tiny_picture_html(tile.tiny_picture)}
     <p class="tile-head"><span class="tile-number">attempt ${tile.attempt_number_for_thing}</span> ${outcome_word_html(tile)}${tile.whether_note_exists ? `<span class="note-mark">✎ note</span>` : ""}</p>
-    <p class="tile-facts">${escape_html(facts)}</p>${tile.how_started_words ? `<p class="tile-how">${escape_html(tile.how_started_words)}</p>` : ""}</div>`;
+    <p class="tile-facts">${escape_html(facts)}</p>${tile.how_started_words ? `<p class="tile-how">${escape_html(tile.how_started_words)}</p>` : ""}${alarm_run_marker_html(tile)}</div>`;
 }
 
 function small_tile_html(tile: HomeTileForPage): string {
   const key = escape_html(tile.recording_key);
   return `<div class="${tile_classes(tile, "small-tile")}" data-key="tile-${key}" data-home-act="open-attempt" data-recording-key="${key}">${choice_mark_html(tile.recording_key)}${tiny_picture_html(tile.tiny_picture)}
     <p class="tile-head"><span class="tile-number">attempt ${tile.attempt_number_for_thing}</span> ${outcome_word_html(tile)}</p>
-    <p class="tile-facts">${escape_html(clock_words(tile.started_at))}</p></div>`;
+    <p class="tile-facts">${escape_html(clock_words(tile.started_at))}</p>${alarm_run_marker_html(tile)}</div>`;
 }
 
 function row_html(row: HomeRowForPage, choosing: boolean): string {

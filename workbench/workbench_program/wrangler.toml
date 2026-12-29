@@ -7,10 +7,46 @@ compatibility_flags = [ "nodejs_compat" ]
 name = "WORKBENCH_HOME_CATALOG"
 class_name = "WorkbenchHomeCatalogDurableObject"
 
+# Point E: on the laptop the dev log service owns the run-store class, and the program reads
+# the same store through this binding. Every new attempt row carries
+# run_kept_in = "shared run store" and is read only from here.
 [[durable_objects.bindings]]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
+script_name = "workbench-dev-log-service"
+
+# This program's own run-store class, with no script_name, so the old local run-store files
+# stay on disk and are readable. Only a run saved before the shared store is read here.
+[[durable_objects.bindings]]
+name = "OLD_RUN_STORE_IN_THE_WORKBENCH_PROGRAM"
+class_name = "Tier1RunStoreDurableObject"
+
+# The code record of one build each, owned by the dev log service (DL38). The card reads it
+# through this binding; the workbench program never writes it.
+[[durable_objects.bindings]]
+name = "CODE_RECORD_OF_ONE_BUILD"
+class_name = "CodeOfOneBuildDurableObject"
+script_name = "workbench-dev-log-service"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["WorkbenchHomeCatalogDurableObject", "Tier1RunStoreDurableObject"]
+
+# Temporary runs (scratch watches) live in the dev log service. The program reads, deletes and
+# asks for new keys through this binding, behind the named entrypoint. Start the dev log service
+# beside it (workbench-on-laptop does).
+[[services]]
+binding = "DEV_LOG_SERVICE"
+service = "workbench-dev-log-service"
+entrypoint = "ReceiveDevLogLines"
+
+# The registrar's private story door (low_level_spec.md line 557). The story run calls
+# run_story through it; it is never bound in beta or production. Start the registrar beside it
+# (registrar-on-laptop does).
+[[services]]
+binding = "SITUATION_REGISTRAR_STORIES"
+service = "situation-registrar-watched-consumer"
+entrypoint = "RegistrarStoryEntrypoint"
+
+[dev]
+port = 8787

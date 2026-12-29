@@ -1,0 +1,4 @@
+{
+  "outputStyle": "Explanatory",
+  "autoMemoryDirectory": "/absolute/path/to/Project-X/agent_memory"
+}

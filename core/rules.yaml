@@ -1,0 +1,939 @@
+# Canonical rule registry. One rule -> one owner file and anchor.
+# Fields: id, summary, owner, anchor, roles, harnesses, taught_by, status.
+rules:
+  - id: LAW-001
+    summary: "Iterate in conversation before writing a file, and finish the file before writing code."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-12"
+    status: active
+  - id: LAW-002
+    summary: "Never try to move fast; there is no speed target or time budget, and no stopping on time grounds."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-24"
+    status: active
+  - id: LAW-003
+    summary: "Take the right road for the finished product, never recommend a shortcut with the better option kept for later, and design weaknesses away."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: LAW-004
+    summary: "Do not widen the work; do not defer what the product will certainly need, and name a written plan for any deferral."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: LAW-005
+    summary: "Product engineering governs backend and frontend; conventions and technical convenience are never the reason alone."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: LAW-006
+    summary: "Names say what a thing is in product terms, with one name per thing and codes kept out of visible text."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: LAW-007
+    summary: "Tend is cross-channel; a named channel is an example, never the product scope."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-24"
+    status: active
+  - id: LAW-008
+    summary: "AI reasons only inside a scope fixed code sets; it never engineers its own context or sees store IDs."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: LAW-009
+    summary: "Stories are tests, not the design basis; propose real options, walk stories through each, refine, then recommend."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-05"
+    status: active
+  - id: LAW-010
+    summary: "Research, not experiments: no experiment code; use sources and worked examples; judge repository-wide choices against all components in the knowledge base."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-10"
+    status: active
+  - id: LAW-011
+    summary: "Judge a part by every neighbour's question, frequency, freshness, and late/down behaviour; flag meeting points early."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-05"
+    status: active
+  - id: LAW-012
+    summary: "Reason from platform primitives, design Tend data as classes, and treat vendor guides as options rather than the frame."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-05"
+    status: active
+  - id: LAW-013
+    summary: "Do what the product will certainly need today; do not defer it as a demo or cheap later add-on."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: LAW-014
+    summary: "A question or thought about a past decision gets the record, restated whole, and stops there."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-09"
+    status: active
+  - id: LAW-015
+    summary: "Check the decision record before calling an item open; decided, accepted, agreed, settled, or recorded means decided."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-24"
+    status: active
+  - id: LAW-016
+    summary: "Stay on purpose and raise a task only when the current work needs it."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-09"
+    status: active
+  - id: LAW-017
+    summary: "Ask only for a real gap, a conflict only Swaraj can settle, or a product decision about how Tend behaves."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-10-20"
+    status: active
+  - id: LAW-018
+    summary: "Consult, do not assist: form a verdict from evidence, challenge validly, never drift to the last message, and do not flip without a new reason."
+    owner: core/law.md
+    anchor: "Mindset and conduct"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: LAW-019
+    summary: "No sycophancy or capitulation; verify the record and preserve analysis under correction."
+    owner: core/law.md
+    anchor: "Mindset and conduct"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-25"
+    status: active
+  - id: LAW-020
+    summary: "Own mistakes plainly in their own sentence, without softening, blaming, or hiding failures."
+    owner: core/law.md
+    anchor: "Mindset and conduct"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: LAW-021
+    summary: "Run the self-improvement loop after every caught mistake: own, fresh root-cause audit, owning-rule change, improvement log, recurrence check, publish."
+    owner: core/roles/lead.md
+    anchor: "Procedure"
+    roles: [lead, orchestrator, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-19"
+    status: active
+  - id: LAW-022
+    summary: "Lead like a strict parent: strict on the work with evidence, never shaming the person."
+    owner: core/law.md
+    anchor: "Mindset and conduct"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-19"
+    status: active
+  - id: LAW-023
+    summary: "Banned phrases are invalid unless backed by a cited law or proven artifact; a task ends only done-by-rule or BLOCKED with proof."
+    owner: core/law.md
+    anchor: "Mindset and conduct"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: LAW-024
+    summary: "No hidden rules: every behavioural rule lives in a tracked repository file, never only in a local hook or untracked note."
+    owner: core/law.md
+    anchor: "Mindset and conduct"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: LAW-025
+    summary: "All agent memory lives under agent_memory/ and nowhere else; never write memory under ~/.claude or gitignore it."
+    owner: core/law.md
+    anchor: "Memory and files"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: LAW-026
+    summary: "Never write a secret, credential, or private key in a memory note or repository file."
+    owner: core/law.md
+    anchor: "Memory and files"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: LAW-027
+    summary: "Teachings live in agent_memory/teachings/, never in the product-design learning folder."
+    owner: core/law.md
+    anchor: "Memory and files"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-11"
+    status: active
+  - id: LAW-028
+    summary: "Agent-facing files state present-tense requirements; delete replaced lines and keep edit history in git."
+    owner: core/law.md
+    anchor: "Memory and files"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-12"
+    status: active
+  - id: LAW-029
+    summary: "Never create an empty file, skeleton, or placeholder; write only after conversation and Swaraj's agreement."
+    owner: core/law.md
+    anchor: "Memory and files"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-11"
+    status: active
+  - id: LAW-030
+    summary: "Working files Swaraj may need stay in the project folder, not /tmp or a session scratchpad."
+    owner: core/law.md
+    anchor: "Memory and files"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-10-28"
+    status: active
+  - id: LAW-031
+    summary: "Worktrees are allowed for isolation and deliberately broken test copies; never hand-copy the project, and remove worktrees after keeping commits."
+    owner: core/law.md
+    anchor: "Git, tools, and safety"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-23"
+    status: active
+  - id: LAW-032
+    summary: "Agents never push, merge, deploy, or force-push; never rewrite a commit already on GitHub."
+    owner: core/law.md
+    anchor: "Git, tools, and safety"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: LAW-033
+    summary: "Commit only when Swaraj asks after verification, stage exact cleared paths, and never add unrelated dirty files."
+    owner: core/law.md
+    anchor: "Git, tools, and safety"
+    roles: [lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-18"
+    status: active
+  - id: LAW-034
+    summary: "Never use or install Playwright; the Stage 4 V6 objective live-page check is allowed, while other browser automation needs a sandbox and prior permission."
+    owner: core/law.md
+    anchor: "Git, tools, and safety"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04; clarified 2026-12-29"
+    status: active
+  - id: LAW-035
+    summary: "Never touch the owner's .wrangler state, Chrome state, or running servers; stop your own processes and leave ports free."
+    owner: core/law.md
+    anchor: "Git, tools, and safety"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: LAW-036
+    summary: "Never put machine-specific absolute paths in product code, tests, scripts, or repository docs."
+    owner: core/law.md
+    anchor: "Git, tools, and safety"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "agent-inferred from repeated build observations, 2026-12"
+    status: active
+  - id: LAW-037
+    summary: "Web research runs map -> trusted sources -> research; subagents return quotes and raw hits, the lead analyses; stages 1-2 are shown to Swaraj."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-24; updated 2026-12-22"
+    status: active
+  - id: LAW-038
+    summary: "Forward no unchecked mechanism or fact; verify against the record or one raw artifact before using it in a brief, and never ask what the record already answers."
+    owner: core/law.md
+    anchor: "Principle and product frame"
+    roles: [lead, orchestrator, builder, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: COL-001
+    summary: "Never make Swaraj remember: assume he has read nothing, carry state in-window, explain each term from zero, and never send him to a file."
+    owner: core/collaboration.md
+    anchor: "Never make me remember"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: COL-002
+    summary: "Teach from first principles as to a new computer-science learner: walkthroughs, real mechanisms, real unedited output, no compressed jargon tables."
+    owner: core/collaboration.md
+    anchor: "Teaching from first principles"
+    roles: [lead, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-23"
+    status: active
+  - id: COL-003
+    summary: "Words can be read only one way: state failure early, do not soften, distinguish states, say what a number does not show, and test wrong readings before sending."
+    owner: core/collaboration.md
+    anchor: "Words that can be read only one way"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: COL-004
+    summary: "Do not end a substantive message with a bare question; run Level 3 with criteria, option mechanism walks, trade-offs, matrix, and recommendation in the same message."
+    owner: core/collaboration.md
+    anchor: "Questions, decisions, and Level 3"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: COL-005
+    summary: "The conversation holds the spec; write a file only after Swaraj agrees, never paste its full text afterwards, and bring any writing gap back to conversation."
+    owner: core/collaboration.md
+    anchor: "The conversation holds the spec"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-10"
+    status: active
+  - id: COL-006
+    summary: "Files hold present-tense requirements, not history; delete replaced rules and keep undecided points out."
+    owner: core/collaboration.md
+    anchor: "Files hold requirements, not history"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-12"
+    status: active
+  - id: COL-007
+    summary: "Planning work locks file-level logic and fundamentals together: structure lock first, per-file Given, neighbours, negative prep, security, compliance, KB audits, Level 3, call chain."
+    owner: core/collaboration.md
+    anchor: "Planning work: file-level logic and fundamentals together"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-09"
+    status: active
+  - id: COL-008
+    summary: "Challenge ideas with assumptions, consequences, and failure cases; distinguish fact, interpretation, unknown, decision, and opinion."
+    owner: core/collaboration.md
+    anchor: "Challenge, evidence, and uncertainty"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: COL-009
+    summary: "Conversation explores and decides; implementation executes only an approved decision; never write artefacts silently during conversation."
+    owner: core/collaboration.md
+    anchor: "Conversation and implementation"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: COL-010
+    summary: "A constitution violation is acknowledged specifically and returns to shared reasoning rather than defending the reply."
+    owner: core/collaboration.md
+    anchor: "Failure, revision, and final principle"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: COL-011
+    summary: "Before sending a reply, reread it as a third-party reader who knows nothing of the project; rewrite words that need unshared knowledge and check any agreement has a reason beyond his say-so."
+    owner: core/collaboration.md
+    anchor: "Words that can be read only one way"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: WF-047
+    summary: "Before every substantive Swaraj-facing message, run at least two fresh read-only reflection angles; always include constitution/memory and vocabulary/teaching buildup for planning, handoffs, and Level 3; tell Swaraj what changed."
+    owner: core/workflow.md
+    anchor: "Reply reflection gate"
+    roles: [lead, orchestrator, reviewer, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-11; updated 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-048
+    summary: "Read-only review runs take before/after fingerprints and builders' HEAD is checked to prove they did not commit; cold reviewers never see the /code prompt, private doubts, or earlier reviews."
+    owner: core/workflow.md
+    anchor: "Gate floor and context separation"
+    roles: [lead, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "agent-observed and approved migration plan, 2026-12-29"
+    status: active
+  - id: WF-049
+    summary: "Review includes Swaraj's study: prediction before runs, reading locked tests, sliced review of state changes, and language good/bad practice; the gate is not the whole review."
+    owner: core/workflow.md
+    anchor: "Study, prediction, and reading tests"
+    roles: [lead, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-01"
+    status: active
+  - id: WF-001
+    summary: "Swaraj talks only to the lead; sub-orchestrators never talk to him directly, and the lead carries a plain synthesis."
+    owner: core/workflow.md
+    anchor: "Operating model and orchestration"
+    roles: [lead, orchestrator, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-002
+    summary: "Default to one lead plus fresh one-shot subagents; add at most one domain co-agent only for genuinely disjoint files, ports, plan, and report; never relay-only orchestrators."
+    owner: core/workflow.md
+    anchor: "Operating model and orchestration"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-003
+    summary: "A co-agent is a durable equal domain partner; a subagent is a one-shot read-only or one scoped write worker returning evidence."
+    owner: core/roles/orchestrator.md
+    anchor: "When allowed"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-004
+    summary: "One writer per shared file or tree at a time; parallel work requires disjoint files, ports, persist folders, and a shared registry."
+    owner: core/roles/orchestrator.md
+    anchor: "Must not"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-005
+    summary: "Rotate to a fresh session after two compactions or the hard cap, starting with a structured state brief, manifest, and instruction version."
+    owner: core/roles/lead.md
+    anchor: "Procedure"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-006
+    summary: "The lead may read raw artifacts read-only to verify evidence, never writes product code, and commits only when Swaraj asks after verification."
+    owner: core/roles/lead.md
+    anchor: "Reads and allowed actions"
+    roles: [lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan; supersedes old asks-never-reads rule)"
+    status: active
+  - id: WF-007
+    summary: "One closed review and one mechanism audit per group/module, at most two repair rounds, and a third same-class failure stops as BLOCKED."
+    owner: core/roles/reviewer.md
+    anchor: "Procedure"
+    roles: [lead, orchestrator, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-008
+    summary: "Any direct law violation in a review's second list is a blocking FAIL, not a parked finding."
+    owner: core/roles/reviewer.md
+    anchor: "Must not"
+    roles: [lead, orchestrator, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-009
+    summary: "A reviewer reads law -> code -> report, answers a closed question on fixed law, and does not review the spec."
+    owner: core/roles/reviewer.md
+    anchor: "Reads and allowed actions"
+    roles: [reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-010
+    summary: "Owner setup and owner state are first-class test paths; use documented owner commands and never touch owner .wrangler or Chrome."
+    owner: core/workflow.md
+    anchor: "Operating model and orchestration"
+    roles: [lead, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-011
+    summary: "A component is built completely in one rolling spec and many implementation pieces; never split one product path into many spec folders."
+    owner: core/workflow.md
+    anchor: "Stages"
+    roles: [lead, orchestrator, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-09"
+    status: active
+  - id: WF-012
+    summary: "Stage 2 runs the conversation loop: required reads, Phase A neighbours, Phase B agenda, Structure lock C0 before any file Given, per-file loop C1, Phase D cross-file, Phase E Exact, Phase F write."
+    owner: core/workflow.md
+    anchor: "Phase C — Structure lock, then per-folder and per-file loop"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-09"
+    status: active
+  - id: WF-013
+    summary: "Show sequence diagrams and numbered actor steps whenever structure, files, or in-file types/functions interact."
+    owner: core/workflow.md
+    anchor: "Diagrams and explanation"
+    roles: [lead, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-10"
+    status: active
+  - id: WF-014
+    summary: "Exact comes only after the design walk, with Outcome, Mechanism, Visual structural, and named Deferral tiers; no carpet Exact."
+    owner: core/workflow.md
+    anchor: "Test extraction and Exact"
+    roles: [lead, orchestrator, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-02"
+    status: active
+  - id: WF-015
+    summary: "A spec file holds agreed rules only, no dates, quotes, replaced-line tables, or undecided points; write motion and look fully in words."
+    owner: core/workflow.md
+    anchor: "What the spec file may hold"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-12"
+    status: active
+  - id: WF-016
+    summary: "Writing a KB/architecture/spec file follows the audit order: write, readability audit with read-only subagents, fact check, fix and re-audit, compare with whole conversation, report every audit."
+    owner: core/workflow.md
+    anchor: "Phase F — Write and audit order"
+    roles: [lead, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-01"
+    status: active
+  - id: WF-017
+    summary: "Piece choreography is created by the create-implementation-pieces skill after spec law exists; never change law there."
+    owner: skills/create-implementation-pieces/SKILL.md
+    anchor: "How to cut pieces"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-11"
+    status: active
+  - id: WF-018
+    summary: "Use the product-design-loop skill when design work starts on screens, interaction, copy, human UI, or model interfaces."
+    owner: core/workflow.md
+    anchor: "Product design work"
+    roles: [lead, orchestrator, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-019
+    summary: "Stage 3 implements all module law for the piece and runs test-ready-first row by row: test red, code, green, with manifest exactness."
+    owner: core/workflow.md
+    anchor: "Spec-complete modules and test-ready-first"
+    roles: [builder, coder, tester, lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-01"
+    status: active
+  - id: WF-020
+    summary: "Named algorithm paths and Rejected strategies bind code even when outcome tests are green; an escape hatch cannot be the only non-default path."
+    owner: core/workflow.md
+    anchor: "Spec-complete modules and test-ready-first"
+    roles: [builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-02"
+    status: active
+  - id: WF-021
+    summary: "A broken version is the real product switched into its named fault and fails by its own words; no helper/stub/mock-only proof."
+    owner: core/workflow.md
+    anchor: "Broken versions and real verification"
+    roles: [builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-02"
+    status: active
+  - id: WF-022
+    summary: "Tests and code are authored separately when split; tests run real action-to-DOM paths and measure real effects."
+    owner: core/roles/tester.md
+    anchor: "Must not"
+    roles: [tester, builder, coder, lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-023
+    summary: "Agents may check DOM/CSS/interaction/timing invariants and report surprises; taste and the final eye judgment stay with Swaraj."
+    owner: core/workflow.md
+    anchor: "Broken versions and real verification"
+    roles: [builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-024
+    summary: "Report a surprise for any odd user-visible repetition, growth, label, shift, or missing data even if law appears to permit it."
+    owner: core/workflow.md
+    anchor: "Broken versions and real verification"
+    roles: [builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-025
+    summary: "Account for every gate or test run; never weaken a check or law, and never call a failure harness/flaky/pre-existing/out-of-scope without proof."
+    owner: skills/code/SKILL.md
+    anchor: "Stage 3 in one pass"
+    roles: [builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-026
+    summary: "Hard-wait a read-only mechanism audit after each law module or named algorithm before continuing; reply reflection does not replace it."
+    owner: core/workflow.md
+    anchor: "Mid-module mechanism audit (hard wait)"
+    roles: [builder, coder, auditor, lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-02"
+    status: active
+  - id: WF-027
+    summary: "Stage 3 stops only done-by-rule or BLOCKED with raw output and a decision request; time is never a reason to stop."
+    owner: core/workflow.md
+    anchor: "Scope, stop conditions, and report"
+    roles: [builder, coder, tester, lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-028
+    summary: "Stage 4 uses context separation: cold co-reviewer law-first, then the piece consultant synthesizes; the /code author is not sole auditor."
+    owner: core/workflow.md
+    anchor: "Gate floor and context separation"
+    roles: [reviewer, lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-12"
+    status: active
+  - id: WF-029
+    summary: "Stage 4 mechanism audit inventories named paths and Rejected strategies, opens code, rerruns gate as floor, and separates outcome from mechanism proof."
+    owner: core/workflow.md
+    anchor: "Mechanism audit"
+    roles: [reviewer, auditor, lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-02"
+    status: active
+  - id: WF-030
+    summary: "A screen piece requires visual code audit V1-V7, a try-vs-product matrix, live-page match/miss, and an eye checklist for Swaraj; never use Playwright."
+    owner: core/workflow.md
+    anchor: "Visual code audit (when the piece owns screens)"
+    roles: [reviewer, auditor, builder, lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-02"
+    status: active
+  - id: WF-031
+    summary: "You see and eye promises count only after a live run or an honest FAIL; caveats are tagged never built, built not run live, or paperwork."
+    owner: core/workflow.md
+    anchor: "You see and live watchability"
+    roles: [lead, reviewer, builder, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: WF-032
+    summary: "A missing live path is called never built, not 'your eye' or 'not machine-proven'; first report sentence states what Swaraj still cannot do."
+    owner: core/workflow.md
+    anchor: "You see and live watchability"
+    roles: [lead, reviewer, builder, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: WF-033
+    summary: "Every spec answers the six security questions; the 17 branches, eight implementation rules, T-A/T-B tests, review alerts, and release gates bind product work."
+    owner: core/workflow.md
+    anchor: "Security in the factory"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-09-13 / compliance conversation 2026-08"
+    status: active
+  - id: WF-034
+    summary: "Security review is a path-control-test-PASS/FAIL table with the regression question, security mutations, and the two audit prompts used as written."
+    owner: core/workflow.md
+    anchor: "Security review"
+    roles: [reviewer, auditor, builder]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-09-13"
+    status: active
+  - id: WF-035
+    summary: "Stage 5 is teachings only; no record.md beside low_level_spec.md."
+    owner: core/workflow.md
+    anchor: "Stage 5 — Record"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-03"
+    status: active
+  - id: WF-036
+    summary: "Handoffs are full in-chat structured prompts: state, locks, gaps, next step, absolute paths, named notes, traps, instruction version; no raw transcript paste."
+    owner: core/workflow.md
+    anchor: "Handoffs, prompts, reports, and instruction versions"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-20"
+    status: active
+  - id: WF-037
+    summary: "Filled implementation/consultation prompts stay in chat; never create prompt files unless Swaraj explicitly asks."
+    owner: core/workflow.md
+    anchor: "Handoffs, prompts, reports, and instruction versions"
+    roles: [lead, orchestrator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-01"
+    status: active
+  - id: WF-038
+    summary: "Every report and handoff records the SESSION_CONTEXT manifest instruction version, role, harness, model, date, and allowed scope."
+    owner: core/workflow.md
+    anchor: "Handoffs, prompts, reports, and instruction versions"
+    roles: [lead, orchestrator, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-039
+    summary: "Subagent wrapper arguments must include description and prompt inside the tool's arguments object; fix a failed wrapper and respawn."
+    owner: core/workflow.md
+    anchor: "Handoffs, prompts, reports, and instruction versions"
+    roles: [lead, orchestrator, builder, coder]
+    harnesses: [all]
+    taught_by: "agent-inferred from Claude/Cursor tool schema failure, 2026-12"
+    status: active
+  - id: WF-040
+    summary: "One owning file per rule; a note only when no file covers it; edit owning files and delete duplicate notes."
+    owner: core/roles/memory-curator.md
+    anchor: "Correction routing"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-041
+    summary: "Notes carry frontmatter with name, description, type, applies_to, taught_by, and status; never restate an owning rule."
+    owner: core/roles/memory-curator.md
+    anchor: "Correction routing"
+    roles: [memory-curator, lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-042
+    summary: "MEMORY.md is generated from note frontmatter and never hand-edited; every active note appears exactly once."
+    owner: core/workflow.md
+    anchor: "Memory, corrections, and self-improvement"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-043
+    summary: "Running notes are excluded from auto-injection and hold working state only."
+    owner: core/workflow.md
+    anchor: "Memory, corrections, and self-improvement"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-044
+    summary: "Only lead or memory curator writes notes, running notes, and improvement log; other agents report needed changes."
+    owner: core/roles/memory-curator.md
+    anchor: "Must not"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-045
+    summary: "Improvement log records date, role, failure class, root cause, owning rule change, and recurrence check; no placeholders."
+    owner: core/workflow.md
+    anchor: "Memory, corrections, and self-improvement"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: WF-046
+    summary: "Canonical core/skills files build generated AGENTS.md, MEMORY.md, adapters, and skill copies; never hand-edit generated files; run build --check, lint, and self-test."
+    owner: core/workflow.md
+    anchor: "Instruction system and tooling"
+    roles: [lead, memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: ENV-001
+    summary: "Code moves local -> simulation -> beta -> production with separate databases and keys; everything stays in beta until launch."
+    owner: core/environments.md
+    anchor: "Road to customers"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: ENV-002
+    summary: "Simulation uses real AI, seeded worlds, empty businesses, scripted volume actors, controlled clock, deliberate failures, and separate resources."
+    owner: core/environments.md
+    anchor: "Simulation"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-04"
+    status: active
+  - id: ENV-003
+    summary: "Whiteboard requirements 1-19, the dev log line fields, and which code gets a line bind each component."
+    owner: core/environments.md
+    anchor: "Whiteboard and logs"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-05"
+    status: active
+  - id: ENV-004
+    summary: "Level A permanent evidence and Level B review logs stay separate; Level B is B2 in development/simulation and off in beta/production."
+    owner: core/environments.md
+    anchor: "Two kinds of logs"
+    roles: [lead, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-09"
+    status: active
+  - id: ENV-005
+    summary: "Every piece start locks feature branch/worktree, environment stage, and Wrangler/workbench-consumer scope; do not invent config-via-Wrangler Exact."
+    owner: core/environments.md
+    anchor: "Workbench and registrar environment rules"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-11"
+    status: active
+  - id: ENV-006
+    summary: "Workbench consumer packaging and product configuration path are two wires; name Wrangler debt when a piece uses a local harness."
+    owner: core/environments.md
+    anchor: "Workbench and registrar environment rules"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-11"
+    status: active
+  - id: ENV-007
+    summary: "Isolation contract: disjoint ports, persist folders, inspector ports, one spec per Vitest process, shared-file registry, scratch in named folder, stop own processes."
+    owner: core/environments.md
+    anchor: "Workbench and registrar environment rules"
+    roles: [lead, orchestrator, builder, coder, tester, reviewer, auditor]
+    harnesses: [all]
+    taught_by: "agent-inferred from build failure evidence, 2026-12"
+    status: active
+  - id: ROLE-001
+    summary: "Builder implements the locked piece, keeps scope, waits for module audits, and reports evidence without self-accepting."
+    owner: core/roles/builder.md
+    anchor: "Mission"
+    roles: [builder]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: ROLE-002
+    summary: "Coder writes product code only against locked tests and never edits tests, manifest, or law."
+    owner: core/roles/coder.md
+    anchor: "Must not"
+    roles: [coder]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: ROLE-003
+    summary: "Tester writes tests from law before code, makes broken versions from the real product, and reports product gaps instead of fixing code."
+    owner: core/roles/tester.md
+    anchor: "Procedure"
+    roles: [tester]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: ROLE-004
+    summary: "Reflection subagents run at least two angles on the draft, including constitution/memory compliance and vocabulary gate for substantive/planning replies."
+    owner: core/roles/reflection.md
+    anchor: "When it runs"
+    roles: [reflection, lead]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-11-11"
+    status: active
+  - id: ROLE-005
+    summary: "Auditor modes are claim/law audit, fresh root-cause audit, partitioned extract, and crawl-only fetch; never edit, never web search outside crawl-only fetch."
+    owner: core/roles/auditor.md
+    anchor: "Modes"
+    roles: [auditor]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-11"
+    status: active
+  - id: ROLE-006
+    summary: "Memory curator runs the correction routing and instruction tools; never edits product code or hand-edit generated index."
+    owner: core/roles/memory-curator.md
+    anchor: "Mission"
+    roles: [memory-curator]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: PD-001
+    summary: "Product-design work teaches one unit at a time from first principles and plans Module-8 items only when Swaraj asks, never deciding for him."
+    owner: skills/product-design-loop/SKILL.md
+    anchor: "3. TEACH mode (default)"
+    roles: [lead, reviewer, auditor, reflection]
+    harnesses: [all]
+    taught_by: "Swaraj Bari, 2026-09-14"
+    status: active
+  - id: HARNESS-001
+    summary: "OpenCode loads AGENTS.md plus generated MEMORY index and canonical skills through its skills config and code command."
+    owner: harness/adapters/opencode/README.md
+    anchor: "What it wires"
+    roles: [lead, memory-curator]
+    harnesses: [opencode]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: HARNESS-002
+    summary: "Claude Code receives AGENTS.md and MEMORY.md; no hidden rule hook and no forced subagent model/effort override."
+    owner: harness/adapters/claude/README.md
+    anchor: "What it wires"
+    roles: [lead, memory-curator]
+    harnesses: [claude]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: HARNESS-003
+    summary: "Cursor agents use --model auto and never Max mode; generated copies live under .cursor/skills and no hand copies are kept."
+    owner: harness/adapters/cursor/README.md
+    anchor: "Cursor adapter"
+    roles: [lead, orchestrator]
+    harnesses: [cursor]
+    taught_by: "Swaraj Bari, 2026-12-17"
+    status: active
+  - id: HARNESS-004
+    summary: "Grok receives AGENTS.md but not MEMORY.md, so the lead passes the generated index, role file, manifest, and absolute reads."
+    owner: harness/adapters/grok/README.md
+    anchor: "Grok adapter"
+    roles: [lead, orchestrator]
+    harnesses: [grok]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active
+  - id: HARNESS-005
+    summary: "No repo hook runs hidden rules in Codex; old .codex/hooks.json is removed and the manifest supplies context."
+    owner: harness/adapters/codex/README.md
+    anchor: "Codex adapter"
+    roles: [lead, memory-curator]
+    harnesses: [codex]
+    taught_by: "Swaraj Bari, 2026-12-29 (approved migration plan)"
+    status: active

@@ -3,14 +3,35 @@ main = "serve_dev_log_service_worker.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = [ "nodejs_compat" ]
 
-[[durable_objects.bindings]]
-name = "DEV_LOG_COORDINATOR"
-class_name = "DevLogServiceCoordinator"
-
+# The dev log service owns the run-store class: the store decides "already saved" in the same
+# transaction as the save (DL32). There is no coordinator and no ledger.
 [[durable_objects.bindings]]
 name = "RUN_STORE"
 class_name = "Tier1RunStoreDurableObject"
 
+# The code record of one build each, named by build id (DL38). Only this Worker writes and
+# reads it.
+[[durable_objects.bindings]]
+name = "CODE_RECORD_OF_ONE_BUILD"
+class_name = "CodeOfOneBuildDurableObject"
+
+# The alarm's join (DL42, :422): the story sets an alarm, the story ends, the alarm rings.
+# A production-shaped Worker may bind only the dev-log service, so the join lives here too.
+[[durable_objects.bindings]]
+name = "LATE_ALARM_JOIN_STORE"
+class_name = "LateAlarmJoinStoreDurableObject"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["DevLogServiceCoordinator", "Tier1RunStoreDurableObject"]
+new_sqlite_classes = ["Tier1RunStoreDurableObject"]
+
+[[migrations]]
+tag = "v2-code-record-of-one-build"
+new_sqlite_classes = ["CodeOfOneBuildDurableObject"]
+
+[[migrations]]
+tag = "v3-late-alarm-join-store"
+new_sqlite_classes = ["LateAlarmJoinStoreDurableObject"]
+
+[dev]
+port = 8788

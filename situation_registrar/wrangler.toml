@@ -1,0 +1,82 @@
+# Situation Registrar watched consumer (laptop). Packaging only — no Spec Exact
+# for publish-into-Wrangler-vars. Run beside workbench-on-laptop + quiet profile.
+name = "situation-registrar-watched-consumer"
+main = "registrar_watched_worker_entry.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+
+[build]
+# PR18: workbench package bin; cwd is this consumer root (PR10).
+# npx resolves the workspace-hoisted bin from this consumer directory.
+command = "npx run_workbench_compile_pipeline_before_wrangler"
+cwd = "."
+# The original source files and folders, by name. Never the consumer root and never
+# .workbench-instrumented: the build writes that folder, and listing it (or the root that
+# holds it) would start another build. One edit to an original gives one rebuild.
+watch_dir = [
+  "accept_situation_write.ts",
+  "registrar_watched_worker_entry.ts",
+  "registrar_story_entrypoint_for_workbench.ts",
+  "workbench.toml",
+  "situation_durable_object.ts",
+  "the_private_doors_settings.ts",
+  "cloudflare_vitest_story_ambient_types.d.ts",
+  "vitest.config.ts",
+  "vitest.stories.config.ts",
+  "address_entry_store",
+  "business_register_store",
+  "neighbour_stand_ins",
+  "notice_delivery",
+  "packaging",
+  "person_file_store",
+  "review_evidence",
+  "save_path_freshness",
+  "scripts",
+  "shapes",
+  "situation_save",
+  "situation_store",
+  "tests",
+  "stop_switches",
+  "write_checks",
+]
+
+[[durable_objects.bindings]]
+name = "SITUATION_STORE"
+class_name = "SituationStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "PERSON_FILE_STORE"
+class_name = "PersonFileStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "ADDRESS_ENTRY_STORE"
+class_name = "AddressEntryStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "BUSINESS_REGISTER_STORE"
+class_name = "BusinessRegisterStoreDurableObject"
+
+[[migrations]]
+tag = "v2-four-sqlite-stores"
+new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObject", "AddressEntryStoreDurableObject", "BusinessRegisterStoreDurableObject" ]
+
+[vars]
+TEND_SHOP = "bloom"
+TEND_AUTHOR = "conversation_manager"
+TEND_STAGE = "local"
+
+# Dev-log batches go only through this service binding (workbench DL35 pattern).
+# Start workbench/dev_log_service under wrangler dev on the laptop alongside this consumer.
+[[services]]
+binding = "DEV_LOG_SERVICE"
+service = "workbench-dev-log-service"
+entrypoint = "ReceiveDevLogLines"
+
+# The hearer stand-in program for memory and knowledge, started beside the
+# registrar on the laptop (piece 6.3).
+[[services]]
+binding = "HEARER_MEMORY_AND_KNOWLEDGE_STAND_IN"
+service = "hearer-stand-in-program"
+
+[dev]
+port = 8789

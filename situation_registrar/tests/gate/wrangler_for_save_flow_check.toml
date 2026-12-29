@@ -1,0 +1,33 @@
+# The save-flow check's own Worker file (test code) - not the consumer's
+# wrangler.toml. No workbench build step and no dev-log service: this entry is
+# plain product code plus the one injected register failure (R96).
+name = "situation-registrar-save-flow-check"
+main = "save_flow_check_entry.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "SITUATION_STORE"
+class_name = "SituationStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "PERSON_FILE_STORE"
+class_name = "PersonFileStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "ADDRESS_ENTRY_STORE"
+class_name = "AddressEntryStoreDurableObject"
+
+# The one injected register failure: this check's own subclass bound as the
+# business register, so the first number write for its named number fails.
+[[durable_objects.bindings]]
+name = "BUSINESS_REGISTER_STORE"
+class_name = "BusinessRegisterStoreDurableObjectWithOneInjectedFailure"
+
+[[migrations]]
+tag = "v2-four-sqlite-stores"
+new_sqlite_classes = [ "SituationStoreDurableObject", "PersonFileStoreDurableObject", "AddressEntryStoreDurableObject", "BusinessRegisterStoreDurableObjectWithOneInjectedFailure" ]
+
+[vars]
+TEND_SHOP = "bloom"
+TEND_AUTHOR = "conversation_manager"

@@ -1,39 +1,24 @@
+import { moment_kind_entry } from "../dev_log_machinery/moment_kinds/list_of_moment_kinds";
 import type { DevLogLineForLayout } from "./build_call_tree_layout_from_dev_log_lines";
 
 /**
  * Record versus view (DL28): filter which stored moments the whiteboard draws.
  * Does not change what was recorded in the run store.
  *
- * surface — components/agents/crossings (DL10)
- * detail_1 — function-level went in / came out, changed, refused, threw
- * detail_2 — full moment catalog
+ * The depth of each kind is read from `list_of_moment_kinds.ts`, the one list of kinds (DL41):
+ * surface keeps components, agents and crossings; detail_1 keeps what the list draws at
+ * detail_1; detail_2 keeps everything.
  */
 
-const DETAIL_2_ONLY_MOMENTS = new Set([
-  "constructor_born",
-  "getter_read",
-  "setter_write",
-  "await_suspended",
-  "await_resumed",
-  "yield_suspended",
-  "yield_resumed",
-  "branch_taken",
-  "loop_iteration",
-  "local_changed",
-  "moment_cap_reached",
-  "loop_iteration_capped",
-]);
+type ViewDepth = "surface" | "detail_1" | "detail_2";
 
-const DETAIL_1_MOMENTS = new Set([
-  "function_went_in",
-  "function_came_out",
-  "changed",
-  "refused",
-  "threw",
-  "component_crossing",
-  "run ended",
-  "run_ended",
-]);
+/**
+ * The least depth that draws this kind. A kind the list does not hold yet (an old moment name
+ * such as `changed`) is drawn at detail_1, as before.
+ */
+function least_depth_that_draws(moment: string): ViewDepth {
+  return moment_kind_entry(moment)?.least_view_depth_that_draws_it ?? "detail_1";
+}
 
 function part_for_call(
   call_id: string,
@@ -81,20 +66,19 @@ export function filter_dev_log_lines_for_whiteboard_view_depth(
   }
 
   if (depth === "surface") {
-    return lines.filter((line) =>
-      is_component_entry_or_crossing_line(line, by_call),
+    return lines.filter(
+      (line) =>
+        least_depth_that_draws(String(line.moment ?? "")) === "surface" ||
+        is_component_entry_or_crossing_line(line, by_call),
     );
   }
 
-  // detail_1 (default non-detail_2 path when depth is detail_1 or unknown-but-not-surface)
+  // detail_1: every kind the list draws at detail_1 (or shallower), and nothing deeper.
   return lines.filter((line) => {
     const moment = String(line.moment ?? "");
     if (!moment) {
       return true;
     }
-    if (DETAIL_2_ONLY_MOMENTS.has(moment)) {
-      return false;
-    }
-    return DETAIL_1_MOMENTS.has(moment);
+    return least_depth_that_draws(moment) !== "detail_2";
   });
 }
