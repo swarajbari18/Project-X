@@ -1,0 +1,27 @@
+EX-R6	Form-valid author-allowed base-fresh write on accept_situation_write.	No refuse for business merit; no AI invoked on the save path.
+EX-R12	Write missing required fields through accept_situation_write.	Refuse shape_wrong; nothing saved. Entry is the outer door.
+EX-R13	Situation worker + completed through run_write_checks.	Refuse author_not_allowed; situation_save not called; first refuse wins.
+EX-R14	Version 6 already committed under idempotency key idem-meera-1; retry same key.	ok true version_number 6; situation_save not called.
+EX-R15	Tip newest 6; write built on 5 with new key.	Refuse built_on_old_version; tip still 6; nothing saved.
+EX-R34	Write that fails a named check.	Result is a return value not a throw; reason_kind from locked set.
+EX-R35	Situation Registrar component map for this Spec.	Top folders on save chain are write_checks situation_save save_path_freshness notice_delivery.
+EX-R36	Proposed Rejected top map labels.	Rejected versions-vs-notices; one-folder-per-DO person/register pull; callers stitching four doors.
+EX-R38	write_checks needs a tip.	Tip store is not a fifth top folder; tip via situation store door; checks never open SQLite.
+EX-R39	Refuse or pass from run_write_checks.	Nothing saved in write_checks; refuse reasons from fixed tables only.
+EX-R40	Reply write whose wait-cancel partners are present; story failed to cancel in business terms.	Must not refuse solely for that; missing cancel partners may still refuse parts_missing.
+EX-R41	Write that would fail shape and author.	Order shape then writer then parts then tip then idempotency then state then base; first refuse wins; later checks do not run.
+EX-R42	Tip shows completed idempotency key K with version N.	Success with existing version N; situation_save not called; skips state base and save.
+EX-R43	write_checks module under mechanism audit.	Plain check functions and plain runner; no mutable checker object; Rejected mega-function Strategy Adapter factory per-check SQLite.
+EX-R44	Write body with an unknown extra field.	Refuse shape_wrong; nothing saved; handwritten runtime checks; no Zod.
+EX-R45	Write otherwise checkable; tip door unavailable.	ok false outcome fault reason_kind store_unavailable; nothing saved.
+EX-R46	(a) conversation manager + completed (b) situation worker + completed.	(a) author check passes (b) refuse author_not_allowed.
+EX-R47	(a) completed without outcome (b) work_item with owner.	(a) refuse parts_missing (b) parts check passes.
+EX-R48	(a) tip blocked worker proposes completed (b) tip running manager proposes completed.	(a) refuse state_move_not_allowed (b) allowed.
+EX-R49	Tip newest 6; (a) built_on 5 new key (b) built_on 99.	(a) built_on_old_version (b) base_version_missing; not already-saved.
+EX-R50	(a) version 7 under key K1 (b) tip 7 new key K2 built_on 6.	(a) ok version 7 no second append (b) base runs refuse built_on_old_version.
+EX-R72	Write with causer_person_id and numbers_first_recorded; (a) moves state (b) does not.	Required fields present; no shop id; missing causer_person_id shape_wrong.
+EX-R73	Fixture current shape_version 2 previous 1; (a) new code 2 or 1 (b) old code ≤1 receives 2.	(a) accepts (b) refuse shape_wrong or unknown_shape_version.
+EX-R74	Spec names create door for a shape.	Goes through create_situation_write_request; raw constructor bypass forbidden.
+EX-R75	Version row shape contract after version 4.	Minimum Spec fields; version_number 5 > 4; version 4 never UPDATEd. Append round-trip deferred piece 2.
+EX-R76	Pending notice uniqueness four-tuple contract.	At most one row per situation_id version_number hearer notice_kind. Insert deferred piece 2.
+EX-R77	Any refuse or tip/store fault.	ok false outcome refused|fault reason_kind from locked set; detail does not replace reason_kind.
