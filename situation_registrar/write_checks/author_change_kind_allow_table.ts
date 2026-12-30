@@ -31,7 +31,14 @@ const SITUATION_WORKER_KINDS = new Set([
 
 const MEMORY_LINK_KEEPER_KINDS = new Set(["link", "unlink"]);
 
-const MEMORY_CLEANER_KINDS = new Set(["erasure_carry_out"]);
+/**
+ * Erasure carry-out is off this situation_save path.
+ * Conversation lock: append-only versions cannot erase old personal data;
+ * erasure is a different entry designed with erasure stories.
+ * memory_cleaner writes refuse author_not_allowed here so they never reach
+ * a missing hearer-map row.
+ */
+const MEMORY_CLEANER_KINDS_ON_THIS_SAVE_PATH = new Set<string>();
 
 export function author_is_allowed_for_change_kind(
   written_by: WrittenByPart,
@@ -45,7 +52,7 @@ export function author_is_allowed_for_change_kind(
     case "memory_link_keeper":
       return MEMORY_LINK_KEEPER_KINDS.has(change_kind);
     case "memory_cleaner":
-      return MEMORY_CLEANER_KINDS.has(change_kind);
+      return MEMORY_CLEANER_KINDS_ON_THIS_SAVE_PATH.has(change_kind);
     default:
       return false;
   }
