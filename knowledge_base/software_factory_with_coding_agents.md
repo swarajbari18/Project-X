@@ -832,8 +832,9 @@ For Tend, the scenarios are the stories in the story registry. The walks of each
 - Green under hard conditions is real evidence. The hard conditions are locked values, the flip checks, and a test runner the agent does not control.
 
 **The implementer never judges itself.**
-- Asking a second agent to "review the plan and the code" is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
-- A second agent becomes a real check only when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the spec, the flip results, and the mutations no test caught.
+- Asking a second agent to "review the plan and the code" **without runnable facts** is theatre. It cannot see what it cannot run, and it tends to approve whatever looks plausible.
+- A second agent becomes a real check when it can run the code and gets facts it cannot fake: raw test logs, the difference between the manifest and the spec, the flip results, cited present/missing/inverted branches against module law, and the mutations no test caught.
+- **Stage 4 cold co-review** (Decided lesson, 12 December 2026) is that real check when it follows **Context separation** below — not when it only agrees with the implement checkpoint. Same-chat role-play “You are NOT the implementer” after that chat authored `/code` is **not** enough by itself.
 - The checks are computed by fixed tooling (local or build server per plan) and never judged by an agent alone.
 - **Gate green is not a mechanism audit.** Re-running the gate and writing Accept does not prove named paths and Rejected strategies. See Stage 4 **Mechanism audit (mandatory for review agents)**.
 
@@ -860,21 +861,36 @@ In the first version, review taught in one direction only: Swaraj taught the age
 - The tests say it for everything the plan locked **as Exact Given/When/Then**.
 - Swaraj (and a review agent doing **study**, not gate theatre) say it for module-spec algorithms, Rejected strategies, organisation, hidden costs, and checks nobody wrote a test for.
 
+### Context separation for Stage 4 (mandatory default) — Decided lesson, 12 December 2026
+
+**Problem.** Gate green ≠ Accept (piece 7) and Visual miss (piece 8) were fixed as **checklists**. A further miss remains: Stage 4 run only in the **same long consultant continuity** that wrote locks and the `/code` paste can skip what a **fresh** equal reviewer finds. Role-play “not the implementer” does not erase narrative priming. Templates that said “paste Stage 4 into the same consultant chat” invited that third procedure.
+
+**Rule.** Stage 4 that claims translation fidelity keeps **gate floor + mechanism audit** (+ Visual when screens). By default it also uses **context separation**:
+
+1. A **cold co-reviewer** (fresh chat or equal co-agent with no prior authorship of this piece’s `/code`) runs the mechanism (and Visual) audits with **law-first order**: inventory from Spec → open code → then gate raw log → then implement report only for regression.
+2. The **piece consultant chat** **synthesizes** cold-audit + any second pass for Swaraj (agree/disagree, final dual verdict, caveats, whether N+1 is blocked). That chat is **not** the sole auditor when it authored Step 2 `/code` for the piece.
+3. Study still lands with Swaraj (he samples seams and reads code). Cold audit does not replace his study; it replaces sole same-story agent Accept.
+
+**Theatre vs real co-review.** Agreeing with the implement checkpoint without law-first code open and a raw gate re-run is theatre. Re-running the piece gate, opening implementing files for named paths and Rejected strategies, and citing branches is the Stage 3 exception (facts the agent cannot fake).
+
+**Operating paste.** Root `consultation_prompt_template.md` Stage 4 section (cold-audit handoff + synthesize). Memory: `agent_memory/feedback_review_stage4_context_separation.md`.
+
 ### Mechanism audit (mandatory for review agents) — Decided lesson, 2 December 2026
 
 **Problem.** A review agent re-ran `npm run workbench-gate`, matched the manifest, and said **Accept**. Swaraj later found by luck that workbench piece 7 never implemented RS8’s **shift** path — only fast + fallback renumber — while DL11-a (outcome) stayed green. The review treated gate green as faithful translation.
 
-**Rule.** Stage 4 review that claims translation fidelity must include a **mechanism audit**, not only “run it and watch” the gate.
+**Rule.** Stage 4 review that claims translation fidelity must include a **mechanism audit**, not only “run it and watch” the gate. Prefer the **cold co-reviewer** for this audit when context separation applies.
 
 | Step | What the review agent does |
 |------|----------------------------|
-| 1. Gate floor | Run the piece gate command; report raw pass/fail. This is **acceptance floor**, not the end of review. |
-| 2. Algorithm inventory | From the piece’s law: list every rule/module that names paths (fast/shift/…) or a **Rejected:** strategy. |
-| 3. Code open | Open the implementing files. For each named path: **present / missing / inverted**, with the branch cited in product words. For each Rejected strategy: say whether the shipped code **is** that shape. |
+| 1. Algorithm inventory | From the piece’s law: list every rule/module that names paths (fast/shift/…) or a **Rejected:** strategy. **Before** treating the implement report as scope. |
+| 2. Code open | Open the implementing files. For each named path: **present / missing / inverted**, with the branch cited in product words. For each Rejected strategy: say whether the shipped code **is** that shape. |
+| 3. Gate floor | Run the piece gate command; report raw pass/fail. This is **acceptance floor**, not the end of review. |
 | 4. Outcome vs mechanism | For each ready test in the piece: say whether its Then locks an **outcome** only or also a **mechanism**. If outcome-only, say what algorithm law remains unproven by that row. |
 | 5. Judgment | **Accept for gate** may be true while **Accept for translation** is false. Do not bury a missing required path under “optional hardening” or “code exists for fallback.” If Rejected shape is the only non-default path → translation **FAIL** even when Vitest is green. |
+| 6. Implement report (last) | Use the checkpoint only for FREEZE regression and “claimed X / code lacks X” — not as the definition of what to audit. |
 
-**Forbidden review shape:** gate table all pass → module folders “Present” → Accept, without step 3–5. That is the theatre Stage 3 already warned about.
+**Forbidden review shape:** gate table all pass → module folders “Present” → Accept, without steps 1–2 and 4–5. That is the theatre Stage 3 already warned about. **Also forbidden:** sole Stage 4 Accept from the same chat that authored `/code`, without a cold co-review (context separation).
 
 **Swaraj does not have to catch every case by luck.** The review agent’s job is to run the mechanism audit; his study samples seams and teaches him. New Exact **mechanism** rows (when he locks them) move proofs into the gate so machines refuse the next hollow build.
 
@@ -898,10 +914,10 @@ In the first version, review taught in one direction only: Swaraj taught the age
 
 **Relation to Stage 3.** Implement may land logic before Visual. Mid-module mechanism audits stay required for algorithms. Visual completeness is enforced at **Stage 4** (and any Visual repair `/code` he starts). Piece choreography **You see** and consultant/`/code` pastes should still name Visual when known — Stage 4 remains the hard catch if implement under-scoped look.
 
-Memory: `agent_memory/feedback_review_visual_code_vs_screen_law.md`. Cross-link: `feedback_review_mechanism_vs_gate_green.md`.
+Memory: `agent_memory/feedback_review_visual_code_vs_screen_law.md`. Cross-link: `feedback_review_mechanism_vs_gate_green.md`, `feedback_review_stage4_context_separation.md`.
 
 This raises two questions (**Proposal** for both answers):
-- **Who protects Tend while Swaraj's reading is still growing?** The machine gate stays as the floor, always. His reading adds checks and never replaces one. Otherwise Tend would be only as safe as his reading on that day. Review agents that only re-state gate green **weaken** that floor by false confidence.
+- **Who protects Tend while Swaraj's reading is still growing?** The machine gate stays as the floor, always. His reading adds checks and never replaces one. Otherwise Tend would be only as safe as his reading on that day. Review agents that only re-state gate green **weaken** that floor by false confidence. Same-story Stage 4 Accept without cold co-review also weakens it.
 - **Which parts does he read?** Agents write faster than anyone reads, so the study needs a rule for choosing. Swaraj reads two kinds of places:
   - the parts where a concept he has just learned shows up;
   - the places where mistakes hurt most: tables and queries, anything that touches another shop's data, and anything that sends a message — **and**, for screen pieces, the live page against the eye checklist Stage 4 called out.
@@ -1006,7 +1022,7 @@ If review becomes only machine checks, Swaraj becomes an approve button. That is
 For each implementation spec under `knowledge_base/implementation_specs/`:
 
 - **Law and choreography:** `low_level_spec.md` and, when present, `implementation_pieces.md`. Agents implement and audit against those files.
-- **Accept / review:** Stage 4 in consultant chat (gate floor, mechanism audit, eye checklist for Swaraj). The conversation and git history hold what was built; do not add a second diary file beside the law.
+- **Accept / review:** Stage 4 study lands with Swaraj via the piece consultant thread (synthesize dual verdict, caveats, eye checklist). **Cold co-review** (fresh chat or equal co-agent) runs gate floor + mechanism audit (+ Visual when screens) with context separation first — see Stage 4 **Context separation**. The conversation and git history hold what was built; do not add a second diary file beside the law.
 - **Do not** require or create `record.md` in the spec folder when a spec or piece is accepted. Optional hygiene (status line, Exact tables) updates **only** `low_level_spec.md` after conversation lock.
 - Legacy `record.md` placeholders in some folders are not factory law; do not fill them unless Swaraj explicitly re-opens that pattern.
 
@@ -1625,6 +1641,7 @@ These are for anyone who wants the full source. Nothing above requires opening t
 
 ## Changelog
 
+- **2026-12-12.** Stage 4 — **context separation**: cold co-reviewer (law-first → code → gate) + consultant synthesizes; same-chat role-play after `/code` authorship is not sole audit; second-agent theatre vs real co-review clarified; mechanism audit step order inventory/code before gate report. Cross-links: `consultation_prompt_template.md` Stage 4; `feedback_review_stage4_context_separation.md`. Trigger: registrar piece 2 same-story bias vs fresh co-review.
 - **2026-12-11.** Stage 3 — reference for authoring `implementation_pieces.md`: `knowledge_base/skills/create-implementation-pieces/SKILL.md` (cut by verify size, session capacity, integration tax; one piece legal when Spec fits). Skill evolved; factory points only, no duplicate cut essay.
 - **2026-12-10.** Stage 2 Phase C corrected: **Structure lock (C0)** before any file Given — folder map (subcomponent = change-together) → folder interaction diagrams → per-folder file lists + file interaction diagrams → then per-file loop (C1). Mandatory **sequence diagrams** (+ numbered actor steps) for folder, file, and in-file type/function interaction. Hard ban: jump to “first folder Given.” Constitution Planning work + Stage 2 handoff template + `feedback_stage2_spec_conversation_procedure.md` aligned. Trigger: shared language-model allowance Spec thread.
 - **2026-12-09 (night).** Stage 2 procedure restored: conversation loop is the main curve; architecture carry + neighbours + Spec agenda; **per-file loop** (Given, teach-when-forced, design, **negative preparation**, security six questions, compliance from KB, knowledge-base audits at each step); Exact after design; required memory/KB read table. Memory: `feedback_stage2_spec_conversation_procedure.md`. Constitution Planning work aligned.

@@ -11,6 +11,7 @@
 - [Implementation prompts: chat only](feedback_implementation_prompt_chat_only.md) — filled maker/implement prompts are pasted in chat; never write implementation_prompt_piece_*.md unless he explicitly asks
 - [Consultant, not assistant](feedback_consultant_not_assistant.md) — think independently and challenge when valid; never drift to where his last message points; pleasing him is not the job
 - [Review: mechanism vs gate green](feedback_review_mechanism_vs_gate_green.md) — Stage 4 must audit named algorithm paths and Rejected strategies in code; gate re-run alone is not Accept for translation; piece 7 RS8 shift miss (2 Dec 2026)
+- [Review: Stage 4 context separation](feedback_review_stage4_context_separation.md) — cold co-reviewer + consultant synthesize; same-story bias; co-review with unfakeable facts is not theatre; 12 Dec 2026
 - [Review: Visual code vs screen law](feedback_review_visual_code_vs_screen_law.md) — Stage 4 + `/code`: try vs product matrix; ban existence-only Visual PASS; eye checklist for Swaraj (2 Dec 2026)
 - [Visual: browser world feedback](feedback_visual_browser_world_feedback.md) — Cursor IDE browser; try-vs-product match/miss (not existence inventory); world vs subagent vs own thinking (2 Dec 2026)
 - [Implement: mid-module mechanism audit](feedback_implement_mid_module_mechanism_audit.md) — /code hard-wait after each law module; AGENTS reply-reflection ≠ edit-loop audit; why audits were skipped (2 Dec 2026)
