@@ -1,40 +1,19 @@
 # Tab-separated: test_id	deferred_until_piece	reason
 # Not audited by registrar structure/manifest checks — tracking only until manifest-ready.
-EX-R1	2	Owned by later pieces; outer-door e2e after delivery.
-EX-R2	2	situation_save transaction Exact.
+EX-R1	4	Owned by piece 4; outer-door e2e after delivery (hygiene: was wrongly listed as piece 2).
 EX-R3	4	Notice delivery Exact.
-EX-R4	2	Pending build Exact (MK only).
-EX-R5	2	Pending build Exact (worker + MK).
 EX-R7	3	Save-path freshness Exact.
 EX-R8	3	Register first-record Exact.
 EX-R9	3	Freshness Exact.
 EX-R10	3	Freshness Exact.
 EX-R11	3	Freshness Exact.
-EX-R16	2	situation_save Exact.
 EX-R17	3	Freshness Exact.
 EX-R18	4	Delivery Exact.
 EX-R19	3	Freshness Exact.
-EX-R20	2	situation_save Exact.
-EX-R21	2	situation_save Exact.
-EX-R22	2	situation_save Exact.
-EX-R23	2	situation_save Exact.
-EX-R24	2	situation_save Exact.
-EX-R25	2	situation_save Exact.
-EX-R26	2	situation_save Exact.
-EX-R27	2	situation_save Exact.
-EX-R28	2	situation_save Exact.
-EX-R29	2	situation_save Exact.
-EX-R30	2	situation_save Exact.
 EX-R31	4	Outer door / worker placement Exact.
 EX-R32	4	Save then deliver Exact.
 EX-R33	3	Freshness meeting-point Exact.
 EX-R37	4	Full accept_situation_write chain Exact; not piece 1.
-EX-R51	2	situation_save TX Exact.
-EX-R52	2	Crash/abort Exact.
-EX-R53	2	Append-only Exact.
-EX-R54	2	Wait co-save Exact.
-EX-R55	2	Pending hearer build Exact.
-EX-R56	2	situation_save Rejected strategies Exact.
 EX-R57	3	Freshness order Exact.
 EX-R58	3	Save-done vs delivery Exact.
 EX-R59	3	Freshness remold bans Exact.
@@ -50,8 +29,6 @@ EX-R68	4	Deliver after commit Exact.
 EX-R69	4	Named hearer only Exact.
 EX-R70	4	Mark delivered Exact.
 EX-R71	open_item	OI2 retry backoff numbers — never invent Then.
-EX-R75_append_round_trip	2	Version append/read round-trip Exact; piece 1 owns shape/contract only.
-EX-R76_insert_round_trip	2	Pending notice insert uniqueness Exact; piece 1 owns contract only.
 EX-R78	4	Writer success after freshness Exact.
 EX-R79	4	Full outer-door chain Exact.
 EX-R80_full_enum	open_item	OI3 full change_kind enum / partner map freeze — never invent Then. Partitioning examples ship via EX-R46/EX-R47.

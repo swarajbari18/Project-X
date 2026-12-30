@@ -13,6 +13,7 @@ const DEFERRALS_PATH = join(
 );
 
 const READY_EXACT_IDS = [
+  // Piece 1
   "EX-R6",
   "EX-R12",
   "EX-R13",
@@ -40,6 +41,28 @@ const READY_EXACT_IDS = [
   "EX-R75",
   "EX-R76",
   "EX-R77",
+  // Piece 2
+  "EX-R2",
+  "EX-R4",
+  "EX-R5",
+  "EX-R16",
+  "EX-R20",
+  "EX-R21",
+  "EX-R22",
+  "EX-R23",
+  "EX-R24",
+  "EX-R25",
+  "EX-R26",
+  "EX-R27",
+  "EX-R28",
+  "EX-R29",
+  "EX-R30",
+  "EX-R51",
+  "EX-R52",
+  "EX-R53",
+  "EX-R54",
+  "EX-R55",
+  "EX-R56",
 ] as const;
 
 const REQUIRED_WRITE_CHECK_FILES = [
@@ -50,6 +73,14 @@ const REQUIRED_WRITE_CHECK_FILES = [
   "check_idempotency_replay.ts",
   "check_state_move_allowed.ts",
   "check_base_version.ts",
+];
+
+const REQUIRED_SITUATION_SAVE_FILES = [
+  "run_situation_save.ts",
+  "append_version_row.ts",
+  "write_wait_rows_for_this_save.ts",
+  "build_and_write_pending_notice_rows.ts",
+  "change_kind_hearer_map.ts",
 ];
 
 function fail(message: string): never {
@@ -77,6 +108,18 @@ function assert_write_checks_layout(): void {
   }
   if (!existsSync(join(COMPONENT_ROOT, "shapes"))) {
     fail("shapes folder with create doors is missing.");
+  }
+}
+
+function assert_situation_save_layout(): void {
+  const folder = join(COMPONENT_ROOT, "situation_save");
+  if (!existsSync(folder)) {
+    fail("situation_save folder is missing under situation_registrar.");
+  }
+  for (const file of REQUIRED_SITUATION_SAVE_FILES) {
+    if (!existsSync(join(folder, file))) {
+      fail(`situation_save is missing required file ${file}.`);
+    }
   }
 }
 
@@ -113,7 +156,7 @@ function assert_manifest(): void {
   for (const id of seen) {
     if (!(READY_EXACT_IDS as readonly string[]).includes(id)) {
       fail(
-        `Manifest contains ${id} which is not a piece-1 ready Exact id.`,
+        `Manifest contains ${id} which is not a piece-1 or piece-2 ready Exact id.`,
       );
     }
   }
@@ -123,10 +166,15 @@ function assert_manifest(): void {
       fail(`gate_test_deferrals.tsv must mention ${must}.`);
     }
   }
+  if (!/^EX-R1\t4\t/m.test(deferral_text)) {
+    fail(
+      "gate_test_deferrals.tsv must defer EX-R1 until piece 4 (outer-door e2e ownership).",
+    );
+  }
 }
 
 function assert_no_zod_in_product(): void {
-  const roots = ["write_checks", "shapes", "situation_store"];
+  const roots = ["write_checks", "shapes", "situation_store", "situation_save"];
   for (const root of roots) {
     const dir = join(COMPONENT_ROOT, root);
     if (!existsSync(dir)) continue;
@@ -141,8 +189,9 @@ function assert_no_zod_in_product(): void {
 }
 
 assert_write_checks_layout();
+assert_situation_save_layout();
 assert_manifest();
 assert_no_zod_in_product();
 console.log(
-  "Registrar structure and manifest checks passed for write_checks and piece-1 Exact ids.",
+  "Registrar structure and manifest checks passed for write_checks, situation_save, and piece-1+2 Exact ids.",
 );

@@ -22,6 +22,27 @@ EX-R50	(a) version 7 under key K1 (b) tip 7 new key K2 built_on 6.	(a) ok versio
 EX-R72	Write with causer_person_id and numbers_first_recorded; (a) moves state (b) does not.	Required fields present; no shop id; missing causer_person_id shape_wrong.
 EX-R73	Fixture current shape_version 2 previous 1; (a) new code 2 or 1 (b) old code ≤1 receives 2.	(a) accepts (b) refuse shape_wrong or unknown_shape_version.
 EX-R74	Spec names create door for a shape.	Goes through create_situation_write_request; raw constructor bypass forbidden.
-EX-R75	Version row shape contract after version 4.	Minimum Spec fields; version_number 5 > 4; version 4 never UPDATEd. Append round-trip deferred piece 2.
-EX-R76	Pending notice uniqueness four-tuple contract.	At most one row per situation_id version_number hearer notice_kind. Insert deferred piece 2.
+EX-R75	Version row shape contract after version 4; append round-trip.	Minimum Spec fields; version_number 5 > 4; version 4 never UPDATEd.
+EX-R76	Pending notice uniqueness four-tuple contract and insert round-trip.	At most one row per situation_id version_number hearer notice_kind.
 EX-R77	Any refuse or tip/store fault.	ok false outcome refused|fault reason_kind from locked set; detail does not replace reason_kind.
+EX-R2	Tip newest 5; checked write on 5 with wait add; run_situation_save commits.	Version 6 wait change and pending for V6 land together; crash after commit leaves pending; TX order append waits pending commit; Rejected notices outside TX and rewrite old version.
+EX-R4	Conversation manager answered_from_holds; tip allows save.	Pending acting hearers name memory and knowledge only — never situation worker.
+EX-R5	Conversation manager arrival_needs_work; tip allows save.	Pending acting hearers name situation worker and memory and knowledge.
+EX-R16	arrival_needs_work; causer Meera; numbers_first_recorded empty.	H1 acting; causer person-file freshness row; no register freshness row; one pending table.
+EX-R20	Situation worker conclusion write.	Writer omitted as acting hearer; rows from hearer map and typed fields only.
+EX-R21	Conversation manager needs-work save.	Pending acting rows name situation worker and memory and knowledge (destinations only in piece 2).
+EX-R22	Conversation manager answered-from-holds save.	Pending acting rows name memory and knowledge only — never worker (destinations only in piece 2).
+EX-R23	Conversation manager opt-in or opt-out fixture.	Pending acting hearers include communication consent.
+EX-R24	Conversation manager platform_rule_version.	Pending acting hearers are situation worker and memory and knowledge; writer not hearer.
+EX-R25	Conversation manager completed.	Pending acting hearers include situation worker and memory and knowledge.
+EX-R26	Situation worker conclusion fixture kind.	Pending acting hearers include conversation manager update and memory and knowledge; writer omitted.
+EX-R27	Situation worker outside-system wait fixture.	Pending acting hearers also include status-check service.
+EX-R28	Situation worker owner-alert-shaped fixture.	Pending acting hearers also include owner view.
+EX-R29	Situation worker outreach person situation version.	Pending acting hearers also include intake.
+EX-R30	memory_link_keeper link or unlink.	No acting-hearer pending rows; freshness destination rows still apply.
+EX-R51	(a) pending insert fails mid-TX (b) commit succeeds.	(a) rollback nothing new (b) TX order begin append waits pending commit.
+EX-R52	(a) crash before commit (b) after commit V7+waits+pending.	(a) tip unchanged (b) version 7 and pending remain.
+EX-R53	Tip V3 holds 12 MG Road; correction write.	V4 new payload; V3 unchanged; INSERT only.
+EX-R54	Checked write cancels wait W1.	Wait rows reflect W1 cancel same commit; no business-wide waits copy or time-signals here.
+EX-R55	Worker save; CM acting hearer; causer P1.	CM acting plus causer person-file freshness; no worker acting row; one table.
+EX-R56	Checked write on situation_save path.	Does not deliver; does not write person file or register; does not call AI; does not write notices outside TX; writer does not invoke hearers.
