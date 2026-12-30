@@ -8,12 +8,12 @@
 
 ## What “piece N done” means (authoritative)
 
-These rules bind humans, `/code`, and `/goal`:
+These rules bind humans and `/code`:
 
 1. **Done for piece N** is **only** the subsection **“Piece N — …”** under [Per-piece definitions](#per-piece-definitions) below (**Gate / machine**, **You see**, **Blocks piece N**, and **Not in scope**).
 2. The [Build order](#build-order-from-low_level_specmd) table and the **Rule families (orientation)** column name **which law IDs you will eventually touch** across the whole plan. They are **not** the definition of done for a single piece.
-3. A **`/goal` objective** must **paste** the **Gate / machine** and **You see** bullets for that piece (or a tight paraphrase). Do **not** use the rule-family range alone (for example “PR1–PR18”) as the completion checklist.
-4. **`UpdateGoal complete`** (when using `/goal`) is allowed only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
+3. A **`/code` paste** (and the human checkpoint) must treat **Gate / machine** and **You see** as the completion checklist (or a tight paraphrase). Do **not** use the rule-family range alone (for example “PR1–PR18”) as the completion checklist.
+4. Piece N is **done** only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
 5. Finishing piece N does **not** allow starting piece N+1 until Swaraj says so or a new `/code` invocation names N+1.
 
 ---
@@ -59,18 +59,11 @@ Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboa
 
 If the piece number is missing, **stop** and ask which piece (1–9).
 
-### `/code` with `/goal` (multi-turn piece)
+### Multi-turn piece
 
-Use when one piece may span several chats. **Same method as `/code`;** `/goal` only pins scope and completion evidence.
+Use when one piece may span several chats. Re-invoke **`/code`** with the same piece number; done remains **Gate / machine** + **You see** for that piece §.
 
-```text
-/goal Workbench spec 01 piece [N] only. Done = implementation_pieces.md § Piece [N] (Gate / machine + You see). Method: /code skill. Stop before piece [N+1].
-
-Law: …/low_level_spec.md
-Pieces: …/implementation_pieces.md
-```
-
-**One `/goal` or one focused chat = one piece**, unless Swaraj names two pieces explicitly.
+**One focused chat = one piece**, unless Swaraj names two pieces explicitly.
 
 ---
 
@@ -217,7 +210,7 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 
 **Blocks piece 1 “done”:** open item **9** (stub worker) — **not** required for piece 1 alone.
 
-**/goal paste:** “Piece 1 done = `workbench-gate` green + ST1 layout + PR5 scripts + PR18 bin declared; stubs OK for on-laptop/story.”
+**/code scope:** “Piece 1 done = `workbench-gate` green + ST1 layout + PR5 scripts + PR18 bin declared; stubs OK for on-laptop/story.”
 
 ---
 
@@ -350,7 +343,7 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 - **DL4-a machine path:** Vitest pool + `gate_vitest_worker_entry.ts` routes; wrapped handler + tier-2 scratch; **mock** `DEV_LOG_SERVICE` healthy vs outage (no full multi-Worker dev log service required in pool for DL4-a).
 - **WR10:** `mint_time_ordered_unique_string.ts` uses **UUID v7** (`uuid` package); tier-1 recording keys in starters must call the same module (open item 12 partial lock).
 
-**/goal paste:** Workbench spec 01 piece 6 only. Spec-complete dev log modules + test-ready-first; defer DL1-a/DL11-a to piece 7 per implementation_pieces.md. Harness under `tests/gate/harness/`; UUID v7; tier-1 store piece 7. Done = § Piece 6 (modules + ready tests + You see). Law + Pieces paths.
+**/code scope:** Workbench spec 01 piece 6 only. Spec-complete dev log modules + test-ready-first; defer DL1-a/DL11-a to piece 7 per implementation_pieces.md. Harness under `tests/gate/harness/`; UUID v7; tier-1 store piece 7. Done = § Piece 6 (modules + ready tests + You see). Law + Pieces paths.
 
 ---
 

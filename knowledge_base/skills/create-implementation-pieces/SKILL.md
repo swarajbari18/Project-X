@@ -78,9 +78,9 @@ Every `implementation_pieces.md` must include:
 
 | Section | Purpose |
 |---------|---------|
-| **What “piece N done” means** | Done = per-piece § only; rule-family column is orientation; `/goal` must paste Gate + You see |
+| **What “piece N done” means** | Done = per-piece § only; rule-family column is orientation; `/code` paste uses Gate + You see |
 | **Law, choreography, and where to read** | Law path; this file; factory Stage 3; implement skill; ROUTING only when the Spec is workbench |
-| **How to invoke** | `/code` **and** `/goal` templates with law + pieces paths |
+| **How to invoke** | `/code` template with law + pieces paths |
 | **Build order** | Table with **Done (= § below)** column linking to anchors; state the cut rationale in one short line (verify size / capacity / integration) |
 | **Implementation method (Stage 3)** | Spec-complete modules, test-ready-first; anti-cheat; mid-module mechanism audit; local gate when Spec says so |
 | **Per-piece checkpoint** | Read → test-ready-first → modules → gate → You see → stop |
@@ -124,7 +124,7 @@ Every `implementation_pieces.md` must include:
 
 **Blocks piece N “done”:** {open items blocking faithful tests vs modules — separate, or none}
 
-**/goal paste:** {one sentence for CreateGoal}
+**/code scope:** {one sentence naming piece N and the Gate / You see done bar for the `/code` paste}
 ```
 
 **Insights (any Spec):**
@@ -141,7 +141,7 @@ Every `implementation_pieces.md` must include:
 
 - Piece order matches Spec build-order table **or** conversation lock; if both exist and disagree, stop and reconcile with Swaraj.
 - Piece N assumes pieces `1 … N−1` at checkpoint.
-- One piece per `/code` or `/goal` unless Swaraj names two.
+- One piece per `/code` chat unless Swaraj names two.
 
 ---
 

@@ -10,12 +10,12 @@
 
 ## What “piece N done” means (authoritative)
 
-These rules bind humans, `/code`, and `/goal`:
+These rules bind humans and `/code`:
 
 1. **Done for piece N** is **only** the subsection **“Piece N — …”** under [Per-piece definitions](#per-piece-definitions) below (**Gate / machine**, **You see**, **Blocks piece N**, and **Not in scope**).
 2. The [Build order](#build-order) table and **Rule families (orientation)** name which law you will eventually touch. They are **not** the definition of done for a single piece.
-3. A **`/goal` objective** must **paste** the **Gate / machine** and **You see** bullets for that piece (or a tight paraphrase). Do **not** use the rule-family range alone as the completion checklist.
-4. **`UpdateGoal complete`** (when using `/goal`) is allowed only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
+3. A **`/code` paste** (and the human checkpoint) must treat **Gate / machine** and **You see** as the completion checklist (or a tight paraphrase). Do **not** use the rule-family range alone as the completion checklist.
+4. Piece N is **done** only when every **Gate / machine** command for that piece exits successfully and every **You see** item is true, or the piece text explicitly allows a documented stub until a later piece.
 5. Finishing piece N does **not** allow starting piece N+1 until Swaraj says so or a new `/code` invocation names N+1.
 
 ---
@@ -262,7 +262,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Blocks piece 1 “done”:** none for modules; OI3 / OI5 block only full-enum / display Then. Author × hearer orphans do **not** block piece 1 (see [Post-audit build gates](#post-audit-build-gates-11-dec-2026)).
 
-**/goal paste:** Situation Registrar piece 1 only — write_checks + shapes modules + piece 1 Exact IDs green under `npm run registrar-gate`; stop before piece 2. Do not start piece 2 until author × hearer orphans are locked per Post-audit build gates.
+**/code scope:** Situation Registrar piece 1 only — write_checks + shapes modules + piece 1 Exact IDs green under `npm run registrar-gate`; stop before piece 2. Do not start piece 2 until author × hearer orphans are locked per Post-audit build gates.
 
 ---
 
@@ -305,7 +305,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Blocks piece 2 “done”:** piece 1 not at checkpoint; author × hearer orphans not locked (Post-audit + Stage 4 carry-forward). Tip-From unused / contract-create throws / Spec lag / workbench Option A do **not** block piece 2 done.
 
-**/goal paste:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; orphans locked per Stage 4 carry-forward; EX-R1 deferred to piece 4; stop before piece 3.
+**/code scope:** Situation Registrar piece 2 only — situation_save modules + piece 2 Exact IDs green; orphans locked per Stage 4 carry-forward; EX-R1 deferred to piece 4; stop before piece 3.
 
 ---
 
@@ -346,7 +346,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Blocks piece 3 “done”:** pieces 1–2 not at checkpoint. Spec lag (until Swaraj says write Spec), tip-From unused, contract-create throws, and workbench Option A do **not** block piece 3 done.
 
-**/goal paste:** Situation Registrar piece 3 only — save_path_freshness modules + piece 3 Exact IDs green; carry every Stage 4 carry-forward **Address in piece 3** bullet; stop before piece 4.
+**/code scope:** Situation Registrar piece 3 only — save_path_freshness modules + piece 3 Exact IDs green; carry every Stage 4 carry-forward **Address in piece 3** bullet; stop before piece 4.
 
 ---
 
@@ -386,7 +386,7 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Blocks piece 4 “done”:** pieces 1–3 not at checkpoint; OI2 does not block modules or EX-R66. Workbench Option A does **not** block piece 4 module/Exact done — it blocks claiming laptop whiteboard readiness.
 
-**/goal paste:** Situation Registrar piece 4 only — notice_delivery + outer door + remaining Exact yet? = Yes IDs green under `npm run registrar-gate`; carry Stage 4 **Address in piece 4**; stop; no invent of OI2–OI5 Thens; no invent workbench Exact.
+**/code scope:** Situation Registrar piece 4 only — notice_delivery + outer door + remaining Exact yet? = Yes IDs green under `npm run registrar-gate`; carry Stage 4 **Address in piece 4**; stop; no invent of OI2–OI5 Thens; no invent workbench Exact.
 
 ---
 
