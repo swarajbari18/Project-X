@@ -63,6 +63,22 @@ const READY_EXACT_IDS = [
   "EX-R54",
   "EX-R55",
   "EX-R56",
+  // Piece 3
+  "EX-R7",
+  "EX-R8",
+  "EX-R9",
+  "EX-R10",
+  "EX-R11",
+  "EX-R17",
+  "EX-R19",
+  "EX-R33",
+  "EX-R57",
+  "EX-R58",
+  "EX-R59",
+  "EX-R60",
+  "EX-R61",
+  "EX-R62",
+  "EX-R63",
 ] as const;
 
 const REQUIRED_WRITE_CHECK_FILES = [
@@ -81,6 +97,12 @@ const REQUIRED_SITUATION_SAVE_FILES = [
   "write_wait_rows_for_this_save.ts",
   "build_and_write_pending_notice_rows.ts",
   "change_kind_hearer_map.ts",
+];
+
+const REQUIRED_SAVE_PATH_FRESHNESS_FILES = [
+  "run_save_path_freshness.ts",
+  "write_version_into_person_file.ts",
+  "write_new_number_into_register.ts",
 ];
 
 function fail(message: string): never {
@@ -123,6 +145,18 @@ function assert_situation_save_layout(): void {
   }
 }
 
+function assert_save_path_freshness_layout(): void {
+  const folder = join(COMPONENT_ROOT, "save_path_freshness");
+  if (!existsSync(folder)) {
+    fail("save_path_freshness folder is missing under situation_registrar.");
+  }
+  for (const file of REQUIRED_SAVE_PATH_FRESHNESS_FILES) {
+    if (!existsSync(join(folder, file))) {
+      fail(`save_path_freshness is missing required file ${file}.`);
+    }
+  }
+}
+
 function assert_manifest(): void {
   if (!existsSync(MANIFEST_PATH)) {
     fail("gate_test_manifest.tsv is missing.");
@@ -156,7 +190,7 @@ function assert_manifest(): void {
   for (const id of seen) {
     if (!(READY_EXACT_IDS as readonly string[]).includes(id)) {
       fail(
-        `Manifest contains ${id} which is not a piece-1 or piece-2 ready Exact id.`,
+        `Manifest contains ${id} which is not a piece-1, piece-2, or piece-3 ready Exact id.`,
       );
     }
   }
@@ -174,7 +208,13 @@ function assert_manifest(): void {
 }
 
 function assert_no_zod_in_product(): void {
-  const roots = ["write_checks", "shapes", "situation_store", "situation_save"];
+  const roots = [
+    "write_checks",
+    "shapes",
+    "situation_store",
+    "situation_save",
+    "save_path_freshness",
+  ];
   for (const root of roots) {
     const dir = join(COMPONENT_ROOT, root);
     if (!existsSync(dir)) continue;
@@ -190,8 +230,9 @@ function assert_no_zod_in_product(): void {
 
 assert_write_checks_layout();
 assert_situation_save_layout();
+assert_save_path_freshness_layout();
 assert_manifest();
 assert_no_zod_in_product();
 console.log(
-  "Registrar structure and manifest checks passed for write_checks, situation_save, and piece-1+2 Exact ids.",
+  "Registrar structure and manifest checks passed for write_checks, situation_save, save_path_freshness, and piece-1+2+3 Exact ids.",
 );

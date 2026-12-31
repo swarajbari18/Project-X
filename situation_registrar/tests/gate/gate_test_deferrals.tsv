@@ -2,25 +2,10 @@
 # Not audited by registrar structure/manifest checks — tracking only until manifest-ready.
 EX-R1	4	Owned by piece 4; outer-door e2e after delivery (hygiene: was wrongly listed as piece 2).
 EX-R3	4	Notice delivery Exact.
-EX-R7	3	Save-path freshness Exact.
-EX-R8	3	Register first-record Exact.
-EX-R9	3	Freshness Exact.
-EX-R10	3	Freshness Exact.
-EX-R11	3	Freshness Exact.
-EX-R17	3	Freshness Exact.
 EX-R18	4	Delivery Exact.
-EX-R19	3	Freshness Exact.
 EX-R31	4	Outer door / worker placement Exact.
 EX-R32	4	Save then deliver Exact.
-EX-R33	3	Freshness meeting-point Exact.
 EX-R37	4	Full accept_situation_write chain Exact; not piece 1.
-EX-R57	3	Freshness order Exact.
-EX-R58	3	Save-done vs delivery Exact.
-EX-R59	3	Freshness remold bans Exact.
-EX-R60	3	Register fail blocks save-done Exact.
-EX-R61	3	Second freshness apply Exact.
-EX-R62	3	Told-before-send Exact.
-EX-R63	3	Causer-only person-file Exact.
 EX-R64	4	Deliver drain Exact.
 EX-R65	4	Deliver failure Exact.
 EX-R66	4	Retry alarm Exact.

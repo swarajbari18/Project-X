@@ -46,3 +46,18 @@ EX-R53	Tip V3 holds 12 MG Road; correction write.	V4 new payload; V3 unchanged; 
 EX-R54	Checked write cancels wait W1.	Wait rows reflect W1 cancel same commit; no business-wide waits copy or time-signals here.
 EX-R55	Worker save; CM acting hearer; causer P1.	CM acting plus causer person-file freshness; no worker acting row; one table.
 EX-R56	Checked write on situation_save path.	Does not deliver; does not write person file or register; does not call AI; does not write notices outside TX; writer does not invoke hearers.
+EX-R7	Meera causer; version 6 committed with person-file freshness pending.	Causer person file holds version 6 before work ends; told-before-send sees that version before tell.
+EX-R8	Version first records ORD-1001; (a) number new (b) number already lists S-other.	(a) lists this situation before save-done; (b) still appends this situation; never skip because number exists elsewhere.
+EX-R9	Notice for situation S version 6; business-wide copy older.	Exact read is from situation S named by the notice — not the lagging business-wide copy alone.
+EX-R10	Bloom Durable Object binding; write body has no shop field.	Business isolation from object binding; no shop column as authority.
+EX-R11	Non-business arrival; Ending A.	No situation version written.
+EX-R17	Commit done; causer freshness landed; acting-hearer still undelivered.	Writer receives accept success; undelivered acting-hearer may remain.
+EX-R19	Causer freshness for Meera’s first situation.	Person-file write with pending + retry; must not wait on business-wide queue/index or lag-and-merge.
+EX-R33	Situation commit with or without first-time number.	Save-path freshness meeting points run here; full book-of-waits and register-and-people stay out of scope.
+EX-R57	Version 8; causer P1; first records ORD-1.	Causer person file then register then save-done toward delivery.
+EX-R58	Version 8; causer freshness landed; acting-hearer undelivered.	ok true save-done; does not wait for acting-hearer delivery.
+EX-R59	After commit; freshness in progress.	Must not queue-wait, lag-merge, distributed TX, or wait on index/meaning vectors for save-done.
+EX-R60	Version 9; causer ok; register write fails.	Save-done not reported; register freshness remains pending for retry.
+EX-R61	Causer person file already holds version 9; same freshness applied again.	Second apply is no-op; person file still shows version 9 once.
+EX-R62	Told-before-send for person P2 and version V.	Uses write_version_into_person_file; does not append situation versions.
+EX-R63	Causer P1 and watcher P2; version 10 commits.	Only causer P1 person file written on save path; P2 not written here.
