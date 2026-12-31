@@ -55,6 +55,16 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
     situation_id: string,
     version_number: number,
   ) => string[];
+  list_undelivered_pending_notice_rows: (
+    situation_id: string,
+  ) => PendingNoticeRow[];
+  mark_pending_notice_delivered: (input: {
+    situation_id: string;
+    version_number: number;
+    hearer: string;
+    notice_kind: string;
+  }) => { ok: true; already_marked: boolean } | { ok: false };
+  has_open_situation_save_transaction: () => boolean;
   /** Gate / crash fixtures. */
   fail_next_pending_notice_insert: () => void;
   record_save_step: (step: SituationSaveStepName) => void;
@@ -68,10 +78,11 @@ export type SituationStoreForSaveDoor = SituationTipStoreDoor & {
   seed_wait_row: (row: SituationWaitRow) => void;
   mark_unavailable: () => void;
   mark_available: () => void;
-  /** Rejected-strategy probes: must stay false on the save path. */
+  /** Rejected-strategy probes on the save path; deliver counter moves in notice_delivery. */
   person_file_write_count: () => number;
   register_write_count: () => number;
   notice_deliver_count: () => number;
+  record_notice_deliver_attempt: () => void;
   ai_invoke_count: () => number;
   writer_hearer_invoke_count: () => number;
 };
@@ -92,6 +103,7 @@ export function create_in_memory_situation_store_for_save(options?: {
   const situations = new Map<string, CommittedSituation>();
   let unavailable = options?.unavailable === true;
   let save_calls = 0;
+  let notice_delivers = 0;
   let fail_pending_once = false;
   const save_steps: SituationSaveStepName[] = [];
   let open_tx: SituationSaveTransaction | null = null;
@@ -223,9 +235,41 @@ export function create_in_memory_situation_store_for_save(options?: {
         )
         .map((row) => row.hearer);
     },
+    list_undelivered_pending_notice_rows(situation_id) {
+      return door
+        .list_pending_notice_rows(situation_id)
+        .filter((row) => row.delivered === false);
+    },
+    mark_pending_notice_delivered(input) {
+      const current = situations.get(input.situation_id);
+      if (current === undefined) {
+        return { ok: false };
+      }
+      const row = current.pending.find(
+        (pending) =>
+          pending.version_number === input.version_number &&
+          pending.hearer === input.hearer &&
+          pending.notice_kind === input.notice_kind,
+      );
+      if (row === undefined) {
+        return { ok: false };
+      }
+      if (row.delivered) {
+        return { ok: true, already_marked: true };
+      }
+      row.delivered = true;
+      row.attempt_count += 1;
+      return { ok: true, already_marked: false };
+    },
+    has_open_situation_save_transaction() {
+      return open_tx !== null;
+    },
     person_file_write_count: () => 0,
     register_write_count: () => 0,
-    notice_deliver_count: () => 0,
+    notice_deliver_count: () => notice_delivers,
+    record_notice_deliver_attempt() {
+      notice_delivers += 1;
+    },
     ai_invoke_count: () => 0,
     writer_hearer_invoke_count: () => 0,
     begin_situation_save_transaction(
