@@ -79,6 +79,28 @@ const READY_EXACT_IDS = [
   "EX-R61",
   "EX-R62",
   "EX-R63",
+  // Piece 4
+  "EX-R1",
+  "EX-R3",
+  "EX-R18",
+  "EX-R31",
+  "EX-R32",
+  "EX-R37",
+  "EX-R64",
+  "EX-R65",
+  "EX-R66",
+  "EX-R67",
+  "EX-R68",
+  "EX-R69",
+  "EX-R70",
+  "EX-R78",
+  "EX-R79",
+  "EX-R81",
+  "EX-R82",
+  "EX-R83",
+  "EX-R84",
+  "EX-R85",
+  "EX-R86",
 ] as const;
 
 const REQUIRED_WRITE_CHECK_FILES = [
@@ -103,6 +125,13 @@ const REQUIRED_SAVE_PATH_FRESHNESS_FILES = [
   "run_save_path_freshness.ts",
   "write_version_into_person_file.ts",
   "write_new_number_into_register.ts",
+];
+
+const REQUIRED_NOTICE_DELIVERY_FILES = [
+  "run_deliver_pending_notices.ts",
+  "deliver_one_pending_notice.ts",
+  "mark_notice_delivered.ts",
+  "arm_retry_alarm.ts",
 ];
 
 function fail(message: string): never {
@@ -157,6 +186,18 @@ function assert_save_path_freshness_layout(): void {
   }
 }
 
+function assert_notice_delivery_layout(): void {
+  const folder = join(COMPONENT_ROOT, "notice_delivery");
+  if (!existsSync(folder)) {
+    fail("notice_delivery folder is missing under situation_registrar.");
+  }
+  for (const file of REQUIRED_NOTICE_DELIVERY_FILES) {
+    if (!existsSync(join(folder, file))) {
+      fail(`notice_delivery is missing required file ${file}.`);
+    }
+  }
+}
+
 function assert_manifest(): void {
   if (!existsSync(MANIFEST_PATH)) {
     fail("gate_test_manifest.tsv is missing.");
@@ -190,19 +231,24 @@ function assert_manifest(): void {
   for (const id of seen) {
     if (!(READY_EXACT_IDS as readonly string[]).includes(id)) {
       fail(
-        `Manifest contains ${id} which is not a piece-1, piece-2, or piece-3 ready Exact id.`,
+        `Manifest contains ${id} which is not a piece-1–4 ready Exact id.`,
       );
     }
   }
   const deferral_text = readFileSync(DEFERRALS_PATH, "utf8");
-  for (const must of ["EX-R37", "EX-R71", "OI2", "OI3", "OI4", "OI5"]) {
+  for (const must of ["EX-R71", "OI2", "OI3", "OI4", "OI5"]) {
     if (!deferral_text.includes(must)) {
       fail(`gate_test_deferrals.tsv must mention ${must}.`);
     }
   }
-  if (!/^EX-R1\t4\t/m.test(deferral_text)) {
+  if (/^EX-R1\t/m.test(deferral_text)) {
     fail(
-      "gate_test_deferrals.tsv must defer EX-R1 until piece 4 (outer-door e2e ownership).",
+      "EX-R1 is ready in piece 4 and must not remain deferred in gate_test_deferrals.tsv.",
+    );
+  }
+  if (/^EX-R37\t/m.test(deferral_text)) {
+    fail(
+      "EX-R37 is ready in piece 4 and must not remain deferred in gate_test_deferrals.tsv.",
     );
   }
 }
@@ -214,6 +260,8 @@ function assert_no_zod_in_product(): void {
     "situation_store",
     "situation_save",
     "save_path_freshness",
+    "notice_delivery",
+    "review_evidence",
   ];
   for (const root of roots) {
     const dir = join(COMPONENT_ROOT, root);
@@ -231,8 +279,9 @@ function assert_no_zod_in_product(): void {
 assert_write_checks_layout();
 assert_situation_save_layout();
 assert_save_path_freshness_layout();
+assert_notice_delivery_layout();
 assert_manifest();
 assert_no_zod_in_product();
 console.log(
-  "Registrar structure and manifest checks passed for write_checks, situation_save, save_path_freshness, and piece-1+2+3 Exact ids.",
+  "Registrar structure and manifest checks passed for write_checks, situation_save, save_path_freshness, notice_delivery, and piece-1–4 Exact ids.",
 );

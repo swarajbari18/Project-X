@@ -61,3 +61,24 @@ EX-R60	Version 9; causer ok; register write fails.	Save-done not reported; regis
 EX-R61	Causer person file already holds version 9; same freshness applied again.	Second apply is no-op; person file still shows version 9 once.
 EX-R62	Told-before-send for person P2 and version V.	Uses write_version_into_person_file; does not append situation versions.
 EX-R63	Causer P1 and watcher P2; version 10 commits.	Only causer P1 person file written on save path; P2 not written here.
+EX-R1	Bloom; Ending C path; intake has not called the worker; conversation manager calls accept_situation_write.	Write enters only through Situation Registrar; chain write_checks → situation_save → save_path_freshness → start of notice_delivery.
+EX-R3	Undelivered pending row for version 6 to memory and knowledge.	First success marks delivered; second delivery changes nothing; drain load → deliver → mark; failure leaves pending and arms retry.
+EX-R18	Version 6 committed with undelivered pending; process crashes before deliver.	Pending remain; restart/alarm drain delivers; second delivery changes nothing; version 6 remains.
+EX-R31	Product containment map as Spec law.	Conversation manager holds intake, arrival and update loops, and communication; situation worker outside; communication does not contain conversation manager.
+EX-R32	Checked write that requires notices; save then deliver or retry.	Version wait and pending commit together; delivery retries until done; second delivery changes nothing; not a second Spec.
+EX-R37	Valid write through accept_situation_write.	Success path checks → save → freshness → start of delivery; callers do not stitch four folder doors.
+EX-R64	Undelivered pending rows P1 and P2 after commit and freshness.	Successful delivers marked; failures stay pending; arm retry iff any remain; zero undelivered → no deliver and no alarm.
+EX-R65	Version 7 committed; hearer returns failure for notice N.	Version 7 still present; N undelivered; retry alarm armed; no version roll-back.
+EX-R66	(a) undelivered remain after drain; (b) all pending delivered.	(a) delivery-retry wake scheduled — not a wait time-signal; (b) no useless alarm; must not set wait due-times.
+EX-R67	Day-one transport as Spec.	Hearer invoked directly with typed payload; pending plus retry alarm remain retry story; platform queue not required day one.
+EX-R68	(a) situation write transaction not yet committed; (b) pending row names hearer H.	(a) deliver must not run before commit; (b) invokes H from row — does not rebuild hearer table.
+EX-R69	Pending row S1 version 3 hearer memory notice_kind K.	Only memory invoked with typed payload; no invented extra hearers.
+EX-R70	Successful hearer apply for pending N.	N marked delivered; only notice_delivery marks; no append versions write_checks AI wait signals or customer messages.
+EX-R78	Valid write; required freshness destinations landed.	ok true with version_number after required freshness; delivery may still run; must not return save-done before freshness.
+EX-R79	Writer needs a situation write.	Entry is accept_situation_write; chain write_checks → situation_save → save_path_freshness → start of notice_delivery.
+EX-R81	Committed version / refuse returned / notice delivery status change.	A-version, A-refuse with reason_kind, and A-notice structured status are permanent product evidence.
+EX-R82	(a) workbench recording on; (b) beta/production build.	(a) Level B may record and is not business product database; (b) Level B stripped / off.
+EX-R83	Two fixture stage/depth settings; same refuse / version / notice events.	Level A points unchanged; only how much Level B recorded or shown may differ.
+EX-R84	Modules return structured results.	Only ledger, check outcomes, and notice delivery status; no parallel free-text Level A log; no new Level A kinds.
+EX-R85	Workbench Level B recording on.	B-door on five named doors; B-refuse with reason_kind; B-changed for named mutations; B-cross on deliver.
+EX-R86	Level B recording on; private helper inside folder runs.	No Level B line required for that private helper.
