@@ -174,9 +174,9 @@ Consultant / briefing / `/code` prompts for pieces that touch this Spec **must**
 
 ## Stage 4 carry-forward (present tense)
 
-These rules bind consultant FREEZE, briefing, and `/code` for later pieces. They do **not** reopen piece 1 or piece 2 as failed.
+These rules bind consultant FREEZE, briefing, and `/code` for later pieces. They do **not** reopen piece 1, piece 2, or piece 3 as failed. Piece 3 Stage 4 is **Accept-with-caveats** (gate floor + mechanism); caveats below are carry-forward to the named stage — not mandatory piece-3 rework.
 
-### Closed in conversation + product code (piece 2) — Spec file must catch up when Swaraj says write Spec
+### Closed in conversation + product code (pieces 2–3) — Spec file must catch up when Swaraj says write Spec
 
 | Lock | Present-tense requirement |
 |------|---------------------------|
@@ -185,9 +185,11 @@ These rules bind consultant FREEZE, briefing, and `/code` for later pieces. They
 | **Erasure carry-out** | **Off** this append-only save path’s accepted author list; refuse `author_not_allowed`. Erasure is a later entry with erasure stories. |
 | **“Whose conversation manager?”** | Hearer name `conversation_manager` on a situation’s pending row = **this situation’s person**. Cross-person reach-out = tool + linked situations — not a registrar design pin. |
 | **Orphans before piece 2** | Closed by the locks above (not “all out of path”). |
-| **EX-R1 deferral** | Deferred until **piece 4** in `gate_test_deferrals.tsv` (not piece 2). |
+| **EX-R1 deferral** | Deferred until **piece 4** in `gate_test_deferrals.tsv` (not piece 2 or 3). |
 | **EX-R75 / EX-R76 round-trip** | Piece 2 owns append/insert round-trip Exact (piece 1 owned shape/contract only). |
-| **Workbench Option A** | Registrar ↔ workbench consumer packaging is **not** a piece 2/3 done bar. Wire after pieces 1–4 via a **fifth piece** walked in full before piece 4 closes. |
+| **Save-path freshness perform** | Piece 3 owns `save_path_freshness/`: causer person file before save-done; register lists **this** situation under each first-recorded number before save-done (append even when other situations already share the number — EX-R8(b)); public door `write_new_number_into_register`; accept Option A returns writer success only after required freshness when person-file + register doors are supplied; stop before `notice_delivery`. |
+| **Do not “correct” `situation_save`** | Conversation locks override lagging Spec hearer/author paragraphs until Spec write. Forbidden: revert Option 2 / H6 / H7 / erasure refuse / TX co-save / pending build to match lagging Spec. |
+| **Workbench Option A** | Registrar ↔ workbench consumer packaging is **not** a piece 2/3/4 module done bar. Wire after pieces 1–4 via a **fifth piece** walked in full before piece 4 closes as whiteboard-ready. |
 
 ### Address on Spec write (when Swaraj asks — consultant Spec touch, not silent invent in `/code`)
 
@@ -195,27 +197,29 @@ These rules bind consultant FREEZE, briefing, and `/code` for later pieces. They
 2. EX-R21 / EX-R22 When text: piece 2 asserts pending **destinations**; piece 4 asserts **delivered** (do not invent new Then values).
 3. Optional: clarify state-move as destination × author **or** add tip-dependent Exact (tip From unused in code today).
 4. Optional: align `code_index.md` CM-CONTAINS with Spec R31/PA3; soften architecture Q15 to Spec N11.
+5. Spec lag on hearer/author prose remains until this write — do **not** treat lagging paragraphs as authority over conversation + product code + this carry-forward section.
 
-### Address in piece 3 (consultant FREEZE / briefing / `/code` must name these)
+### Address in piece 3 (closed — do not reopen as failed)
 
-1. Do **not** “correct” `situation_save` back to lagging Spec paragraphs that omit Option 2, erasure refusal, or the three H6 kinds.
-2. Perform freshness writes from pending freshness **destination rows** left by piece 2 (causer person file always; register when `numbers_first_recorded` non-empty).
-3. Piece 3 **You see** / EX-R8(b): already-recorded means **this** situation is already listed under the number — never skip append because the number lists other situations.
-4. Public door `write_new_number_into_register` as Spec names it.
-5. Optional hygiene still open: tip-From Spec clarify; contract create helpers that throw (tidy only if files open).
-6. Workbench packaging still **out** of piece 3 done (Option A / piece 5 later). Local stage unless locked otherwise.
+Piece 3 Stage 4 Accept-with-caveats is enough to leave piece 3. The six Address-in-piece-3 bullets are satisfied in product code. Remaining seams are routed below (piece 4 / piece 5 / Spec write). Do **not** reopen piece 3 to “clear Spec lag” or optional tip-From / contract-throw hygiene.
 
-### Address in piece 4
+### Address in piece 4 (consultant FREEZE / briefing / `/code` must name these)
 
-1. Deliver pending acting-hearer notices (including EX-R21/22 deliver half; second-copy harmless).
-2. Full `accept_situation_write` chain; EX-R1 and outer-door Exact.
-3. Level A/B emit Exact this Spec owns (workbench **recording** still follows Option A / piece 5 for laptop visibility).
-4. Stronger anti-cheat where piece 2 Stage 4 noted gaps: store “did we deliver / write person file” counters that always return 0; writer-omit filter under-exercised by legal pairs; overlay Exact rows that assert only the additive hearer.
+1. Deliver pending **acting-hearer** notices (including EX-R21/22 deliver half; second-copy harmless). At-least-once drain; alarm ≠ wait time-signal; Rejected exactly-once / queue-required-day-one / re-judge hearer at deliver.
+2. **Drain leftover freshness** pending rows (person-file / register destination rows that remain after save-path perform) via `notice_delivery` — EX-R61 deliver half; mark delivered; second apply stays harmless. Piece 3 may have left successful person-file/register writes without marking those pending rows delivered.
+3. Full `accept_situation_write` chain: checks → save → freshness → **start of** delivery. EX-R1, EX-R37, EX-R78, EX-R79 and remaining outer-door Exact. Writer success only after required freshness; delivery may still run.
+4. **Product writer path vs harness:** calling accept **without** person-file + register doors still returns after save only (piece 1/2 harness). Piece-4 Exact that names the writer’s accept return and the full call chain must exercise the path that **supplies both doors** and starts delivery — do not treat the doorless harness return as the product writer path.
+5. Level A/B emit Exact this Spec owns (workbench **recording** / laptop whiteboard visibility still follows Option A → **piece 5**).
+6. Stronger anti-cheat where earlier Stage 4 noted gaps: store “did we deliver / write person file” counters that always return 0; writer-omit filter under-exercised by legal pairs; overlay Exact rows that assert only the additive hearer.
+7. Do **not** “correct” `situation_save` / hearer map / Option 2 / H6 / H7 / erasure refuse to lagging Spec paragraphs.
+8. Before claiming Spec path is whiteboard-ready, walk **piece 5** (workbench Option A) in full conversation — do not invent Wrangler Exact inside piece 4 `/code`.
+9. Optional hygiene still open (does **not** block piece 4 done): tip-From Spec clarify; contract create helpers that throw (tidy only if files open) — Spec write or tidy only.
 
 ### Address in piece 5 (workbench)
 
 1. Registrar as watched consumer on the laptop (Wrangler + `workbench.toml` + dev-log path + whiteboard visibility for registrar stories).
 2. Do not invent Exact for publish-into-Wrangler-vars. Do not treat `registrar-gate` green alone as whiteboard-ready.
+3. Pickup from piece 3/4 Stage 4: local `registrar-gate` green and piece-4 module Exact do **not** mean the registrar is wired as a watched workbench consumer — that packaging is this piece’s job.
 
 ---
 
@@ -344,7 +348,9 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Not in scope:** `deliver_one_pending_notice` for worker/memory; full outer-door e2e; Level B door catalog Exact; workbench packaging.
 
-**Blocks piece 3 “done”:** pieces 1–2 not at checkpoint. Spec lag (until Swaraj says write Spec), tip-From unused, contract-create throws, and workbench Option A do **not** block piece 3 done.
+**Blocks piece 3 “done”:** pieces 1–2 not at checkpoint. Spec lag (until Swaraj says write Spec), tip-From unused, contract-create throws, leftover freshness mark/drain (piece 4), and workbench Option A do **not** block piece 3 done.
+
+**Stage 4 leave bar:** Accept-with-caveats (gate floor + mechanism) is enough to leave piece 3. Caveats live in [Stage 4 carry-forward](#stage-4-carry-forward-present-tense) → Address in piece 4 / piece 5 / Spec write. Do not reopen piece 3 as failed.
 
 **/code scope:** Situation Registrar piece 3 only — save_path_freshness modules + piece 3 Exact IDs green; carry every Stage 4 carry-forward **Address in piece 3** bullet; stop before piece 4.
 
@@ -354,18 +360,18 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 **Rule families (orientation):** R1, R3, R18, R31–R32, R37, R64–R86. Completes the Spec path (workbench laptop packaging is piece 5).
 
-**Law to read:** Module specification — `notice_delivery/`; Structure outer door / Writer success; Logging and review; Exact Group 1 / 4 rows this piece owns; open OI2; **[Stage 4 carry-forward — Address in piece 4](#address-in-piece-4)**.
+**Law to read:** Module specification — `notice_delivery/`; Structure outer door / Writer success; Logging and review; Exact Group 1 / 4 rows this piece owns; open OI2; **[Stage 4 carry-forward — Address in piece 4](#address-in-piece-4-consultant-freeze--briefing--code-must-name-these)** (mandatory — includes leftover freshness drain, product writer path vs harness, do-not-correct situation_save).
 
 **Repo paths:** `{component_root}/notice_delivery/` — `run_deliver_pending_notices`, `deliver_one_pending_notice`, `mark_notice_delivered`, `arm_retry_alarm`. Situation Durable Object `accept_situation_write` chaining all four folders. Hearer doubles (worker, memory, …) that support second-copy no-op. Component root: `situation_registrar/`.
 
-**Spec modules (required this piece):** Entire `notice_delivery/` folder; outer door `accept_situation_write` as Spec Public contracts; Level A/B emit points for this Spec. At-least-once drain; alarm ≠ wait time-signal; Rejected exactly-once network / queue-required-day-one / re-judge hearer at deliver / separate Spec owns delivery. EX-R21/22 deliver half lives here (piece 2 owned destinations only).
+**Spec modules (required this piece):** Entire `notice_delivery/` folder; outer door `accept_situation_write` as Spec Public contracts; Level A/B emit points for this Spec. At-least-once drain of acting-hearer **and** leftover freshness destination rows; alarm ≠ wait time-signal; Rejected exactly-once network / queue-required-day-one / re-judge hearer at deliver / separate Spec owns delivery. EX-R21/22 deliver half lives here (piece 2 owned destinations only). EX-R61 deliver half / leftover freshness mark lives here.
 
 **Test readiness:**
 
 - **Ready now:** EX-R1, EX-R3, EX-R18, EX-R31, EX-R32, EX-R37, EX-R64, EX-R65, EX-R66, EX-R67, EX-R68, EX-R69, EX-R70, EX-R78, EX-R79, EX-R81, EX-R82, EX-R83, EX-R84, EX-R85, EX-R86
 - **Deferred open:** EX-R71 (OI2); OI3 / OI4 / OI5 as Spec open items
-- **Integration:** Pieces 1–3 at checkpoint; end-to-end accept-write for needs-work, race, answered-from-holds, crash-after-commit
-- **Strengthen (from piece 2 Stage 4):** anti-cheat counters that always return 0; writer-omit under-exercised pairs; overlay Exact that asserts only the additive hearer
+- **Integration:** Pieces 1–3 at checkpoint; end-to-end accept-write for needs-work, race, answered-from-holds, crash-after-commit — product path supplies person-file + register doors and starts delivery
+- **Strengthen (from piece 2 / piece 3 Stage 4):** anti-cheat counters that always return 0; writer-omit under-exercised pairs; overlay Exact that asserts only the additive hearer; leftover freshness drain after piece-3 perform; do not green full-chain Exact on doorless save-only harness
 - **Out of done bar until piece 5:** Wrangler / workbench consumer packaging (Option A)
 
 **Gate / machine:**
