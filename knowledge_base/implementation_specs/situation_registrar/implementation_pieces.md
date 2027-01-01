@@ -2,7 +2,7 @@
 
 **Purpose.** This file is **Stage 3 choreography** for the rolling Spec in this folder only. It does **not** change law. Law lives in `low_level_spec.md`. The implementing agent uses this file plus `/code` to build **one piece at a time**, run the gate for that piece, and stop for a human checkpoint.
 
-**Cut (locked with create request):** four pieces along the Spec folder map — (1) shapes + `write_checks`, (2) `situation_save`, (3) `save_path_freshness`, (4) `notice_delivery` + full `accept_situation_write` chain. One Spec; verify-sized pieces; integration tax accepted at each seam (fixture tip/store → committed save → freshness doubles → live deliver + outer door).
+**Cut (locked):** four Spec-folder pieces — (1) shapes + `write_checks`, (2) `situation_save`, (3) `save_path_freshness`, (4) `notice_delivery` + full `accept_situation_write` chain — plus a fifth **packaging** piece: registrar as watched workbench consumer on the laptop (Wrangler + `workbench.toml` + whiteboard stories). Pieces 1–4 complete the Spec product path under `registrar-gate`. Piece 5 does not add a fifth Spec product folder; it wires the existing path for local `wrangler dev` + whiteboard. Integration tax for 1–4: fixture tip/store → committed save → freshness doubles → live deliver + outer door.
 
 **Method:** `knowledge_base/software_factory_with_coding_agents.md` — Stage 3.
 
@@ -44,8 +44,9 @@ These rules bind humans and `/code`:
 | Factory method | `knowledge_base/software_factory_with_coding_agents.md` — Stage 3 |
 | Implement skill | `knowledge_base/skills/implement-spec-piece/SKILL.md` or `/code` |
 | One Spec vs pieces | `agent_memory/feedback_one_spec_many_implementation_pieces.md` |
+| Piece 5 consumer packaging pattern | Workbench Spec `PR8`–`PR12` / `PR18` (consumer `wrangler.toml` + `workbench.toml` + compile pipeline) — packaging only; does not override registrar Exact |
 
-Do **not** use workbench folder law or `ROUTING.md` workbench trees for this Spec’s product paths.
+Do **not** use workbench folder law or `ROUTING.md` workbench trees for this Spec’s **product** paths (pieces 1–4). Piece 5 **reads** workbench consumer rules for packaging only.
 
 ---
 
@@ -60,7 +61,7 @@ Law: knowledge_base/implementation_specs/situation_registrar/low_level_spec.md
 Pieces: knowledge_base/implementation_specs/situation_registrar/implementation_pieces.md
 ```
 
-If the piece number is missing, **stop** and ask which piece (1–4).
+If the piece number is missing, **stop** and ask which piece (1–5).
 
 ### Briefing first (recommended for a fresh chat)
 
@@ -78,8 +79,9 @@ Use root `consultation_prompt_template.md` / `implementation_prompt_template.md`
 | 2 | Situation save | Same-transaction version + waits + pending notices (acting + freshness destinations) | R2, R16, R20–R30, R51–R56, R4–R5 build-side | [Piece 2](#piece-2--situation-save) |
 | 3 | Save-path freshness | Causer person file; first-time register; save-done after required freshness | R7–R8, R17, R19, R57–R63, R9–R11 orientation | [Piece 3](#piece-3--save-path-freshness) |
 | 4 | Notice delivery and outer door | Deliver / retry / second-copy; full `accept_situation_write` chain; Level A/B points | R1, R3, R18, R32, R37, R64–R86; remaining e2e Exact | [Piece 4](#piece-4--notice-delivery-and-outer-door) |
+| 5 | Watched workbench consumer (laptop) | Registrar under `wrangler dev` + `workbench.toml`; Bloom write + read stories on whiteboard | Workbench consumer PR8–PR12 / PR18; packaging Gate below — no new Spec Exact Then invent | [Piece 5](#piece-5--watched-workbench-consumer-laptop) |
 
-**Cut rationale:** Four Spec folders + high Mechanism Exact density; one piece would exceed verify size and mid-module audit capacity. Integration tax is the four seams above — accepted.
+**Cut rationale:** Four Spec folders + high Mechanism Exact density for pieces 1–4; packaging deferred to piece 5 so product modules stay verify-sized. Piece 5 is Workbench Option A (middle bar: local watched consumer + Bloom write/read stories) — not a fifth Spec product folder.
 
 **Prerequisite:** Piece N assumes pieces `1 … N−1` are at their checkpoints (machine gate green for each).
 
@@ -108,6 +110,7 @@ This Spec has no workbench gate. Piece 1 **creates** the local entry; later piec
 | **2** | `npm run registrar-gate` | Same entry; also Exact tests piece 2 owns (`situation_save` with fixture tip/store). |
 | **3** | `npm run registrar-gate` | Also Exact tests piece 3 owns (freshness with fixture committed situation + person/register doubles). |
 | **4** | `npm run registrar-gate` | Full Spec gate for all Exact yet? = Yes rows that are not deferred open items; include deliver + full outer door. |
+| **5** | `npm run registrar-gate` **and** piece 5 Gate / machine packaging checks | Pieces 1–4 Exact stay green. Packaging: documented local consumer under `wrangler dev` + workbench on laptop; Bloom write + read stories watchable. Optional thin root smoke script if locked in the piece 5 report — do not invent Spec Exact Then for Wrangler vars. Never treat `workbench-gate` as this Spec’s product Exact gate. |
 
 Manifest / deferral files for this component live beside the gate tests (path chosen in piece 1 briefing; document in the piece 1 report). Use `gate_test_manifest.tsv` (ready IDs) and `gate_test_deferrals.tsv` (deferred / open IDs) — same discipline as workbench, adapted to this component.
 
@@ -123,6 +126,7 @@ From **Exact** in `low_level_spec.md` (**Exact yet? = Yes** unless noted). Do no
 | **2** | EX-R2, EX-R4 (pending build: MK only, not worker), EX-R5 (pending build: worker + MK), EX-R16, EX-R20, EX-R21, EX-R22, EX-R23, EX-R24, EX-R25, EX-R26, EX-R27, EX-R28, EX-R29, EX-R30, EX-R51, EX-R52, EX-R53, EX-R54, EX-R55, EX-R56; EX-R75 / EX-R76 round-trip on append/insert |
 | **3** | EX-R7, EX-R8, EX-R9, EX-R10, EX-R11, EX-R17, EX-R19, EX-R33, EX-R57, EX-R58, EX-R59, EX-R60, EX-R61, EX-R62, EX-R63 |
 | **4** | EX-R1, EX-R3, EX-R18, EX-R31, EX-R32, EX-R37, EX-R64, EX-R65, EX-R66, EX-R67, EX-R68, EX-R69, EX-R70, EX-R78, EX-R79, EX-R81, EX-R82, EX-R83, EX-R84, EX-R85, EX-R86 |
+| **5** | No new Exact IDs from `low_level_spec.md` Exact tables. Packaging Gate / stories only. Do **not** invent Exact Then for publish-into-Wrangler-vars or workbench packaging. |
 
 **Deferred open (never invent Then):** EX-R71 (OI2); full-enum half of EX-R80 (OI3); OI4 deeper optional-hearer Exact families; OI5 display strings. EX-R80 Outcome partitioning rows (author_not_allowed / parts_missing examples) stay with piece 1 Exact ownership via EX-R46 / EX-R47.
 
@@ -136,6 +140,7 @@ From **Exact** in `low_level_spec.md` (**Exact yet? = Yes** unless noted). Do no
 | Piece 2 owned IDs above | **Ready in piece 2** | Needs piece 1 checks; tip fixture after checks pass |
 | Piece 3 owned IDs above | **Ready in piece 3** | Needs committed situation + pending freshness rows from piece 2; person-file / register doubles |
 | Piece 4 owned IDs above | **Ready in piece 4** | Needs pending acting rows; hearer doubles; full outer door |
+| Piece 5 packaging Gate / Bloom write+read stories | **Ready in piece 5** | No new Spec Exact IDs; consumer + whiteboard watchability |
 | EX-R71, OI3/OI4/OI5 | **Deferred open** | Track in deferrals; do not fake production Then |
 
 Cross-piece: IDs listed under a later piece are **Deferred → that piece** while earlier pieces run (record in `gate_test_deferrals.tsv`).
@@ -215,11 +220,15 @@ Piece 3 Stage 4 Accept-with-caveats is enough to leave piece 3. The six Address-
 8. Before claiming Spec path is whiteboard-ready, walk **piece 5** (workbench Option A) in full conversation — do not invent Wrangler Exact inside piece 4 `/code`.
 9. Optional hygiene still open (does **not** block piece 4 done): tip-From Spec clarify; contract create helpers that throw (tidy only if files open) — Spec write or tidy only.
 
-### Address in piece 5 (workbench)
+### Address in piece 5 (workbench packaging — present tense)
 
-1. Registrar as watched consumer on the laptop (Wrangler + `workbench.toml` + dev-log path + whiteboard visibility for registrar stories).
+Done bar is **[Piece 5 — Watched workbench consumer (laptop)](#piece-5--watched-workbench-consumer-laptop)** below. Carry-forward pins:
+
+1. Registrar as watched consumer on the laptop (Wrangler + `workbench.toml` + dev-log path + whiteboard visibility for registrar Bloom write + read stories).
 2. Do not invent Exact for publish-into-Wrangler-vars. Do not treat `registrar-gate` green alone as whiteboard-ready.
-3. Pickup from piece 3/4 Stage 4: local `registrar-gate` green and piece-4 module Exact do **not** mean the registrar is wired as a watched workbench consumer — that packaging is this piece’s job.
+3. Local `registrar-gate` green and piece-4 module Exact do **not** mean the registrar is wired as a watched workbench consumer — that packaging is this piece’s job.
+4. Middle bar (conversation lock): local `wrangler dev`; Bloom fixtures; hearer / person-file / register **doubles** where neighbours are unfinished; quiet-laptop multi-role impersonation UI is **not** Spec law for this piece.
+5. Out of piece 5: simulation Cloudflare deploy; fake customer/staff agents; conversation manager outbound email; finished memory business-index module; OI2 backoff Then invent.
 
 ---
 
@@ -396,6 +405,47 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 ---
 
+### Piece 5 — Watched workbench consumer (laptop)
+
+**Rule families (orientation):** Workbench consumer packaging (PR8–PR12, PR18). Registrar product Exact stays pieces 1–4. This piece makes the product path **watchable** on the laptop — it does not reopen Spec folders or invent Exact Then for Wrangler vars.
+
+**Law to read:** This file’s [Address in piece 5](#address-in-piece-5-workbench-packaging--present-tense); registrar `low_level_spec.md` Structure / outer door / public contracts (existing path only); workbench Spec consumer rules for `wrangler.toml`, `workbench.toml`, compile pipeline, tier 1 starters; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`. Pieces 1–4 CLOSED — do not rebuild.
+
+**Repo paths:** Watched **consumer root** is **`situation_registrar/`** (locked — each Tend component keeps `wrangler.toml` and `workbench.toml` in its own tree; not a harness beside the component; not under `workbench/`). Files: `wrangler.toml` (Worker `main`, Durable Object bindings, `[build].command` → workbench compile pipeline bin); `workbench.toml` (instrument globs; Wrangler does not read this file); Worker entry exporting `fetch`; situation Durable Object class that calls existing `accept_situation_write` (pieces 1–4). Person-file / register / hearer **doors** wired to real in-isolate stores or Spec-shaped doubles. Bloom (and Bob when isolation stories need it) via `simulated_businesses/`. Registrar stories under `situation_registrar/tests/stories/` (and gate surface as needed — write path + read path). Reuse workbench program, dev log service, starters, profiles — do not re-implement workbench Spec 01.
+
+**Spec modules (required this piece):** Packaging and story wiring only. Product modules `write_checks/`, `situation_save/`, `save_path_freshness/`, `notice_delivery/` already exist — wire them; do not rewrite hearer map / Option 2 / H6 / H7 / erasure refuse to lagging Spec. Rejected: invent Exact for publish-into-Wrangler-vars; treat `registrar-gate` green alone as whiteboard-ready; callers outside the situation object stitching the four folder doors; quiet-laptop multi-role impersonation UI as this piece’s done bar; shipping conversation manager outbound email or finished memory business-index as required neighbours.
+
+**Test readiness:**
+
+- **Ready now (packaging Gate / stories):** Consumer layout checks; local `wrangler dev` + workbench-on-laptop path documented; Bloom **write** story (checks → save → freshness → start of delivery) watchable as tier 1 recording; Bloom **read** story (tip and/or person-file hold for that version) watchable; `npm run registrar-gate` still green for pieces 1–4 Exact.
+- **Deferred open:** EX-R71 / OI2–OI5 unchanged — never invent Then.
+- **Out of done bar:** Simulation Cloudflare deploy; `full_simulation` agents; beta/production; locking OI2 backoff numbers; Spec hearer/author prose write unless Swaraj separately says write Spec.
+
+**Gate / machine:**
+
+- `npm run registrar-gate` remains green (pieces 1–4 Exact; no regress).
+- Documented commands from repository root run workbench on the laptop (quiet profile `laptop_quiet`) and the registrar consumer under `wrangler dev`.
+- Bloom write story and Bloom read story each open a tier 1 watched recording and complete with whiteboard-visible registrar path (or documented product evidence lines the whiteboard already shows).
+- Packaging mechanism audit PASS: consumer owns `wrangler.toml` + `workbench.toml` + `main` outside workbench package source; situation Durable Object still owns `accept_situation_write` chain; no invent publish-into-Wrangler Exact; doubles named as doubles.
+- Optional: one thin packaging smoke script at repo root if the piece 5 report names it — not a substitute for inventing Spec Exact IDs.
+
+**You see:**
+
+- After a Bloom write story on the laptop, the whiteboard (or equivalent tier 1 run view) shows the registrar path: checks → save → freshness → start of delivery.
+- Pending acting-hearer and/or leftover freshness drain is visible without claiming a customer email was sent.
+- After a Bloom read story, tip and/or person-file evidence for that version is visible.
+- `registrar-gate` green alone is **not** described as whiteboard-ready.
+
+**Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so existing whiteboard can show registrar stories. Browser eye check for Swaraj on the live laptop URL when packaging is up (agent does not Accept the eye layer).
+
+**Not in scope:** Simulation deploy; fake customer/staff agents; quiet-laptop multi-role impersonation UI; conversation manager outbound email; finished memory business-index module; inventing OI2–OI5 Then; inventing Exact for how configuration is published into Wrangler vars; reopening pieces 1–4 product modules; treating this piece as workbench Spec 01 “piece 5 — the gate.”
+
+**Blocks piece 5 “done”:** pieces 1–4 not at checkpoint; workbench not runnable on the laptop for watching.
+
+**/code scope:** Situation Registrar piece 5 only — watched consumer packaging + Bloom write/read stories under local `wrangler dev`; keep `registrar-gate` green; stop; no invent of OI2–OI5 or Wrangler-vars Exact; do not start simulation deploy or agent wiring inside this `/code`.
+
+---
+
 ## What this choreography will not do
 
 1. Change Spec Exact Then values or reopen Structure / Phase D.
@@ -403,3 +453,4 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 3. Treat outcome-only Exact green as enough when a named algorithm or Rejected path is missing.
 4. Start piece N+1 inside the same `/code` without Swaraj naming it.
 5. Invent production backoff numbers, full enums, or display strings for open items.
+6. Invent Exact Then for publish-into-Wrangler-vars or treat `registrar-gate` green alone as whiteboard-ready.
