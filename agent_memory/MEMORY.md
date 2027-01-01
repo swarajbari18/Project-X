@@ -34,6 +34,7 @@
 - [Factory rewritten learning-first](project_factory_learning_first.md) — 1 Nov 2026: learn→plan→translate→review per component; he reads code; proposals await his yes
 - [Stack: TypeScript decided](project_stack_typescript_decided.md) — 1 Nov 2026: TS backend; frameworks at implementation; front end from HTML/CSS/TS; landing page in plain HTML/CSS, Astro dropped 7 Dec
 - [Landing page content](project_landing_page_content.md) — words written 8 Dec 2026 after six reader-test rounds; his audience and order-of-work decisions; choices made without him; next: logo SVG, then the HTML/CSS page
+- [Landing page presentation](project_landing_page_presentation.md) — 15 Dec 2026: look and wording locked, page built, site branch `new-landing-page` tested on Cloudflare; not live until the join form's table and key are set; confirmation email is by hand
 - [Logo work](project_logo_work.md) — Tend locked; criteria locked; reader tests A–C, no shape passed (set in place closest); human designer recommended, stand-in mark meanwhile
 - [KB write audit sequence](feedback_kb_write_audit_sequence.md) — readability subagents + own reread, own technical audit, re-audit, then fidelity vs the conversation
 - [Agent memory lives here](feedback_agent_memory_visible.md) — only in agent_memory/ at the repo root, never under ~/.claude; on GitHub on purpose, so never a secret in it
@@ -54,6 +55,7 @@
 - [No force push](feedback_no_force_push.md) — never rewrite commits already on GitHub or suggest a force push; if history must change, use a new branch
 - [Piece start: branch, environment stage, Wrangler scope](feedback_piece_start_branch_environment_and_wrangler_scope.md) — feature branch / Cursor worktree; local→sim→beta→prod; do not invent config-via-Wrangler Exact; templates must attach; 11 Dec 2026
 - [If it can be done today](feedback_if_it_can_be_done_today.md) — what "no demos" means: never shift tomorrow what the product will certainly need; "later" must name a written plan
+- [You see requires live or FAIL](feedback_you_see_requires_live_or_fail.md) — eye/You see done only after live run or honest FAIL; caveat labels never-built / built-not-run / paperwork; no Vitest escape; first report sentence = what he still cannot do; 17 Dec 2025
 - [Product engineering, not software engineering](feedback_product_engineering_not_software.md) — everything, backend included, follows product engineering; he has said it at least four times
 - [He has read nothing](feedback_he_has_read_nothing.md) — base status: remembers nothing; explain from zero; show everything in the conversation window, never a file to open
 - [Recall, not revisit](feedback_recall_not_revisit.md) — a question or a thought aloud about a past decision gets the record, not a redesign; never write musings into a plan; restate decisions whole
@@ -67,3 +69,5 @@
 - [Web research method](feedback_web_research_method.md) — map → find real sources → research; lead correlates; crawl-only subagents may fetch; repo/Spec extract is not web research; 11 Dec 2026
 - [Value proposition before naming](project_value_proposition_before_naming.md) — order: product and value, then content (landing page, pitch deck), then name, then logo; framework built with him block by block; TEND trademark finding held
 - [Subagent effort check](project_subagent_effort_check.md) — Haiku xhigh line removed 30 Nov; read the next subagent log's effort; xhigh there means subagents copy the main session
+- [Orchestrator asks, never reads](feedback_orchestrator_asks_never_reads.md) — as his proxy over Cursor agents, never open project files or code; ask agents, cross-check with a fresh one; 17 Dec 2026
+- [Cursor agents: auto model, never Max](feedback_cursor_agents_auto_model_never_max.md) — `--model auto` on every start and resume; credits are limited and pieces are small; 17 Dec 2026
