@@ -2,7 +2,7 @@
 
 **Component:** the workbench — developer tooling to watch and test Tend components. It is not a Tend component. While plan 1 is built, its code lives in `workbench/` at the repository root and is dogfooded from Project-X. The workbench is published later as an installable package. A Tend component then adds it as a devDependency, keeps `workbench.toml` and `wrangler.toml` in its own tree, and does not vendor the workbench source. Project-X may stop vendoring `workbench/` after the package is published; that step is outside plan 1 translation.
 
-**Status:** Nothing is built in the repository. Locked module specs exist for all `workbench/` machinery folders and **`workbench/whiteboard/`** (client table, HTTP routes, poll JSON shapes). Screen UX is locked in **The screens: what they do** (parts 1–14). Level 3 stack, config, bindings, poll wire, Vitest scope, and import matrix are locked in this file. Full-repository translate stays blocked by **open items 1–2** (most gate tests), **3** (refusal copy except TS4 outcome), **5** (SD3 alarms on real Cloudflare), **9** (stub worker), **10** (SD2 deploy gate), and **8** (WB19 backends). The **whiteboard client** may translate once repository root **PR5** scripts exist.
+**Status:** Pieces 1 to 9 have code in `workbench/`; piece 10 is the next build. Locked module specs exist for all `workbench/` machinery folders and **`workbench/whiteboard/`** (client table, HTTP routes, poll JSON shapes). Screen UX is locked in **The screens: what they do** (parts 1–14). Level 3 stack, config, bindings, poll wire, Vitest scope, and import matrix are locked in this file. **Laptop registrar watchability** requires **piece 10** (**Laptop live watch** section) with three separate `wrangler dev` programs; the story run is locked there. Full-repository translate stays blocked by **open items 1–2** (most gate tests), **3** (refusal copy except TS4 outcome), **5** (SD3 alarms on real Cloudflare), **10** (SD2 deploy gate), and **8** (WB19 backends). The **whiteboard client** may translate once repository root **PR5** scripts exist.
 
 ---
 
@@ -79,6 +79,7 @@ Plan 1 is one plan file. The pieces below are translated in one pass, in this or
 | 7 | The run store | Where tier 1 lines are kept and read | RS1 to RS8, WR1 to WR11 |
 | 8 | The whiteboard | The screen | WB1 to WB21 |
 | 9 | The first deploy to the simulation | The same code on real Cloudflare, with its own databases and keys | SD1 to SD5 |
+| 10 | Laptop live watch with watched Tend consumers | Three separate `wrangler dev` programs; registrar Bloom story + curl scratch path | **Laptop live watch** section; A–H fixes; DL31/PR8b bundle |
 
 ---
 
@@ -111,7 +112,7 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | PR2 | One address serves both the whiteboard's page files and the workbench's server code. Vite is not used to serve or build pages. | Gate |
 | PR3 | There is one central install at the root, with one lock file. The workbench package lists its own dependencies. npm workspaces or an equivalent central install links the workbench package and Tend component packages in Project-X. | Gate |
 | PR4 | The bench simulation profile files for CFG1 to CFG6 live under `workbench/config/`. They are not the same file as a consumer's `workbench.toml`. | Gate |
-| PR5 | Three npm scripts at the repository root, named in product words: `workbench-on-laptop` (run the bench on the laptop), `workbench-gate` (run the gate), `workbench-story` (run one story by hand). Each script calls Wrangler, `tsc`, or Vitest; there is no separate workbench-only CLI product. | Golden |
+| PR5 | Npm scripts at the repository root, named in product words: `workbench-on-laptop` (start the workbench program and the dev log service, each as its own `wrangler dev` program), `registrar-on-laptop` (start the Situation Registrar with `wrangler dev`), `registrar-story` (run one registrar story live and record it on Home), `workbench-gate` (run the gate), `workbench-story` (run one workbench story by hand). Each script calls Wrangler, `tsc`, Vitest, or one request to the running workbench program; there is no separate workbench-only CLI product. | Golden |
 | PR6 | `tsc --noEmit` must pass before the gate counts as green. `tsc` is TypeScript's own compiler. `--noEmit` means it checks the types and writes no files. | Gate |
 | PR7 | The JavaScript that runs is produced by esbuild, the bundler inside Wrangler. Nobody writes JavaScript by hand. Types do not exist once the code runs. | Gate |
 | PR8 | For a development-shaped Worker build, the consumer's `wrangler.toml` sets Wrangler's custom build command to the workbench package bin `run_workbench_compile_pipeline_before_wrangler` (PR18). That pipeline runs before Wrangler bundles. Production-shaped builds skip the pipeline and contain no dev log instrumentation runtime (DL8). | Gate |
@@ -119,7 +120,7 @@ After the gate is green: pick a story ID from `story_registry.md`, run it by han
 | PR8b | The compile pipeline does not require `main` to be named `worker.ts`. It instruments every `.ts` path in `ResolvedWatchPlan` (DL26, DL27), including files not reachable from `main`. Wrangler still bundles only modules reachable from the consumer's configured `main`. After the pipeline, modules on that import graph must resolve to the instrumented copies the pipeline wrote (DL31). The `main` path in `wrangler.toml` is unchanged between dev-shaped and production-shaped builds. | Gate |
 | PR9 | Each watched Worker keeps its own `wrangler.toml` and a Worker entry path named as `main` in that file. The entry file lives in the consumer project or test harness tree, not inside `dev_log_machinery/`. | Gate |
 | PR10 | Each watched Worker project keeps a `workbench.toml` beside its Worker files. Consumer root is that file's directory. Instrumentation discovers every `.ts` file under the root except built-in and configured ignores (DL26). Wrangler does not read `workbench.toml`. | Gate |
-| PR11 | Tend component modules must not import workbench. `went in` and `came out` are not hand-written (DL22, DL23). The Worker entry file may import workbench once to wrap the exported handler for request-scoped wiring. Beta and production deploys of Tend use production-shaped builds with no instrumentation (DL8). | Gate |
+| PR11 | Tend component modules must not import workbench. `went in` and `came out` are not hand-written (DL22, DL23). Only a consumer's Worker entry file and its private story door file may import workbench, and only to wrap the exported handler, wrap the exported Durable Object class, call a Durable Object through the recording door, and restore the recording for a story. Beta and production deploys of Tend use production-shaped builds with no instrumentation (DL8). | Gate |
 | PR12 | Day-to-day watching uses standard Cloudflare commands (`wrangler dev`, `wrangler deploy`). Instrumentation is triggered by Wrangler's custom build step (PR8), not by code in product `main` modules at runtime. | Gate |
 | PR13 | Bloom and Bob live under `simulated_businesses/bloom/` and `simulated_businesses/bob/` at the repository root. Gate and story tests live inside each component's own folder (ST6). The published workbench package does not include simulated businesses or component gate tests. | Gate |
 | PR14 | Project-X dogfoods the workbench by building from `workbench/` in the same repository before the package is published. Workbench gate tests live under `workbench/tests/`. They use simulated businesses from the repository root. | Gate |
@@ -333,7 +334,7 @@ These rules come from the requirements in `environments_simulation_and_whiteboar
 | WB7 | Those links can be seen as the run happens. The page takes its lines from the run store or the ephemeral buffer (RS4). Calls appear as soon as their order is known. Inner calls may arrive before the calls that started them, and the page still shows tree order (DL11). Tier 2 uses the same run page layout as tier 1. | Golden |
 | WB8 | The full data of any step can be read after the run. | Golden |
 | WB9 | In a simulation, agents appear as components too. | Golden |
-| WB10 | Tend product modules do not import workbench. A broken whiteboard cannot stop Tend. Tend may list the workbench package as a devDependency. The Worker entry file may import workbench once for handler wrapping (PR11). | Gate |
+| WB10 | Tend product modules do not import workbench. A broken whiteboard cannot stop Tend. Tend may list the workbench package as a devDependency. The Worker entry file and the private story door file may import workbench as PR11 allows. | Gate |
 | WB21 | The run-page card shows TypeScript source as it was when the attempt ran. It highlights lines tied to recorded `moment_kind` values: nested calls, returns, `threw`, `await_suspended`, `yield_suspended`, `branch_taken`, getters, setters, and `local_changed` when view depth allows (DL28). Fold and pile controls keep detail 2 readable (WB20). The plan does not ship an IDE debugger with pause at arbitrary bytecode. | Gate and Visual |
 | WB11 | It says what it does not know: a line missing, a call cut short, a step still running. | Golden |
 | WB13 | Pressing next changes the screen within a tenth of a second. **Gate check WB13-a** measures client apply-path latency in Vitest (no browser). A golden stopwatch walk is additional, not a substitute. | Gate |
@@ -410,8 +411,9 @@ The repository layout is **product-driven**, not `backend/` or `frontend/`. The 
 | Consumer Worker | `[[durable_objects.bindings]]` / `[[services]]` |
 |---|---|
 | Dev log service | `DEV_LOG_COORDINATOR` → coordinator class; `RUN_STORE` → run-store class; (no browser routes) |
-| Workbench program | `WORKBENCH_HOME_CATALOG` → catalog class; `RUN_STORE` → run-store class; `DEV_LOG_SERVICE` → dev log service Worker |
-| Watched consumer | `DEV_LOG_SERVICE` → dev log service Worker only for batch append (DL35) |
+| Workbench program (laptop three-process) | `WORKBENCH_HOME_CATALOG` → catalog class; `RUN_STORE` → run-store class with **`script_name = "workbench-dev-log-service"`** (append and read share dev log service’s run-store namespace); `DEV_LOG_SERVICE` → dev log service Worker; **service binding to watched consumer WorkerEntrypoint** for Bloom story invoke (piece 10) |
+| Workbench program (Vitest pool / single-worker harness) | May use loopback `RUN_STORE` on the same Worker when `script_name` is not used; does not replace laptop three-process law |
+| Watched consumer | `DEV_LOG_SERVICE` → dev log service Worker only for batch append (DL35); **named `WorkerEntrypoint`** for story invoke from workbench program (piece 10) |
 
 `ctx.exports` auto-bindings (compatibility_date ≥ 2025-11-17) may supplement loopback in tests; **plan 1 ships the explicit table above** so gate fixtures do not depend on preview-only behaviour.
 
@@ -505,10 +507,12 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | Topic | Rule |
 |---|---|
 | Output layout | Mirror consumer root layout under a directory named `.workbench-instrumented/` at the consumer root (default name for plan 1). |
-| Copy-through | Every `.ts` file under the consumer root is present in the output tree: transformed content for paths in `ResolvedWatchPlan`, verbatim copy for other `.ts` files so relative imports from `main` still resolve. |
-| Wrangler | After the pipeline, esbuild resolves the consumer's unchanged `main` path against files that are the instrumented or copy-through content under the layout the pipeline documents (PR8b, DL31). |
+| Copy-through | Every `.ts` file under the consumer root is present in the output tree: transformed content for paths in `ResolvedWatchPlan`, the original content for other `.ts` files. The walk skips `node_modules`, `.wrangler` and the output directory itself. A file in the output tree whose original no longer exists is removed. Rejected: copying the output directory into itself. |
+| Imports that leave the consumer root | A relative import that points outside the consumer root is rewritten so that it reaches the same file from the output tree, which is one folder deeper. Relative imports that stay inside the consumer root are unchanged and reach the copies. This covers every output file and every import in it, including the `record_dev_log_moment` import the injector adds. Rejected: working out an import path from the original file's folder. |
+| Wrangler | `main` in the consumer's `wrangler.toml` stays the original path. The consumer's laptop command passes the copy of that entry file to Wrangler: `wrangler dev .workbench-instrumented/<main> --config wrangler.toml`. Wrangler runs `[build].command` first, so this works on a first start with no output tree on disk. Every consumer module in the bundle then comes from the output tree (PR8b, DL31). |
 | Originals | Original sources on disk are not overwritten. |
-| `watch_dir` | Consumer `[build].watch_dir` includes original sources and the instrumented output directory so `wrangler dev` rebuilds when either changes. |
+| `watch_dir` | Consumer `[build].watch_dir` lists the original source files and folders by name. It never lists the consumer root or the output directory, because writing the output tree would then start another build. One edit to an original source gives one rebuild. |
+| Rejected | Permanent manual symlinks as the shipped remap; bundling originals while the mirror exists only for gate esbuild side tests. |
 | On failure | Write or copy errors fail the build. |
 
 ### `dev_log_runtime/` (bundled into watched Workers in development-shaped builds)
@@ -524,6 +528,8 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | `record_semantic_dev_log_line.ts` | Internal manual/machinery line builder (changed, refused, crossing, run ended). | DL1, DL12, DL18, DL23 |
 | `dev_log_call.ts` | Product-facing facades to `record_semantic_dev_log_line`; only manual trio exposed. | DL1, DL23, WB10, GT5 |
 | `run_inside_watched_recording_context.ts` | Run a callback inside `AsyncLocalStorage` with a validated `WatchedRecordingContext`; used by starters, not by Tend product modules. | DL17, PR11 |
+| `build_recording_door_wire.ts` | Build the wire for a call into another program from the active recording and a reserved call position; no active recording gives no wire. | WR7, DL11 |
+| `call_durable_object_with_recording_door.ts` | Send one request to a Durable Object with the recording door wire attached (WR7). Imported by the consumer's Worker entry file only. | WR7, WB10 |
 | `wrap_worker_handler_for_watched_run.ts` | Adapter on the consumer `fetch` handler: preserve or open ALS scope, flush dev log batch on `ctx.waitUntil` (PR11, DL6). | PR11, DL6, DL4, CFG6, WR8 |
 | `restore_recording_context_at_durable_object_door.ts` | Wrap DO class export; deserialize context on internal calls; ALS before product methods (WR7). | WR7, DL17 |
 | `mint_time_ordered_unique_string.ts` | One WR10 generator (ULID or UUID version 7 — pick locked at implementation): opaque sortable strings for tier 1 recording keys and tier 2 ephemeral watch keys. | WR10, WR3, DL34 |
@@ -542,7 +548,7 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | Does not | Mint recording keys (WR3). Open or close tier 1 ceremony (starters, DL18). Read recording key from request headers, URL, or body. Import or call the run store (RS3). Change HTTP status or body when dev log flush fails (DL4). |
 | ALS when context already active | If `AsyncLocalStorage` already holds a `WatchedRecordingContext` (starter called `run_inside_watched_recording_context` before this `fetch` runs), run `originalFetch` without replacing context. |
 | ALS when context not active | Read active profile (`whether_scratch_watches_are_allowed`, CFG6, WR8). If tier 2 allowed, mint `ephemeral_watch_key_for_tier_2` via `mint_time_ordered_unique_string.ts`, build a tier 2 `WatchedRecordingContext`, and run `originalFetch` inside `run_inside_watched_recording_context` (DL34). If tier 2 forbidden, run `originalFetch` without scratch logging; lines are dropped at the depth gate or are not recorded. |
-| Flush | After `originalFetch` settles, in a `finally` path: if the isolate batch buffer is non-empty, call `ctx.waitUntil(flushPromise)` where `flushPromise` drains `hold_dev_log_lines_until_send` and calls `push_dev_log_batch_to_dev_log_service`. If the buffer is empty, do not call `waitUntil` and do not POST. |
+| Flush | Inside the same `run_with_dev_log_batch_buffer` scope that recorded lines (before that scope returns): if the batch buffer is non-empty and snapshot is set, drain and `push_dev_log_batch_to_dev_log_service`; register with `ctx.waitUntil` when flushing asynchronously. **Rejected:** flush only in an outer handler `finally` after batch ALS has exited. If the buffer is empty, do not POST. |
 | Calls | `read_watched_recording_context` (detect active ALS), `run_inside_watched_recording_context` (tier 2 open only), `originalFetch`, `hold_dev_log_lines_until_send` (non-empty check and flush), `push_dev_log_batch_to_dev_log_service` (inside flush). |
 | Called by | Cloudflare runtime on wrapped `fetch` only. |
 | Security | Recording context for tier 1 never comes from untrusted request data (DL17). Dev log failure is isolated from business outcome (DL4). |
@@ -599,7 +605,7 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | Product job | Given `moment_kind` and optional payload, return allowed or dropped; enforce caps (DL29); redact secrets (DL30); respect profile keys `whether_all_moment_kinds_are_recorded`, `which_stage_rules_apply_to_dev_log_depth`, and scratch rules (WR8, CFG6). |
 | Return shape | `{ decision: 'allowed' \| 'dropped', redacted_payload?, emit_cap_moment? }`. Never throw into product code. |
 | Logging off | One cheap check first; no payload object built when off (DL7). Production-shaped bundles omit this code (DL8). |
-| Caps | Per-request counters keyed by call-tree scope from `maintain_call_tree_state_for_run`: `maximum_moment_lines_per_watched_call`, `maximum_loop_iterations_logged_per_loop` (CFG). On cap, emit `moment_cap_reached` or `loop_iteration_capped` and drop further moments of that scope. Counter state lives for the request and clears on batch flush. |
+| Caps | Per-request counters keyed by call-tree scope from `maintain_call_tree_state_for_run`: `maximum_moment_lines_per_watched_call`, `maximum_loop_iterations_logged_per_loop` (CFG). On cap, emit `moment_cap_reached` or `loop_iteration_capped` and drop further moments of that scope. Counter state lives for the recording scope in that program; a batch flush does not clear it. |
 | Redaction | Before a row is built: key-shaped strings and field names from profile list `known_secret_field_names_for_redaction`; no personal data or production tokens (DL30). |
 | Cap defaults | Values are locked in gate tests; config keys hold the same numbers in test profiles until exact goldens are named. |
 | Called by | `record_dev_log_moment`, `record_semantic_dev_log_line`. |
@@ -611,17 +617,19 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 |---|---|
 | Pattern | **Tree state machine** inside one request: maintains logical call graph for DL11, separate from network arrival order (WB7). Rejected: numbering lines only by append order. |
 | Product job | On each `moment_kind` from `record_dev_log_moment`, update in-request call-tree state and return `{ call, called_by, position, part, call_tree_scope_id }` for the line row (DL9). |
-| Storage | One `CallTreeStateForRun` per active `AsyncLocalStorage` recording scope, created on first moment and cleared on batch flush. Module holds factory only; no cross-request global stack. |
-| **`CallTreeStateForRun` shape** | Private constructor; `static createEmpty()`. Holds: monotonic `next_call_id`, stack of open frames `{ call_id, part, depth }`, map `call_id → child_count` for `position`. |
-| **`function_went_in`** | Allocate `call_id = next_call_id++`; `called_by` = top frame call_id or `0` for root; `position` = next child index under parent; push frame; `part` = payload compile name for component when known else consumer package name from config default. |
+| Storage | One `CallTreeStateForRun` per active `AsyncLocalStorage` recording scope, created when the scope opens and kept until the scope ends. A batch flush never resets it. Module holds factory only; no cross-request global stack. |
+| **`CallTreeStateForRun` shape** | Private constructor; `static createEmpty()`. Holds: the id prefix for this scope (empty for the program that opened the recording), monotonic `next_call_id`, stack of open frames `{ call_id, part, depth }`, map `call_id → child_count` for `position`. |
+| **Call ids across programs** | A call id is an opaque string, unique in the whole recording. The program that opened the recording uses `1`, `2`, `3`. A program entered through the recording door uses `<calling call>.<position>-<n>`, for example `7.2-1`, where the calling call and position come from the door wire. Rejected: each program starting again at `1` in the same recording. |
+| **Crossing into another program** | `reserve_position_for_call_into_another_program()` takes the next child position under the current frame (or under `0` when no frame is open) and returns the calling call and that position for the door wire. Each crossing reserves its own position, so two crossings from one call never share ids. |
+| **`function_went_in`** | Allocate the next call id; `called_by` = top frame call id; with no open frame it is the calling call from the door wire, or `0` in the program that opened the recording; `position` = next child index under parent; push frame; `part` = payload compile name for component when known else consumer package name from config default. |
 | **`function_came_out`** | Pop matching frame when ids match; if stack empty or mismatch, return `inconsistent_stack` to caller (record path drops line; may emit machinery refusal). Never throw. |
 | **`constructor_born`, getters, setters** | Attach to current frame's `call_id`; do not push a new frame unless catalog treats method body as new call (inject already emitted `function_went_in` for method). |
 | **`await_suspended` / `yield_suspended`** | Line attaches to current frame; stack unchanged until `function_came_out` at async exit. |
 | **`branch_taken`, `loop_iteration`, `local_changed`** | Lines attach to current frame; increment per-frame moment count for DL29 caps via `call_tree_scope_id` (= current `call_id`). |
 | **`component_crossing` (manual)** | New child under current frame with explicit target `part` in payload. |
-| Root | First `function_went_in` in a fetch has `called_by = 0`, `position = 0` unless starter emitted synthetic root (gate tests define). |
+| Root | In the program that opened the recording, the first `function_went_in` has `called_by = 0`, `position = 0` unless starter emitted synthetic root (gate tests define). In a program entered through the recording door, the first `function_went_in` has the calling call and position from the door wire. Further first-level calls in that program hang under the same calling call and keep their order by call id. |
 | `part` | Product component name (for example Situation Registrar) for whiteboard arrows (WB6, WB9); not file paths. |
-| Performance | Push/pop O(1); ids are integers; no scan of history. |
+| Performance | Push/pop O(1); no scan of history. |
 | Security | `part` and ids are machinery-controlled; product cannot set `call` or `called_by` on injected rows. |
 | Called by | `record_dev_log_moment`, `record_semantic_dev_log_line` when manual line participates in tree. |
 | Does not | Build full line payload, gate, buffer append, or persistence. |
@@ -662,7 +670,7 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | **Batch envelope** | `{ recording_context_snapshot, lines, batch_sequence_in_request, ephemeral_watch_key? }`. Snapshot matches `WatchedRecordingContext` fields. Tier 2: non-empty `ephemeral_watch_key` equals snapshot `ephemeral_watch_key_for_tier_2`; every line `run` empty. Tier 1: `ephemeral_watch_key` absent or empty; every line `run` equals snapshot `recording_key_for_tier_1`. Routing uses recording key or `ephemeral_watch_key` only (DL19, DL20, DL34). |
 | Size limits | Before POST, if encoded batch exceeds plan-locked byte budget, split into multiple sequential POSTs in one flush; each POST still one envelope. If a single logical line exceeds DL15 after split, split across more fragments, never refuse. |
 | Empty buffer | Flush returns immediately without calling push. |
-| After push | Clear buffer and call-tree state only after push reports **logging accept**: HTTP **2xx** with JSON acceptance body from `build_batch_acceptance_response` (includes `accepted_line_count`, which may be **0** when every fragment was already in the dedup ledger). **204** and any **4xx** / **5xx** are not logging accept — do not clear; one retry inside the same `waitUntil`, then drop without throw (DL4). |
+| After push | Remove the sent lines from the buffer only after push reports **logging accept**. Keep the call-tree state: later lines of the same recording continue its numbering. Logging accept is: HTTP **2xx** with JSON acceptance body from `build_batch_acceptance_response` (includes `accepted_line_count`, which may be **0** when every fragment was already in the dedup ledger). **204** and any **4xx** / **5xx** are not logging accept — do not clear; one retry inside the same `waitUntil`, then drop without throw (DL4). |
 | Called by | `record_dev_log_moment`, `record_semantic_dev_log_line`; flush called from `wrap_worker_handler_for_watched_run`, DO door, and `end_tier_1_watched_recording_with_outcome` in starters (GT10). |
 | Does not | Call run store or dev log service directly. |
 
@@ -685,13 +693,14 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | Pattern | **Adapter** (ST): wrap a Durable Object class export so each product method runs with the same `WatchedRecordingContext` the calling Worker had. Rejected: recording key added to product method parameters. |
 | Product job | When a Worker in one isolate invokes a Durable Object in another isolate, re-establish `AsyncLocalStorage` with the validated snapshot from that call before product code runs (WR7). |
 | Mechanism | `AsyncLocalStorage` does not cross isolates. The Workbench-only stub layer serializes the current snapshot to JSON for the internal DO invocation. This file deserializes with `WatchedRecordingContext.create`, then `run_inside_watched_recording_context` before the product method body. |
-| Wire format | JSON string carried on the internal DO call path only, set by workbench stub code, not by external HTTP clients. |
-| Export shape | `wrap_durable_object_class_for_recording_door(OriginalClass)` replaces the DO class export the consumer registers. |
-| Flush | After each wrapped DO method, in a `finally` path: if the isolate batch buffer is non-empty and `ctx.waitUntil` is available on that entry, register the same flush chain as `wrap_worker_handler_for_watched_run`. If the buffer is empty, do not POST. |
+| Wrapped method | The class's `fetch`. The door reads the wire from the request header, removes the header, and runs the original `fetch` inside a batch buffer, a call tree and the restored recording context. The restore helper is asynchronous, because a tier 1 flush is awaited. A request with no wire runs the original `fetch` with no recording. |
+| Wire format | JSON string with three fields: `watched_recording_context` (validated snapshot), `calling_call_id`, `position_under_calling_call`. `call_durable_object_with_recording_door.ts` writes it on the internal request to the Durable Object in the header `x-workbench-recording-door`. It builds the wire from the active recording context and removes any value with that name that arrived from outside. With no active context it sends no wire. |
+| Export shape | `wrap_durable_object_class_for_recording_door(OriginalClass)` replaces the DO class export the consumer registers. **Required on situation Durable Object** for watched registrar consumer (laptop live watch). **Rejected:** returning `OriginalClass` unchanged. |
+| Flush | After each wrapped DO method, in a `finally` path inside restored ALS: if the isolate batch buffer is non-empty, run the same flush chain as `wrap_worker_handler_for_watched_run` (including `ctx.waitUntil` when available). If the buffer is empty, do not POST. For a tier 1 recording the door **awaits** logging accept (or the single retry giving up) before it returns, so a story can close only after its lines are stored. For tier 2 it registers the flush with `ctx.waitUntil` and returns at once. |
 | Invalid snapshot | If deserialize or `create` fails, run the product method without tier 1 logging. Do not throw solely for bad snapshot. Gate tests prove tier 1 runs still carry a valid snapshot when starters and stubs are wired. |
 | Security | Do not trust recording context from arbitrary request headers on internet-exposed DO `fetch`. Tier 1 context on DO methods comes only from the workbench stub layer on internal binding calls. Minimum check: `WatchedRecordingContext.create`. |
 | Calls | `WatchedRecordingContext.create`, `run_inside_watched_recording_context`, product method, `hold_dev_log_lines_until_send`, `push_dev_log_batch_to_dev_log_service` (via flush when applicable). |
-| Called by | Consumer DO export setup (one workbench import alongside the Worker wrap). |
+| Called by | The consumer's Worker entry file, which exports the wrapped class. The product's Durable Object file does not import workbench. |
 | Does not | Mint recording keys. Change product method signatures. Call the run store (RS3). |
 
 **`mint_time_ordered_unique_string.ts`**
@@ -726,6 +735,8 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | `ephemeral_scratch_buffer/read_ephemeral_scratch_lines_after_display_number.ts` | Read-after-**N** for workbench program binding only. | RS4, ST5 |
 | `ephemeral_scratch_buffer/delete_ephemeral_scratch_bucket_by_watch_key.ts` | Delete one scratch bucket on tab close (WR11). | WR11, ST5 |
 | `build_batch_acceptance_response.ts` | HTTP 2xx JSON acceptance body for successful batch pipeline; `accepted_line_count`, tier, key; no business outcome (DL4). | DL4, RS6 |
+| `record_ephemeral_watch_key_for_poll_discovery.ts` | On the first accepted tier 2 batch for a key, register that key for poll discovery. Deleting the bucket (tab close) also removes the key. | Laptop live watch G |
+| `list_new_ephemeral_watch_keys_for_poll_since_generation.ts` | Binding operation: given the client's last generation and last service start id, return new keys, the current generation, and this service's start id. When the start id differs, treat the client's generation as 0. The key list lives in this service's memory beside the scratch buckets, so after a restart it holds only keys received since that start. | Laptop live watch G, ST5 |
 | `dev_log_service_coordinator.ts` | Exported Durable Object class: dedup ledger and other coordinator state; fixed singleton name. | DL3, DL32 |
 
 ### Module specification — `dev_log_service/`
@@ -736,7 +747,7 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 |---|---|
 | Pattern | **Adapter**: single `fetch` entry for the service Worker; watched Workers call in through the service binding (DL3, DL35). Rejected: tail consumer or log streaming from Workers platform. |
 | Product job | Accept dev log batch POSTs from `env.DEV_LOG_SERVICE.fetch` on watched Workers; return acceptance quickly; never block watched business responses (DL4). |
-| Routes | `POST` with a non-empty dev log batch body → `receive_dev_log_batch_from_watched_worker`. The URL path on a binding `Request` is ignored for batch acceptance and for workbench read/delete (DL35). `GET /health` returns minimal liveness for local `wrangler dev` and operator checks. **Workbench binding operations** (JSON body with plan-locked `operation` discriminator, not batch envelope): `scratch_read_lines_after_display_number` → `read_ephemeral_scratch_lines_after_display_number`; `scratch_delete_bucket` → `delete_ephemeral_scratch_bucket_by_watch_key`. Malformed operation or unknown discriminator: **400**. Any other method or path: 404. |
+| Routes | `POST` with a non-empty dev log batch body → `receive_dev_log_batch_from_watched_worker`. The URL path on a binding `Request` is ignored for batch acceptance and for workbench read/delete (DL35). `GET /health` returns minimal liveness for local `wrangler dev` and operator checks. **Workbench binding operations** (JSON body with plan-locked `operation` discriminator, not batch envelope): `scratch_read_lines_after_display_number` → `read_ephemeral_scratch_lines_after_display_number`; `scratch_delete_bucket` → `delete_ephemeral_scratch_bucket_by_watch_key`; `list_new_ephemeral_watch_keys_for_poll_since_generation` → `list_new_ephemeral_watch_keys_for_poll_since_generation`. Malformed operation or unknown discriminator: **400**. Any other method or path: 404. |
 | Workbench vs watched | Watched Workers send **batch envelopes** only. Workbench program sends **read/delete** operations only. Reject batch-shaped body on read/delete path and reject scratch-operation body on receive path. |
 | Does not | Run product code. Mint tier 1 recording keys (WR3). Serve whiteboard pages (PR2). Expose batch append on the public Internet. Tier 1 run-store reads (workbench uses run-store binding). |
 
@@ -891,7 +902,7 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | Pattern | **Transactional write model** with DL11-aware display assignment (RS8). Rejected: assign display as `MAX(display_line_number)+1` only (breaks DL11-a); full table re-sort on every poll; tier 2 rows. |
 | Product job | In one SQLite **transaction** per append batch: merge incoming deduped line rows with existing tree fields; assign each new row a **`display_line_number`** via `assign_display_line_number_for_incoming_dev_log_rows` (rank **k** in display order); `INSERT` new fragments. `storage_insert_seq` comes from **AUTOINCREMENT** on insert only. Return count of newly inserted fragments. |
 | Input | New line rows only (coordinator dedupe upstream). Each row carries DL9 tree fields, DL12 fields when applicable, DL15 fragment fields, `payload_json`. `run` must match this object's recording key. |
-| **DL11 comparator** (total order for display rank) | Primary: walk call tree using `called_by`, then `position`, then `call` (DL11). Same `call` frame: `function_went_in` before other moments before `function_came_out`; tie-break remaining moments by `where` ascending; same `logical_line_id`: `fragment_index` ascending. Comparator runs on stored tree fields only — not on `storage_insert_seq`. |
+| **DL11 comparator** (total order for display rank) | Primary: walk call tree using `called_by`, then `position`, then `call` (DL11). Same `call` frame: `function_went_in` before other moments before `function_came_out`; tie-break remaining moments by `where` ascending; same `logical_line_id`: `fragment_index` ascending. Comparator runs on stored tree fields only — not on `storage_insert_seq`. Siblings with the same `position` are ordered by the number after the last `-` in their call id (the whole id when it has no `-`), compared as a number. `build_call_tree_layout_from_dev_log_lines` uses the same order. |
 | **Fast path (RS8)** | When every incoming row's comparator rank is **after** every existing row, assign `display_line_number` as `MAX+1`, `MAX+2`, … in comparator order among the incoming batch only. **No** `UPDATE` on existing rows. |
 | **Shift path (RS8)** | When any incoming row ranks before or between existing rows: process incoming rows in **ascending** display rank **k**. For each row: `UPDATE tier_1_dev_log_lines SET display_line_number = display_line_number + 1 WHERE display_line_number >= k`; then `INSERT` with `display_line_number = k`. Preserve `UNIQUE(display_line_number)` inside the transaction. |
 | **Fallback** | If one batch contains many incoming rows at mixed ranks such that repeated shifts are disproportionate, the same transaction may **renumber** `display_line_number` to `1..n` for all rows after merge-sort (mini renumber). Use only inside this append transaction; still RS8; not the default path. |
@@ -935,6 +946,8 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 | `start_tier_1_thing_again_from_workbench.ts` | Run again and run with edited input: background tier 1 via starters and story harness. | WR4, GT10 |
 | `read_or_save_attempt_note_plain_text.ts` | Load and save one plain-text note per attempt in catalog. | screen §12 |
 | `expose_active_workbench_profile_to_page.ts` | Active profile flags for the page (scratch allowed, view depth, WB19 visibility). | WR8, CFG6, DL28 |
+| `run_component_story_through_private_door.ts` | Run one component story live: open the tier 1 recording, call the component's private door inside it, wait for the answer, then close the recording (H). Holds no story content. | Laptop live watch, GT10 |
+| `fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service.ts` | Adapter: dev log service `list_new_ephemeral_watch_keys_for_poll_since_generation`; merges into poll tick. | Laptop live watch G, ST5 |
 
 ### Module specification — `workbench_program/`
 
@@ -1069,9 +1082,9 @@ Build-only code runs on Node during Wrangler's custom build (PR8). Runtime code 
 |---|---|
 | Product job | ~2×/s (RS4, screen §1 rule 4): one JSON response merging per-open-tab watch lines from file 10, screen slices from file 12 when views need update, and **reachability** when dev log service or run-store binding fails (screen §3.41). |
 | Client state in request | Open run/scratch tabs, tier, keys, **N**, known fragment keys, home freeze flag, visible screen kind. |
-| Order | For each watching tab → file 10; conditional file 12; health probe without exposing dev log URL to browser (ST5). |
+| Order | Scratch-key discovery slice (laptop live watch G) → for each watching tab → file 10; conditional file 12; health probe without exposing dev log URL to browser (ST5). |
 | Called by | Browser poll route on `serve_workbench_program_worker`. |
-| Does not | Serve static assets. Run tier 1 ceremony. |
+| Does not | Serve static assets. Run tier 1 ceremony. Mint scratch keys on `/health`. |
 
 **`start_tier_1_thing_again_from_workbench.ts`**
 
@@ -1189,7 +1202,7 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | Request body | **Poll request JSON** (snake_case, locked field names below). |
 | Server order | For each watching tab: `read_tier_1_or_tier_2_watch_lines_for_page` (files 7–10) → when views need update, `build_home_bar_run_and_compare_screen_payloads` (file 12, optionally calling file 11) → `assemble_poll_tick_response_for_browser` (file 13) merges lines, screen slices, profile flags when needed, and reachability (screen §3.41). |
 | Response body | **Poll response JSON** (snake_case, locked field names below). |
-| Tier 2 scratch | Scratch tabs poll while open. Scratch is **not** in the running count or running tab group (screen §2.11–13). A scratch tab may stay open after the HTTP request that opened it finished (screen §2.10). Tab close calls workbench program delete for that ephemeral key and stops polling that tab (WR11). |
+| Tier 2 scratch | Scratch tabs poll while open. Scratch is **not** in the running count or running tab group (screen §2.11–13). A scratch tab may stay open after the HTTP request that opened it finished (screen §2.10). Tab close calls workbench program delete for that ephemeral key and stops polling that tab (WR11). **Curl acceptance (laptop live watch):** when the dev log service accepts a new tier‑2 batch for a product route, poll may advertise the new ephemeral key so the client opens a scratch tab without a pasted hash; keys in `ephemeral_watch_keys_closed_by_user_this_session` must not reopen; `/health` must not advertise keys. |
 | Tier 1 running | Running count and running tabs are tier 1 only, with at most three visible and "+N more" for overflow (screen §2.13). Home freeze skips heavy home rebuild until refresh or return-to-home (file 12); a **running** attempt tile may still receive tiny-picture updates from poll ticks while frozen. |
 | Forbidden | Page imports for run store, dev log service, or scratch buffer modules. Layout math for DL11, home rows, or compare marks in the browser (WB20). |
 
@@ -1214,6 +1227,9 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `walk_ui_state_when_finished_run` | object, optional | When the active tab is a **finished** tier 1 run (walk mode). |
 | `walk_ui_state_when_finished_run.walk_step_index` | integer ≥ 0 | UI step index; **not** poll **N**. |
 | `walk_ui_state_when_finished_run.total_walk_step_count` | integer | Server may echo or override from lines when strip slice is built. |
+| `ephemeral_watch_keys_closed_by_user_this_session` | string[] | Ephemeral keys for scratch tabs Swaraj closed this browser session; poll must not put these back in `new_ephemeral_watch_keys_to_open_tabs_for` (laptop live watch G). |
+| `last_poll_generation_seen_for_scratch_discovery` | integer ≥ 0, optional | Client watermark for scratch-key discovery; omit on first poll when zero. |
+| `last_dev_log_service_start_id_seen` | string, optional | Start id from the previous poll response; lets discovery continue after the dev log service restarts. |
 
 **Poll response JSON (200 from same route).**
 
@@ -1233,6 +1249,9 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `run_map_layout_slice` | object, optional | Precomputed layout + box contents (WB20); **SVG/HTML** paint inputs only. |
 | `compare_flip_screen_slice` | object, optional | One shared map + per-attempt box payloads (screen §5). |
 | `profile_flags_slice` | object, optional | When profile flags changed since last tick. |
+| `new_ephemeral_watch_keys_to_open_tabs_for` | string[] | New tier‑2 ephemeral keys since client's scratch-discovery watermark, excluding keys in `ephemeral_watch_keys_closed_by_user_this_session` (laptop live watch G). Client adds each key as an open scratch tab and then includes it in `open_watch_tabs` on later ticks. |
+| `poll_generation_for_scratch_discovery` | integer | Monotonic generation the client echoes as `last_poll_generation_seen_for_scratch_discovery` on the next tick. |
+| `dev_log_service_start_id` | string | Opaque id the dev log service mints once each time it starts; the client echoes it as `last_dev_log_service_start_id_seen`. |
 
 **Watch line row objects** inside `new_dev_log_lines` carry the same field names as tier 1 SQLite / tier 2 buffer rows: `logical_line_id`, `fragment_index`, `fragment_count`, DL9 tree fields (`run`, `call`, `called_by`, `position`, `part`, `where`, `moment`), DL12 `outcome`, `changed_json`, optional `full_data_pointer`, `payload_json`, and **`display_line_number`**.
 
@@ -1270,9 +1289,9 @@ Vitest may depend on Vite on disk **only** as Vitest's transitive test-runner de
 | `index.html` | One HTML shell: regions for bar, home, run strip, map mount, compare mount. Loads one client bundle entry. | WB1, screen §1 |
 | `whiteboard_layout.css` | Shared layout and typography for bar, home, run, compare (greys, borders; screen parts). | WB18, screen §1.6–7 |
 | `boot_whiteboard_client_on_first_load.ts` | After bundle runs: resolve DOM mount points; `fetch` active profile once; create empty tab/poll state; start poll loop. | ST5, CFG |
-| `hold_open_tabs_and_poll_cursor_state.ts` | In-browser memory: open tabs, tier, keys, **N** per watch tab, RS4b dedupe keys, home freeze, visible screen kind, compare selection. | RS4, RS4b, screen §2–5 |
+| `hold_open_tabs_and_poll_cursor_state.ts` | In-browser memory: open tabs, tier, keys, **N** per watch tab, RS4b dedupe keys, home freeze, visible screen kind, compare selection; **`ephemeral_watch_keys_closed_by_user_this_session`** set and scratch-discovery watermark for poll (laptop live watch G). | RS4, RS4b, screen §2–5 |
 | `run_poll_loop_against_workbench_program.ts` | Timer from profile or default ~500 ms; build poll JSON from state; `POST` poll route; on `200`, hand JSON to applier; on failure, surface reachability copy path. | RS4, ST5 |
-| `apply_poll_tick_json_to_screen.ts` | Parse tick JSON; call bar, home, run strip, map, compare renderers only for slices present. | WB20 |
+| `apply_poll_tick_json_to_screen.ts` | Parse tick JSON; call bar, home, run strip, map, compare renderers only for slices present; when `new_ephemeral_watch_keys_to_open_tabs_for` is non-empty, open scratch tabs for those keys (not in closed set) before applying line slices. | WB20, laptop live watch G |
 | `render_top_bar_from_tick_payload.ts` | Paint bar, tabs, running strip, overflow list from server slice. | screen §2 |
 | `render_home_rows_from_tick_payload.ts` | Paint home filters, day chrome, rows and tiles from server slice; emit clicks for open attempt, run again, compare choosing. | screen §3 |
 | `render_run_strip_from_tick_payload.ts` | Paint run strip under bar on active run tab. | screen §6 |
@@ -1650,8 +1669,8 @@ The home screen shows what ran on one day, and it is where a thing is started ag
 **Which rows are shown.**
 
 35. "what ran today" shows a row for each thing that ran on the day being shown.
-36. "all stories" shows a row for every story that can be run. "other tests" shows a row for every small test. "files" shows a row for every file that has run at least once, from anywhere.
-37. A story that cannot be run has no row. A "Run again" button that cannot run is never shown.
+36. "all stories" shows a row for every story that has run at least once. A story that has never run has no row. "other tests" shows a row for every small test. "files" shows a row for every file that has run at least once, from anywhere.
+37. A "Run again" button that cannot run is never shown.
 
 **Staying current.**
 
@@ -1927,6 +1946,123 @@ The shared files `try_06_to_09_one_made_up_run.js`, `try_06_to_09_shared_parts.c
 
 ---
 
+## Laptop live watch with watched Tend consumers
+
+This section locks how the workbench, dev log service, and a watched Tend consumer (first customer: Situation Registrar Bloom write story) behave on the **local** stage when **three separate** `wrangler dev` programs run. Vitest monolith Workers pools **do not** satisfy **You see** for this bar.
+
+### DONE MEANS (authoritative — copy for choreography)
+
+DONE MEANS, with the three separate wrangler dev programs running:
+
+- Story: Swaraj runs the Bloom write story, a new attempt appears on Home, and opening it shows the steps inside the registrar, including the save. Running it again shows the full steps again.
+- Curl: Swaraj sends a curl request to the registrar, and a temporary scratch tab opens by itself showing the same steps.
+
+### What Swaraj types (locked)
+
+| Command, from the repository root | What it does | Address |
+|---|---|---|
+| `npm run workbench-on-laptop` | Starts two separate `wrangler dev` programs: the workbench program and the dev log service. Stopping the command stops both. The launcher is `workbench/scripts/start_workbench_programs_on_laptop.mjs`; if one program fails to start, it stops the other and exits 1. | `http://localhost:8787` and `http://localhost:8788` |
+| `npm run registrar-on-laptop` | Starts the Situation Registrar with `wrangler dev`, running the logged copy of its code (B). It replaces `dev:watched-consumer`, which runs the code with no logging. | `http://localhost:8789` |
+| `npm run registrar-story` | Runs the Bloom write story live. Another story id may follow `--`. | — |
+
+The three programs may start in any order. The Vitest registrar stories keep running under `npm run registrar-story-checks`; they are not a way to see a story.
+
+**Which runs are kept.**
+
+- A run started by `npm run registrar-story` is a **story**: tier 1, a new attempt on Home, kept.
+- A run started by curl, or by a request to one file running under `wrangler dev`, is **temporary**: tier 2, a scratch tab, never on Home.
+- A story has a row on Home only after it has run at least once.
+
+**The curl command (locked).** Each use makes a new situation and does the full save:
+
+```bash
+N=$(date +%s%N); curl -X POST http://localhost:8789/situation/accept_write -H 'content-type: application/json' -d '{"when":"t1","raw_write":{"shape_version":2,"situation_id":"S-bloom-curl-'$N'","built_on_version":0,"idempotency_key":"idem-bloom-curl-'$N'","written_by":"conversation_manager","change_kind":"arrival_needs_work","causer_person_id":"person-bloom-meera","numbers_first_recorded":[],"why":"new_arrival","partners":{},"payload":{"arrival_reference":"arr-1"}}}'
+```
+
+### Three-process laptop topology (locked)
+
+| Process | Worker name | Role |
+|---|---|---|
+| 1 | `workbench-program` | Whiteboard UI, Home catalog, tier 1 poll reads, story ceremony |
+| 2 | `workbench-dev-log-service` | Batch receive, owns the tier 1 run store, tier 2 scratch buckets, scratch-key discovery for poll |
+| 3 | `situation-registrar-watched-consumer` | Logged copy of the registrar code, situation Durable Object, `DEV_LOG_SERVICE` append only |
+
+### Mechanism fixes (required, in log-travel order)
+
+**A — Worker flush inside recording and batch scope.** Dev log batches must flush while `run_with_dev_log_batch_buffer` and `run_inside_watched_recording_context` are still active. **Rejected:** flush in an outer `finally` after those scopes have exited (batch and context ALS empty → zero lines sent). `ctx.waitUntil` may still wrap the flush promise, but the flush must read a non-empty buffer and snapshot inside the inner scope.
+
+**B — Development-shaped bundle uses instrumented sources (PR8b, DL31).** Required, not optional. `npm run registrar-on-laptop` runs `wrangler dev .workbench-instrumented/registrar_watched_worker_entry.ts --config wrangler.toml`; `main` in `wrangler.toml` stays `registrar_watched_worker_entry.ts`. The rules for the output tree, its imports and `watch_dir` are in the `write_instrumented_source_tree.ts` module specification. **Rejected:** bundling originals while an instrumented tree exists beside them; symlinks; a build that starts itself again.
+
+**C — Situation Durable Object restores context and flushes its own logs (WR7).** For both story and curl, the registrar Worker entry calls the situation Durable Object through `call_durable_object_with_recording_door`. The exported situation class is wrapped by `wrap_durable_object_class_for_recording_door`. The door restores the recording context and the calling call, runs the product method, and flushes the object's own lines. The save steps are visible on the board. **Rejected:** a wrapper that returns the class unchanged; product code running in the Durable Object without restored context.
+
+**D — One call tree across programs.** Call ids are unique in the whole recording, and the Durable Object's first call hangs under the Worker call that made it (`maintain_call_tree_state_for_run.ts`). A call id is never shown on the screen and never used as the call's number. `build_call_tree_layout_from_dev_log_lines` numbers calls 1, 2, 3 in call-tree order, and that is the number the screen shows. A line that arrives before its caller's line is placed correctly once the caller arrives (WB7).
+
+**E — One tier‑1 run store namespace across processes (locked).** On the laptop with three separate `wrangler dev` programs, `workbench_program/wrangler.toml` binds `RUN_STORE` with `script_name = "workbench-dev-log-service"` (same pattern as simulation: dev log service **owns** the run-store Durable Object class; workbench program reads the same namespace). Unlike simulation, the laptop program keeps its `v1` migration and its class export, so the old local run-store files stay on disk. Tier‑1 appends go to that store; tier‑1 poll reads from that store. **Existing local data:** do not delete or wipe `.wrangler/state` or seed data as part of implementing this rule. Attempt rows already in the Home catalog keep their `recording_key` strings. Lines that were appended only to a **previous** workbench-program-local run-store SQLite file before this binding are **not** migrated automatically; opening those old attempts may show empty or stale maps until Swaraj re-runs those things. New tier‑1 attempts after the binding land in the shared store and poll non-empty when the path is correct. Scratch (tier‑2) lines remain in the dev log service ephemeral buckets, not in run store SQLite.
+
+**F — Workbench program reads scratch via `DEV_LOG_SERVICE` binding.** `workbench_program/wrangler.toml` includes `[[services]]` `DEV_LOG_SERVICE` → `workbench-dev-log-service`. Tier‑2 poll reads use that binding (ST5).
+
+**G — Raw curl opens scratch tab by itself (no weakening).** Flow: registrar curl (product route, not `/health`) → tier‑2 scratch watch → dev log service accepts batch and **reports new ephemeral watch keys** to the workbench program poll path → poll response includes those keys → whiteboard client opens a striped scratch tab **without** Swaraj pasting a hash. **Rejected:** requiring a manual `#/scratch/{key}` for the curl acceptance path. **Rejected:** reopening a scratch tab Swaraj closed (client must remember closed scratch keys for the session and ignore rediscovery for those keys). **`/health` opens no recording:** the consumer calls `wrap_worker_handler_for_watched_run(handler, { paths_never_watched: ["/health"] })`, and the wrap runs those paths with no recording, so no key and no line exist. **Rejected:** asking the dev log service to recognise a health check. Discovery continues after the dev log service restarts, through its start id (poll tables).
+
+**H — A story run, in order.**
+
+1. `npm run registrar-story` sends `POST /workbench/run_component_story` to the workbench program with `{ "component": "situation_registrar", "story_id": "<id>" }` and waits for the answer. The default story id is `bloom_write_story_checks_save_freshness_then_starts_delivery`.
+2. The workbench program opens a new tier 1 recording with `begin_tier_1_watched_recording_for_thing`. The thing name is the story id.
+3. Inside that recording, it calls the component's private door and waits.
+4. The registrar runs the story. The private door returns only after the registrar Worker's lines and the situation Durable Object's lines have logging accept.
+5. The workbench program calls `end_tier_1_watched_recording_with_outcome`, still inside the recording.
+6. The command prints the story name, attempt number and outcome. It exits 0 only when the outcome is `finished`.
+
+Each run uses a **new** `situation_id` and a **new** `idempotency_key`, made by the registrar's story code. The outcome is `finished` only when the product answered `situation_write_save_done`; any other answer, **including `already_saved`**, ends the attempt as `error` with the product's words. "Run again" on the story's Home row starts the same run: `things_the_workbench_can_run_again.ts` lists each component's story ids with the binding of its private door, and `POST /workbench/run_component_story` uses the same list.
+
+If the workbench program is not running, the command says so, names `npm run workbench-on-laptop`, and exits 1. If the registrar is not running, the attempt ends as `error`, and the message names `npm run registrar-on-laptop`.
+
+**Rejected:** closing the recording before the registrar is called; opening an attempt and leaving it running when a program is missing; Vitest as a way to run this story.
+
+### Private door for stories — WorkerEntrypoint (locked)
+
+| Topic | Rule |
+|---|---|
+| Export | `RegistrarStoryEntrypoint`, a named `WorkerEntrypoint` in `situation_registrar/registrar_story_entrypoint_for_workbench.ts`, exported from the Worker entry file. This file holds the story's write body and makes its new ids. It imports no test file |
+| Binding | In `workbench_program/wrangler.toml`: `binding = "SITUATION_REGISTRAR_STORIES"`, `service = "situation-registrar-watched-consumer"`, `entrypoint = "RegistrarStoryEntrypoint"` |
+| Method | `run_story({ story_id, recording_door_wire })` |
+| `recording_door_wire` | Same three fields as the Durable Object door wire. `build_recording_door_wire.ts` in `dev_log_runtime/` builds both: it reads the active recording and calls `reserve_position_for_call_into_another_program()`. `run_component_story_through_private_door.ts` and `call_durable_object_with_recording_door.ts` are its only callers |
+| Answer | `{ outcome: "finished" \| "error", error_message?: string, situation_id: string }` |
+| What it runs | Restores the recording, then calls the same request handler that a curl request reaches, so a story and a curl show the same steps |
+| Unknown story id | Answers `error` and names the known ids |
+| Story content | Lives in the registrar, not in the workbench |
+| Production | No beta or production Worker binds this entrypoint |
+
+**Rejected:** `Host`, a header, or a public HTTP body as proof of a tier 1 recording. A public request to the registrar is always tier 2.
+
+### The live check (locked)
+
+`npm run laptop-live-check` starts the three real `wrangler dev` programs, checks the rows below, then stops them. It uses its own ports, its own `--persist-to` folder and its own `WRANGLER_REGISTRY_PATH`, so it never touches Swaraj's running programs or saved runs. It runs no Vitest and puts no component in another component's Worker.
+
+| ID | Do | Exact result |
+|---|---|---|
+| LW1 | Delete the output tree in a temporary copy of the consumer, start the registrar | It starts. In the bundle Wrangler writes under `.wrangler/tmp/` while it runs, every registrar file named by the bundle is under `.workbench-instrumented/`, and the running program has `record_dev_log_moment` calls in them. |
+| LW2 | Run the compile pipeline three times | The file count is the same each time. No folder named `.workbench-instrumented` exists inside the output tree. |
+| LW3 | Edit one original source while the registrar runs | Exactly one rebuild, and the running program shows the edit. |
+| LW4 | Send the locked curl | The answer is `situation_write_save_done`. The next poll with no open tabs returns exactly one new scratch key. |
+| LW5 | Poll again with that key open | Lines include `function_went_in` for `handle_registrar_watched_request`, `accept_situation_write`, and at least one function from each of `write_checks`, `situation_save`, `save_path_freshness` and `notice_delivery`. |
+| LW6 | Read the call ids from LW5 | Each call id has exactly one `function_went_in`. Every `called_by` other than `0` is the id of a call in the same recording. `accept_situation_write` is below `handle_registrar_watched_request`. |
+| LW7 | `GET /health` on the registrar | No new scratch key. |
+| LW8 | Poll with the LW4 key in the closed list; then delete its bucket and poll from generation 0 with an empty closed list | The key is not returned either time. |
+| LW9 | Restart the dev log service, send the curl again, poll with the old generation and start id | Exactly one new scratch key. |
+| LW10 | Run `npm run registrar-story` twice | Both exit 0. Home holds one row for the story with attempts 1 and 2 and two recording keys. Both attempts have `outcome` `finished` and contain the functions named in LW5. |
+| LW11 | Read each LW10 attempt from the run store by `storage_insert_seq` | The line with the highest number is `run ended`. |
+| LW12 | Before any story has run | Home has no row for the story. |
+| LW13 | Stop the registrar, run `npm run registrar-story` | Exit code 1. The attempt ends as `error` and its message names `npm run registrar-on-laptop`. |
+| LW14 | Send the curl with a forged `x-workbench-recording-door` header | The lines are tier 2 under a new scratch key. No Home row appears. |
+
+The live check does not replace **You see**. Swaraj looks at both paths in the browser. Three things are checked in the browser only: the scratch tab opens by itself, a closed scratch tab stays closed while new curls open new tabs, and an already open tab is not opened twice.
+
+### Poll — new scratch keys (locked)
+
+`assemble_poll_tick_response_for_browser` fills `new_ephemeral_watch_keys_to_open_tabs_for` and `poll_generation_for_scratch_discovery` from `fetch_new_ephemeral_scratch_keys_for_poll_from_dev_log_service` → dev log service `list_new_ephemeral_watch_keys_for_poll_since_generation`. The whiteboard client opens tabs for those keys except keys whose tab is already open and keys in `ephemeral_watch_keys_closed_by_user_this_session`. `per_tab_new_watch_lines` still fetches line bodies only for tabs already in `open_watch_tabs` after the client adds the new scratch tab.
+
+---
+
 ## What the conversation has not locked
 
 The implementing agent must not decide any of these without Swaraj.
@@ -1937,9 +2073,9 @@ The implementing agent must not decide any of these without Swaraj.
 4. **Two timers at the same instant on one clock:** which fires first.
 5. **Named-clock → Durable Object alarm on real Cloudflare** (SD3). Laptop tests use `runDurableObjectAlarm`; simulation deploy still needs a locked mechanism.
 6. **DL11-a gate fixtures** and RS8 **fallback renumber** path tests (append logic is locked; golden line names are not).
-7. **Public contracts** for `dev_log_runtime`, `dev_log_call`, clock helpers, Bloom/Bob create-read entrypoints, and story runner: inputs, outputs, side effects, and errors (poll and whiteboard wire are locked separately).
+7. **Public contracts** for `dev_log_runtime`, `dev_log_call`, clock helpers, Bloom/Bob create-read entrypoints, and story runner: inputs, outputs, side effects, and errors — **except** laptop Bloom registrar path locked above (poll scratch discovery and entrypoint invoke are locked in **Laptop live watch**).
 8. **WB19 phase 2:** what Start/Stop do; address lock; builder answer routing; grouping by business and situation. Plan 1 only renders controls and stubs HTTP with **not available yet**.
-9. **Story execution target** before Tend components exist: which stub Worker, which sample watched entry, and how `workbench-story` invokes it.
+9. **Story execution target** for Tend components other than the Situation Registrar. The registrar's is locked in **Laptop live watch**.
 10. **SD2:** how the gate runs against deployed simulation addresses; which tests carry `requires_simulation`.
 11. **Starter binding route path strings** on the workbench program Worker (GT10 only; browser routes are locked).
 12. **ULID vs UUID v7** pick for WR10 at first translate.

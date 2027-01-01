@@ -407,6 +407,8 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 
 ### Piece 5 — Watched workbench consumer (laptop)
 
+**Completion:** this piece is done only when workbench spec 01 **piece 10** is done. The "tight paraphrase" and "documented stub" allowances at the top of this file do not apply to this piece.
+
 **Rule families (orientation):** Workbench consumer packaging (PR8–PR12, PR18). Registrar product Exact stays pieces 1–4. This piece makes the product path **watchable** on the laptop — it does not reopen Spec folders or invent Exact Then for Wrangler vars.
 
 **Law to read:** This file’s [Address in piece 5](#address-in-piece-5-workbench-packaging--present-tense); registrar `low_level_spec.md` Structure / outer door / public contracts (existing path only); workbench Spec consumer rules for `wrangler.toml`, `workbench.toml`, compile pipeline, tier 1 starters; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`. Pieces 1–4 CLOSED — do not rebuild.
@@ -424,19 +426,23 @@ Law locks **four folder names**: `write_checks`, `situation_save`, `save_path_fr
 **Gate / machine:**
 
 - `npm run registrar-gate` remains green (pieces 1–4 Exact; no regress).
-- Documented commands from repository root run workbench on the laptop (quiet profile `laptop_quiet`) and the registrar consumer under `wrangler dev`.
-- Bloom write story and Bloom read story each open a tier 1 watched recording and complete with whiteboard-visible registrar path (or documented product evidence lines the whiteboard already shows).
+- Documented commands from repository root run **three separate** `wrangler dev` programs on the laptop (workbench program, dev log service, situation registrar consumer) with profile `laptop_quiet` on the workbench side.
+- Consumer exposes **`RegistrarStoryEntrypoint`**, the private door the workbench program calls to run a story (**rejected:** Host or header as proof of tier‑1 recording context).
+- Development-shaped `wrangler dev` on the registrar consumer uses the **instrumented** bundle (PR8b/DL31) — **required**, not optional.
+- Situation Durable Object uses **WR7** door: restore `WatchedRecordingContext` and flush DO dev log batches (save steps must be recordable).
 - Packaging mechanism audit PASS: consumer owns `wrangler.toml` + `workbench.toml` + `main` outside workbench package source; situation Durable Object still owns `accept_situation_write` chain; no invent publish-into-Wrangler Exact; doubles named as doubles.
-- Optional: one thin packaging smoke script at repo root if the piece 5 report names it — not a substitute for inventing Spec Exact IDs.
+- **Laptop watchability acceptance** for Bloom write story and registrar curl scratch path is **workbench spec 01 piece 10** **You see** (DONE MEANS there). This piece 5 gate proves packaging wiring exists; it does **not** Accept eye watchability without piece 10.
+- `npm run registrar-story` runs the Bloom write story live. The Vitest registrar stories run under `npm run registrar-story-checks` and stay green.
 
 **You see:**
 
-- After a Bloom write story on the laptop, the whiteboard (or equivalent tier 1 run view) shows the registrar path: checks → save → freshness → start of delivery.
-- Pending acting-hearer and/or leftover freshness drain is visible without claiming a customer email was sent.
-- After a Bloom read story, tip and/or person-file evidence for that version is visible.
+- Packaging and stories are wired so workbench **piece 10** can be exercised: registrar consumer under instrumented `wrangler dev`, situation DO door, WorkerEntrypoint export, `DEV_LOG_SERVICE` append path.
+- **Watchability (Bloom write + curl)** is judged only by workbench piece 10 **DONE MEANS** with three `wrangler dev` programs — not by `registrar-gate` green and not by Vitest monolith pools.
+- After workbench piece 10 is done, Swaraj’s bar matches that DONE MEANS (story on Home with full registrar steps including save, repeat run full steps again; curl opens scratch tab by itself with same steps).
+- Bloom read story remains a packaging goal for later eye bar when locked; it is **not** a substitute for piece 10 DONE MEANS.
 - `registrar-gate` green alone is **not** described as whiteboard-ready.
 
-**Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so existing whiteboard can show registrar stories. Browser eye check for Swaraj on the live laptop URL when packaging is up (agent does not Accept the eye layer).
+**Golden / Visual:** no registrar screen law in this Spec. Whiteboard is the workbench’s existing UI — piece 5 does not invent new whiteboard screens; it wires the consumer so workbench **piece 10** can show registrar stories. Swaraj’s eye bar for Bloom write + curl is **workbench piece 10 DONE MEANS** only (agent does not Accept the eye layer).
 
 **Not in scope:** Simulation deploy; fake customer/staff agents; quiet-laptop multi-role impersonation UI; conversation manager outbound email; finished memory business-index module; inventing OI2–OI5 Then; inventing Exact for how configuration is published into Wrangler vars; reopening pieces 1–4 product modules; treating this piece as workbench Spec 01 “piece 5 — the gate.”
 

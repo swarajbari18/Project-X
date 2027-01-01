@@ -57,7 +57,7 @@ Law: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/
 Pieces: knowledge_base/implementation_specs/workbench/spec_01_bench_and_whiteboard/implementation_pieces.md
 ```
 
-If the piece number is missing, **stop** and ask which piece (1–9).
+If the piece number is missing, **stop** and ask which piece (1–10).
 
 ### Multi-turn piece
 
@@ -82,6 +82,7 @@ Same order as **What is in this plan, and the order it is built** in the law fil
 | 7 | The run store | Tier 1 SQLite DO, starters ceremony | RS, WR, GT10 | [Piece 7](#piece-7--the-run-store) |
 | 8 | The whiteboard | Program facade, pages, polls | WB, PR2, ST5, CFG2-a | [Piece 8](#piece-8--the-whiteboard) |
 | 9 | Simulation deploy | Real Cloudflare simulation targets | SD1–SD5 | [Piece 9](#piece-9--simulation-deploy) |
+| 10 | Laptop live watch with watched Tend consumers | Three `wrangler dev` programs; registrar Bloom + curl eye path | Laptop live watch (A–H) | [Piece 10](#piece-10--laptop-live-watch-with-watched-tend-consumers) |
 
 **Prerequisite:** Piece N assumes pieces `1 … N−1` are at their checkpoints (machine gate green for each).
 
@@ -108,6 +109,7 @@ For **piece N**:
 |--------|-------------------------------|--------|
 | **1** | `npm run workbench-gate` | Runs `@project-x/workbench` `gate` → `tsc --noEmit` + piece-1 layout script until piece 5 replaces it |
 | **2–4** | `npm run workbench-gate` | Same entry; `workbench` `gate` script grows per piece (document in piece reports) |
+| **10** | `npm run laptop-live-check` | Also runs the two gates and the registrar story checks; see piece 10 |
 | **5+** | `npm run workbench-gate` | Must run full gate: manifest audit, flip check, forbidden imports, Vitest Workers pool (GT6, GT9) |
 
 Root scripts (PR5) stay named `workbench-on-laptop`, `workbench-gate`, `workbench-story`; only what `workbench-gate` **does** changes at piece 5.
@@ -175,7 +177,7 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 | 3 | Refusal copy | CL6-a, profile missing, empty batch, … |
 | 5 | SD3 alarms on real Cloudflare | **9** |
 | 8 | WB19 backends | **8** phase 2 |
-| 9 | Stub worker / story target | **8**, `workbench-story` |
+| 9 | Story target for components other than the Situation Registrar | That component's own piece |
 | 10 | SD2 deploy gate | **9** |
 | 11 | Starter binding route path strings | **7–8** |
 | 12 | ULID vs UUID v7 | **7** translate |
@@ -431,6 +433,56 @@ The spec test table is **incomplete** (open item 1). After **piece 5**:
 **Not in scope:** WB19 live Start/Stop/agents (open item 8 — stub “not available yet” unless Swaraj unlocks); beta/production; load measurement (SD5); reopening piece 7 RS8/run_store numberer; second Visual rebuild of whiteboard painters.
 
 **Blocks piece 9 “done”:** open items **5** and **10** until locked then tested; EXTRA bullets above until green + mechanism PASS; empty story stub left in place.
+
+---
+
+### Piece 10 — Laptop live watch with watched Tend consumers
+
+**Completion:** this piece is done only when every **Gate / machine** line and every **You see** line below is true on the live programs. The "tight paraphrase" and "documented stub" allowances at the top of this file do not apply to this piece.
+
+**Rule families (orientation):** **Laptop live watch** section in law (A–H, private door, live check); PR5; PR8b, DL31; DL9, DL11; WR7; ST5; GT10; screen §3.36–37.
+
+**Law to read:** `low_level_spec.md` section **Laptop live watch with watched Tend consumers**, then the module specifications it names; `environments_simulation_and_whiteboard.md` local stage; `agent_memory/feedback_you_see_requires_live_or_fail.md`; Situation Registrar `implementation_pieces.md` piece 5.
+
+**Depends on:** Pieces **6–8**; Situation Registrar pieces **1–4** and its piece 5 packaging files.
+
+**Build order inside this piece.** Finish and check each step live before the next one.
+
+| Step | Build | Files | Live proof |
+|---|---|---|---|
+| 1 | Logged copy loads: skip the output folder, remove stale copies, rewrite imports that leave the consumer root, `watch_dir`, `registrar-on-laptop` | `write_instrumented_source_tree.ts`; `inject_went_in_and_came_out_calls.ts`; `situation_registrar/wrangler.toml`, `package.json`; root `package.json` | LW1, LW2, LW3 |
+| 2 | Lines leave the registrar Worker: flush inside the recording and batch scope; `/health` opens no recording | `wrap_worker_handler_for_watched_run.ts`; `registrar_watched_worker_entry.ts` | Dev log service accepts at least 1 line for one curl, and 0 for `/health` |
+| 3 | One call tree across programs: id prefix, reserved crossing position, numbering kept across flushes, screen numbers from tree order | `maintain_call_tree_state_for_run.ts`; `hold_dev_log_lines_until_send.ts`; `assign_display_line_number_for_incoming_dev_log_rows.ts`; `build_call_tree_layout_from_dev_log_lines.ts` | LW6 after step 4 |
+| 4 | The saving program logs: door wire, class wrapper, flush | `build_recording_door_wire.ts`; `call_durable_object_with_recording_door.ts`; `restore_recording_context_at_durable_object_door.ts`; `registrar_watched_worker_entry.ts`, which exports the wrapped class | LW5, LW6, LW14 |
+| 5 | The whiteboard reads the right places: `RUN_STORE` with `script_name`, `DEV_LOG_SERVICE` binding, `workbench-on-laptop` starts both programs | `workbench_program/wrangler.toml`; `workbench/package.json`; `workbench/scripts/start_workbench_programs_on_laptop.mjs` | A tier 1 line accepted by the dev log service comes back from the workbench poll |
+| 6 | The curl tab opens by itself: key discovery, poll fields, client opening, closed tabs | `dev_log_service/`; `workbench_program/`; `whiteboard/` | LW4, LW7, LW8, LW9 |
+| 7 | The story runs live: private door, story route, terminal command, "Run again", rows only after a run | `registrar_story_entrypoint_for_workbench.ts`; `run_component_story_through_private_door.ts`; `things_the_workbench_can_run_again.ts`; `filter_home_rows_for_shown_calendar_day_and_row_filter.ts`; `story_runner/` | LW10 to LW13 |
+| 8 | `npm run laptop-live-check` holds LW1 to LW14 | `workbench/scripts/`; root `package.json` | The whole check passes twice in a row |
+
+**Existing data.** `RUN_STORE` moves to the dev log service by binding only. Never delete `.wrangler/state`, seed data, or the old local run-store files. Keep the existing `v1` migration and the class export as they are: `wrangler dev` starts and polls the shared store with them in place. A `deleted_classes` migration is not allowed on the laptop.
+
+**Gate / machine:**
+
+- `npm run laptop-live-check` passes LW1 to LW14.
+- `npm run workbench-gate`, `npm run registrar-gate` and `npm run registrar-story-checks` are green.
+- Mechanism audit PASS for A to H and the private door, each against its **Rejected** line.
+
+**You see (same wording as the law):**
+
+DONE MEANS, with the three separate wrangler dev programs running:
+
+- Story: Swaraj runs the Bloom write story, a new attempt appears on Home, and opening it shows the steps inside the registrar, including the save. Running it again shows the full steps again.
+- Curl: Swaraj sends a curl request to the registrar, and a temporary scratch tab opens by itself showing the same steps.
+
+Swaraj types `npm run workbench-on-laptop`, `npm run registrar-on-laptop`, then `npm run registrar-story`, then the locked curl command.
+
+**Golden / Visual:** Browser look at the live whiteboard for both paths. The map of a run that crosses two programs is checked against the run-page screen law. An agent does not Accept the eye layer. Playwright is never used.
+
+**Not in scope:** simulation deploy; WB19 live agents; Situation Registrar product rules; the Bloom read story on Home; stories of other components.
+
+**Blocks "done":** any LW row failing or not run; evidence from Vitest only; an attempt left "running"; a registrar product module changed to make logging work.
+
+**/code scope:** Workbench spec 01 **piece 10** only, including the named packaging files under `situation_registrar/`. Stop at the checkpoint.
 
 ---
 
