@@ -1,0 +1,42 @@
+# Vitest pool for registrar Bloom write/read stories.
+# Self-binds workbench program + dev log like workbench gate stories (DL35).
+name = "situation-registrar-stories"
+main = "registrar_stories_worker_entry.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+
+[[durable_objects.bindings]]
+name = "RUN_STORE"
+class_name = "Tier1RunStoreDurableObject"
+
+[[durable_objects.bindings]]
+name = "WORKBENCH_HOME_CATALOG"
+class_name = "WorkbenchHomeCatalogDurableObject"
+
+[[durable_objects.bindings]]
+name = "DEV_LOG_COORDINATOR"
+class_name = "DevLogServiceCoordinator"
+
+[[durable_objects.bindings]]
+name = "SITUATION"
+class_name = "SituationDurableObject"
+
+[[migrations]]
+tag = "v1-registrar-stories"
+new_sqlite_classes = [
+  "Tier1RunStoreDurableObject",
+  "WorkbenchHomeCatalogDurableObject",
+  "DevLogServiceCoordinator",
+]
+
+[[migrations]]
+tag = "v1-registrar-stories-situation"
+new_classes = ["SituationDurableObject"]
+
+[[services]]
+binding = "WORKBENCH_PROGRAM"
+service = "situation-registrar-stories"
+
+[[services]]
+binding = "DEV_LOG_SERVICE"
+service = "situation-registrar-stories"
