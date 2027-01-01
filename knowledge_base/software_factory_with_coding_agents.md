@@ -916,6 +916,18 @@ In the first version, review taught in one direction only: Swaraj taught the age
 
 Memory: `agent_memory/feedback_review_visual_code_vs_screen_law.md`. Cross-link: `feedback_review_mechanism_vs_gate_green.md`, `feedback_review_stage4_context_separation.md`.
 
+### You see and live watchability (Decided lesson, 17 December 2025)
+
+**Problem.** Situation Registrar piece 5 reported Accept-with-caveats while **You see** required Bloom stories on the laptop whiteboard, but shipped proof was Vitest-only in a private Workers pool. Choreography allowed “whiteboard-visible **or** documented product evidence lines” for machine checks; Stage 4 then wrote “You see met” while caveats admitted the live path was never built.
+
+**Rule.** Piece **You see** bullets (and equivalent eye promises in conversation) are satisfied only when the implementing or reviewing agent **ran the live laptop path** the choreography names and reported the result. If the agent cannot, translation is **FAIL** for those bullets unless Swaraj explicitly narrows the leave bar in conversation. Gate green and Vitest story green do **not** substitute for whiteboard **You see**.
+
+**Caveats.** Each carry-forward caveat must be tagged **never built**, **built but not run live**, or **paperwork**. A **never built** item that was promised in **You see** is a leave-bar failure, not a caveat.
+
+**Reports to Swaraj.** First sentence states what he still cannot do in product terms. Do not describe a missing live ceremony as “Swaraj’s eye” when wiring was never shipped.
+
+Memory: `agent_memory/feedback_you_see_requires_live_or_fail.md`. Templates: root `consultation_prompt_template.md`, `implementation_prompt_template.md`.
+
 This raises two questions (**Proposal** for both answers):
 - **Who protects Tend while Swaraj's reading is still growing?** The machine gate stays as the floor, always. His reading adds checks and never replaces one. Otherwise Tend would be only as safe as his reading on that day. Review agents that only re-state gate green **weaken** that floor by false confidence. Same-story Stage 4 Accept without cold co-review also weakens it.
 - **Which parts does he read?** Agents write faster than anyone reads, so the study needs a rule for choosing. Swaraj reads two kinds of places:

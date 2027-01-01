@@ -141,6 +141,7 @@ Read FULL (chunk to EOF):
 @agent_memory/feedback_visual_browser_world_feedback.md
 @agent_memory/feedback_implement_mid_module_mechanism_audit.md
 @agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md
+@agent_memory/feedback_you_see_requires_live_or_fail.md
 @knowledge_base/implementation_specs/…/low_level_spec.md
 @knowledge_base/implementation_specs/…/implementation_pieces.md
 (and product folders / gate tests this piece owns)
@@ -152,10 +153,12 @@ ORDER (locked — do not invert):
 3) Re-run gate floor (piece gate command). Report raw exit code and summary. Gate green is FLOOR only.
 4) If screens: Visual code audit (structure vs screen law + part-14); stub textContent = FAIL for look.
 5) If laptop/sim URL is up and screens: browser world feedback — navigate/lock/click/CDP/screenshot; match/miss vs law.
-6) Dual verdict: Accept gate? Accept / Accept-with-caveats / FAIL translation?
-7) Eye checklist for Swaraj (eyes only). You do not Accept the eye layer.
-8) Confirm git/branch and Wrangler/workbench scope vs FREEZE — do not treat silent packaging as Accept.
-9) Only then use the implement report for FREEZE regression / “did they claim X while code lacks X?”
+6) **You see / watchability** (always when piece § has You see or named laptop stories): Did the agent run the live laptop path and report what happened? If not, translation **FAIL** for those bullets — not Accept-with-caveats. Vitest/gate alone ≠ whiteboard You see (`feedback_you_see_requires_live_or_fail.md`).
+7) Dual verdict: Accept gate? Accept / Accept-with-caveats / FAIL translation? Never write “You see met” when only Vitest or gate scripts satisfied watchability.
+8) Caveats: tag each **never built** | **built but not run live** | **paperwork**. A never-built You see promise is FAIL, not a caveat.
+9) Eye checklist for Swaraj (eyes only). You do not Accept the eye layer.
+10) Confirm git/branch and Wrangler/workbench scope vs FREEZE — do not treat silent packaging as Accept.
+11) Only then use the implement report for FREEZE regression / “did they claim X while code lacks X?”
 
 Plain language. No Accept-from-green theatre. Holistic — not only the last fix list.
 ```
@@ -175,14 +178,16 @@ Read / re-read if needed:
 @knowledge_base/software_factory_with_coding_agents.md
 @agent_memory/feedback_review_stage4_context_separation.md
 @agent_memory/feedback_review_mechanism_vs_gate_green.md
+@agent_memory/feedback_you_see_requires_live_or_fail.md
 (and Visual notes if screens)
 
 Do:
 1) Compare cold-audit verdict vs your own (if any): Agree / Disagree on gate floor and on translation.
-2) Final dual verdict for Swaraj: Accept gate? Accept / Accept-with-caveats / FAIL translation?
-3) List caveats that do not fail translation but must carry (e.g. Spec file lag vs conversation locks).
-4) Say whether piece N+1 is blocked on mechanism grounds.
-5) Eye checklist only if screens — you still do not Accept the eye layer.
+2) **First sentence for Swaraj:** what he still cannot do in product terms (if anything).
+3) Final dual verdict for Swaraj: Accept gate? Accept / Accept-with-caveats / FAIL translation?
+4) List caveats with **never built** | **built but not run live** | **paperwork** tags. Mislabeling missing eye path as “his eye” is forbidden.
+5) Say whether piece N+1 is blocked on mechanism grounds.
+6) Eye checklist only if screens — you still do not Accept the eye layer.
 
 Lead with disagreement if the cold audit found a missing/inverted path you would have soft-pedaled. Plain language.
 ```

@@ -30,6 +30,7 @@ Read fully, in order:
 @knowledge_base/implementation_specs/ROUTING.md
 @environments_simulation_and_whiteboard.md
 @agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md
+@agent_memory/feedback_you_see_requires_live_or_fail.md
 @agent_memory/feedback_no_force_push.md
 (and this component’s gate_test_deferrals.tsv / manifest if they exist)
 
@@ -81,7 +82,7 @@ Wrangler / workbench-consumer: [in scope as locked | out of scope — named debt
 
 Before first product edit: confirm ready test IDs in chat; red gate; then modules.
 Hard wait: after each law module / named algorithm, run Module mechanism gate (SKILL.md) before the next module — not only end-of-piece gate.
-Stop at piece checkpoint; report gate output, mid-module audit PASS/FAIL lines, deferred tests, and any named Wrangler/workbench debt; do not start piece [N+1].
+Stop at piece checkpoint; report to Swaraj with **first sentence = what he still cannot do** (product words), then gate output, mid-module audit PASS/FAIL lines, deferred tests, and any named Wrangler/workbench debt (`feedback_you_see_requires_live_or_fail.md`); do not start piece [N+1].
 Do not self-Accept translation — Stage 4 returns to the consultant chat (mechanism + Visual code audit if screens + eye checklist for Swaraj; skip Visual when the Spec has no screen law).
 ```
 
