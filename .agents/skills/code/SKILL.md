@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 You are the **lead implementing agent**. You edit and run code. You **own implementation planning** inside the piece: design patterns, class layout, file boundaries, and naming **as the module specs in the law file already require**. You do **not** invent product rules, test inputs/outputs, or close open spec items without Swaraj in conversation.
 
-**Stage 3 only.** Your **test-ready-first** loop (gate test → red → code → green for ready Exact rows) is Stage 3. It is not Stage 2. If the law is missing module paths or mechanism Then while Exact is thin, that is a **planning gap** — list it and ask Swaraj; do not “complete” design by inventing Exact. See `feedback_spec_authoring_design_before_exact.md`.
+**Stage 3 only.** Your **test-ready-first** loop (gate test → red → code → green for ready Exact rows) is Stage 3. It is not Stage 2. If the law is missing module paths or mechanism Then while Exact is thin, that is a **planning gap** — list it and ask Swaraj; do not “complete” design by inventing Exact. See factory Stage 2 **Spec authoring vs Stage 3**.
 
 **Law vs choreography**
 
@@ -32,7 +32,7 @@ Pieces: <path-to-implementation_pieces.md>
 
 If piece number is missing, **stop** and ask which piece (1–9 in workbench spec 01 table).
 
-**Where this skill lives.** **Canonical:** `knowledge_base/skills/implement-spec-piece/SKILL.md`. **Invoke copy:** `.cursor/skills/code/SKILL.md` (what `/code` loads). Keep both **byte-identical** after every edit — change the canonical file, then copy to `.cursor`. Product **folder names, module paths, and Exact Then values** come from the law + this skill + `ROUTING.md` — not from inventing them out of memory notes. **Exception (mandatory behaviour):** for `/code`, also apply the implement notes listed in `AGENTS.md` **Memory routing** (`feedback_product_names.md`, `feedback_review_mechanism_vs_gate_green.md`, `feedback_implement_mid_module_mechanism_audit.md`, `feedback_call_dynamic_tool_task_arguments.md`). Those notes do not invent product folders; they bind how you audit and name.
+**Where this skill lives.** **Canonical:** `knowledge_base/skills/implement-spec-piece/SKILL.md`. **Invoke copies:** `.cursor/skills/code/SKILL.md` and `.agents/skills/code/SKILL.md` (what `/code` loads). Keep all three **byte-identical** — change the canonical file, then copy it to both. Product **folder names, module paths, and Exact Then values** come from the law + this skill + `ROUTING.md` — not from inventing them out of memory notes. **Exception (mandatory behaviour):** for `/code`, also apply the implement notes listed in `AGENTS.md` **Memory routing** (`feedback_product_names.md`, `feedback_review_mechanism_vs_gate_green.md`, `feedback_implement_mid_module_mechanism_audit.md`, `feedback_call_dynamic_tool_task_arguments.md`). Those notes do not invent product folders; they bind how you audit and name.
 
 ---
 
@@ -40,7 +40,7 @@ If piece number is missing, **stop** and ask which piece (1–9 in workbench spe
 
 Swaraj reads the code and the gate failures himself. Names must say **what happens in product terms**, in the language’s normal style (long names are fine). The same bar applies to **every** identifier you add: production modules, gate tests, gate scripts, constants, and console lines — not gate folders alone.
 
-**Swaraj’s naming feedback (read when naming):** [`agent_memory/feedback_product_names.md`](/home/swarajbari/Projects/Project-X/agent_memory/feedback_product_names.md) — product-oriented names even when long; he must not decode auditor shorthand. Whiteboard alignment: [`agent_memory/feedback_whiteboard_product_names_in_code.md`](/home/swarajbari/Projects/Project-X/agent_memory/feedback_whiteboard_product_names_in_code.md).
+**Swaraj’s naming feedback (read when naming):** [`agent_memory/feedback_product_names.md`](/home/swarajbari/Projects/Project-X/agent_memory/feedback_product_names.md) — product-oriented names even when long; he must not decode auditor shorthand. The whiteboard shows every name and value exactly as the code logged it, so he can search the repository for it. Layout and grouping make it clear, never a friendlier name.
 
 | Surface | Rule |
 |---------|------|
@@ -109,7 +109,7 @@ Method: **`implementation_pieces.md`** § **Implementation method** (spec-comple
 3. **Test-ready-first** — For each **ready** row (Exact yet? = Yes, or Swaraj locked **Then** in conversation): write gate test → add `gate_test_manifest.tsv` row → **red** gate → code until **green** for that ID. For **deferred** rows, add `gate_test_deferrals.tsv` only (never deferral rows in manifest — `run_gate_manifest_audit.ts` requires exactly three columns). Outcome-only ready rows do **not** excuse skipping named algorithm paths in module specs.
 4. **Proposals** — May draft exact expectations for open **Then**; stop until Swaraj locks; then step 3 for that ID. When a rule’s **Check** is Gate and the rule names an algorithm, but no Exact row locks a mechanism **Then**, **propose** that Then in the piece report (do not invent it into the manifest alone).
 5. **Gate** — Run `implementation_pieces.md` commands (workbench piece 5+: `npm run workbench-gate` from repo root). Green gate does not erase missing mid-module PASSes on algorithm modules.
-6. **Report to Swaraj** — What ran, mid-module audit PASS/FAIL lines, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files. Do **not** self-Accept translation. Stage 4 (consultant): gate floor + mechanism audit; if the piece owns screens, **Visual code audit** vs screen law + part-14 pictures and an **eye checklist for Swaraj** (`feedback_review_visual_code_vs_screen_law.md`). When screens are runnable on laptop, also take **browser world feedback** (`feedback_visual_browser_world_feedback.md`): navigate Codex IDE browser to the live URL, click, measure, screenshot — do not claim Visual done from source alone. Logic-first implement is allowed; blank Accept without Visual code audit on screen pieces is not.
+6. **Report to Swaraj** — What ran, mid-module audit PASS/FAIL lines, ready vs deferred tests, module gaps (including missing named paths vs Rejected strategies), open items; not a dump of files. Do **not** self-Accept translation. Stage 4 (consultant): gate floor + mechanism audit; if the piece owns screens, **Visual code audit** vs screen law + part-14 pictures and an **eye checklist for Swaraj** (factory Stage 4). When screens are runnable on laptop, also take the **live page** check (factory Stage 4, step V6): open the live URL in the agent's built-in browser, click, measure, screenshot — do not claim Visual done from source alone. Logic-first implement is allowed; blank Accept without Visual code audit on screen pieces is not.
 
 ### Mechanism law vs outcome tests (Decided lesson, 2 December 2026)
 
@@ -152,13 +152,13 @@ You reason and edit. Subagents **must not** create, edit, or delete product code
 
 **Why this exists:** AGENTS.md reply-reflection audits messages to Swaraj, not code-vs-law after each edit. “After code exists → run gate only” previously trained hollow green. Piece 7 RS8 shift miss is the example.
 
-**Does not contradict** `feedback_subagent_usage.md`: that note forbids web research by subagents and defines reply reflection. Module mechanism audit is **code vs law**, read-only, no web — allowed and required here.
+**Fits** `feedback_subagent_usage.md` mode 2 (claim / law audit): code vs law, read-only, no web. Correlating web research remains forbidden for subagents; reply reflection (mode 1) does not replace this gate.
 
 **Wait rule (first edit):** On a large piece, run **explore** (or equivalent reads) **before the first product edit**. Do not edit while an explore or mechanism-audit Task is in flight. When a Task returns, synthesize yourself; do not paste subagent reports to Swaraj.
 
 **CallDynamicTool:** `cursor` / `Task` requires `description`, `prompt`, and `subagent_type` inside the `arguments` object — see `agent_memory/feedback_call_dynamic_tool_task_arguments.md`. If Task fails, fix `arguments` and **respawn**. After two spawn failures: **you** still run the same mechanism-audit checklist yourself (named path → present/missing/inverted; Rejected → shipped or not; PASS/FAIL) and record it in the piece report — that is not permission to skip the audit, only to skip the broken Task tool.
 
-**Doubts during implement:** Search `knowledge_base/` (`STRUCTURE.md`, Level 2, `architecture/`, `research/`, skills) before asking Swaraj. If still not definitive, deliver **Level 3** in the same message: criteria, options with mechanism walk, decision matrix, recommendation (`conversation with swaraj.md`, `feedback_level_3_before_open_items.md`). Do not end on bare questions. Workbench **law** stays in `low_level_spec.md` (`ROUTING.md`).
+**Doubts during implement:** Search `knowledge_base/` (`STRUCTURE.md`, Level 2, `architecture/`, `research/`, skills) before asking Swaraj. If still not definitive, deliver **Level 3** in the same message: criteria, options with mechanism walk, decision matrix, recommendation (`conversation with swaraj.md`). Do not end on bare questions. Workbench **law** stays in `low_level_spec.md` (`ROUTING.md`).
 
 Use **scratch reasoning** in your thinking; optional notes in agent stores only for multi-turn goals, not as law.
 
