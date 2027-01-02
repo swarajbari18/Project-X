@@ -1,57 +1,64 @@
-# Handoff Prompt — constitution for writing handoff prompts
+# Handoff writing instructions
 
-This is a **constitution file**.
+How an agent writes a **handoff**: the prompt Swaraj pastes to start a new chat where the last one stopped. `conversation with swaraj.md` always applies as well.
 
-It defines how the assistant writes a handoff prompt at the end of a chat with Swaraj. A batch handoff is not a report of files; it is a **prompt** that Swaraj will paste at the start of a new chat. It carries the thread forward so the new chat continues exactly where the last one stopped, without Swaraj needing to remember or re-explain anything.
+## What Swaraj requires (his words, 20 November 2026)
 
-The constitution says: make the assistant behave so that when Swaraj opens a new chat and tags this handoff, the new chat starts correct.
+> Okay, I want to continue this in a new conversation. So make a handoff prompt in this chat. It should be extremely long and detailed. You should link all the files and instruct the agents to read these files in full not just in parts in full in its totality to gather all the context up to this point that you have this context it should have so that we can continue with the module while module in plain language exercise my experience with a handoff prompt has always been that there has always been something that the main conversation in this case this conversation would have that the handoff prompt would never have the context of and it just drifts over without me even realizing and it creates a completely different thing since that small little drift and that small little miss snowballs over the conversation terms that I have with the agent so of the context engineering of the context for the next agent the insights you have gathered that are in your thought process in this complete conversation that would not be obvious to the next agent just by reading the files it has to think through those things should also be informed it should be an extremely verbose and clear prompt so that there are no gaps or even the articulation should not be open to interpretation if it is explain the same thing more and more until there are no gaps of articulation apprehension and there is no miscommunication from this prompt to the next that is your job and then we will start the next step in a new context in a new chat the context should be engineered to this point anyway. There should be some memory files, some instruction files, etc. etc in agents.md and agent memory and even the root folder that will tell you how to make a handoff prop. Don't take it as an extreme extreme instruction to follow by heart. It is an proposal that this is how one can make a handoff, but at any point if you feel that it does not comply or it does not make the prompt in its whole entirety as I have told you the pain point as I have explained to you just now you can feel free to come up with your own theories and your own hypothesis and create a handoff prompt also change those memories and update those memories if need be
 
-## The two files a new chat needs
+The danger he describes is drift: the old chat knows something the handoff does not say, the new agent guesses, and the small miss grows with every turn. Everything below serves to prevent that. If following it still leaves a gap, do more than it asks, and improve this file.
 
-A handoff prompt by itself is not enough. It points to the two companions that the *new chat* must actually follow:
+## Which template to start from
 
-1. `conversation with swaraj.md` — the base constitution that establishes the gravity of how the conversation is done. This is a basic necessity, always referenced first.
-2. `status_quo.md` — the constitution that tells the new chat how to establish the status quo: read the file, understand what it says, and then read the actual knowledge base that shapes the status quo, so it is truly in the status quo and not just repeating a summary.
+- **Learning is finished and the low-level spec starts:** `stage2_spec_handoff_prompt_template.md`.
+- **A consultant chat for one implementation piece:** `consultation_prompt_template.md`, filled in for that piece, so the law, skills and notes are attached every time.
+- **A subagent extracting tests from a large spec:** `stage2_phase_e_subagent_handoff_template.md`.
+- **Anything else:** write it from this file.
 
-The new chat's proper order of operations is:
+## What every handoff contains
 
-- First read `conversation with swaraj.md` (how we talk).
-- Then read `status_quo.md` and establish the status quo — reading the knowledge base files that the status quo points at (Level 1, Level 2 folders, research) until the assistant is actually standing in the current state.
-- Then (when the work is a Level 2 category) apply the Level 2 framework and the Level 2 method on the questions. Status quo first; framework second; writing last.
+1. **The full text, in the chat.** Swaraj copies it from there. Never give a path instead. Save a file only when he asks for one.
+2. **What was just finished,** in plain words, and what was decided.
+3. **What is locked, what is not done, and the one next step** (one file, or one slice of a folder).
+4. **What no file says.** Every decision reached in the chat that the files do not hold, and every place where a file still shows an older idea. Explain each until it cannot be read two ways.
+5. **The steps for starting the chat,** from the next section, with the files named.
+6. **The absolute path of every file to read.** Say to read each one in full, in chunks to the end if it is long.
+7. **The feedback notes that matter for this work,** by name. Never "read everything in `MEMORY.md`".
+8. **The traps:** stale notes, outdated handoffs, and screen tries. Only the tries the low-level spec names are pictures to build from.
+9. **Where earlier work helps:** the files, and the earlier topics that left something open for this one. Name settled decisions and point to them, so the new chat does not work them out again.
+10. **For a review (Stage 4) handoff:** name the mechanism audit. When the piece has screens, also name the Visual code audit and the eye checklist.
 
-## What a handoff prompt must contain
+Write it in Swaraj's voice: first person, plain, and asking for the right behaviour. Use the word **low-level spec** (or spec), never "plan", for the law file.
 
-It is written as a short prompt that Swaraj would say, with the shape:
+## The steps for starting a new chat
 
-1. **"We just completed..."** — the last batch, in plain words, with a short summary of what we decided. Keep it a paragraph, not a spec.
-2. **"Now I want to continue with..."** — the next batch/category the work is about.
-3. **The ritual instructions for the new chat** — explicit steps, in the imperative:
-   - first use `conversation with swaraj.md` — it is a basic necessity that establishes the gravity of the conversation;
-   - then use `status_quo.md` to establish the status quo — read it, understand what the status quo is about, then read the knowledge base files relevant to that status quo;
-   - then apply the Level 2 framework and method on the questions;
-   - do not write knowledge base files yet — establish the status quo and reason together first.
-4. **The starting pointers** for the next batch — the files and prior-category connections that are already useful (e.g. which earlier category left a strand pointing at this batch).
-5. **Method reminders** — which method/instruction files apply (`level2_method.md`, `file_writing_instruction.md`).
+The handoff tells the new chat to do these, in this order:
 
-## Rules of thumb
+1. Read `conversation with swaraj.md` in full. It sets how we talk.
+2. Read `AGENTS.md` and `knowledge_base/STRUCTURE.md`, to know the rules and where things are.
+3. Read the files that hold the current state of this work. The handoff names them:
+   - for a component: its `low_level_spec.md`, and `implementation_pieces.md` when it exists;
+   - for a Level 2 category: `knowledge_base/Level1_Problem_Framing_or_Expansion.md`, `knowledge_base/three_level_framework/3_level_framework.md`, `knowledge_base/three_level_framework/level2_method.md`, and the category's `understanding_all_*.md` files, plus `file_writing_instruction.md` before any writing;
+   - for any other work: the files the handoff names. Without a handoff, find them through `knowledge_base/STRUCTURE.md` and the table in `AGENTS.md`.
+4. Work out from those files what is done, what is open, and what comes next. Match what Swaraj asks for against what is open. The files carry the truth, not memory of an earlier chat.
+5. Tell Swaraj that state in plain words, in the message. Never send him to a file to recall it.
+6. Reason with him before writing any file.
 
-- Fresh-read: the new chat reading only this prompt plus the two constitutions can start sensibly.
-- Written in Swaraj's voice — first person, plain, demanding the correct behavior. It must feel like the opening message of the conversation about to happen.
-- Reuse, don't relearn: settled decisions are named and pointed to, not re-derived.
-- The decision summary should be short in the prompt; the searchable depth stays in the knowledge base.
+## Check the handoff before Swaraj copies it
 
-## The relationship home
+Run at least two read-only subagents on the **handoff text itself**, not only on the spec. Swaraj, 28 November 2026, requires them to audit the lead agent's own thinking against the constitution, the agent memory and stale files in the knowledge base. Use the angles in `AGENTS.md`, including the vocabulary gate. Then check for these gaps, each of which has caused drift:
 
-This constitution is an add-on on top of `conversation with swaraj.md`, like a roof liner. `status_quo.md` covers how to establish where we are; this file covers what to write so the next chat does it.
+| Gap | What it causes |
+|---|---|
+| An older idea is repeated after the decision changed (for example, "`devLog` is written by hand") | The next agent teaches the wrong shape |
+| The handoff was written before the spec was updated | The agent trusts the handoff over `low_level_spec.md` |
+| A note is called stale, without saying what replaced it | The agent is left between the note and the spec |
+| It does not say which program performs a step (for example, who calls `ctx.waitUntil`: the calling Worker or the dev log service) | Swaraj meets a contradiction |
+| It does not say which way data moves (for example, lines are pushed in batches, never fetched by ID) | The agent pictures the wrong service |
+| It says to read every note | The agent skims the spec, or runs out of room |
+| It omits the constitution's section **Planning work: file-level logic and fundamentals together** | The agent falls back to one paragraph per folder |
+| It omits that files hold requirements, not history | The agent adds story labels to the spec |
 
-## Workbench plan 1 (different shape)
+## Changing this file
 
-Swaraj often wants a **long, chat-pasted handoff** for **module-by-module plan work** (no `workbench/` code yet). That prompt is the main artifact; it must carry **in-chat decisions** files do not state yet, and **drift traps** (stale memory, old handoff files).
-
-- **`status_quo.md` is not in this repository** — do not block the new chat on it for workbench planning. Establish state from **`plan.md`**, agreed agent memory notes named in the handoff, and the parent transcript if needed.
-- Verbose handoff rules and an audit checklist: `agent_memory/feedback_handoff_prompts.md`.
-- Out of date: `knowledge_base/plans/situation_registrar/handoff_prompt_start_plan_1.md` — do not use for workbench plan 1.
-
-## Update this constitution
-
-- Only when the way handoffs are written changes. Not for each batch.
+Change it when the way handoffs are written changes, not for each handoff.
