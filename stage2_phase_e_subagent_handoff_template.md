@@ -1,6 +1,6 @@
 # Stage 2 Phase E — subagent handoff template
 
-**Purpose.** Paste a filled handoff into a **Task** subagent (`cursor` / `Task`, fields inside `arguments`) for Phase E **Wave 1 (extract)** or **Wave 2 (family_exact)**. Primary craft: verbose enough that the subagent does not drift. Law: `agent_memory/feedback_stage2_phase_e_orchestration.md`, `agent_memory/feedback_subagent_usage.md` (mode 3), `agent_memory/feedback_handoff_prompts.md`.
+**Purpose.** Paste a filled handoff into a **Task** subagent (`cursor` / `Task`, fields inside `arguments`) for Phase E **Wave 1 (extract)** or **Wave 2 (family_exact)**. Primary craft: verbose enough that the subagent does not drift. Law: factory Stage 2 **Phase E**, `agent_memory/feedback_subagent_usage.md` (mode 3), `handoff_writing_instructions.md`.
 
 **Not this template.** Stage 1→2 Spec chat handoff → `stage2_spec_handoff_prompt_template.md`. Piece consultant → `consultation_prompt_template.md`.
 
@@ -55,13 +55,9 @@ READ IN FULL (absolute paths; chunk to EOF)
 /home/swarajbari/Projects/Project-X/conversation with swaraj.md
 /home/swarajbari/Projects/Project-X/AGENTS.md
 /home/swarajbari/Projects/Project-X/knowledge_base/software_factory_with_coding_agents.md
-  (Stage 2 Phase E + Extracting tests from the plan + Exact tiers)
-/home/swarajbari/Projects/Project-X/agent_memory/feedback_stage2_phase_e_orchestration.md
+  (Stage 2 Phase E + Extracting tests from the spec + Exact tiers)
 /home/swarajbari/Projects/Project-X/agent_memory/feedback_subagent_usage.md
-/home/swarajbari/Projects/Project-X/agent_memory/feedback_stage2_spec_conversation_procedure.md
-/home/swarajbari/Projects/Project-X/agent_memory/feedback_spec_authoring_design_before_exact.md
-/home/swarajbari/Projects/Project-X/agent_memory/feedback_plan_file_is_for_the_coding_agent.md
-/home/swarajbari/Projects/Project-X/agent_memory/feedback_handoff_prompts.md
+/home/swarajbari/Projects/Project-X/handoff_writing_instructions.md
 {{SPEC_PATH_ABSOLUTE}}
 {{OPTIONAL_ABSOLUTE_HLD_OR_PROJECT_MEMORY_PATHS}}
 

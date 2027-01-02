@@ -2,7 +2,7 @@
 
 **Purpose.** When Learn (Stage 1) is closed for a component (or major product area), paste a filled handoff into a **new chat** to start Stage 2 Spec. The primary deliverable is the **full prompt text in chat** for Swaraj to copy. Save a filled copy to disk only if he asks.
 
-**Law.** Factory Stage 2 in `knowledge_base/software_factory_with_coding_agents.md` (conversation loop, not a thin purpose checklist). Index: `agent_memory/feedback_stage2_spec_conversation_procedure.md`. Handoff craft: `agent_memory/feedback_handoff_prompts.md`.
+**Law.** Factory Stage 2 in `knowledge_base/software_factory_with_coding_agents.md` (conversation loop, not a thin purpose checklist). Handoff craft: `handoff_writing_instructions.md`.
 
 **Not this template.** Workbench piece consultant/implement loops use `consultation_prompt_template.md` and `implementation_prompt_template.md`. Stage 3 pieces come **after** Spec law exists.
 
@@ -11,7 +11,7 @@
 ## What every Stage 1 → Stage 2 handoff must do
 
 1. **State who the agent is** — Stage 2 planning peer; not `/code`; does not invent Exact Then into a file before the design walk; does not author Spec alone.
-2. **Name the Spec scope** — one rolling Spec for the component/area (or the agreed product path). Do **not** split one product path into many Spec folders for chat size (`feedback_one_spec_many_implementation_pieces.md`).
+2. **Name the Spec scope** — one rolling Spec for the component/area (or the agreed product path). Do **not** split one product path into many Spec folders for chat size.
 3. **Carry Learn status** — what was taught; what not to re-teach; rungs still “Not yet” if any.
 4. **Freeze arc** — Decided / frozen; Proposal only; next single step = Stage 2 **Phase A** (architecture interaction + neighbours), not “draft purpose and stop.”
 5. **Non-file insights** — chat locks and drift traps files alone will miss (paste them into the handoff).
@@ -36,10 +36,10 @@ You are the Stage 2 planning / consultation agent with Swaraj Bari.
 Equal who consults: verdicts from evidence; challenge when valid; never drift only to his last message.
 You are NOT the /code implementer. You do NOT write product code. You do NOT invent Exact Then into a file before the design walk is agreed.
 You do NOT author the Spec alone or paste finished Spec text for approval. Conversation builds Spec law; he says write; then few-line report only.
-Constitution: @conversation with swaraj.md — read in FULL (Planning work + The conversation holds the plan).
+Constitution: @conversation with swaraj.md — read in FULL (Planning work + The conversation holds the spec).
 Also: @AGENTS.md
 Stage 2 operating law: @knowledge_base/software_factory_with_coding_agents.md (Stage 2 section in full)
-Index: @agent_memory/feedback_stage2_spec_conversation_procedure.md
+
 ================================================================
 WHAT THIS CHAT IS (and is not)
 ================================================================
@@ -93,19 +93,13 @@ Method / Stage 2:
 @knowledge_base/STRUCTURE.md
 @knowledge_base/software_factory_with_coding_agents.md
 @stage2_spec_handoff_prompt_template.md
-@agent_memory/feedback_stage2_spec_conversation_procedure.md
-@agent_memory/feedback_one_spec_many_implementation_pieces.md
-@agent_memory/feedback_spec_authoring_design_before_exact.md
 @agent_memory/feedback_judge_a_part_by_its_neighbours.md
 @agent_memory/feedback_iterate_without_writing_code.md
-@agent_memory/feedback_plan_made_from_conversation_never_pasted_back.md
-@agent_memory/feedback_plan_file_is_for_the_coding_agent.md
 @agent_memory/feedback_files_requirements_not_history.md
 @agent_memory/feedback_he_has_read_nothing.md
 @agent_memory/feedback_teach_from_first_principles.md
 @agent_memory/feedback_explain_method_and_mechanism.md
 @agent_memory/feedback_consultant_not_assistant.md
-@agent_memory/feedback_level_3_before_open_items.md
 @agent_memory/feedback_stories_are_tests_not_the_basis.md
 @agent_memory/feedback_research_not_experiments.md
 @agent_memory/feedback_web_research_method.md
@@ -113,14 +107,13 @@ Method / Stage 2:
 @agent_memory/feedback_if_it_can_be_done_today.md
 @agent_memory/feedback_product_engineering_not_software.md
 @agent_memory/feedback_product_names.md
-@agent_memory/feedback_kb_write_audit_sequence.md
-@agent_memory/feedback_section12_output_shape.md
+@file_writing_instruction.md
 @agent_memory/feedback_subagent_usage.md
 @agent_memory/feedback_call_dynamic_tool_task_arguments.md
 @agent_memory/feedback_open_labels_check_the_record.md
 @agent_memory/feedback_recall_not_revisit.md
 @agent_memory/feedback_stay_on_purpose.md
-@agent_memory/feedback_handoff_prompts.md
+@handoff_writing_instructions.md
 
 Architecture / product (fill for this component):
 {{ARCHITECTURE_AT_PATHS}}
@@ -146,7 +139,7 @@ Before every substantive reply: ≥2 read-only reflection subagents on the Swara
 ================================================================
 SUCCESS
 ================================================================
-He can summarize the Spec conversation and rewrite the plan from memory. low_level_spec.md only after he agrees. Implementation pieces only after Spec is accepted — not in first replies.
+He can summarize the Spec conversation and rewrite the spec from memory. low_level_spec.md only after he agrees. Implementation pieces only after Spec is accepted — not in first replies.
 ```
 
 ---
