@@ -5,13 +5,13 @@
 **Relation to implement.** This chat is **not** `/code`. Loop (locked):
 
 1. Consultant writes **Briefing-only** paste (see `implementation_prompt_template.md` Step 1) — or answers briefing in this chat if you ask.
-2. You lock open items / Level 3 with the consultant here (including **feature branch / worktree**, **environment stage**, and **Wrangler / workbench-consumer scope** when relevant).
-3. Consultant emits filled **Step 2 `/code`** for an implement chat (same or fresh — consultant recommends). Implement work runs on the locked feature branch (Cursor worktree OK).
+2. You lock open items / Level 3 with the consultant here (including **feature branch, NEVER A WORKTREE**, **environment stage**, and **Wrangler / workbench-consumer scope** when relevant).
+3. Consultant emits filled **Step 2 `/code`** for an implement chat (same or fresh — consultant recommends). Implement work runs on the locked feature branch in the main folder, NEVER A WORKTREE.
 4. After implement checkpoint, run **Stage 4** (see **Stage 4** below): default = **cold co-reviewer** (fresh chat or equal co-agent) + this consultant chat **synthesizes** dual verdicts for you. Gate floor + mechanism audit + **Visual code audit** when the piece owns screens + **eye checklist for you**. Same-chat role-play alone is not enough when this chat authored `/code`.
 
 Filled implement prompts stay **chat-only** unless you say to save a file (`feedback_implementation_prompt_chat_only.md`).
 
-**Do not** require Level 2 `status_quo.md` (none in repo). Do not dump all of `MEMORY.md` — only the notes listed below (plus piece-specific extras you add).
+Do not dump all of `MEMORY.md` — only the notes listed below (plus piece-specific extras you add).
 
 ---
 
@@ -25,7 +25,7 @@ Piece: N only (stop before piece N+1)
 
 Operating loop (locked):
 1) You WRITE a Piece N “briefing only” paste (implementation_prompt_template.md Step 1 shape) for me to use — full text in a fenced block.
-2) I answer locks / open items with you in THIS consultant chat (including branch/worktree, environment stage, Wrangler / workbench-consumer scope).
+2) I answer locks / open items with you in THIS consultant chat (including branch, environment stage, Wrangler / workbench-consumer scope).
 3) Only after that, you emit a filled Step 2 /code paste (I choose same or separate implement chat).
 4) After implement checkpoint, Stage 4: cold co-reviewer (fresh chat / equal co-agent) + return here to synthesize; see Stage 4 section in this template.
 
@@ -39,7 +39,7 @@ Plain glosses
 - “Stage 4” = after-piece review: gate green is the floor; mechanism audit (named paths + Rejected vs code); when this piece owns screens, Visual code audit (product HTML/CSS/renderers vs screen law + part-14 screen_tries); eye checklist for me — agent does not Accept the eye layer. **Default:** cold co-reviewer first (context separation), then consultant synthesizes — see Stage 4 section.
 - “Mid-module mechanism audit” = during /code, after each law module/algorithm, hard-wait present/missing/inverted + Rejected before the next module.
 - “Environment stage” = where this piece’s work is meant to run on the road to customers: local → simulation → beta → production (separate databases/businesses). Main carries simulation; beta/production branches come later.
-- “Feature branch / worktree” = new product work on a branch off main; Cursor worktree when another stream already uses this folder — do not mix into unrelated dirty main.
+- “Feature branch” = new product work on a branch off main, in the main folder; NEVER A WORKTREE — do not mix into unrelated dirty main.
 
 ---
 Read FULL files (chunk to EOF) before writing the briefing
@@ -63,15 +63,12 @@ Law / choreography:
 Memory that MUST fire for this consultant thread:
 @agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md
 @agent_memory/feedback_no_force_push.md
-@agent_memory/feedback_handoff_prompts.md
+@handoff_writing_instructions.md
 @agent_memory/feedback_implementation_prompt_chat_only.md
 @agent_memory/feedback_review_mechanism_vs_gate_green.md
 @agent_memory/feedback_review_stage4_context_separation.md
-@agent_memory/feedback_review_visual_code_vs_screen_law.md
-@agent_memory/feedback_visual_browser_world_feedback.md
 @agent_memory/feedback_implement_mid_module_mechanism_audit.md
 @agent_memory/feedback_product_names.md
-@agent_memory/feedback_level_3_before_open_items.md
 @agent_memory/feedback_he_has_read_nothing.md
 @agent_memory/feedback_consultant_not_assistant.md
 @agent_memory/feedback_teach_from_first_principles.md
@@ -89,7 +86,7 @@ Repo truth (spot-check; do not rebuild):
 @workbench/tests/gate/gate_test_deferrals.tsv
 (add @ paths for folders this piece extends — e.g. workbench_program/, whiteboard/; for other components, the gate/manifest paths that piece creates or already owns)
 
-Do NOT dump all of MEMORY.md. Do NOT require Level 2 status_quo.md.
+Do NOT dump all of MEMORY.md.
 
 ---
 FREEZE — prior pieces CLOSED (fill from last Accept; non-file; files alone mislead)
@@ -101,7 +98,7 @@ Factory / Stage 4 expectations the briefing and later /code must carry:
 - Mid-module hard wait during /code.
 - Stage 4 = gate floor + mechanism audit; if screens: + Visual code audit + browser world feedback when URL is up; + eye checklist for me; **plus context separation** (cold co-reviewer; consultant synthesizes) — `feedback_review_stage4_context_separation.md`.
 - AGENTS.md reply-reflection ≠ mechanism, Visual code audit, browser world feedback, or Stage 4 cold co-review.
-- Feature branch (Cursor worktree OK); environment stage for this piece; Wrangler / workbench-consumer in or out of scope — named debt if out. Do not invent Exact for how configuration is published into Wrangler vars.
+- Feature branch in the main folder, NEVER A WORKTREE; environment stage for this piece; Wrangler / workbench-consumer in or out of scope — named debt if out. Do not invent Exact for how configuration is published into Wrangler vars.
 
 Embed FREEZE and drift traps in the briefing so the briefing runner cannot reopen closed pieces.
 After briefing answers: emit /code only when I ask; then Stage 4 when I return.
@@ -137,8 +134,6 @@ Read FULL (chunk to EOF):
 @knowledge_base/software_factory_with_coding_agents.md
 @agent_memory/feedback_review_mechanism_vs_gate_green.md
 @agent_memory/feedback_review_stage4_context_separation.md
-@agent_memory/feedback_review_visual_code_vs_screen_law.md
-@agent_memory/feedback_visual_browser_world_feedback.md
 @agent_memory/feedback_implement_mid_module_mechanism_audit.md
 @agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md
 @agent_memory/feedback_you_see_requires_live_or_fail.md
@@ -198,7 +193,7 @@ Lead with disagreement if the cold audit found a missing/inverted path you would
 
 - [ ] Piece `N` set; FREEZE block filled from prior Accept.
 - [ ] Every `@` in the template attached on the first message (add piece-specific folders).
-- [ ] Branch / worktree + environment stage + Wrangler/workbench-consumer scope locked before `/code`.
+- [ ] Branch (NEVER A WORKTREE) + environment stage + Wrangler/workbench-consumer scope locked before `/code`.
 - [ ] Screen pieces: Visual memory + `screen_tries/` + part 14 called out; non-screen Specs skip Visual.
 - [ ] Briefing paste delivered before `/code`; Stage 4 after implement — not skipped.
 - [ ] Stage 4: cold co-reviewer ran (fresh chat or equal co-agent); consultant synthesized; sole same-chat audit avoided when this chat authored `/code`.

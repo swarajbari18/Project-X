@@ -6,9 +6,9 @@
 
 **Two steps.** (1) **Briefing** — agent reads law + piece § + skills, reports scope and blockers, **stops for you** before editing product code. (2) **Execute** — you paste the small `/code` block (or ask the consultant to emit it after briefing).
 
-**Do not** duplicate Stage 3 prose here. Method: `implementation_pieces.md` § **Implementation method**, factory Stage 3, `/code` skill. Screen pieces: Stage 4 Visual code audit is mandatory (`feedback_review_visual_code_vs_screen_law.md`) even if implement was logic-first.
+**Do not** duplicate Stage 3 prose here. Method: `implementation_pieces.md` § **Implementation method**, factory Stage 3, `/code` skill. Screen pieces: Stage 4 Visual code audit is mandatory (factory Stage 4) even if implement was logic-first.
 
-**Branch / environment / Wrangler.** Every briefing and filled `/code` must follow `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`: feature branch (Cursor worktree OK), environment stage for this piece, and explicit in/out of scope for Wrangler and workbench-consumer packaging. Do not invent Exact for how configuration is published into Wrangler vars.
+**Branch / environment / Wrangler.** Every briefing and filled `/code` must follow `agent_memory/feedback_piece_start_branch_environment_and_wrangler_scope.md`: feature branch in the main folder, NEVER A WORKTREE, environment stage for this piece, and explicit in/out of scope for Wrangler and workbench-consumer packaging. Do not invent Exact for how configuration is published into Wrangler vars.
 
 ---
 
@@ -41,7 +41,7 @@ Deliver in chat (plain language, no rule-id jargon unless bracketed):
 2. Repo folders/files you will touch (from law module tables).
 3. Test readiness: which IDs are ready now vs deferred (manifest vs gate_test_deferrals.tsv).
 4. Open items that block faithful tests or need my lock (cite open item numbers from the spec).
-5. Git / worktree: recommend feature branch off main (Cursor worktree if this folder is busy); do not mix into unrelated dirty main.
+5. Git: recommend feature branch off main in the main folder, NEVER A WORKTREE; do not mix into unrelated dirty main.
 6. Environment stage for this piece (local / simulation / beta / production) and what “done” means at that stage.
 7. Wrangler / workbench-consumer scope: in this piece, out of this piece (name the debt), or needs my Level 3 lock. Keep configuration-path product law separate from workbench Wrangler packaging — do not invent Exact for publish-into-Wrangler-vars.
 8. Consultant verdict: can /code start tests-first for ready IDs in this session? What must I decide first?
@@ -74,7 +74,7 @@ Pieces: knowledge_base/implementation_specs/…/implementation_pieces.md
 
 Method: follow implement-spec-piece SKILL.md and implementation_pieces.md § Implementation method (spec-complete modules, test-ready-first).
 
-Git: work only on the locked feature branch (Cursor worktree OK). Do not commit unrelated dirty main files into this piece.
+Git: work only on the locked feature branch in the main folder, NEVER A WORKTREE. Do not commit unrelated dirty main files into this piece.
 
 Environment stage for this piece: [local | simulation | …] per consultant lock.
 
@@ -86,7 +86,7 @@ Stop at piece checkpoint; report to Swaraj with **first sentence = what he still
 Do not self-Accept translation — Stage 4 returns to the consultant chat (mechanism + Visual code audit if screens + eye checklist for Swaraj; skip Visual when the Spec has no screen law).
 ```
 
-**When Piece N owns screens**, add to the `/code` paste (or run a follow-up Visual `/code`): part-14 try → product CSS/DOM mapping; screen section words win; logic-first OK but piece not closed until Visual Stage 4.
+**When Piece N owns screens**, add to the `/code` paste (or run a follow-up Visual `/code`): the path of every try the law names (part 14 in workbench spec 01); screen section words win; logic-first OK but piece not closed until Visual Stage 4. Require in the checkpoint the side-by-side matrix and the live-page check from the factory's **Visual code audit** (steps V5 and V6), reported on separate lines: Gate | Mechanism | Visual code (matrix) | Live page (try against product) | Eye list for Swaraj.
 
 ---
 
@@ -117,5 +117,5 @@ Then offer Step 1 Briefing template filled for piece N when I say go.
 
 - [ ] Piece number `N` set; not a range unless you explicitly want two pieces.
 - [ ] All `@` files attached on the first message (including environments + branch/Wrangler-scope memory).
-- [ ] Briefing completed; branch/worktree, environment stage, and Wrangler/workbench scope locked; you said go before Step 2.
+- [ ] Briefing completed; branch, environment stage, and Wrangler/workbench scope locked; you said go before Step 2.
 - [ ] Gate command matches `implementation_pieces.md` for this component (workbench piece 5+: `npm run workbench-gate` from repository root).
