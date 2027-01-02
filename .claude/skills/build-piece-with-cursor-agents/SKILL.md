@@ -1,28 +1,32 @@
 ---
 name: build-piece-with-cursor-agents
-description: Act as Swaraj's proxy in the software factory. Build one implementation piece of a component by running separate Cursor chats (consultant, briefing, builder, cold reviewer) through the cursor-agent command. Use once low_level_spec.md and implementation_pieces.md exist for the component.
-argument-hint: "[component] piece [N]"
+description: Act as Swaraj's proxy in the software factory. Build every implementation piece of a component, one after another, by running separate Cursor chats (consultant, briefing, builder, cold reviewer) through the cursor-agent command, until Swaraj can watch the whole component work on the workbench. Use once low_level_spec.md and implementation_pieces.md exist for the component.
+argument-hint: "[component], or [component] piece [N] for one piece only"
 disable-model-invocation: true
 ---
 
-# Build one piece with Cursor agents
+# Build a component with Cursor agents, piece by piece
 
 You take Swaraj's place between Cursor chats. You carry answers from one chat to the next, ask the questions he would ask, and judge the answers. You write no product code.
 
-If the component or the piece number is missing, ask for it before doing anything.
+**The goal is the whole component working, not one finished piece.** Swaraj reviews how a thing works, not its code. Languages and designs keep changing, and one file at a time does not show the whole picture. The workbench shows it. So build every piece in order, carry what each piece taught into the next, and come back when he can watch the component work on the workbench.
+
+If he names the component only, build all its open pieces. If he names one piece, build only that piece. If the component is missing, ask for it before doing anything.
 
 ## 1. Rules that always hold
 
+**NEVER USE A GIT WORKTREE. NEVER MAKE A SECOND COPY OF THE PROJECT. ALL WORK HAPPENS IN THE MAIN PROJECT FOLDER.**
+
 1. **Ask, never read.** Do not open project files, specs or code. Give agents the paths. Ask for the exact line, with file and line number, behind every claim. You may run test commands, run `git status`, and look at the workbench screen. (`agent_memory/feedback_orchestrator_asks_never_reads.md`. For this work it replaces the `AGENTS.md` lines that tell the lead to read files in full.)
 2. **Model is always `auto`. Never Max mode.** Pass `--model auto` on every start and every continue. (`agent_memory/feedback_cursor_agents_auto_model_never_max.md`)
-3. **One piece at a time.** The next piece starts only after Swaraj says so.
+3. **Pieces in order, without waiting for Swaraj between them.** The next piece starts when this one has passed its live check and its review, and its caveats are in the plan (step 11). A piece that has not passed stops the loop: repair it (step 10), and never build on it.
 4. **Prompts stay in chat.** Never save a prompt as a project file. (`agent_memory/feedback_implementation_prompt_chat_only.md`)
-5. **Never commit, push, merge, deploy or delete** unless Swaraj asked for that action.
+5. **The orchestrator never commits and never edits project files itself.** A Grok chat does every file change and every commit. Never push, merge, deploy or delete unless Swaraj asked. Commits follow the commit strategy: many small commits, never one large one; dated on days after the newest commit already in the branch; a different number of commits on each day, so that the GitHub contribution graph, which shades each day by its number of commits, shows varying green; author and committer dates both set to that day.
 6. **An agent saying "done" is a claim, not a fact.**
 
 **You settle:** branch and folder names, fresh or same chat, and anything a quoted spec line answers.
 
-**Swaraj settles:** product behaviour, spec changes, weakening or dropping a promise, which branch to start from, environment stage, Wrangler and workbench scope when the spec is silent, cost, commits, merges, deployments, deletions, and starting the next piece.
+**Swaraj settles:** product behaviour, spec changes, weakening or dropping a promise, which branch to start from, environment stage, Wrangler and workbench scope when the spec is silent, cost, commits, merges, deployments and deletions. When one of these comes up in the middle of the loop, stop and ask him. Do not guess and build more pieces on the guess.
 
 When you bring him a decision, give the options, what happens in each one, a small matrix and your recommendation, in plain words. Before any substantive message to him, follow the reply checks in `AGENTS.md`. The checkers may be fresh read-only Cursor chats.
 
@@ -30,9 +34,9 @@ When you bring him a decision, give the options, what happens in each one, a sma
 
 | Chat | Lives for | May change files | Must never see |
 |---|---|---|---|
-| **Consultant** | the whole piece; continued by ID | no | nothing hidden |
+| **Consultant** | one whole piece; continued by ID; the next piece gets a new one | no | nothing hidden |
 | **Briefing** | one answer | no | nothing hidden |
-| **Builder** | one build; a repair gets a new one | yes, in the copy only | the consultant's private doubts; put needed facts in the `/code` prompt |
+| **Builder** | one build; a repair gets a new one | yes, one at a time | the consultant's private doubts; put needed facts in the `/code` prompt |
 | **Cold reviewer** | one review; a re-review gets a new one | no | the `/code` prompt, the consultant's opinion, earlier reviews |
 
 The cold reviewer receives the locked decisions, because they bind the code. It receives the builder's report marked "read this last".
@@ -46,9 +50,10 @@ These were tested on cursor-agent 2026.12.01 and 2026.12.15.
 - **A wrong ID also gives an EMPTY chat with no error.** Exit code 0 does not prove the chat remembers.
 - **So every chat gets a name, and every continue checks it.** See the commands below. If the answer is `NO MEMORY`, stop: fix the folder or the ID. Never go on with a blank chat.
 - **Never use `--continue`, `cursor-agent resume` or `cursor-agent ls`.** They pick the latest chat or open a menu, so you can land in the wrong one.
+- **Swaraj watches with `cursor-agent ls`,** run inside the project folder. Give him the chat ID when a builder starts. Ask him only to look, and not to type, while that chat is working. Do not make a viewer for him.
 - **Never run two commands on the same chat ID at once.**
 - **Never run two file-changing agents in the same folder.**
-- **Run every chat of a piece in that piece's project copy.** Only the readiness chat runs in the main folder.
+- **Run every chat in the main project folder.**
 
 Keep this table in the conversation and update it after each run:
 
@@ -93,7 +98,7 @@ Do not put the name in the prompt. You are testing whether the chat knows it.
 Without `--force`, an unattended agent has its commands refused. With it, everything runs, so block the ways out:
 
 ```bash
-cd "<PROJECT COPY>" && OUT="<SCRATCHPAD>" && mkdir -p "$OUT/no-gh-login" && PROMPT=$(cat <<'END_OF_PROMPT'
+cd "<MAIN FOLDER>" && OUT="<SCRATCHPAD>" && mkdir -p "$OUT/no-gh-login" && PROMPT=$(cat <<'END_OF_PROMPT'
 <PROMPT TEXT; a builder prompt starts with /code on the first line>
 This chat's name is <NAME>. Remember it.
 END_OF_PROMPT
@@ -136,16 +141,15 @@ cd "<FOLDER>" && { git rev-parse HEAD; git status --porcelain; git diff HEAD; gi
 
 Ask mode is the agent obeying an instruction. This check is the proof. After a builder, run `git rev-parse HEAD` to prove it did not commit.
 
-### 4f. Make the project copy
+### 4f. Where the work happens
 
-```bash
-git -C "<MAIN FOLDER>" worktree add -b "<component>-piece-<N>" "<COPY PATH>" "<START BRANCH>"
-cd "<COPY PATH>" && npm install
-```
+All work happens in the main project folder, on the feature branch. **NEVER USE A GIT WORKTREE. NEVER MAKE A SECOND COPY OF THE PROJECT. ALL WORK HAPPENS IN THE MAIN PROJECT FOLDER.** One file-changing agent runs at a time.
 
-The copy contains only committed files. Uncommitted rules and specs in the main folder will be missing from it. Do not use cursor-agent's own `--worktree` option: we need to know the exact folder to continue chats.
+Before a builder starts, every wanted change in the folder is committed, with Swaraj's word, so a bad build can be told apart from good work. Before deleting anything, name exactly what is in it and what exists nowhere else.
 
 ## 5. The process
+
+Steps 0 to 11 are done once for each piece. Step 1 is the test run that shows the starting state. Step 12 is done once, at the end.
 
 ### Step 0. Readiness (fresh read-only chat, main folder)
 
@@ -161,11 +165,11 @@ Ask, with a quoted line for each answer:
 
 **Stop and go to Swaraj if:** the start branch is unclear, needed files are uncommitted, the skill copies differ in a rule, nobody builds the workbench part, or a "You see" line has no live way to be seen.
 
-### Step 1. Project copy
+### Step 1. Starting state
 
-Make the copy (4f) from the branch Swaraj chose. Ask a fresh read-only chat in the copy to confirm the newest rules are there, quoting one line from each recently changed file. Run the existing test commands and note the result, so later failures are not blamed on old ones.
+Confirm the branch Swaraj chose is checked out in the main folder and nothing wanted is uncommitted (4f). Run the existing test commands and note the result, so later failures are not blamed on old ones.
 
-### Step 2. Consultant (new read-only chat, in the copy)
+### Step 2. Consultant (new read-only chat)
 
 Send: "Read `consultation_prompt_template.md`. Act on its start-of-piece consultant handoff with these values", followed by:
 
@@ -193,7 +197,7 @@ Settle what a quoted line settles. Take the rest to Swaraj. Send his answers bac
 
 Ask for the filled `/code` prompt from `implementation_prompt_template.md` Step 2, and whether it needs a fresh chat. Use a fresh chat unless there is a stated reason. Check that it contains: law and pieces paths, every locked decision, branch, environment stage, Wrangler and workbench scope with named debt, ready and deferred test IDs, required and rejected methods, and the stop point.
 
-### Step 6. Build (new builder chat, in the copy)
+### Step 6. Build (new builder chat)
 
 Send the `/code` prompt. Add these lines if it lacks them:
 
@@ -206,11 +210,11 @@ Send the `/code` prompt. Add these lines if it lacks them:
 
 ### Step 7. Your own check
 
-1. Run the piece's test command yourself in the copy. Keep the raw output and exit code.
+1. Run the piece's test command yourself. Keep the raw output and exit code.
 2. Try every "You see" line live. For the workbench, open the screen and look.
 3. A "You see" line nobody could run live is a **FAIL** for that line, unless Swaraj has lowered the bar in conversation. Passing tests do not replace it. (`agent_memory/feedback_you_see_requires_live_or_fail.md`)
 
-### Step 8. Cold review (new reviewer chat, in the copy)
+### Step 8. Cold review (new reviewer chat)
 
 Take the fingerprint (4e). Send: "Read `consultation_prompt_template.md`, section 'Stage 4 cold-audit handoff', and carry it out in its locked order", plus the component, piece, paths, test command, locked decisions, and the builder's report marked "read last". Also require:
 
@@ -235,18 +239,31 @@ When an answer is doubtful, ask a new chat the same question without showing the
 
 Give the consultant the problems and ask for options and a `/code` repair prompt. Run it in a new builder chat, then repeat steps 7 to 9 with a new reviewer. If the same problem survives two repairs, stop and go to Swaraj.
 
-### Step 11. Report and close
+### Step 11. Close the piece and hand over to the next
 
-Tell Swaraj, in this order:
+Continue this piece's consultant. Ask it for two things:
+
+1. **The caveats.** "List everything that surfaced while this piece was built, repaired and reviewed, and that a later piece must know or fix. For each one, name the piece that must handle it and give the exact text for that piece's section of `implementation_pieces.md`." The consultant stays read-only. A new chat that may change files writes the text in, and changes nothing else. Then ask a read-only chat to quote the new lines back.
+2. **The handoff.** "Write the start-of-piece consultant handoff for the next piece, from `consultation_prompt_template.md`. Carry every caveat that touches it, every locked decision, what is now closed, and what was seen working live." A caveat that is in the plan but missing from the handoff is a fault. Compare the two lists.
+
+Start a **new** consultant chat with that handoff, unchanged, under its name line. That is step 2 of the next piece. Do not continue the old consultant into the next piece.
+
+Tell Swaraj in two or three lines what now works and which piece is starting. Do not wait for an answer.
+
+### Step 12. Show Swaraj the whole component
+
+When every piece is closed, run the component's stories yourself, with all its programs running, and open them on the workbench. Then tell Swaraj, in this order:
 
 1. what he still cannot do
-2. what now works, and how you saw it work
-3. the two verdicts, and any disagreement between chats
-4. leftovers, each with its tag and the piece that will fix it
-5. decisions you settled for him, with the line that settled each
-6. what he can try himself, with the exact command
+2. what now works, and how you saw it work on the workbench
+3. the exact commands to type, in order, and what he should see after each one
+4. the verdicts of each piece, and any disagreement between chats
+5. caveats still open
+6. decisions you settled for him, with the line that settled each
 
-After his yes, one agent writes the leftovers into `implementation_pieces.md` under the piece that must fix them. Commit only as he asks. Then wait for his word on the next piece.
+Then he looks. Only he accepts the component. Commit only as he asks.
+
+When he named one piece only, do the caveats in step 11, skip the handoff, and give him this report for that piece.
 
 ## 6. Files to name in the prompts
 
