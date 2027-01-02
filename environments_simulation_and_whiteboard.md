@@ -321,7 +321,7 @@ A went-in line with no came-out line means the call is still running, or it cras
 11. It says what it does not know: a line missing, a call cut short, a step still running.
 12. The blocks stay in the same place in every run, and only the lit path changes. Parts not built yet appear as quiet outlines marked "not built", and cannot be clicked.
 13. Pressing next changes the screen within a tenth of a second.
-14. Product words come first, with the code name beneath them.
+14. The screen shows every name and value exactly as the code recorded it. Product words live in the code's own names, so a name on the screen can be searched for in the code.
 15. Each step can be marked pass or fail, as the factory's golden walkthrough requires.
 16. The expected story can sit beside what really happened, for review by prediction.
 17. Two runs can be compared side by side on the same map.
