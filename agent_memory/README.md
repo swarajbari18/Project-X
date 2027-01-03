@@ -11,14 +11,14 @@ Swaraj asked for this on 4 November 2026: "Do not store it in your Claude memory
 - `teachings/` holds every lesson taught to Swaraj, the note on how the lessons connect, and the learning record (`engineering_learning_record.md`). They were moved here from `knowledge_base/product design and engineering learning/` on 11 November 2026, because that folder is for product-design study, not for the teacher's memory.
 
 The four types of note:
-- **feedback:** how Swaraj wants the work done, including corrections.
+- **feedback:** an agent habit to correct that no instruction file covers. A correction that belongs to a file goes into that file; `AGENTS.md`, **Where a correction goes**, has the rule.
 - **project:** what is going on, and what was decided.
 - **user:** who Swaraj is.
 - **reference:** where to find things.
 
 ## How it stays current
 
-This is the only place agent memory lives. Claude Code reads and writes it here, because `.claude/settings.local.json` in this project sets `autoMemoryDirectory` to this folder. `CLAUDE.md` at the root says the same to any agent.
+This is the only place agent memory lives. Claude Code reads and writes it here, because `.claude/settings.local.json` in this project sets `autoMemoryDirectory` to this folder. `AGENTS.md` at the root says the same to any agent.
 
 Older copies remain in a hidden folder under `~/.claude`. Nothing is written there any more.
 
